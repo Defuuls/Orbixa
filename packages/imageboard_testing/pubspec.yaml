@@ -1,0 +1,17 @@
+name: imageboard_testing
+description: Plugin contract test suite and mock fixtures for Orbixa.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  imageboard_models:
+    path: ../imageboard_models
+  imageboard_plugin_api:
+    path: ../imageboard_plugin_api
+  test: ^1.25.0
+
+dev_dependencies:
+  lints: ^5.0.0

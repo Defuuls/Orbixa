@@ -1,0 +1,128 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+import '../features/discovery/discovery_service.dart';
+import '../plugins/built_in/foolfuuka_archive_adapter.dart';
+import '../plugins/built_in/fourchan_adapter.dart';
+import '../plugins/built_in/futaba_adapter.dart';
+import '../plugins/built_in/lynxchan_adapter.dart';
+import '../plugins/built_in/textboard_adapter.dart';
+import '../plugins/built_in/vichan_adapter.dart';
+import '../plugins/registry/plugin_registry.dart';
+import '../services/archive_service.dart';
+import '../services/board_thread_service.dart';
+import '../services/download_service.dart';
+
+/// Root database provider (overridden in main.dart with persistent file DB,
+/// or in-memory DB for tests).
+final databaseProvider = Provider<OrbixaDatabase>((ref) {
+  final db = OrbixaDatabase.openInMemory();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final downloadsDirectoryProvider = Provider<String>((ref) => '/tmp/orbixa_downloads');
+
+final pluginRegistryProvider = Provider<PluginRegistry>((ref) {
+  final registry = PluginRegistry();
+  registry.registerAdapter(FourChanAdapter());
+  registry.registerAdapter(VichanAdapter());
+  registry.registerAdapter(LynxchanAdapter());
+  registry.registerAdapter(FutabaAdapter());
+  registry.registerAdapter(TextboardAdapter());
+  registry.registerArchiveAdapter(FoolFuukaArchiveAdapter());
+  return registry;
+});
+
+final discoveryServiceProvider = Provider<DiscoveryService>((ref) {
+  return DiscoveryService(
+    database: ref.watch(databaseProvider),
+    registry: ref.watch(pluginRegistryProvider),
+  );
+});
+
+final boardThreadServiceProvider = Provider<BoardThreadService>((ref) {
+  return BoardThreadService(
+    database: ref.watch(databaseProvider),
+    registry: ref.watch(pluginRegistryProvider),
+  );
+});
+
+final downloadServiceProvider = Provider<DownloadService>((ref) {
+  return DownloadService(
+    database: ref.watch(databaseProvider),
+    downloadsDirectory: ref.watch(downloadsDirectoryProvider),
+  );
+});
+
+final archiveServiceProvider = Provider<ArchiveService>((ref) {
+  return ArchiveService(
+    database: ref.watch(databaseProvider),
+    registry: ref.watch(pluginRegistryProvider),
+    downloadService: ref.watch(downloadServiceProvider),
+  );
+});
+
+/// Active browsing state.
+final sourcesProvider = StateProvider<List<ImageboardSource>>((ref) {
+  return ref.read(discoveryServiceProvider).loadOrSeedSources();
+});
+
+final selectedSourceProvider = StateProvider<ImageboardSource?>((ref) {
+  final sources = ref.watch(sourcesProvider);
+  return sources.isNotEmpty ? sources.first : null;
+});
+
+final selectedBoardProvider = StateProvider<Board?>((ref) => null);
+final selectedThreadSummaryProvider = StateProvider<Thread?>((ref) => null);
+final catalogFilterProvider = StateProvider<String>((ref) => '');
+final showNsfwBoardsProvider = StateProvider<bool>((ref) => false);
+final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
+final boardPageNumberProvider = StateProvider<int>((ref) => 1);
+final mutedKeywordsProvider = StateProvider<List<String>>((ref) => const []);
+
+final boardsProvider = FutureProvider<List<Board>>((ref) async {
+  final source = ref.watch(selectedSourceProvider);
+  if (source == null) return const <Board>[];
+  return ref.read(boardThreadServiceProvider).loadBoards(source);
+});
+
+final catalogProvider = FutureProvider<List<Thread>>((ref) async {
+  final source = ref.watch(selectedSourceProvider);
+  final board = ref.watch(selectedBoardProvider);
+  if (source == null || board == null) return const <Thread>[];
+  return ref.read(boardThreadServiceProvider).loadCatalog(source, board);
+});
+
+final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
+  final source = ref.watch(selectedSourceProvider);
+  final board = ref.watch(selectedBoardProvider);
+  final page = ref.watch(boardPageNumberProvider);
+  if (source == null || board == null) return null;
+  return ref.read(boardThreadServiceProvider).loadBoardPage(source, board, page);
+});
+
+final activeThreadProvider = FutureProvider<Thread?>((ref) async {
+  final source = ref.watch(selectedSourceProvider);
+  final board = ref.watch(selectedBoardProvider);
+  final summary = ref.watch(selectedThreadSummaryProvider);
+  if (source == null || board == null || summary == null) return null;
+  return ref.read(boardThreadServiceProvider).loadThread(
+        source,
+        board,
+        summary.threadId,
+      );
+});
+
+final downloadsListProvider = StateProvider<List<Download>>((ref) {
+  return ref.read(downloadServiceProvider).getQueue();
+});
+
+final archiveSnapshotsProvider = StateProvider<List<ArchiveSnapshot>>((ref) {
+  return ref.read(archiveServiceProvider).getLocalSnapshots();
+});
+
+final favoritesListProvider = StateProvider<List<Favorite>>((ref) {
+  return ref.read(databaseProvider).getFavorites();
+});

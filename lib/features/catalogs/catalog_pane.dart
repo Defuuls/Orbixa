@@ -1,0 +1,230 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/providers.dart';
+
+/// Catalog & paginated board browser with keyword content filtering.
+class CatalogPane extends ConsumerWidget {
+  const CatalogPane({super.key, this.onThreadSelected});
+
+  final VoidCallback? onThreadSelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final board = ref.watch(selectedBoardProvider);
+    final filter = ref.watch(catalogFilterProvider);
+    final muted = ref.watch(mutedKeywordsProvider);
+    final usePaged = ref.watch(usePagedBoardViewProvider);
+    final pageNum = ref.watch(boardPageNumberProvider);
+    final activeThread = ref.watch(selectedThreadSummaryProvider);
+
+    if (board == null) {
+      return const Center(
+        child: Text('Select a board to browse its catalog.'),
+      );
+    }
+
+    final AsyncValue<List<Thread>> threadsAsync = usePaged
+        ? ref.watch(boardPageProvider).whenData((p) => p?.threads ?? const [])
+        : ref.watch(catalogProvider);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  decoration: InputDecoration(
+                    hintText: 'Filter /${board.boardId}/...',
+                    prefixIcon: const Icon(Icons.search),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (v) =>
+                      ref.read(catalogFilterProvider.notifier).state = v,
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                icon: Icon(
+                  usePaged ? Icons.view_list_rounded : Icons.grid_view_rounded,
+                ),
+                tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
+                onPressed: () => ref
+                    .read(usePagedBoardViewProvider.notifier)
+                    .state = !usePaged,
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: 'Refresh',
+                onPressed: () {
+                  if (usePaged) {
+                    ref.invalidate(boardPageProvider);
+                  } else {
+                    ref.invalidate(catalogProvider);
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        if (usePaged)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: pageNum > 1
+                      ? () => ref
+                          .read(boardPageNumberProvider.notifier)
+                          .state = pageNum - 1
+                      : null,
+                  icon: const Icon(Icons.chevron_left),
+                  label: const Text('Prev'),
+                ),
+                Text('Page $pageNum / ${board.pages}'),
+                OutlinedButton.icon(
+                  onPressed: pageNum < board.pages
+                      ? () => ref
+                          .read(boardPageNumberProvider.notifier)
+                          .state = pageNum + 1
+                      : null,
+                  icon: const Icon(Icons.chevron_right),
+                  label: const Text('Next'),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: threadsAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text('Failed to load threads: $err'),
+              ),
+            ),
+            data: (threads) {
+              final q = filter.trim().toLowerCase();
+              final filtered = threads.where((t) {
+                final title = t.displayTitle.toLowerCase();
+                final body = t.opPost.commentText.toLowerCase();
+                if (muted.any((kw) =>
+                    kw.isNotEmpty &&
+                    (title.contains(kw.toLowerCase()) ||
+                        body.contains(kw.toLowerCase())))) {
+                  return false;
+                }
+                if (q.isEmpty) return true;
+                return title.contains(q) || body.contains(q);
+              }).toList();
+
+              if (filtered.isEmpty) {
+                return const Center(child: Text('No matching threads.'));
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final thread = filtered[index];
+                  final selected =
+                      activeThread?.scopedId == thread.scopedId;
+                  final thumb = thread.opPost.attachments.isNotEmpty
+                      ? thread.opPost.attachments.first.thumbnailUrl
+                      : null;
+
+                  return Card(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: selected
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).dividerColor,
+                        width: selected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        ref.read(selectedThreadSummaryProvider.notifier).state =
+                            thread;
+                        onThreadSelected?.call();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (thumb != null) ...[
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  thumb,
+                                  width: 68,
+                                  height: 68,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    width: 68,
+                                    height: 68,
+                                    color: Colors.black26,
+                                    child: const Icon(Icons.image_not_supported),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                            ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    thread.displayTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    thread.opPost.commentText,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style:
+                                        Theme.of(context).textTheme.bodySmall,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'R: ${thread.replyCount} • I: ${thread.imageCount}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

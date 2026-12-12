@@ -1,0 +1,122 @@
+import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+
+/// Shared media inspection, magic-byte verification, and hashing utilities.
+class MediaInspector {
+  const MediaInspector();
+
+  static const Set<String> imageExtensions = {
+    'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif',
+  };
+
+  static const Set<String> videoExtensions = {
+    'mp4', 'webm', 'm4v', 'mov', 'mkv', 'm3u8',
+  };
+
+  static const Set<String> audioExtensions = {
+    'mp3', 'ogg', 'opus', 'flac', 'wav', 'aac',
+  };
+
+  MediaKind classifyExtension(String extension) {
+    final ext = extension.toLowerCase().replaceAll('.', '');
+    if (imageExtensions.contains(ext)) return MediaKind.image;
+    if (videoExtensions.contains(ext)) return MediaKind.video;
+    if (audioExtensions.contains(ext)) return MediaKind.audio;
+    if (ext == 'pdf' || ext == 'txt') return MediaKind.document;
+    return MediaKind.unknown;
+  }
+
+  /// Computes SHA-256 hex digest for deduplication and integrity manifest.
+  String sha256Hex(List<int> bytes) => sha256.convert(bytes).toString();
+
+  /// Identifies file signature from magic bytes; returns null if unrecognized.
+  String? detectFileSignature(Uint8List bytes) {
+    if (bytes.length < 4) return null;
+
+    // PNG: 89 50 4E 47
+    if (bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    // JPEG: FF D8 FF
+    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    // GIF: 47 49 46 38
+    if (bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x38) {
+      return 'image/gif';
+    }
+    // WEBP: RIFF....WEBP
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    // WebM / Matroska: 1A 45 DF A3
+    if (bytes[0] == 0x1A &&
+        bytes[1] == 0x45 &&
+        bytes[2] == 0xDF &&
+        bytes[3] == 0xA3) {
+      return 'video/webm';
+    }
+    // MP4 / ISO BMFF: ....ftyp
+    if (bytes.length >= 8 &&
+        bytes[4] == 0x66 &&
+        bytes[5] == 0x74 &&
+        bytes[6] == 0x79 &&
+        bytes[7] == 0x70) {
+      return 'video/mp4';
+    }
+    return null;
+  }
+
+  /// Checks whether magic bytes are compatible with expected MIME type.
+  bool signatureMatchesMime(Uint8List bytes, String expectedMime) {
+    final detected = detectFileSignature(bytes);
+    if (detected == null) return false;
+    final norm = expectedMime.toLowerCase().split(';').first.trim();
+    if (detected == norm) return true;
+    if (detected == 'image/jpeg' && norm == 'image/jpg') return true;
+    return false;
+  }
+}
+
+/// Bounded in-memory LRU cache for thumbnails & metadata.
+class BoundedMediaCache<K, V> {
+  BoundedMediaCache({this.maxEntries = 256});
+
+  final int maxEntries;
+  final Map<K, V> _entries = <K, V>{};
+
+  int get length => _entries.length;
+
+  V? get(K key) {
+    final value = _entries.remove(key);
+    if (value != null) {
+      _entries[key] = value;
+    }
+    return value;
+  }
+
+  void put(K key, V value) {
+    _entries.remove(key);
+    _entries[key] = value;
+    while (_entries.length > maxEntries) {
+      _entries.remove(_entries.keys.first);
+    }
+  }
+
+  void clear() => _entries.clear();
+}

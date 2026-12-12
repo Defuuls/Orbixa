@@ -1,0 +1,359 @@
+import 'dart:convert';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+import 'package:imageboard_testing/imageboard_testing.dart';
+import 'package:orbixa/plugins/built_in/foolfuuka_archive_adapter.dart';
+import 'package:orbixa/plugins/built_in/fourchan_adapter.dart';
+import 'package:orbixa/plugins/built_in/futaba_adapter.dart';
+import 'package:orbixa/plugins/built_in/lynxchan_adapter.dart';
+import 'package:orbixa/plugins/built_in/textboard_adapter.dart';
+import 'package:orbixa/plugins/built_in/vichan_adapter.dart';
+import 'package:orbixa/plugins/configuration/config_adapter.dart';
+
+void main() {
+  // 1. 4chan Adapter Contract
+  runImageboardAdapterContractTests(
+    suiteName: 'FourChanAdapter',
+    createAdapter: FourChanAdapter.new,
+    sampleSource: const ImageboardSource(
+      id: 'fourchan',
+      name: '4chan',
+      baseUrl: 'https://a.4cdn.org',
+      softwareType: SourceSoftwareType.fourChan,
+      pluginId: 'builtin.fourchan',
+    ),
+    sampleBoard: const Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    ),
+    sampleThreadId: '1001',
+    createMockClient: () => MockPluginHttpClient({
+      'https://a.4cdn.org/boards.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'boards': [
+            {'board': 'g', 'title': 'Technology', 'ws_board': 1, 'pages': 10},
+          ],
+        }),
+      ),
+      'https://a.4cdn.org/g/catalog.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode([
+          {
+            'page': 1,
+            'threads': [
+              {
+                'no': 1001,
+                'sub': 'Flutter & Dart',
+                'com': 'Hello &gt;world',
+                'time': 1700000000,
+                'replies': 1,
+                'images': 1,
+                'tim': 99999,
+                'ext': '.png',
+                'filename': 'compass',
+                'fsize': 4096,
+              },
+            ],
+          },
+        ]),
+      ),
+      'https://a.4cdn.org/g/1.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'threads': [
+            {
+              'posts': [
+                {'no': 1001, 'sub': 'Flutter & Dart', 'com': 'OP', 'time': 1700000000},
+              ],
+            },
+          ],
+        }),
+      ),
+      'https://a.4cdn.org/g/thread/1001.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'posts': [
+            {
+              'no': 1001,
+              'sub': 'Flutter & Dart',
+              'com': 'OP post',
+              'time': 1700000000,
+              'tim': 99999,
+              'ext': '.png',
+              'filename': 'compass',
+            },
+            {
+              'no': 1002,
+              'com': '&gt;&gt;1001 Nice!',
+              'time': 1700000060,
+            },
+          ],
+        }),
+      ),
+    }),
+  );
+
+  // 2. Vichan Adapter Contract
+  runImageboardAdapterContractTests(
+    suiteName: 'VichanAdapter',
+    createAdapter: VichanAdapter.new,
+    sampleSource: const ImageboardSource(
+      id: 'vichan_test',
+      name: 'Vichan Test',
+      baseUrl: 'https://example-vichan.org',
+      softwareType: SourceSoftwareType.vichan,
+      pluginId: 'builtin.vichan',
+    ),
+    sampleBoard: const Board(
+      sourceId: 'vichan_test',
+      boardId: 'tech',
+      title: 'Tech',
+    ),
+    sampleThreadId: '2001',
+    createMockClient: () => MockPluginHttpClient({
+      'https://example-vichan.org/boards.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode([
+          {'uri': 'tech', 'title': 'Tech', 'sfw': true},
+        ]),
+      ),
+      'https://example-vichan.org/tech/catalog.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode([
+          {
+            'page': 0,
+            'threads': [
+              {'no': 2001, 'sub': 'Vichan OP', 'com': 'Test', 'time': 1700000000},
+            ],
+          },
+        ]),
+      ),
+      'https://example-vichan.org/tech/0.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'threads': [
+            {
+              'posts': [
+                {'no': 2001, 'com': 'Page 1 OP', 'time': 1700000000},
+              ],
+            },
+          ],
+        }),
+      ),
+      'https://example-vichan.org/tech/res/2001.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'posts': [
+            {'no': 2001, 'com': 'OP', 'time': 1700000000},
+            {'no': 2002, 'com': '&gt;&gt;2001 Reply', 'time': 1700000010},
+          ],
+        }),
+      ),
+    }),
+  );
+
+  // 3. Lynxchan Adapter Contract
+  runImageboardAdapterContractTests(
+    suiteName: 'LynxchanAdapter',
+    createAdapter: LynxchanAdapter.new,
+    sampleSource: const ImageboardSource(
+      id: 'lynx_test',
+      name: 'Lynx Test',
+      baseUrl: 'https://example-lynx.org',
+      softwareType: SourceSoftwareType.lynxchan,
+      pluginId: 'builtin.lynxchan',
+    ),
+    sampleBoard: const Board(
+      sourceId: 'lynx_test',
+      boardId: 'b',
+      title: 'Random',
+    ),
+    sampleThreadId: '3001',
+    createMockClient: () => MockPluginHttpClient({
+      'https://example-lynx.org/boards.js?json=1': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'boards': [
+            {'boardUri': 'b', 'boardName': 'Random'},
+          ],
+        }),
+      ),
+      'https://example-lynx.org/b/catalog.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode([
+          {'threadId': 3001, 'subject': 'Lynx OP', 'message': 'Hello'},
+        ]),
+      ),
+      'https://example-lynx.org/b/1.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'pageCount': 2,
+          'threads': [
+            {'threadId': 3001, 'message': 'Hello'},
+          ],
+        }),
+      ),
+      'https://example-lynx.org/b/res/3001.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'threadId': 3001,
+          'message': 'OP',
+          'files': [
+            {
+              'originalName': 'pic.jpg',
+              'mime': 'image/jpeg',
+              'path': '/.media/abc.jpg',
+              'thumb': '/.media/t_abc.jpg',
+              'size': 1234,
+            },
+          ],
+          'posts': [
+            {'postId': 3002, 'message': 'Reply'},
+          ],
+        }),
+      ),
+    }),
+  );
+
+  // 4. Configuration-driven Adapter & External Archive Adapter
+  test('FoolFuukaArchiveAdapter parses historical thread snapshot', () async {
+    final adapter = FoolFuukaArchiveAdapter();
+    final client = MockPluginHttpClient({
+      'https://archive.example.org/_/api/chan/thread/?board=g&num=555':
+          PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          '555': {
+            'op': {
+              'num': '555',
+              'title': 'Archived Thread',
+              'comment': 'Preserved OP',
+              'timestamp': 1700000000,
+            },
+            'posts': {
+              '556': {
+                'num': '556',
+                'comment': 'Preserved reply',
+                'timestamp': 1700000010,
+              },
+            },
+          },
+        }),
+      ),
+    });
+
+    final snap = await adapter.lookupThread(
+      const Archive(
+        id: 'desu',
+        name: 'Desuarchive',
+        baseUrl: 'https://archive.example.org',
+      ),
+      'fourchan',
+      'g',
+      '555',
+      client,
+    );
+
+    expect(snap, isNotNull);
+    expect(snap!.postCount, 2);
+    expect(snap.title, 'Archived Thread');
+  });
+
+  test('ConfigDrivenAdapter parses custom JSON endpoints', () async {
+    final adapter = ConfigDrivenAdapter(
+      ConfigurationAdapterConfig.fromJson({
+        'pluginId': 'custom.demo',
+        'name': 'Demo Board',
+        'domain': 'demo.example.org',
+      }),
+    );
+    expect(adapter.metadata.isBuiltIn, isFalse);
+    expect(adapter.metadata.supportedDomains, ['demo.example.org']);
+  });
+
+  // 5. Futaba Adapter Contract
+  runImageboardAdapterContractTests(
+    suiteName: 'FutabaAdapter',
+    createAdapter: FutabaAdapter.new,
+    sampleSource: const ImageboardSource(
+      id: 'futaba_test',
+      name: 'Futaba Test',
+      baseUrl: 'https://example-futaba.org',
+      softwareType: SourceSoftwareType.futaba,
+      pluginId: 'builtin.futaba',
+    ),
+    sampleBoard: const Board(
+      sourceId: 'futaba_test',
+      boardId: 'b',
+      title: 'Random',
+    ),
+    sampleThreadId: '4001',
+    createMockClient: () => MockPluginHttpClient({
+      'https://example-futaba.org/futaba.htm': const PluginHttpResponse(
+        statusCode: 200,
+        body: '<html>futaba res/</html>',
+      ),
+      'https://example-futaba.org/bbsmenu.html': const PluginHttpResponse(
+        statusCode: 200,
+        body: '<a href="https://example-futaba.org/b/">Random</a>',
+      ),
+      'https://example-futaba.org/b/futaba.php?mode=cat':
+          const PluginHttpResponse(
+        statusCode: 200,
+        body: '<a href="res/4001.htm"><img src="thumb/4001s.jpg">Futaba OP</a>',
+      ),
+      'https://example-futaba.org/b/res/4001.htm': const PluginHttpResponse(
+        statusCode: 200,
+        body: 'No.4001<blockquote>OP</blockquote> No.4002<blockquote>&gt;&gt;4001 Reply</blockquote>',
+      ),
+    }),
+  );
+
+  // 6. Textboard Adapter Contract
+  runImageboardAdapterContractTests(
+    suiteName: 'TextboardAdapter',
+    createAdapter: TextboardAdapter.new,
+    sampleSource: const ImageboardSource(
+      id: 'text_test',
+      name: 'Textboard Test',
+      baseUrl: 'https://example-text.org',
+      softwareType: SourceSoftwareType.textboard,
+      pluginId: 'builtin.textboard',
+    ),
+    sampleBoard: const Board(
+      sourceId: 'text_test',
+      boardId: 'prog',
+      title: 'Programming',
+    ),
+    sampleThreadId: '5001',
+    createMockClient: () => MockPluginHttpClient({
+      'https://example-text.org/boards.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'textboards': [
+            {'id': 'prog', 'title': 'Programming'},
+          ],
+        }),
+      ),
+      'https://example-text.org/prog/threads.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode([
+          {'id': '5001', 'subject': 'Compilers', 'body': 'Hello', 'replyCount': 1},
+        ]),
+      ),
+      'https://example-text.org/prog/thread/5001.json': PluginHttpResponse(
+        statusCode: 200,
+        body: jsonEncode({
+          'subject': 'Compilers',
+          'posts': [
+            {'id': '5001', 'body': 'OP'},
+            {'id': '5002', 'body': '>>5001 Agreed'},
+          ],
+        }),
+      ),
+    }),
+  );
+}
