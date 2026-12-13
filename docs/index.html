@@ -22,7 +22,7 @@
         </a>
         <nav class="nav-links" aria-label="Primary">
           <a href="#features">Features</a>
-          <a href="#release">Release 8.0</a>
+          <a href="#release">Release 9.0</a>
           <a href="#privacy">Privacy &amp; Security</a>
           <a href="wiki/index.html">Wiki</a>
           <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
@@ -45,7 +45,7 @@
               href="https://github.com/Defuuls/Orbixa/releases/latest"
             >
               <span class="swatch" aria-hidden="true"></span>
-              <span id="release-label">8.0 — Amethyst Dusk</span>
+              <span id="release-label">9.0 — Gilded Umber</span>
             </a>
           </div>
           <h1>Browse &amp; archive imageboards, privately.</h1>
@@ -86,8 +86,8 @@
           <div class="section-header">
             <h2>Designed for fast, offline-capable reading</h2>
             <p>
-              Three focused tabs — Browse, Media, and Settings — with
-              local-first archiving.
+              Three focused tabs on phones and a NavigationRail split workspace
+              on tablets — with local-first archiving.
             </p>
           </div>
           <div class="grid-3">
@@ -95,9 +95,9 @@
               <h3>Browse</h3>
               <p>
                 Read-only board, starred-board catalog aggregation, and thread
-                browsing with toggleable compact &amp; full-height image card
-                views, clickable <code>&gt;&gt;post</code> quotes &amp;
-                greentext, and fast disk-cached media.
+                browsing with 2-column tablet grids, thread hiding, 45s
+                auto-refresh, clickable <code>&gt;&gt;post</code> quotes, and
+                persisted preferences.
               </p>
               <div class="tag-list">
                 <span class="tag">4chan</span>
@@ -114,9 +114,9 @@
               <h3>Media &amp; Archiving</h3>
               <p>
                 Cross-platform <code>media_kit</code> (<code>libmpv</code>)
-                playback with full HUD controls for WebM, MP4, MKV, and HLS on
-                iOS and Android, paired with double-tap zoom, reactive media
-                library, SQLite + FTS5 search, and thread snapshots.
+                playback with full HUD controls, double-tap zoom with adjacent
+                image prefetching, tablet split-view Archives &amp; Downloads,
+                and SQLite + FTS5 search.
               </p>
             </article>
 
@@ -124,9 +124,9 @@
               <h3>Privacy &amp; Security</h3>
               <p>
                 Strictly read-only with zero telemetry or central servers.
-                Enforces HTTPS-only requests, DNS-pinned SSRF checks,
-                streaming byte-capped downloads, and Keystore / Keychain
-                credential isolation.
+                Enforces HTTPS-only requests, DNS-pinned SSRF checks across API
+                and media fetches, streaming byte-capped downloads, and Keystore
+                / Keychain credential isolation.
               </p>
             </article>
           </div>
@@ -136,7 +136,7 @@
       <section id="release" class="section">
         <div class="container">
           <div class="section-header">
-            <h2>Latest Release: 8.0 — Amethyst Dusk</h2>
+            <h2>Latest Release: 9.0 — Gilded Umber</h2>
             <p>
               Highlights from
               <a
@@ -157,20 +157,19 @@
               <h3>Playback &amp; Experience</h3>
               <ul class="release-list">
                 <li>
-                  Full UI redesign: <code>OrbixaVideoPlayer</code> HUD controls,
-                  <code>MediaViewerScreen</code> double-tap zoom &amp;
-                  immersive mode, and reactive <code>MediaLibraryPane</code>.
+                  Tablet GUI overhaul: <code>NavigationRail</code>, contextual
+                  breadcrumbs, collapsible panels, 2-column catalog grids, and
+                  Archives/Downloads split views.
                 </li>
                 <li>
-                  <code>ThreadPane</code> greentext, clickable
-                  <code>&gt;&gt;postId</code> jump links, and
-                  <code>CatalogPane</code> full-height cards with thumbnail
-                  fallbacks.
+                  Persisted UI preferences, <code>GoRouter</code> deep-link
+                  routes, per-thread hiding, and <code>ThreadPane</code> 45s
+                  auto-refresh + quick-mute.
                 </li>
                 <li>
-                  Unified <code>OrbixaStatusView</code> retry/empty states,
-                  board search, and tappable FTS5 search &amp; history in
-                  Settings.
+                  Unified <code>AppPluginHttpClient.getBytes</code> DNS-pinned
+                  media fetching and adjacent image prefetching in
+                  <code>MediaViewerScreen</code>.
                 </li>
                 <li>
                   <code>media_kit</code> (<code>libmpv</code>) video playback

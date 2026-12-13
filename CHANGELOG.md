@@ -5,6 +5,18 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.0] — Gilded Umber (`#7A542E`) - 2026-12-13
+
+### Added
+- Tablet GUI overhaul in `OrbixaShell`: `NavigationRail` navigation, contextual AppBar breadcrumbs, collapsible Catalog panel (`Ctrl+\` / `Cmd+\`), double-tap divider reset, 2-column `CatalogPane` grid on wide panes, `ThreadPane` Jump to Top/Bottom + `820px` reading width, and master-detail split views in `ArchivesScreen` and `DownloadsScreen`.
+- Persisted UI preferences via `SharedPreferences` (`selectedSourceProvider`, `showNsfwBoardsProvider`, `mutedKeywordsProvider`, `hiddenThreadIdsProvider`, `catalogCardStyleProvider`) and `GoRouter` deep-link routes (`/board/:sourceId/:boardId`, `/thread/:sourceId/:boardId/:threadId`).
+- `BoardsPane` `SourceHealthState` indicator, `CatalogPane` per-thread hiding + restore chip, and `ThreadPane` 45s auto-refresh with `"N new replies"` jump pill and per-post quick-mute menu.
+- Adjacent image prefetching in `MediaViewerScreen` and binary `AppPluginHttpClient.getBytes` unifying `OrbixaCachedImage` onto DNS-pinned `SecureSocket.secure` transport.
+
+### Changed
+- `DiscoveryService.registerManualSource` now rejects incompatible URLs instead of falling back to `FourChanAdapter`.
+- Synced Wiki documentation (`docs/wiki/`) with 8.0/9.0 architecture, UI, and media updates.
+
 ## [8.0] — Amethyst Dusk (`#5C3478`) - 2026-12-13
 
 ### Added
