@@ -60,7 +60,7 @@ class CatalogPane extends ConsumerWidget {
                 icon: const Icon(Icons.amp_stories_rounded),
                 tooltip: 'Immersive Reels',
                 onPressed: () {
-                  final list = threadsAsync.valueOrNull ?? const <Thread>[];
+                  final list = threadsAsync.value ?? const <Thread>[];
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => ThreadReelsScreen(
