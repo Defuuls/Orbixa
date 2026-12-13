@@ -5,6 +5,17 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [10.0] — Starlight Silver (`#C9CED6`) - 2026-12-13
+
+### Added
+- 2-tier iPad/tablet breakpoints (`600–1099px` 2-pane adaptive `NavigationRail` and `>= 1100px` 3-pane workspace) with persisted panel widths/collapse states and unified Phone/Tablet rotation state.
+- Magic Keyboard shortcuts (`Cmd+1..5`, `Cmd+R` in `OrbixaShell`; `ArrowLeft`/`ArrowRight`/`Escape` in `MediaViewerScreen`; `Space`/`M`/`L` in `OrbixaVideoPlayer`) and `file://` local media playback in `MediaViewerScreen` from `MediaLibraryPane`.
+- Phone `AppBar` Back navigation & contextual board/thread indicator, plus `SafeArea` horizontal/bottom inset protection across Phone and Tablet layouts.
+
+### Changed
+- Unified global `MaterialTapTargetSize.padded` (`48×48dp` minimum touch targets) across `OrbixaTheme`, `_ResizeDivider`, `_QuotePill`, `_SourceHealthIndicator`, `OrbixaVideoPlayer`, `OrbixaCachedImage`, and `MediaLibraryPane`, and aligned `ArchivesScreen` & `DownloadsScreen` split-view thresholds to `>= 480px`.
+- Improved small-phone (`320×568`) and landscape (`844×390`, `667×375`) responsiveness: scrollable `AlertDialog`s and `OrbixaStatusView`, stacked compact card actions on `< 380px`, `Wrap` bulk download controls, and non-overlapping `MediaViewerScreen` video HUD/AppBar title.
+
 ## [9.0] — Gilded Umber (`#7A542E`) - 2026-12-13
 
 ### Added
