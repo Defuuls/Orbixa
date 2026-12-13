@@ -21,14 +21,66 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   final Attachment attachment;
   final bool autoPlay;
 
+  static const PluginSecurityGuard _guard = PluginSecurityGuard();
+  static const int _maxRedirects = 5;
+  static final Dio _sharedDio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 4),
+      receiveTimeout: const Duration(seconds: 4),
+    ),
+  );
+  static final Map<String, Uri> _resolvedUriCache = <String, Uri>{};
+
+  /// Pre-validates and caches the final redirect-free HTTPS URI so playback
+  /// can start immediately when the user swipes to this video.
+  static Future<Uri> resolveSafeUri(Uri initial) async {
+    final key = initial.toString();
+    final cached = _resolvedUriCache[key];
+    if (cached != null) return cached;
+
+    var current = initial;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      _guard.validateRemoteUri(current);
+      await _guard.validateResolvedHost(current);
+      final head = await _sharedDio.head<dynamic>(
+        current.toString(),
+        options: Options(
+          followRedirects: false,
+          validateStatus: (s) => s != null && s < 500,
+        ),
+      );
+      final status = head.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        final location = head.headers.value('location');
+        if (location == null || location.isEmpty) break;
+        if (hop == _maxRedirects) {
+          throw const PluginSecurityException('Too many redirects.');
+        }
+        current = current.resolve(location);
+        continue;
+      }
+      break;
+    }
+
+    if (_resolvedUriCache.length >= 128) {
+      _resolvedUriCache.remove(_resolvedUriCache.keys.first);
+    }
+    _resolvedUriCache[key] = current;
+    return current;
+  }
+
+  /// Fire-and-forget pre-validation for upcoming videos in a feed.
+  static void prewarm(String rawUrl) {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+    unawaited(resolveSafeUri(uri).catchError((_) => uri));
+  }
+
   @override
   ConsumerState<OrbixaVideoPlayer> createState() => _OrbixaVideoPlayerState();
 }
 
 class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
-  static const PluginSecurityGuard _guard = PluginSecurityGuard();
-  static const int _maxRedirects = 5;
-
   Player? _player;
   VideoController? _videoController;
   StreamSubscription<bool>? _playingSub;
@@ -42,32 +94,24 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
     _initController();
   }
 
-  Future<Uri> _resolveSafeRedirectTarget(Uri initial) async {
-    final dio = Dio();
-    var current = initial;
-    for (var hop = 0; hop <= _maxRedirects; hop++) {
-      _guard.validateRemoteUri(current);
-      await _guard.validateResolvedHost(current);
-      final head = await dio.head<dynamic>(
-        current.toString(),
-        options: Options(
-          followRedirects: false,
-          validateStatus: (s) => s != null && s < 500,
-        ),
-      );
-      final status = head.statusCode ?? 0;
-      if (status >= 300 && status < 400) {
-        final location = head.headers.value('location');
-        if (location == null || location.isEmpty) return current;
-        if (hop == _maxRedirects) {
-          throw const PluginSecurityException('Too many redirects.');
-        }
-        current = current.resolve(location);
-        continue;
-      }
-      return current;
+  @override
+  void didUpdateWidget(covariant OrbixaVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.attachment.mediaUrl != widget.attachment.mediaUrl) {
+      _disposePlayer();
+      _initialized = false;
+      _isPlaying = false;
+      _error = null;
+      _initController();
+      return;
     }
-    return current;
+    if (oldWidget.autoPlay != widget.autoPlay && _initialized) {
+      if (widget.autoPlay) {
+        unawaited(_player?.play());
+      } else {
+        unawaited(_player?.pause());
+      }
+    }
   }
 
   Future<void> _initController() async {
@@ -79,8 +123,12 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
     }
 
     try {
-      final safeUri = await _resolveSafeRedirectTarget(uri);
-      final player = Player();
+      final safeUri = await OrbixaVideoPlayer.resolveSafeUri(uri);
+      if (!mounted) return;
+
+      final player = Player(
+        configuration: const PlayerConfiguration(bufferSize: 8 * 1024 * 1024),
+      );
       final controller = VideoController(player);
       _player = player;
       _videoController = controller;
@@ -112,10 +160,12 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
     }
   }
 
-  @override
-  void dispose() {
+  void _disposePlayer() {
     _playingSub?.cancel();
+    _playingSub = null;
     final player = _player;
+    _player = null;
+    _videoController = null;
     if (player != null) {
       if (_initialized) {
         ref
@@ -127,6 +177,11 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
       }
       unawaited(player.dispose());
     }
+  }
+
+  @override
+  void dispose() {
+    _disposePlayer();
     super.dispose();
   }
 

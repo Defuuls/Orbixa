@@ -43,6 +43,20 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
         ? 0
         : widget.initialIndex.clamp(0, widget.threads.length - 1);
     _verticalController = PageController(initialPage: _currentThreadIndex);
+    _prewarmUpcoming(_currentThreadIndex);
+  }
+
+  void _prewarmUpcoming(int index) {
+    for (var offset = 1; offset <= 2; offset++) {
+      final target = index + offset;
+      if (target >= widget.threads.length) break;
+      final t = widget.threads[target];
+      for (final att in t.opPost.attachments) {
+        if (att.mediaKind == MediaKind.video) {
+          OrbixaVideoPlayer.prewarm(att.mediaUrl);
+        }
+      }
+    }
   }
 
   @override
@@ -96,12 +110,17 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
           body: PageView.builder(
             controller: _verticalController,
             scrollDirection: Axis.vertical,
+            allowImplicitScrolling: true,
             itemCount: widget.threads.length,
-            onPageChanged: (idx) => setState(() => _currentThreadIndex = idx),
+            onPageChanged: (idx) {
+              setState(() => _currentThreadIndex = idx);
+              _prewarmUpcoming(idx);
+            },
             itemBuilder: (context, index) {
               final thread = widget.threads[index];
               return _ReelThreadPage(
                 thread: thread,
+                isActive: index == _currentThreadIndex,
                 onOpenThread: widget.onOpenThread == null
                     ? null
                     : () {
@@ -120,9 +139,14 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
 }
 
 class _ReelThreadPage extends ConsumerStatefulWidget {
-  const _ReelThreadPage({required this.thread, this.onOpenThread});
+  const _ReelThreadPage({
+    required this.thread,
+    required this.isActive,
+    this.onOpenThread,
+  });
 
   final Thread thread;
+  final bool isActive;
   final VoidCallback? onOpenThread;
 
   @override
@@ -207,12 +231,16 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
         else
           PageView.builder(
             controller: _mediaController,
+            allowImplicitScrolling: true,
             itemCount: attachments.length,
             onPageChanged: (idx) => setState(() => _mediaIndex = idx),
             itemBuilder: (context, idx) {
               final att = attachments[idx];
               if (att.mediaKind == MediaKind.video) {
-                return OrbixaVideoPlayer(attachment: att, autoPlay: true);
+                return OrbixaVideoPlayer(
+                  attachment: att,
+                  autoPlay: widget.isActive && idx == _mediaIndex,
+                );
               }
               return OrbixaCachedImage(
                 url: att.mediaUrl,
