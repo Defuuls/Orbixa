@@ -43,12 +43,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   }
 
   void _setSection(int tabletSection, {int? browseStep}) {
+    final archivesEnabled = ref.read(archivesEnabledProvider);
+    final resolvedSection = (!archivesEnabled && tabletSection == 2)
+        ? 1
+        : tabletSection;
     setState(() {
-      _tabletSection = tabletSection;
+      _tabletSection = resolvedSection;
       if (browseStep != null) {
         _browseStep = browseStep;
       }
-      switch (tabletSection) {
+      switch (resolvedSection) {
         case 0:
           _phoneTabIndex = 0;
         case 1:
@@ -327,6 +331,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   }
 
   Widget _buildPhoneMedia(BuildContext context) {
+    final archivesEnabled = ref.watch(archivesEnabledProvider);
+    final effectiveSubTab = (!archivesEnabled && _mediaSubTab == 1)
+        ? 0
+        : _mediaSubTab;
+
     return Column(
       children: [
         Padding(
@@ -336,8 +345,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               Expanded(
                 child: SegmentedButton<int>(
                   showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
+                  segments: [
+                    const ButtonSegment(
                       value: 0,
                       label: Text(
                         'Library',
@@ -345,15 +354,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    ButtonSegment(
-                      value: 1,
-                      label: Text(
-                        'Archives',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    if (archivesEnabled)
+                      const ButtonSegment(
+                        value: 1,
+                        label: Text(
+                          'Archives',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                    ButtonSegment(
+                    const ButtonSegment(
                       value: 2,
                       label: Text(
                         'Downloads',
@@ -362,7 +372,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                       ),
                     ),
                   ],
-                  selected: {_mediaSubTab},
+                  selected: {effectiveSubTab},
                   onSelectionChanged: (s) => _setSection(1 + s.first),
                 ),
               ),
@@ -371,11 +381,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         ),
         Expanded(
           child: IndexedStack(
-            index: _mediaSubTab,
-            children: const [
-              MediaLibraryPane(),
-              ArchivesScreen(),
-              DownloadsScreen(),
+            index: archivesEnabled
+                ? effectiveSubTab
+                : (effectiveSubTab == 2 ? 1 : 0),
+            children: [
+              const MediaLibraryPane(),
+              if (archivesEnabled) const ArchivesScreen(),
+              const DownloadsScreen(),
             ],
           ),
         ),
@@ -499,118 +511,139 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       ),
       body: SafeArea(
         top: false,
-        child: Row(
-          children: [
-            NavigationRail(
-              minWidth: navRailWidth,
-              selectedIndex: _tabletSection,
-              onDestinationSelected: _setSection,
-              labelType: NavigationRailLabelType.all,
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.view_column_outlined),
-                  selectedIcon: Icon(Icons.view_column_rounded),
-                  label: Text('Browse'),
+        child: Builder(
+          builder: (context) {
+            final archivesEnabled = ref.watch(archivesEnabledProvider);
+            final effectiveSection = (!archivesEnabled && _tabletSection == 2)
+                ? 1
+                : _tabletSection;
+            final railSections = archivesEnabled
+                ? const [0, 1, 2, 3, 4]
+                : const [0, 1, 3, 4];
+            final railIndex = railSections.indexOf(effectiveSection);
+
+            return Row(
+              children: [
+                NavigationRail(
+                  minWidth: navRailWidth,
+                  selectedIndex: railIndex < 0 ? 0 : railIndex,
+                  onDestinationSelected: (idx) =>
+                      _setSection(railSections[idx]),
+                  labelType: NavigationRailLabelType.all,
+                  destinations: [
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.view_column_outlined),
+                      selectedIcon: Icon(Icons.view_column_rounded),
+                      label: Text('Browse'),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.photo_library_outlined),
+                      selectedIcon: Icon(Icons.photo_library),
+                      label: Text('Media'),
+                    ),
+                    if (archivesEnabled)
+                      const NavigationRailDestination(
+                        icon: Icon(Icons.inventory_2_outlined),
+                        selectedIcon: Icon(Icons.inventory_2),
+                        label: Text('Archives'),
+                      ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.download_outlined),
+                      selectedIcon: Icon(Icons.download),
+                      label: Text('Downloads'),
+                    ),
+                    const NavigationRailDestination(
+                      icon: Icon(Icons.settings_outlined),
+                      selectedIcon: Icon(Icons.settings),
+                      label: Text('Settings'),
+                    ),
+                  ],
                 ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.photo_library_outlined),
-                  selectedIcon: Icon(Icons.photo_library),
-                  label: Text('Media'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.inventory_2_outlined),
-                  selectedIcon: Icon(Icons.inventory_2),
-                  label: Text('Archives'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.download_outlined),
-                  selectedIcon: Icon(Icons.download),
-                  label: Text('Downloads'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings),
-                  label: Text('Settings'),
-                ),
-              ],
-            ),
-            const VerticalDivider(width: navDividerWidth, thickness: 1),
-            Expanded(
-              child: IndexedStack(
-                index: _tabletSection,
-                children: [
-                  Row(
+                const VerticalDivider(width: navDividerWidth, thickness: 1),
+                Expanded(
+                  child: IndexedStack(
+                    index: effectiveSection,
                     children: [
-                      if (!leftCollapsed) ...[
-                        SizedBox(
-                          width: effectiveLeftWidth,
-                          child: const BoardsPane(),
-                        ),
-                        _ResizeDivider(
-                          onDrag: (dx) {
-                            final current = ref
-                                .read(tabletLeftPanelWidthProvider)
-                                .clamp(minLeftWidth, leftMax);
-                            ref
-                                .read(tabletLeftPanelWidthProvider.notifier)
-                                .state = (current + dx).clamp(
-                              minLeftWidth,
-                              leftMax,
-                            );
-                          },
-                          onDoubleTap: () =>
-                              ref
-                                      .read(
-                                        tabletLeftPanelWidthProvider.notifier,
-                                      )
-                                      .state =
-                                  280.0,
-                        ),
-                      ],
-                      if (!catalogCollapsed) ...[
-                        SizedBox(
-                          width: effectiveCenterWidth,
-                          child: const CatalogPane(),
-                        ),
-                        _ResizeDivider(
-                          onDrag: (dx) {
-                            final current = ref
-                                .read(tabletCenterPanelWidthProvider)
-                                .clamp(minCenterWidth, centerMax);
-                            ref
-                                .read(tabletCenterPanelWidthProvider.notifier)
-                                .state = (current + dx).clamp(
-                              minCenterWidth,
-                              centerMax,
-                            );
-                          },
-                          onDoubleTap: () =>
-                              ref
-                                      .read(
-                                        tabletCenterPanelWidthProvider.notifier,
-                                      )
-                                      .state =
-                                  360.0,
-                        ),
-                      ],
-                      const Expanded(child: ThreadPane()),
+                      Row(
+                        children: [
+                          if (!leftCollapsed) ...[
+                            SizedBox(
+                              width: effectiveLeftWidth,
+                              child: const BoardsPane(),
+                            ),
+                            _ResizeDivider(
+                              onDrag: (dx) {
+                                final current = ref
+                                    .read(tabletLeftPanelWidthProvider)
+                                    .clamp(minLeftWidth, leftMax);
+                                ref
+                                    .read(tabletLeftPanelWidthProvider.notifier)
+                                    .state = (current + dx).clamp(
+                                  minLeftWidth,
+                                  leftMax,
+                                );
+                              },
+                              onDoubleTap: () =>
+                                  ref
+                                          .read(
+                                            tabletLeftPanelWidthProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      280.0,
+                            ),
+                          ],
+                          if (!catalogCollapsed) ...[
+                            SizedBox(
+                              width: effectiveCenterWidth,
+                              child: const CatalogPane(),
+                            ),
+                            _ResizeDivider(
+                              onDrag: (dx) {
+                                final current = ref
+                                    .read(tabletCenterPanelWidthProvider)
+                                    .clamp(minCenterWidth, centerMax);
+                                ref
+                                    .read(
+                                      tabletCenterPanelWidthProvider.notifier,
+                                    )
+                                    .state = (current + dx).clamp(
+                                  minCenterWidth,
+                                  centerMax,
+                                );
+                              },
+                              onDoubleTap: () =>
+                                  ref
+                                          .read(
+                                            tabletCenterPanelWidthProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      360.0,
+                            ),
+                          ],
+                          const Expanded(child: ThreadPane()),
+                        ],
+                      ),
+                      const MediaLibraryPane(),
+                      const ArchivesScreen(),
+                      const DownloadsScreen(),
+                      SettingsScreen(
+                        onNavigateToCatalog: () {
+                          ref
+                                  .read(tabletCatalogCollapsedProvider.notifier)
+                                  .state =
+                              false;
+                          _setSection(0, browseStep: 1);
+                        },
+                        onNavigateToThread: () => _setSection(0, browseStep: 2),
+                      ),
                     ],
                   ),
-                  const MediaLibraryPane(),
-                  const ArchivesScreen(),
-                  const DownloadsScreen(),
-                  SettingsScreen(
-                    onNavigateToCatalog: () {
-                      ref.read(tabletCatalogCollapsedProvider.notifier).state =
-                          false;
-                      _setSection(0, browseStep: 1);
-                    },
-                    onNavigateToThread: () => _setSection(0, browseStep: 2),
-                  ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

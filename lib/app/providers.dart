@@ -149,6 +149,7 @@ final sourcesProvider = StateProvider<List<ImageboardSource>>((ref) {
 
 const String _prefSelectedSourceKey = 'orbixa_selected_source_id';
 const String _prefShowNsfwKey = 'orbixa_show_nsfw_boards';
+const String _prefArchivesEnabledKey = 'orbixa_archives_enabled';
 const String _prefMutedKeywordsKey = 'orbixa_muted_keywords';
 const String _prefCatalogCardStyleKey = 'orbixa_catalog_card_style';
 const String _prefHiddenThreadsKey = 'orbixa_hidden_threads';
@@ -209,6 +210,10 @@ class _PersistedBoolNotifier extends Notifier<bool> {
 
 final showNsfwBoardsProvider = NotifierProvider<_PersistedBoolNotifier, bool>(
   () => _PersistedBoolNotifier(_prefShowNsfwKey, true),
+);
+
+final archivesEnabledProvider = NotifierProvider<_PersistedBoolNotifier, bool>(
+  () => _PersistedBoolNotifier(_prefArchivesEnabledKey, false),
 );
 
 final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);

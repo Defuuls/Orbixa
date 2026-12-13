@@ -173,7 +173,7 @@ void main() {
 
     await tapTab('Media');
     expect(find.text('Library'), findsOneWidget);
-    expect(find.text('Archives'), findsOneWidget);
+    expect(find.text('Archives'), findsNothing);
     expect(find.text('Downloads'), findsOneWidget);
 
     await tapTab('Settings');
@@ -734,6 +734,8 @@ void main() {
   testWidgets(
     'Tablet GUI renders NavigationRail, panel toggles, and split views',
     (tester) async {
+      SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
+      final prefs = await SharedPreferences.getInstance();
       final db = OrbixaDatabase.openInMemory();
       addTearDown(db.close);
 
@@ -745,6 +747,7 @@ void main() {
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
             onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
           ],
@@ -916,6 +919,8 @@ void main() {
   testWidgets('Shell switches between Phone (599px) and Tablet (600px) cleanly', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
+    final prefs = await SharedPreferences.getInstance();
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
@@ -927,6 +932,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
           onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const []),
         ],
@@ -1164,10 +1170,103 @@ void main() {
       expect(find.text('Custom folder: Orbixa Saves'), findsOneWidget);
       expect(find.byTooltip('Reset to Default'), findsOneWidget);
 
+      await tester.ensureVisible(find.byTooltip('Reset to Default'));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
       await tester.tap(find.byTooltip('Reset to Default'));
       await tester.pumpAndSettle();
 
       expect(find.text('App Storage (Default)'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Archive feature is off by default and switch in Settings enables toolbars',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      final opPost = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9501',
+        postId: '9501',
+        timestamp: DateTime(2026, 12, 13),
+        subject: 'Archive Toggle Thread',
+        commentText: 'Testing archive toolbar toggle.',
+        isOp: true,
+      );
+      final sampleThread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9501',
+        subject: 'Archive Toggle Thread',
+        replyCount: 1,
+        opPost: opPost,
+        posts: [opPost],
+      );
+
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const []),
+            selectedThreadSummaryProvider.overrideWith((_) => sampleThread),
+            activeThreadProvider.overrideWith((_) async => sampleThread),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Disabled by default: hidden from NavigationRail and ThreadPane toolbar.
+      expect(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Archives'),
+        ),
+        findsNothing,
+      );
+      expect(find.byTooltip('Preserve Thread'), findsNothing);
+
+      // Turn on in Settings.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enable Archive Feature'), findsOneWidget);
+      await tester.tap(find.text('Enable Archive Feature'));
+      await tester.pumpAndSettle();
+
+      expect(prefs.getBool('orbixa_archives_enabled'), isTrue);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Archives'),
+        ),
+        findsOneWidget,
+      );
+
+      // Return to Browse and verify ThreadPane toolbar now shows Preserve Thread.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Browse'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Preserve Thread'), findsOneWidget);
     },
   );
 }

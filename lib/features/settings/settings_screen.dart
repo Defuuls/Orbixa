@@ -41,6 +41,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
     final showNsfw = ref.watch(showNsfwBoardsProvider);
+    final archivesEnabled = ref.watch(archivesEnabledProvider);
     final downloadLocation = ref.watch(downloadLocationProvider);
     final history = db.getHistory(limit: 20);
     final trimmedQuery = _searchQuery.trim();
@@ -108,6 +109,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: showNsfw,
                       onChanged: (val) {
                         ref.read(showNsfwBoardsProvider.notifier).state = val;
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.inventory_2_outlined),
+                      title: const Text('Enable Archive Feature'),
+                      subtitle: const Text(
+                        'Show Archives tab, offline thread snapshots, and external archive lookup.',
+                      ),
+                      value: archivesEnabled,
+                      onChanged: (val) {
+                        ref.read(archivesEnabledProvider.notifier).state = val;
                       },
                     ),
                     const Divider(height: 1),

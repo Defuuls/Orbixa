@@ -303,39 +303,40 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         );
                       },
                     ),
-                    PopupMenuButton<ArchivePreservationMode>(
-                      icon: const Icon(Icons.archive_outlined),
-                      tooltip: 'Preserve Thread',
-                      onSelected: (mode) async {
-                        final svc = ref.read(archiveServiceProvider);
-                        await svc.preserveThread(thread, mode: mode);
-                        ref.read(archiveSnapshotsProvider.notifier).state = svc
-                            .getLocalSnapshots();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                mode ==
-                                        ArchivePreservationMode
-                                            .completeLocalArchive
-                                    ? 'Complete local archive saved'
-                                    : 'Thread snapshot saved locally',
+                    if (ref.watch(archivesEnabledProvider))
+                      PopupMenuButton<ArchivePreservationMode>(
+                        icon: const Icon(Icons.archive_outlined),
+                        tooltip: 'Preserve Thread',
+                        onSelected: (mode) async {
+                          final svc = ref.read(archiveServiceProvider);
+                          await svc.preserveThread(thread, mode: mode);
+                          ref.read(archiveSnapshotsProvider.notifier).state =
+                              svc.getLocalSnapshots();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  mode ==
+                                          ArchivePreservationMode
+                                              .completeLocalArchive
+                                      ? 'Complete local archive saved'
+                                      : 'Thread snapshot saved locally',
+                                ),
                               ),
-                            ),
-                          );
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: ArchivePreservationMode.threadSnapshot,
-                          child: Text('Save Thread Snapshot'),
-                        ),
-                        PopupMenuItem(
-                          value: ArchivePreservationMode.completeLocalArchive,
-                          child: Text('Save Complete Archive (+ Media)'),
-                        ),
-                      ],
-                    ),
+                            );
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: ArchivePreservationMode.threadSnapshot,
+                            child: Text('Save Thread Snapshot'),
+                          ),
+                          PopupMenuItem(
+                            value: ArchivePreservationMode.completeLocalArchive,
+                            child: Text('Save Complete Archive (+ Media)'),
+                          ),
+                        ],
+                      ),
                     IconButton(
                       icon: const Icon(Icons.download_for_offline_outlined),
                       tooltip: 'Download All Media',
