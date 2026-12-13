@@ -12,8 +12,7 @@ class DiskMediaCache {
 
   final String cacheDirectory;
   final int maxBytes;
-  int _writesSinceEvict = 0;
-  DateTime _lastEvictCheck = DateTime.fromMillisecondsSinceEpoch(0);
+  int? _trackedBytes;
   bool _evicting = false;
 
   String _keyForUrl(String url) => sha256.convert(url.codeUnits).toString();
@@ -52,13 +51,8 @@ class DiskMediaCache {
     }
     final file = File('$cacheDirectory/${_keyForUrl(url)}');
     await file.writeAsBytes(bytes);
-    _writesSinceEvict++;
-    final now = DateTime.now();
-    if (!_evicting &&
-        (_writesSinceEvict >= 30 ||
-            now.difference(_lastEvictCheck) > const Duration(seconds: 30))) {
-      _writesSinceEvict = 0;
-      _lastEvictCheck = now;
+    _trackedBytes = (_trackedBytes ?? maxBytes) + bytes.length;
+    if (_trackedBytes! > maxBytes) {
       await _evictIfNeeded();
     }
     return file;
@@ -81,6 +75,7 @@ class DiskMediaCache {
     if (await dir.exists()) {
       await dir.delete(recursive: true);
     }
+    _trackedBytes = 0;
   }
 
   Future<void> _evictIfNeeded() async {
@@ -88,7 +83,10 @@ class DiskMediaCache {
     _evicting = true;
     try {
       final dir = Directory(cacheDirectory);
-      if (!await dir.exists()) return;
+      if (!await dir.exists()) {
+        _trackedBytes = 0;
+        return;
+      }
 
       final entries = <({File file, int size, DateTime modified})>[];
       var total = 0;
@@ -101,7 +99,10 @@ class DiskMediaCache {
         }
       }
 
-      if (total <= maxBytes) return;
+      if (total <= maxBytes) {
+        _trackedBytes = total;
+        return;
+      }
 
       entries.sort((a, b) => a.modified.compareTo(b.modified));
       for (final entry in entries) {
@@ -109,6 +110,7 @@ class DiskMediaCache {
         await entry.file.delete();
         total -= entry.size;
       }
+      _trackedBytes = total;
     } finally {
       _evicting = false;
     }
