@@ -14,7 +14,6 @@ class BoardsPane extends ConsumerWidget {
     final sources = ref.watch(sourcesProvider);
     final selectedSource = ref.watch(selectedSourceProvider);
     final selectedBoard = ref.watch(selectedBoardProvider);
-    final showNsfw = ref.watch(showNsfwBoardsProvider);
     final boardsAsync = ref.watch(boardsProvider);
     final favorites = ref.watch(favoritesListProvider);
     final subscribedBoardIds = {
@@ -94,12 +93,6 @@ class BoardsPane extends ConsumerWidget {
             ],
           ),
         ),
-        SwitchListTile(
-          dense: true,
-          title: const Text('Show NSFW Boards'),
-          value: showNsfw,
-          onChanged: (v) => ref.read(showNsfwBoardsProvider.notifier).state = v,
-        ),
         const Divider(height: 1),
         Expanded(
           child: boardsAsync.when(
@@ -126,12 +119,10 @@ class BoardsPane extends ConsumerWidget {
               ),
             ),
             data: (boards) {
-              final visible = showNsfw
-                  ? boards
-                  : boards.where((b) => !b.isNsfw).toList();
-              if (visible.isEmpty) {
+              if (boards.isEmpty) {
                 return const Center(child: Text('No boards available.'));
               }
+              final visible = List<Board>.of(boards);
               // Show subscribed boards first while preserving original order.
               visible.sort((a, b) {
                 final aSub = subscribedBoardIds.contains(a.scopedId) ? 0 : 1;

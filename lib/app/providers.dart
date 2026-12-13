@@ -95,7 +95,7 @@ final selectedSourceProvider = StateProvider<ImageboardSource?>((ref) {
 final selectedBoardProvider = StateProvider<Board?>((ref) => null);
 final selectedThreadSummaryProvider = StateProvider<Thread?>((ref) => null);
 final catalogFilterProvider = StateProvider<String>((ref) => '');
-final showNsfwBoardsProvider = StateProvider<bool>((ref) => false);
+final showNsfwBoardsProvider = StateProvider<bool>((ref) => true);
 final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
 final boardPageNumberProvider = StateProvider<int>((ref) => 1);
 final mutedKeywordsProvider = StateProvider<List<String>>((ref) => const []);
