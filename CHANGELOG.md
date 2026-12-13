@@ -5,11 +5,12 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.0] — Crimson Nebula (`#9E2A4B`) - 2026-12-12
 
 ### Added
 - `media_kit` (`libmpv`) video playback for WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS and Android, with serialized lifecycle and adjacent Reels pre-buffering.
-- `ITSAppUsesNonExemptEncryption = false` in iOS `Info.plist` for TestFlight export compliance.
+- `ITSAppUsesNonExemptEncryption = false` in iOS `Info.plist` for TestFlight export compliance, and `xcode-27` runner support for iOS 27 SDK (`ITMS-90725`).
+- Mandatory `CHANGELOG.md` release notes validation and automatic publishing to both GitHub Releases and TestFlight ("What to Test").
 - `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion="28"`) for Android 9 and below gallery export, and iOS `PHAssetChangeRequest.creationRequestForAssetFromVideo` support.
 
 ### Changed
