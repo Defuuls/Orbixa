@@ -160,6 +160,47 @@
             </li>
           </ul>
 
+          <h2>Catalog Card Views (<code>CatalogCardStyle</code>)</h2>
+          <p>
+            <code>CatalogPane</code> supports switching between two thread card
+            layouts via <code>catalogCardStyleProvider</code> in
+            <code>lib/app/providers.dart</code>:
+          </p>
+          <ul>
+            <li>
+              <strong>Compact View</strong> (<code>CatalogCardStyle.compact</code>)
+              — Dense rows with a <code>68&times;68</code> thumbnail, thread
+              title, comment snippet, reply/image counts, and favorite toggle.
+            </li>
+            <li>
+              <strong>Full-Height Media View</strong>
+              (<code>CatalogCardStyle.fullHeightMedia</code>) — Full-width
+              cards rendered by <code>_FullHeightThreadCard</code> that display
+              the OP image at full natural height (<code>BoxFit.fitWidth</code>
+              and <code>AspectRatio</code> when dimensions are available) above
+              the thread summary and metadata.
+            </li>
+          </ul>
+
+          <h2>First-Launch Onboarding (<code>OnboardingScreen</code>)</h2>
+          <p>
+            New installations present <code>OnboardingScreen</code>
+            (<code>lib/features/onboarding/onboarding_screen.dart</code>) before
+            entering <code>OrbixaShell</code>:
+          </p>
+          <ul>
+            <li>
+              Guided multi-step setup covering Orbixa's read-only privacy model,
+              board discovery/subscriptions, and initial preferences, with a
+              <strong>Skip</strong> action to jump straight into browsing.
+            </li>
+            <li>
+              Completion state persists in <code>OrbixaDatabase</code> via
+              <code>onboardingCompletedProvider</code> so subsequent launches
+              open directly to the main workspace.
+            </li>
+          </ul>
+
           <div class="wiki-pager">
             <a href="index.html">&larr; Architecture &amp; Overview</a>
             <a href="plugins-and-sources.html">Next: Plugins &amp; Sources &rarr;</a>
