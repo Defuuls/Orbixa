@@ -112,6 +112,18 @@
             </div>
           </div>
 
+          <h3>Component Themes (<code>OrbixaTheme.dark()</code>)</h3>
+          <p>
+            Beyond the base <code>ColorScheme.dark</code> palette,
+            <code>OrbixaTheme</code> configures cohesive Material 3 component
+            themes across the app: <code>appBarTheme</code>,
+            <code>cardTheme</code>, <code>inputDecorationTheme</code>,
+            <code>segmentedButtonTheme</code>, <code>listTileTheme</code>,
+            <code>filledButtonTheme</code>, <code>snackBarTheme</code>,
+            <code>switchTheme</code>, <code>navigationBarTheme</code>,
+            <code>chipTheme</code>, and <code>dividerColor</code>.
+          </p>
+
           <h2>Release Color Shades</h2>
           <p>
             Major releases follow an integer versioning scheme (<code>1.0</code>,
@@ -179,6 +191,47 @@
               the OP image at full natural height (<code>BoxFit.fitWidth</code>
               and <code>AspectRatio</code> when dimensions are available) above
               the thread summary and metadata.
+            </li>
+            <li>
+              <strong>Per-Thread Hiding:</strong> Individual threads can be
+              hidden from <code>CatalogPane</code> via
+              <code>hiddenThreadIdsProvider</code> (persisted in
+              <code>SharedPreferences</code>).
+            </li>
+          </ul>
+
+          <h2>Shared Status Placeholder (<code>OrbixaStatusView</code>)</h2>
+          <p>
+            <code>OrbixaStatusView</code>
+            (<code>lib/app/widgets/orbixa_status_view.dart</code>) provides a
+            unified empty, error, and status placeholder styled with
+            <code>OrbixaTheme</code>, supporting an icon, optional title,
+            message, and optional <code>FilledButton.tonal</code> retry/action
+            button across <code>BoardsPane</code>, <code>CatalogPane</code>,
+            <code>ThreadPane</code>, <code>MediaLibraryPane</code>,
+            <code>ArchivesScreen</code>, and <code>DownloadsScreen</code>.
+          </p>
+
+          <h2>Thread Reading Experience (<code>ThreadPane</code>)</h2>
+          <ul>
+            <li>
+              <strong>Rich <code>&gt;greentext</code> &amp; Clickable <code>&gt;&gt;postId</code> Jump Links:</strong>
+              Lines starting with <code>&gt;</code> (excluding
+              <code>&gt;&gt;</code>) render in greentext styling, while
+              <code>&gt;&gt;postId</code> quote references and post backlinks
+              render as interactive jump links that scroll directly to the
+              referenced post.
+            </li>
+            <li>
+              <strong>Auto-Refresh &amp; New-Reply Pill:</strong> Controlled by
+              <code>threadAutoRefreshProvider</code>, periodic thread polling
+              surfaces a floating new-reply pill when new posts arrive without
+              disrupting scroll position.
+            </li>
+            <li>
+              <strong>Post Quick-Mute Actions:</strong> Per-post quick-mute
+              actions allow muting keywords directly from a post while reading,
+              updating <code>mutedKeywordsProvider</code>.
             </li>
           </ul>
 

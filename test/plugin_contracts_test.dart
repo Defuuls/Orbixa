@@ -466,4 +466,26 @@ void main() {
       ),
     }),
   );
+
+  test(
+    'DiscoveryService.registerManualSource rejects incompatible URLs',
+    () async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+      final registry = PluginRegistry()..registerAdapter(FourChanAdapter());
+      final discovery = DiscoveryService(
+        database: db,
+        registry: registry,
+        clientFactory: (_, _) => MockPluginHttpClient({
+          'https://not-an-imageboard.example/boards.json':
+              const PluginHttpResponse(statusCode: 404, body: 'Not Found'),
+        }),
+      );
+
+      await expectLater(
+        discovery.registerManualSource('https://not-an-imageboard.example'),
+        throwsA(isA<PluginException>()),
+      );
+    },
+  );
 }

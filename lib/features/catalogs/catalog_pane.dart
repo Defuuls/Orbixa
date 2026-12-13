@@ -61,6 +61,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       );
     }
     final muted = ref.watch(mutedKeywordsProvider);
+    final hiddenThreadIds = ref.watch(hiddenThreadIdsProvider);
+    final hiddenSet = hiddenThreadIds.toSet();
     final usePaged = ref.watch(usePagedBoardViewProvider);
     final cardStyle = ref.watch(catalogCardStyleProvider);
     final pageNum = ref.watch(boardPageNumberProvider);
@@ -158,20 +160,36 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
             ],
           ),
         ),
-        if (starredBoards.isNotEmpty)
+        if (starredBoards.isNotEmpty || hiddenThreadIds.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  ChoiceChip(
-                    label: Text('All Starred (${starredBoards.length})'),
-                    selected: showAllStarred,
-                    onSelected: (_) {
-                      ref.read(selectedBoardProvider.notifier).state = null;
-                    },
-                  ),
+                  if (hiddenThreadIds.isNotEmpty) ...[
+                    ActionChip(
+                      avatar: const Icon(
+                        Icons.visibility_off_outlined,
+                        size: 16,
+                      ),
+                      label: Text('${hiddenThreadIds.length} hidden • Show'),
+                      tooltip: 'Restore hidden threads',
+                      onPressed: () {
+                        ref.read(hiddenThreadIdsProvider.notifier).state =
+                            const <String>[];
+                      },
+                    ),
+                    if (starredBoards.isNotEmpty) const SizedBox(width: 6),
+                  ],
+                  if (starredBoards.isNotEmpty)
+                    ChoiceChip(
+                      label: Text('All Starred (${starredBoards.length})'),
+                      selected: showAllStarred,
+                      onSelected: (_) {
+                        ref.read(selectedBoardProvider.notifier).state = null;
+                      },
+                    ),
                   for (final fav in starredBoards) ...[
                     const SizedBox(width: 6),
                     ChoiceChip(
@@ -246,6 +264,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
             data: (threads) {
               final q = filter.trim().toLowerCase();
               final filtered = threads.where((t) {
+                if (hiddenSet.contains(t.scopedId)) return false;
                 final title = t.displayTitle.toLowerCase();
                 final body = t.opPost.commentText.toLowerCase();
                 if (muted.any(
@@ -333,6 +352,16 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           .getFavorites();
                     }
 
+                    void onHideThread() {
+                      final current = ref.read(hiddenThreadIdsProvider);
+                      if (!current.contains(thread.scopedId)) {
+                        ref.read(hiddenThreadIdsProvider.notifier).state = [
+                          ...current,
+                          thread.scopedId,
+                        ];
+                      }
+                    }
+
                     if (cardStyle == CatalogCardStyle.fullHeightMedia) {
                       return _FullHeightThreadCard(
                         thread: thread,
@@ -342,6 +371,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         showBoardBadge: showAllStarred,
                         onTap: onSelect,
                         onToggleFavorite: onToggleFav,
+                        onHide: onHideThread,
                       );
                     }
 
@@ -431,19 +461,55 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                   ],
                                 ),
                               ),
-                              IconButton(
-                                icon: Icon(
-                                  isFav
-                                      ? Icons.bookmark_rounded
-                                      : Icons.bookmark_border_rounded,
-                                  color: isFav
-                                      ? Theme.of(context).colorScheme.primary
-                                      : null,
-                                ),
-                                tooltip: isFav
-                                    ? 'Remove from Favorites'
-                                    : 'Save to Favorites',
-                                onPressed: onToggleFav,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: Icon(
+                                      isFav
+                                          ? Icons.bookmark_rounded
+                                          : Icons.bookmark_border_rounded,
+                                      color: isFav
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.primary
+                                          : null,
+                                    ),
+                                    tooltip: isFav
+                                        ? 'Remove from Favorites'
+                                        : 'Save to Favorites',
+                                    onPressed: onToggleFav,
+                                  ),
+                                  PopupMenuButton<String>(
+                                    icon: const Icon(
+                                      Icons.more_vert_rounded,
+                                      size: 20,
+                                    ),
+                                    tooltip: 'Thread options',
+                                    padding: EdgeInsets.zero,
+                                    onSelected: (value) {
+                                      if (value == 'hide') {
+                                        onHideThread();
+                                      }
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem<String>(
+                                        value: 'hide',
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.visibility_off_outlined,
+                                              size: 18,
+                                            ),
+                                            SizedBox(width: 8),
+                                            Text('Hide thread'),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -528,6 +594,7 @@ class _FullHeightThreadCard extends StatelessWidget {
     required this.showBoardBadge,
     required this.onTap,
     required this.onToggleFavorite,
+    required this.onHide,
   });
 
   final Thread thread;
@@ -537,6 +604,7 @@ class _FullHeightThreadCard extends StatelessWidget {
   final bool showBoardBadge;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
+  final VoidCallback onHide;
 
   @override
   Widget build(BuildContext context) {
@@ -688,6 +756,29 @@ class _FullHeightThreadCard extends StatelessWidget {
                             ? 'Remove from Favorites'
                             : 'Save to Favorites',
                         onPressed: onToggleFavorite,
+                      ),
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert_rounded, size: 20),
+                        tooltip: 'Thread options',
+                        padding: EdgeInsets.zero,
+                        onSelected: (value) {
+                          if (value == 'hide') {
+                            onHide();
+                          }
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem<String>(
+                            value: 'hide',
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.visibility_off_outlined, size: 18),
+                                SizedBox(width: 8),
+                                Text('Hide thread'),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

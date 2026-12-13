@@ -6,6 +6,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../features/discovery/discovery_service.dart';
 import '../features/media/video_playback_controller.dart';
+import '../features/onboarding/onboarding_controller.dart';
 import '../plugins/built_in/foolfuuka_archive_adapter.dart';
 import '../plugins/built_in/fourchan_adapter.dart';
 import '../plugins/built_in/futaba_adapter.dart';
@@ -83,28 +84,128 @@ final sourcesProvider = StateProvider<List<ImageboardSource>>((ref) {
   return ref.read(discoveryServiceProvider).loadOrSeedSources();
 });
 
-final selectedSourceProvider = StateProvider<ImageboardSource?>((ref) {
-  final sources = ref.watch(sourcesProvider);
-  if (sources.isEmpty) return null;
-  return sources.firstWhere(
-    (s) => s.id == 'fourchan',
-    orElse: () => sources.first,
-  );
-});
+const String _prefSelectedSourceKey = 'orbixa_selected_source_id';
+const String _prefShowNsfwKey = 'orbixa_show_nsfw_boards';
+const String _prefMutedKeywordsKey = 'orbixa_muted_keywords';
+const String _prefCatalogCardStyleKey = 'orbixa_catalog_card_style';
+const String _prefHiddenThreadsKey = 'orbixa_hidden_threads';
+
+class _PersistedSourceNotifier extends Notifier<ImageboardSource?> {
+  @override
+  ImageboardSource? build() {
+    final sources = ref.watch(sourcesProvider);
+    if (sources.isEmpty) return null;
+    final savedId = ref
+        .watch(sharedPreferencesProvider)
+        ?.getString(_prefSelectedSourceKey);
+    return sources.firstWhere(
+      (s) => s.id == (savedId ?? 'fourchan'),
+      orElse: () => sources.firstWhere(
+        (s) => s.id == 'fourchan',
+        orElse: () => sources.first,
+      ),
+    );
+  }
+
+  @override
+  set state(ImageboardSource? value) {
+    super.state = value;
+    if (value != null) {
+      ref
+          .read(sharedPreferencesProvider)
+          ?.setString(_prefSelectedSourceKey, value.id);
+    }
+  }
+}
+
+final selectedSourceProvider =
+    NotifierProvider<_PersistedSourceNotifier, ImageboardSource?>(
+      _PersistedSourceNotifier.new,
+    );
 
 final selectedBoardProvider = StateProvider<Board?>((ref) => null);
 final selectedThreadSummaryProvider = StateProvider<Thread?>((ref) => null);
 final catalogFilterProvider = StateProvider<String>((ref) => '');
-final showNsfwBoardsProvider = StateProvider<bool>((ref) => true);
+
+class _PersistedBoolNotifier extends Notifier<bool> {
+  _PersistedBoolNotifier(this._key, this._defaultValue);
+
+  final String _key;
+  final bool _defaultValue;
+
+  @override
+  bool build() =>
+      ref.watch(sharedPreferencesProvider)?.getBool(_key) ?? _defaultValue;
+
+  @override
+  set state(bool value) {
+    super.state = value;
+    ref.read(sharedPreferencesProvider)?.setBool(_key, value);
+  }
+}
+
+final showNsfwBoardsProvider = NotifierProvider<_PersistedBoolNotifier, bool>(
+  () => _PersistedBoolNotifier(_prefShowNsfwKey, true),
+);
+
 final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
 final boardPageNumberProvider = StateProvider<int>((ref) => 1);
-final mutedKeywordsProvider = StateProvider<List<String>>((ref) => const []);
+
+class _PersistedStringListNotifier extends Notifier<List<String>> {
+  _PersistedStringListNotifier(this._key);
+
+  final String _key;
+
+  @override
+  List<String> build() =>
+      ref.watch(sharedPreferencesProvider)?.getStringList(_key) ??
+      const <String>[];
+
+  @override
+  set state(List<String> value) {
+    super.state = value;
+    ref.read(sharedPreferencesProvider)?.setStringList(_key, value);
+  }
+}
+
+final mutedKeywordsProvider =
+    NotifierProvider<_PersistedStringListNotifier, List<String>>(
+      () => _PersistedStringListNotifier(_prefMutedKeywordsKey),
+    );
+
+final hiddenThreadIdsProvider =
+    NotifierProvider<_PersistedStringListNotifier, List<String>>(
+      () => _PersistedStringListNotifier(_prefHiddenThreadsKey),
+    );
+
+final threadAutoRefreshProvider = StateProvider<bool>((ref) => false);
 
 enum CatalogCardStyle { compact, fullHeightMedia }
 
-final catalogCardStyleProvider = StateProvider<CatalogCardStyle>(
-  (ref) => CatalogCardStyle.compact,
-);
+class _PersistedCatalogCardStyleNotifier extends Notifier<CatalogCardStyle> {
+  @override
+  CatalogCardStyle build() {
+    final saved = ref
+        .watch(sharedPreferencesProvider)
+        ?.getString(_prefCatalogCardStyleKey);
+    return saved == CatalogCardStyle.fullHeightMedia.name
+        ? CatalogCardStyle.fullHeightMedia
+        : CatalogCardStyle.compact;
+  }
+
+  @override
+  set state(CatalogCardStyle value) {
+    super.state = value;
+    ref
+        .read(sharedPreferencesProvider)
+        ?.setString(_prefCatalogCardStyleKey, value.name);
+  }
+}
+
+final catalogCardStyleProvider =
+    NotifierProvider<_PersistedCatalogCardStyleNotifier, CatalogCardStyle>(
+      _PersistedCatalogCardStyleNotifier.new,
+    );
 
 final boardsProvider = FutureProvider<List<Board>>((ref) async {
   final source = ref.watch(selectedSourceProvider);

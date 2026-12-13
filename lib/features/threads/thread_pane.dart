@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,9 +20,34 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   final ScrollController _scrollController = ScrollController();
   final Map<String, GlobalKey> _postKeys = {};
   String? _lastThreadScopedId;
+  final Set<String> _knownPostIds = {};
+  int _newRepliesCount = 0;
+  String? _firstNewPostId;
+  Timer? _autoRefreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncAutoRefreshTimer(ref.read(threadAutoRefreshProvider));
+  }
+
+  void _syncAutoRefreshTimer(bool enabled) {
+    if (enabled) {
+      _autoRefreshTimer ??= Timer.periodic(const Duration(seconds: 45), (_) {
+        if (mounted) {
+          ref.invalidate(activeThreadProvider);
+        }
+      });
+    } else {
+      _autoRefreshTimer?.cancel();
+      _autoRefreshTimer = null;
+    }
+  }
 
   @override
   void dispose() {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = null;
     _scrollController.dispose();
     super.dispose();
   }
@@ -68,6 +94,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     final threadAsync = ref.watch(activeThreadProvider);
     final summary = ref.watch(selectedThreadSummaryProvider);
     final favorites = ref.watch(favoritesListProvider);
+    final autoRefresh = ref.watch(threadAutoRefreshProvider);
+    ref.listen<bool>(threadAutoRefreshProvider, (_, next) {
+      _syncAutoRefreshTimer(next);
+    });
 
     if (summary == null) {
       return const OrbixaStatusView(
@@ -79,6 +109,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     if (_lastThreadScopedId != summary.scopedId) {
       _lastThreadScopedId = summary.scopedId;
       _postKeys.clear();
+      _knownPostIds.clear();
+      _newRepliesCount = 0;
+      _firstNewPostId = null;
     }
 
     return threadAsync.when(
@@ -98,6 +131,19 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             actionLabel: 'Retry',
             onAction: () => ref.invalidate(activeThreadProvider),
           );
+        }
+
+        if (_knownPostIds.isEmpty) {
+          _knownPostIds.addAll(thread.posts.map((p) => p.postId));
+        } else {
+          final addedPosts = thread.posts
+              .where((p) => !_knownPostIds.contains(p.postId))
+              .toList();
+          if (addedPosts.isNotEmpty) {
+            _knownPostIds.addAll(addedPosts.map((p) => p.postId));
+            _firstNewPostId ??= addedPosts.first.postId;
+            _newRepliesCount += addedPosts.length;
+          }
         }
 
         final allAttachments = thread.posts
@@ -161,6 +207,21 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         ),
                       ],
                     ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      autoRefresh
+                          ? Icons.sync_rounded
+                          : Icons.sync_disabled_rounded,
+                      color: autoRefresh ? colors.primary : null,
+                    ),
+                    tooltip: autoRefresh
+                        ? 'Disable auto-refresh'
+                        : 'Auto-refresh (45s)',
+                    onPressed: () {
+                      ref.read(threadAutoRefreshProvider.notifier).state =
+                          !autoRefresh;
+                    },
                   ),
                   IconButton(
                     icon: const Icon(Icons.refresh_rounded),
@@ -265,208 +326,321 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               ),
             ),
             Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => ref.refresh(activeThreadProvider.future),
-                child: ListView.separated(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(12),
-                  itemCount: thread.posts.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final post = thread.posts[index];
-                    final replies = backlinks[post.postId] ?? const <String>[];
+              child: Stack(
+                children: [
+                  RefreshIndicator(
+                    onRefresh: () => ref.refresh(activeThreadProvider.future),
+                    child: ListView.separated(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(12),
+                      itemCount: thread.posts.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final post = thread.posts[index];
+                        final replies =
+                            backlinks[post.postId] ?? const <String>[];
 
-                    return Card(
-                      key: _keyForPost(post),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (post.subject != null &&
-                                post.subject!.trim().isNotEmpty) ...[
-                              Text(
-                                post.subject!.trim(),
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 4),
-                            ],
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 4,
+                        return Card(
+                          key: _keyForPost(post),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  post.author,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.primary,
-                                  ),
-                                ),
-                                if (post.tripcode != null &&
-                                    post.tripcode!.isNotEmpty)
+                                if (post.subject != null &&
+                                    post.subject!.trim().isNotEmpty) ...[
                                   Text(
-                                    post.tripcode!,
+                                    post.subject!.trim(),
                                     style: Theme.of(context)
                                         .textTheme
-                                        .labelSmall
-                                        ?.copyWith(color: colors.secondary),
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
                                   ),
-                                if (post.posterId != null &&
-                                    post.posterId!.isNotEmpty)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colors.surfaceContainerHighest,
-                                      borderRadius: BorderRadius.circular(4),
-                                      border: Border.all(
-                                        color: Theme.of(context).dividerColor,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      'ID:${post.posterId}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(fontSize: 10.5),
-                                    ),
-                                  ),
-                                Text(
-                                  'No.${post.postId}',
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                                Text(
-                                  _formatTimestamp(post.timestamp),
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: colors.onSurfaceVariant,
-                                      ),
-                                ),
-                                if (post.isOp)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colors.primary.withValues(
-                                        alpha: 0.16,
-                                      ),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      'OP',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            color: colors.primary,
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 10.5,
+                                  const SizedBox(height: 4),
+                                ],
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Wrap(
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        spacing: 8,
+                                        runSpacing: 4,
+                                        children: [
+                                          Text(
+                                            post.author,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: colors.primary,
+                                            ),
                                           ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            if (post.replyToIds.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: post.replyToIds.map((targetId) {
-                                  final target = postById[targetId];
-                                  return _QuotePill(
-                                    label: '>>$targetId',
-                                    onTap: target == null
-                                        ? null
-                                        : () => _showPostPreview(
-                                            context,
-                                            thread,
-                                            target,
-                                            allAttachments,
+                                          if (post.tripcode != null &&
+                                              post.tripcode!.isNotEmpty)
+                                            Text(
+                                              post.tripcode!,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelSmall
+                                                  ?.copyWith(
+                                                    color: colors.secondary,
+                                                  ),
+                                            ),
+                                          if (post.posterId != null &&
+                                              post.posterId!.isNotEmpty)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 1,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: colors
+                                                    .surfaceContainerHighest,
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                                border: Border.all(
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).dividerColor,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                'ID:${post.posterId}',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(fontSize: 10.5),
+                                              ),
+                                            ),
+                                          Text(
+                                            'No.${post.postId}',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.labelSmall,
                                           ),
-                                  );
-                                }).toList(),
-                              ),
-                            ],
-                            if (post.attachments.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: post.attachments.map((att) {
-                                  final globalIdx = allAttachments.indexOf(att);
-                                  return _PostAttachmentTile(
-                                    attachment: att,
-                                    onTap: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => MediaViewerScreen(
-                                            attachments: allAttachments,
-                                            initialIndex: globalIdx < 0
-                                                ? 0
-                                                : globalIdx,
+                                          Text(
+                                            _formatTimestamp(post.timestamp),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .labelSmall
+                                                ?.copyWith(
+                                                  color:
+                                                      colors.onSurfaceVariant,
+                                                ),
+                                          ),
+                                          if (post.isOp)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: colors.primary
+                                                    .withValues(alpha: 0.16),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                'OP',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: colors.primary,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: 10.5,
+                                                    ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    PopupMenuButton<String>(
+                                      icon: const Icon(
+                                        Icons.more_vert_rounded,
+                                        size: 18,
+                                      ),
+                                      tooltip: 'Post options',
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      onSelected: (value) {
+                                        if (value == 'mute_id') {
+                                          final posterId = post.posterId;
+                                          if (posterId != null &&
+                                              posterId.isNotEmpty) {
+                                            final current = ref.read(
+                                              mutedKeywordsProvider,
+                                            );
+                                            if (!current.contains(posterId)) {
+                                              ref
+                                                  .read(
+                                                    mutedKeywordsProvider
+                                                        .notifier,
+                                                  )
+                                                  .state = [
+                                                ...current,
+                                                posterId,
+                                              ];
+                                            }
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Muted poster ID: $posterId',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        } else if (value == 'mute_keyword') {
+                                          _showMuteKeywordDialog(context);
+                                        }
+                                      },
+                                      itemBuilder: (_) => [
+                                        if (post.posterId != null &&
+                                            post.posterId!.isNotEmpty)
+                                          PopupMenuItem<String>(
+                                            value: 'mute_id',
+                                            child: Text(
+                                              'Mute Poster ID (${post.posterId})',
+                                            ),
+                                          ),
+                                        const PopupMenuItem<String>(
+                                          value: 'mute_keyword',
+                                          child: Text(
+                                            'Mute Keyword from Post...',
                                           ),
                                         ),
-                                      );
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                            ],
-                            if (post.commentText.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              SelectableText.rich(
-                                _buildCommentSpan(
-                                  context,
-                                  post.commentText,
-                                  postById,
-                                  (target) =>
-                                      _jumpToPost(thread, target.postId),
+                                      ],
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                            if (replies.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    'Replies:',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.labelSmall,
+                                if (post.replyToIds.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: post.replyToIds.map((targetId) {
+                                      final target = postById[targetId];
+                                      return _QuotePill(
+                                        label: '>>$targetId',
+                                        onTap: target == null
+                                            ? null
+                                            : () => _showPostPreview(
+                                                context,
+                                                thread,
+                                                target,
+                                                allAttachments,
+                                              ),
+                                      );
+                                    }).toList(),
                                   ),
-                                  ...replies.map((rid) {
-                                    final target = postById[rid];
-                                    return _QuotePill(
-                                      label: '>>$rid',
-                                      onTap: target == null
-                                          ? null
-                                          : () => _showPostPreview(
-                                              context,
-                                              thread,
-                                              target,
-                                              allAttachments,
-                                            ),
-                                    );
-                                  }),
                                 ],
-                              ),
-                            ],
-                          ],
+                                if (post.attachments.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: post.attachments.map((att) {
+                                      final globalIdx = allAttachments.indexOf(
+                                        att,
+                                      );
+                                      return _PostAttachmentTile(
+                                        attachment: att,
+                                        onTap: () {
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => MediaViewerScreen(
+                                                attachments: allAttachments,
+                                                initialIndex: globalIdx < 0
+                                                    ? 0
+                                                    : globalIdx,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                                if (post.commentText.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  SelectableText.rich(
+                                    _buildCommentSpan(
+                                      context,
+                                      post.commentText,
+                                      postById,
+                                      (target) =>
+                                          _jumpToPost(thread, target.postId),
+                                    ),
+                                  ),
+                                ],
+                                if (replies.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        'Replies:',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.labelSmall,
+                                      ),
+                                      ...replies.map((rid) {
+                                        final target = postById[rid];
+                                        return _QuotePill(
+                                          label: '>>$rid',
+                                          onTap: target == null
+                                              ? null
+                                              : () => _showPostPreview(
+                                                  context,
+                                                  thread,
+                                                  target,
+                                                  allAttachments,
+                                                ),
+                                        );
+                                      }),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (_newRepliesCount > 0 && _firstNewPostId != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 16,
+                      child: Center(
+                        child: FilledButton.icon(
+                          icon: const Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 18,
+                          ),
+                          label: Text('$_newRepliesCount new replies'),
+                          onPressed: () {
+                            final targetId = _firstNewPostId!;
+                            setState(() {
+                              _newRepliesCount = 0;
+                              _firstNewPostId = null;
+                            });
+                            _jumpToPost(thread, targetId);
+                          },
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -615,6 +789,50 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         ],
       ),
     );
+  }
+
+  Future<void> _showMuteKeywordDialog(BuildContext context) async {
+    final controller = TextEditingController();
+    try {
+      final keyword = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Mute Keyword'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Keyword',
+              hintText: 'Enter keyword to mute',
+            ),
+            onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: const Text('Mute'),
+            ),
+          ],
+        ),
+      );
+      if (keyword == null || keyword.isEmpty) return;
+
+      final current = ref.read(mutedKeywordsProvider);
+      if (!current.contains(keyword)) {
+        ref.read(mutedKeywordsProvider.notifier).state = [...current, keyword];
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Muted keyword: $keyword')));
+      }
+    } finally {
+      controller.dispose();
+    }
   }
 }
 

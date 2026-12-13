@@ -1,9 +1,25 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+
+/// Raw binary HTTP response returned by [AppPluginHttpClient.getBytes].
+class AppBinaryHttpResponse {
+  const AppBinaryHttpResponse({
+    required this.statusCode,
+    required this.bytes,
+    this.headers = const <String, String>{},
+    this.finalUrl,
+  });
+
+  final int statusCode;
+  final Uint8List bytes;
+  final Map<String, String> headers;
+  final String? finalUrl;
+}
 
 /// Application-managed HTTP client backed by Dio.
 ///
@@ -56,7 +72,28 @@ class AppPluginHttpClient implements PluginHttpClient {
     Map<String, String> headers = const <String, String>{},
   }) => _request('HEAD', url, headers: headers);
 
+  /// Fetches [url] as raw bytes using the same DNS-pinned multi-IP fallback,
+  /// redirect validation, and [maxResponseBytes] streaming cap.
+  Future<AppBinaryHttpResponse> getBytes(
+    Uri url, {
+    Map<String, String> headers = const <String, String>{},
+  }) => _requestRaw('GET', url, headers: headers);
+
   Future<PluginHttpResponse> _request(
+    String method,
+    Uri url, {
+    Map<String, String> headers = const <String, String>{},
+  }) async {
+    final raw = await _requestRaw(method, url, headers: headers);
+    return PluginHttpResponse(
+      statusCode: raw.statusCode,
+      body: utf8.decode(raw.bytes, allowMalformed: true),
+      headers: raw.headers,
+      finalUrl: raw.finalUrl,
+    );
+  }
+
+  Future<AppBinaryHttpResponse> _requestRaw(
     String method,
     Uri url, {
     Map<String, String> headers = const <String, String>{},
@@ -115,22 +152,30 @@ class AppPluginHttpClient implements PluginHttpClient {
           }
         });
 
-        final chunks = <int>[];
+        final contentLength = int.tryParse(flatHeaders['content-length'] ?? '');
+        if (contentLength != null && contentLength > maxResponseBytes) {
+          await response.data?.stream.drain<void>();
+          throw const PluginSecurityException(
+            'HTTP response exceeds maximum allowed size.',
+          );
+        }
+
+        final builder = BytesBuilder(copy: false);
         final bodyStream = response.data?.stream;
         if (bodyStream != null) {
           await for (final chunk in bodyStream) {
-            if (chunks.length + chunk.length > maxResponseBytes) {
+            if (builder.length + chunk.length > maxResponseBytes) {
               throw const PluginSecurityException(
                 'HTTP response exceeds maximum allowed size.',
               );
             }
-            chunks.addAll(chunk);
+            builder.add(chunk);
           }
         }
 
-        return PluginHttpResponse(
+        return AppBinaryHttpResponse(
           statusCode: status,
-          body: utf8.decode(chunks, allowMalformed: true),
+          bytes: builder.takeBytes(),
           headers: flatHeaders,
           finalUrl: currentUri.toString(),
         );

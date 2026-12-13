@@ -1,13 +1,12 @@
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 
 import '../../app/providers.dart';
+import '../../core/networking/app_http_client.dart';
 
 /// Image widget backed by [DiskMediaCache] with bounded LRU eviction,
 /// pre-flight redirect/DNS SSRF validation, and payload safety checks.
@@ -36,16 +35,9 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
 class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static const MediaInspector _media = MediaInspector();
-  static const int _maxRedirects = 5;
   static const int _maxImageBytes = 50 * 1024 * 1024;
-  static final Dio _sharedDio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 6),
-      receiveTimeout: const Duration(seconds: 15),
-      headers: const {
-        'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
-      },
-    ),
+  static final AppPluginHttpClient _httpClient = AppPluginHttpClient(
+    maxResponseBytes: _maxImageBytes,
   );
 
   File? _cachedFile;
@@ -115,68 +107,14 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     }
 
     try {
-      var currentUri = parsed;
-      late Response<ResponseBody> resp;
-
-      for (var hop = 0; hop <= _maxRedirects; hop++) {
-        _guard.validateRemoteUri(currentUri);
-        await _guard.validateResolvedHost(currentUri);
-        if (!mounted || epoch != _resolveEpoch) return;
-
-        resp = await _sharedDio.get<ResponseBody>(
-          currentUri.toString(),
-          options: Options(
-            responseType: ResponseType.stream,
-            followRedirects: false,
-            validateStatus: (s) => s != null && s < 500,
-          ),
-        );
-        final status = resp.statusCode ?? 0;
-        if (status >= 300 && status < 400) {
-          await resp.data?.stream.drain<void>();
-          final location = resp.headers.value('location');
-          if (location == null || location.isEmpty) break;
-          if (hop == _maxRedirects) {
-            throw const PluginSecurityException('Too many redirects.');
-          }
-          currentUri = currentUri.resolve(location);
-          continue;
-        }
-        break;
-      }
-
-      if (!mounted || epoch != _resolveEpoch) {
-        await resp.data?.stream.drain<void>();
-        return;
-      }
-      final finalStatus = resp.statusCode ?? 0;
-      if (finalStatus < 200 || finalStatus >= 300) {
-        await resp.data?.stream.drain<void>();
+      final resp = await _httpClient.getBytes(parsed);
+      if (!mounted || epoch != _resolveEpoch) return;
+      if (resp.statusCode < 200 || resp.statusCode >= 300) {
         _handleFailure();
         return;
       }
 
-      final contentLength = int.tryParse(
-        resp.headers.value('content-length') ?? '',
-      );
-      if (contentLength != null && contentLength > _maxImageBytes) {
-        await resp.data?.stream.drain<void>();
-        _handleFailure();
-        return;
-      }
-
-      final builder = BytesBuilder(copy: false);
-      final bodyStream = resp.data?.stream;
-      if (bodyStream != null) {
-        await for (final chunk in bodyStream) {
-          if (builder.length + chunk.length > _maxImageBytes) {
-            _handleFailure();
-            return;
-          }
-          builder.add(chunk);
-        }
-      }
-      final bytes = builder.takeBytes();
+      final bytes = resp.bytes;
       if (bytes.isEmpty || _media.isDangerousExecutableOrScript(bytes)) {
         _handleFailure();
         return;

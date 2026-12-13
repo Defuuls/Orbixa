@@ -74,6 +74,10 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   },
                 ),
               ),
+              if (selectedSource != null) ...[
+                const SizedBox(width: 8),
+                _SourceHealthIndicator(healthState: selectedSource.healthState),
+              ],
               const SizedBox(width: 8),
               IconButton.filledTonal(
                 icon: _syncing
@@ -400,5 +404,62 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
       urlController.dispose();
       nameController.dispose();
     }
+  }
+}
+
+class _SourceHealthIndicator extends StatelessWidget {
+  const _SourceHealthIndicator({required this.healthState});
+
+  final SourceHealthState healthState;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final (Color color, String label) = switch (healthState) {
+      SourceHealthState.operational => (
+        const Color(0xFF5CE08A),
+        'Source status: Operational',
+      ),
+      SourceHealthState.reachable => (
+        const Color(0xFF5CE08A),
+        'Source status: Reachable',
+      ),
+      SourceHealthState.partiallySupported => (
+        const Color(0xFFF5B74E),
+        'Source status: Partially supported',
+      ),
+      SourceHealthState.authenticationRequired => (
+        const Color(0xFFF5B74E),
+        'Source status: Authentication required',
+      ),
+      SourceHealthState.temporarilyUnavailable => (
+        colors.error,
+        'Source status: Temporarily unavailable',
+      ),
+      SourceHealthState.permanentlyUnavailable => (
+        colors.error,
+        'Source status: Permanently unavailable',
+      ),
+      SourceHealthState.unknown => (
+        colors.onSurfaceVariant,
+        'Source status: Unknown',
+      ),
+    };
+
+    return Tooltip(
+      message: label,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: colors.surface, width: 1.5),
+          ),
+        ),
+      ),
+    );
   }
 }

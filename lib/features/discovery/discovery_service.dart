@@ -325,7 +325,12 @@ class DiscoveryService {
       }
     }
 
-    final adapter = matchedAdapter ?? _registry.allAdapters.first;
+    if (matchedAdapter == null || probe == null || !probe.isCompatible) {
+      throw PluginException(
+        'No compatible imageboard adapter found for $baseUrl.',
+      );
+    }
+    final adapter = matchedAdapter;
     final id = normalized.host.toLowerCase().replaceAll(
       RegExp(r'[^a-z0-9]'),
       '_',
@@ -334,12 +339,12 @@ class DiscoveryService {
       id: id,
       name: (customName != null && customName.trim().isNotEmpty)
           ? customName.trim()
-          : (probe?.detectedTitle ?? normalized.host),
+          : (probe.detectedTitle ?? normalized.host),
       baseUrl: baseUrl,
-      softwareType: probe?.detectedSoftware ?? adapter.metadata.softwareType,
+      softwareType: probe.detectedSoftware ?? adapter.metadata.softwareType,
       pluginId: adapter.metadata.id,
       capabilities: adapter.metadata.capabilities,
-      healthState: probe?.healthState ?? SourceHealthState.unknown,
+      healthState: probe.healthState,
       lastVerifiedAt: DateTime.now(),
     );
     _db.upsertSource(source);

@@ -8,6 +8,7 @@ import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _CompletedOnboarding extends OnboardingController {
   @override
@@ -570,5 +571,162 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Starred Tech Thread'), findsOneWidget);
     expect(find.text('Starred Games Thread'), findsOneWidget);
+  });
+
+  test('Persisted UI preferences survive ProviderContainer restart', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db1 = OrbixaDatabase.openInMemory();
+    addTearDown(db1.close);
+
+    final c1 = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db1),
+        sharedPreferencesProvider.overrideWithValue(prefs),
+      ],
+    );
+    addTearDown(c1.dispose);
+
+    c1.read(showNsfwBoardsProvider.notifier).state = false;
+    c1.read(catalogCardStyleProvider.notifier).state =
+        CatalogCardStyle.fullHeightMedia;
+    c1.read(mutedKeywordsProvider.notifier).state = ['spam'];
+    c1.read(hiddenThreadIdsProvider.notifier).state = ['fourchan:g:123'];
+
+    final db2 = OrbixaDatabase.openInMemory();
+    addTearDown(db2.close);
+    final c2 = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db2),
+        sharedPreferencesProvider.overrideWithValue(prefs),
+      ],
+    );
+    addTearDown(c2.dispose);
+
+    expect(c2.read(showNsfwBoardsProvider), isFalse);
+    expect(c2.read(catalogCardStyleProvider), CatalogCardStyle.fullHeightMedia);
+    expect(c2.read(mutedKeywordsProvider), ['spam']);
+    expect(c2.read(hiddenThreadIdsProvider), ['fourchan:g:123']);
+  });
+
+  testWidgets('CatalogPane hides and restores individual threads', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
+    final thread1 = Thread(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '9201',
+      subject: 'Visible Thread',
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9201',
+        postId: '9201',
+        timestamp: DateTime(2026, 12, 13),
+        subject: 'Visible Thread',
+        commentText: 'First thread.',
+        isOp: true,
+      ),
+    );
+    final thread2 = Thread(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '9202',
+      subject: 'Thread To Hide',
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9202',
+        postId: '9202',
+        timestamp: DateTime(2026, 12, 13),
+        subject: 'Thread To Hide',
+        commentText: 'Second thread.',
+        isOp: true,
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const [board]),
+          catalogProvider.overrideWith((_) async => [thread1, thread2]),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('/g/ — Technology'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Visible Thread'), findsOneWidget);
+    expect(find.text('Thread To Hide'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Thread options').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide thread'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Thread To Hide'), findsNothing);
+    expect(find.text('1 hidden • Show'), findsOneWidget);
+
+    await tester.tap(find.text('1 hidden • Show'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thread To Hide'), findsOneWidget);
+  });
+
+  testWidgets('SettingsScreen confirms destructive clear actions', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    tester.view.physicalSize = const Size(420, 840);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final navBar = find.byType(NavigationBar);
+    await tester.tap(
+      find.descendant(of: navBar, matching: find.text('Settings')),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Clear History & Search Index'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Clear History & Search Index?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Clear'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Cleared browsing history and FTS5 index'),
+      findsOneWidget,
+    );
   });
 }

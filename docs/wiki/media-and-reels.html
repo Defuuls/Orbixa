@@ -88,13 +88,51 @@
             </li>
           </ul>
 
+          <h3>Auto-Hiding Playback HUD</h3>
+          <p>
+            <code>OrbixaVideoPlayer</code> provides an overlay HUD that
+            auto-hides after 3 seconds of inactivity and includes:
+          </p>
+          <ul>
+            <li>Interactive seekbar with live position/duration scrubbing.</li>
+            <li>Play/pause and mute/unmute toggles.</li>
+            <li>
+              Loop toggle (<code>PlaylistMode.loop</code> vs.
+              <code>PlaylistMode.single</code>).
+            </li>
+            <li>
+              Playback speed selector supporting <code>0.5x</code>,
+              <code>1.0x</code>, <code>1.5x</code>, and <code>2.0x</code>.
+            </li>
+          </ul>
+
+          <h2>Full-Screen Media Viewer (<code>MediaViewerScreen</code>)</h2>
+          <ul>
+            <li>
+              <strong>Double-Tap Zoom:</strong> Wraps media in
+              <code>InteractiveViewer</code> with pinch-to-zoom and double-tap
+              zoom toggling for high-resolution inspection.
+            </li>
+            <li>
+              <strong>Immersive Mode:</strong> Tapping toggles distraction-free
+              full-screen viewing by hiding system UI overlays and viewer chrome.
+            </li>
+            <li>
+              <strong>Adjacent Prefetching:</strong> Automatically prefetches
+              neighboring images and videos in the gallery so swiping between
+              attachments is instant.
+            </li>
+          </ul>
+
           <h2>Streaming Image Cache &amp; Payload Inspection</h2>
           <ul>
             <li>
-              <code>OrbixaCachedImage</code> streams remote thumbnails and
-              full-resolution images into <code>DiskMediaCache</code> with
-              incremental byte-count caps and fast tracked-byte LRU eviction
-              rather than scanning the cache directory on every write.
+              <code>OrbixaCachedImage</code> fetches remote thumbnails and
+              full-resolution images through the unified
+              <code>AppPluginHttpClient</code> (with DNS IP pinning and HTTPS
+              enforcement), supports a <code>fallbackUrl</code> when a primary
+              asset fails, and streams into <code>DiskMediaCache</code> with
+              incremental byte-count caps and fast tracked-byte LRU eviction.
             </li>
             <li>
               <code>MediaInspector</code> (in
@@ -103,6 +141,15 @@
               SVG/XML/BOM payloads.
             </li>
           </ul>
+
+          <h2>Reactive Media Library &amp; Downloads</h2>
+          <p>
+            <code>MediaLibraryPane</code> and <code>DownloadsScreen</code>
+            observe the reactive <code>mediaFilesProvider</code> in
+            <code>lib/app/providers.dart</code>, keeping saved media grids,
+            download progress, and deletions synchronized automatically across
+            the app.
+          </p>
 
           <h2>Gallery Export</h2>
           <ul>

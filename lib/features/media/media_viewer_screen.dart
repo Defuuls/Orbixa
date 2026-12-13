@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../core/networking/app_http_client.dart';
 import '../../platform/platform_bridge.dart';
 import 'orbixa_cached_image.dart';
 import 'orbixa_video_player.dart';
@@ -23,12 +27,19 @@ class MediaViewerScreen extends ConsumerStatefulWidget {
 }
 
 class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
+  static const int _maxPrefetchBytes = 50 * 1024 * 1024;
+  static const MediaInspector _media = MediaInspector();
+  static final AppPluginHttpClient _prefetchClient = AppPluginHttpClient(
+    maxResponseBytes: _maxPrefetchBytes,
+  );
+
   late final PageController _pageController;
   late final TransformationController _transformationController;
   late int _currentIndex;
   bool _showChrome = true;
   bool _isZoomed = false;
   TapDownDetails? _doubleTapDetails;
+  final Set<String> _prefetchingUrls = <String>{};
 
   @override
   void initState() {
@@ -64,8 +75,32 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         final att = widget.attachments[target];
         if (att.mediaKind == MediaKind.video) {
           OrbixaVideoPlayer.prewarm(att.mediaUrl);
+        } else if (att.mediaKind == MediaKind.image) {
+          unawaited(_prefetchImage(att.mediaUrl));
         }
       }
+    }
+  }
+
+  Future<void> _prefetchImage(String url) async {
+    if (!mounted || _prefetchingUrls.contains(url)) return;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return;
+    _prefetchingUrls.add(url);
+    try {
+      final cache = ref.read(diskMediaCacheProvider);
+      if (await cache.getFile(url) != null) return;
+      final resp = await _prefetchClient.getBytes(uri);
+      if (resp.statusCode < 200 || resp.statusCode >= 300) return;
+      if (resp.bytes.isEmpty ||
+          _media.isDangerousExecutableOrScript(resp.bytes)) {
+        return;
+      }
+      await cache.putBytes(url, resp.bytes);
+    } catch (_) {
+      // Swallow prefetch errors silently so UI is never disrupted.
+    } finally {
+      _prefetchingUrls.remove(url);
     }
   }
 

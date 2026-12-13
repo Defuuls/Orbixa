@@ -86,8 +86,11 @@
                   <td><code>lib/app/</code></td>
                   <td>
                     <code>OrbixaTheme</code>, Riverpod providers
-                    (<code>providers.dart</code>), and the adaptive
-                    <code>OrbixaShell</code>.
+                    (<code>providers.dart</code>) with
+                    <code>SharedPreferences</code>-persisted UI preferences,
+                    <code>OrbixaStatusView</code>, <code>GoRouter</code>
+                    deep-link routing (<code>lib/main.dart</code>), and the
+                    adaptive <code>OrbixaShell</code>.
                   </td>
                 </tr>
                 <tr>
@@ -179,6 +182,30 @@ BoardThreadService / ArchiveService / DownloadService
    │                       External Imageboard / Archive Origin
    │
    └──▶ OrbixaDatabase (SQLite + FTS5) &amp; DiskCache / MediaInspector</code></pre>
+
+          <h2>Routing, Status Views &amp; UI Persistence</h2>
+          <ul>
+            <li>
+              <strong><code>GoRouter</code> Deep-Link Routes:</strong> Configured
+              in <code>lib/main.dart</code> with <code>/</code>,
+              <code>/board/:sourceId/:boardId</code>, and
+              <code>/thread/:sourceId/:boardId/:threadId</code>, resolving
+              initial source, board, and thread state through
+              <code>OrbixaRootGate</code>.
+            </li>
+            <li>
+              <strong><code>OrbixaStatusView</code>:</strong> Shared empty,
+              error, and status placeholder widget
+              (<code>lib/app/widgets/orbixa_status_view.dart</code>) styled
+              with <code>OrbixaTheme</code> across panes and screens.
+            </li>
+            <li>
+              <strong><code>SharedPreferences</code> UI Persistence:</strong>
+              <code>lib/app/providers.dart</code> persists selected source,
+              NSFW board visibility, muted keywords, catalog card style, and
+              hidden thread IDs locally across restarts.
+            </li>
+          </ul>
 
           <h2>Release &amp; Automation Tooling</h2>
           <ul>
