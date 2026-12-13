@@ -187,6 +187,8 @@ class BoardsPane extends ConsumerWidget {
                       ref.read(selectedBoardProvider.notifier).state = board;
                       ref.read(selectedThreadSummaryProvider.notifier).state =
                           null;
+                      ref.read(catalogFilterProvider.notifier).state = '';
+                      ref.read(boardPageNumberProvider.notifier).state = 1;
                       onBoardSelected?.call();
                     },
                   );

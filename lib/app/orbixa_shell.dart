@@ -105,29 +105,47 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       ),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.asset(
-                'assets/icons/orbixa_compass_icon.png',
-                width: 28,
-                height: 28,
-                errorBuilder: (_, _, _) => const Icon(Icons.explore),
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text('Orbixa'),
-          ],
+    final showOuterAppBar =
+        !(_phoneTabIndex == 1 && ref.watch(selectedBoardProvider) != null);
+
+    return PopScope(
+      canPop: _phoneTabIndex == 0 && _browseStep == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        setState(() {
+          if (_phoneTabIndex != 0) {
+            _phoneTabIndex = 0;
+          } else if (_browseStep > 0) {
+            _browseStep -= 1;
+          }
+        });
+      },
+      child: Scaffold(
+        appBar: showOuterAppBar
+            ? AppBar(
+                title: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Image.asset(
+                        'assets/icons/orbixa_compass_icon.png',
+                        width: 28,
+                        height: 28,
+                        errorBuilder: (_, _, _) => const Icon(Icons.explore),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text('Orbixa'),
+                  ],
+                ),
+              )
+            : null,
+        body: IndexedStack(index: _phoneTabIndex, children: pages),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _phoneTabIndex,
+          onDestinationSelected: (idx) => setState(() => _phoneTabIndex = idx),
+          destinations: destinations,
         ),
-      ),
-      body: IndexedStack(index: _phoneTabIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _phoneTabIndex,
-        onDestinationSelected: (idx) => setState(() => _phoneTabIndex = idx),
-        destinations: destinations,
       ),
     );
   }

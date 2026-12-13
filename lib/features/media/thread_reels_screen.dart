@@ -338,27 +338,46 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
                 },
               ),
               const SizedBox(height: 16),
-              _RailAction(
-                icon: Icons.bookmark_add_outlined,
-                label: 'Save',
-                onTap: () {
-                  final db = ref.read(databaseProvider);
-                  db.upsertFavorite(
-                    Favorite(
-                      id: widget.thread.scopedId,
-                      kind: FavoriteKind.thread,
-                      sourceId: widget.thread.sourceId,
-                      boardId: widget.thread.boardId,
-                      threadId: widget.thread.threadId,
-                      title: widget.thread.displayTitle,
-                      subtitle: '/${widget.thread.boardId}/',
-                      createdAt: DateTime.now(),
-                    ),
-                  );
-                  ref.read(favoritesListProvider.notifier).state = db
-                      .getFavorites();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Saved to Favorites')),
+              Builder(
+                builder: (context) {
+                  final isSaved = ref
+                      .watch(favoritesListProvider)
+                      .any((f) => f.id == widget.thread.scopedId);
+                  return _RailAction(
+                    icon: isSaved
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_add_outlined,
+                    label: isSaved ? 'Saved' : 'Save',
+                    onTap: () {
+                      final db = ref.read(databaseProvider);
+                      if (isSaved) {
+                        db.removeFavorite(widget.thread.scopedId);
+                      } else {
+                        db.upsertFavorite(
+                          Favorite(
+                            id: widget.thread.scopedId,
+                            kind: FavoriteKind.thread,
+                            sourceId: widget.thread.sourceId,
+                            boardId: widget.thread.boardId,
+                            threadId: widget.thread.threadId,
+                            title: widget.thread.displayTitle,
+                            subtitle: '/${widget.thread.boardId}/',
+                            createdAt: DateTime.now(),
+                          ),
+                        );
+                      }
+                      ref.read(favoritesListProvider.notifier).state = db
+                          .getFavorites();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            isSaved
+                                ? 'Removed from Favorites'
+                                : 'Saved to Favorites',
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
