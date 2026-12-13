@@ -5,6 +5,21 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0] — Nebula Indigo (`#3B2D7A`) - 2026-12-12
+
+### Added
+- Built-in directory entries for **8kun**, **Endchan**, **Kohlchan**, **2chan / Futaba**, and **BBW-chan**, plus wrapped Lynxchan JSON support.
+- One-tap **Sync from `imageboards.net`** directory import in `BoardsPane`.
+- Board subscribe/unsubscribe (`FavoriteKind.board`) with pinned ordering, thread favorite toggle in `CatalogPane` / `ThreadPane` / `Reels`, and clickable Favorites navigation from `SettingsScreen`.
+- Dedicated full-bleed **Reels** tab in the streamlined 5-tab phone navigation bar (`Browse`, `Reels`, `Media`, `Saved`, `Settings`).
+
+### Changed
+- Android `PopScope` back-navigation steps `Thread → Catalog → Boards` before exiting; switching boards clears catalog filter and page state.
+- Release workflow publishes only the signed Android APK to GitHub Releases while keeping iOS builds on TestFlight.
+
+### Security
+- Device-only iOS Keychain accessibility (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`), Android IPv6/CGNAT native URI filtering, per-hop redirect SSRF validation in `OrbixaVideoPlayer`, 50 MB cached image cap, and `RAW_VER` env isolation in `release.yml`.
+
 ## [2.0] — Celestial Amber (`#F2C57C`) - 2026-12-12
 
 ### Added
