@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:video_player/video_player.dart';
+
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 
@@ -24,6 +26,7 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
 
 class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
+  static const int _maxRedirects = 5;
   VideoPlayerController? _controller;
   bool _initialized = false;
   String? _error;
@@ -32,6 +35,34 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
   void initState() {
     super.initState();
     _initController();
+  }
+
+  Future<Uri> _resolveSafeRedirectTarget(Uri initial) async {
+    final dio = Dio();
+    var current = initial;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      _guard.validateRemoteUri(current);
+      await _guard.validateResolvedHost(current);
+      final head = await dio.head<dynamic>(
+        current.toString(),
+        options: Options(
+          followRedirects: false,
+          validateStatus: (s) => s != null && s < 500,
+        ),
+      );
+      final status = head.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        final location = head.headers.value('location');
+        if (location == null || location.isEmpty) return current;
+        if (hop == _maxRedirects) {
+          throw const PluginSecurityException('Too many redirects.');
+        }
+        current = current.resolve(location);
+        continue;
+      }
+      return current;
+    }
+    return current;
   }
 
   Future<void> _initController() async {
@@ -43,9 +74,8 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
     }
 
     try {
-      _guard.validateRemoteUri(uri);
-      await _guard.validateResolvedHost(uri);
-      final ctrl = VideoPlayerController.networkUrl(uri);
+      final safeUri = await _resolveSafeRedirectTarget(uri);
+      final ctrl = VideoPlayerController.networkUrl(safeUri);
       _controller = ctrl;
       await ctrl.initialize();
       final saved = registry.getSavedPosition(widget.attachment.attachmentId);

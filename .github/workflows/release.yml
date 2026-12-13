@@ -43,9 +43,9 @@ jobs:
 
       - name: Resolve Release Version & Color Shade Codename
         id: meta
-        run: |
-          RAW_VER="${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}"
-          dart run tool/release_metadata.dart "$RAW_VER" >> "$GITHUB_OUTPUT"
+        env:
+          RAW_VER: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}
+        run: dart run tool/release_metadata.dart "$RAW_VER" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
   # Android — signed with the release keystore.

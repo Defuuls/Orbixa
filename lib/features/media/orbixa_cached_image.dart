@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+
 import '../../app/providers.dart';
 
 /// Image widget backed by [DiskMediaCache] with bounded LRU eviction,
@@ -33,6 +35,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static const MediaInspector _media = MediaInspector();
   static const int _maxRedirects = 5;
+  static const int _maxImageBytes = 50 * 1024 * 1024;
 
   File? _cachedFile;
   bool _checkedCache = false;
@@ -115,8 +118,16 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         break;
       }
 
+      final contentLength = int.tryParse(
+        resp.headers.value('content-length') ?? '',
+      );
+      if (contentLength != null && contentLength > _maxImageBytes) {
+        if (mounted) setState(() => _blockedOrFailed = true);
+        return;
+      }
+
       final bytes = resp.data;
-      if (bytes == null || bytes.isEmpty) {
+      if (bytes == null || bytes.isEmpty || bytes.length > _maxImageBytes) {
         if (mounted) setState(() => _blockedOrFailed = true);
         return;
       }

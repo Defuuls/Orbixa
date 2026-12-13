@@ -87,10 +87,19 @@ class MainActivity : FlutterActivity() {
     private fun isSafeRemoteHttpsUri(uri: Uri): Boolean {
         if (!"https".equals(uri.scheme, ignoreCase = true)) return false
         val host = uri.host?.lowercase() ?: return false
-        if (host.isEmpty() || host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+        val bareHost = host.removePrefix("[").removeSuffix("]")
+        if (bareHost.isEmpty() ||
+            bareHost == "localhost" ||
+            bareHost.endsWith(".localhost") ||
+            bareHost.endsWith(".local") ||
+            bareHost == "::1" ||
+            bareHost.startsWith("fc") ||
+            bareHost.startsWith("fd") ||
+            bareHost.startsWith("fe80:")
+        ) {
             return false
         }
-        val ipv4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(host)
+        val ipv4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(bareHost)
         if (ipv4 != null) {
             val a = ipv4.groupValues[1].toIntOrNull() ?: return false
             val b = ipv4.groupValues[2].toIntOrNull() ?: return false
@@ -98,6 +107,7 @@ class MainActivity : FlutterActivity() {
             if (a == 169 && b == 254) return false
             if (a == 172 && b in 16..31) return false
             if (a == 192 && b == 168) return false
+            if (a == 100 && b in 64..127) return false
         }
         return true
     }
