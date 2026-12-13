@@ -27,7 +27,7 @@ class AppPluginHttpClient implements PluginHttpClient {
                followRedirects: false,
                validateStatus: (status) => status != null && status < 600,
                headers: const {
-                 'User-Agent': 'Orbixa/3.0 (Read-Only Imageboard Browser)',
+                 'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
                  'Accept': 'application/json, text/plain, */*',
                },
              ),
@@ -81,77 +81,114 @@ class AppPluginHttpClient implements PluginHttpClient {
       }
 
       final client = _dioForHop(pinned);
-      response = await client.request<ResponseBody>(
-        currentUri.toString(),
-        options: Options(
-          method: method,
-          headers: headers,
-          followRedirects: false,
-          validateStatus: (status) => status != null && status < 600,
-          responseType: ResponseType.stream,
-        ),
-      );
+      try {
+        response = await client.request<ResponseBody>(
+          currentUri.toString(),
+          options: Options(
+            method: method,
+            headers: headers,
+            followRedirects: false,
+            validateStatus: (status) => status != null && status < 600,
+            responseType: ResponseType.stream,
+          ),
+        );
 
-      final status = response.statusCode ?? 0;
-      if (status >= 300 && status < 400) {
-        await response.data?.stream.drain<void>();
-        final location = response.headers.value('location');
-        if (location == null || location.isEmpty) break;
-        if (hop == _maxRedirects) {
-          throw const PluginSecurityException('Too many redirects.');
+        final status = response.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          await response.data?.stream.drain<void>();
+          if (!identical(client, _dio)) {
+            client.close();
+          }
+          final location = response.headers.value('location');
+          if (location == null || location.isEmpty) break;
+          if (hop == _maxRedirects) {
+            throw const PluginSecurityException('Too many redirects.');
+          }
+          currentUri = currentUri.resolve(location);
+          continue;
         }
-        currentUri = currentUri.resolve(location);
-        continue;
+
+        final flatHeaders = <String, String>{};
+        response.headers.forEach((key, values) {
+          if (values.isNotEmpty) {
+            flatHeaders[key.toLowerCase()] = values.join(', ');
+          }
+        });
+
+        final chunks = <int>[];
+        final bodyStream = response.data?.stream;
+        if (bodyStream != null) {
+          await for (final chunk in bodyStream) {
+            if (chunks.length + chunk.length > maxResponseBytes) {
+              throw const PluginSecurityException(
+                'HTTP response exceeds maximum allowed size.',
+              );
+            }
+            chunks.addAll(chunk);
+          }
+        }
+
+        return PluginHttpResponse(
+          statusCode: status,
+          body: utf8.decode(chunks, allowMalformed: true),
+          headers: flatHeaders,
+          finalUrl: currentUri.toString(),
+        );
+      } finally {
+        if (!identical(client, _dio)) {
+          client.close();
+        }
       }
-      break;
     }
 
-    final flatHeaders = <String, String>{};
-    response.headers.forEach((key, values) {
-      if (values.isNotEmpty) {
-        flatHeaders[key.toLowerCase()] = values.join(', ');
-      }
-    });
-
-    final chunks = <int>[];
-    final bodyStream = response.data?.stream;
-    if (bodyStream != null) {
-      await for (final chunk in bodyStream) {
-        if (chunks.length + chunk.length > maxResponseBytes) {
-          throw const PluginSecurityException(
-            'HTTP response exceeds maximum allowed size.',
-          );
-        }
-        chunks.addAll(chunk);
-      }
-    }
-
-    return PluginHttpResponse(
-      statusCode: response.statusCode ?? 0,
-      body: utf8.decode(chunks, allowMalformed: true),
-      headers: flatHeaders,
-      finalUrl: currentUri.toString(),
-    );
+    throw const PluginSecurityException('HTTP request did not complete.');
   }
 
   Dio _dioForHop(List<InternetAddress>? pinned) {
     if (_customDio || pinned == null || pinned.isEmpty) {
       return _dio;
     }
-    final pinnedIp = pinned.first;
+    final addresses = List<InternetAddress>.unmodifiable(pinned);
     final hopDio = Dio(_dio.options);
     hopDio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
         final httpClient = HttpClient();
-        httpClient.connectionFactory = (targetUri, proxyHost, proxyPort) {
+        httpClient.connectionFactory = (targetUri, proxyHost, proxyPort) async {
           final port = targetUri.hasPort
               ? targetUri.port
               : (targetUri.scheme == 'https' ? 443 : 80);
-          return Socket.startConnect(pinnedIp, port);
+          final task = await _connectPinned(addresses, port);
+          if (targetUri.scheme != 'https') {
+            return task;
+          }
+          return ConnectionTask.fromSocket(
+            task.socket.then(
+              (socket) => SecureSocket.secure(socket, host: targetUri.host),
+            ),
+            task.cancel,
+          );
         };
         return httpClient;
       },
     );
     return hopDio;
+  }
+
+  static Future<ConnectionTask<Socket>> _connectPinned(
+    List<InternetAddress> addresses,
+    int port,
+  ) async {
+    Object? lastError;
+    for (final addr in addresses) {
+      try {
+        return await Socket.startConnect(addr, port);
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (lastError != null) {
+      Error.throwWithStackTrace(lastError, StackTrace.current);
+    }
+    throw const SocketException('No validated IP addresses available.');
   }
 }

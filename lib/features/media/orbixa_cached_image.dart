@@ -40,6 +40,9 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     BaseOptions(
       connectTimeout: const Duration(seconds: 6),
       receiveTimeout: const Duration(seconds: 15),
+      headers: const {
+        'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
+      },
     ),
   );
 

@@ -34,6 +34,9 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     BaseOptions(
       connectTimeout: const Duration(seconds: 4),
       receiveTimeout: const Duration(seconds: 4),
+      headers: const {
+        'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
+      },
     ),
   );
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
