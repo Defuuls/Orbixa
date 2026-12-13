@@ -89,12 +89,19 @@ class VichanAdapter extends ImageboardAdapter {
     return rawList.map((item) {
       final m = item as Map<String, dynamic>;
       final boardId = (m['uri'] as String?) ?? (m['board'] as String? ?? '');
+      final rawSfw = m['sfw'];
+      final isSfw = switch (rawSfw) {
+        bool b => b,
+        num n => n != 0,
+        String s => s == '1' || s.toLowerCase() == 'true',
+        _ => true,
+      };
       return Board(
         sourceId: source.id,
         boardId: boardId,
         title: (m['title'] as String?) ?? boardId,
         description: (m['subtitle'] as String?) ?? '',
-        isNsfw: (m['sfw'] as bool? ?? true) == false,
+        isNsfw: !isSfw,
         pages: (m['max_pages'] as num?)?.toInt() ?? 10,
       );
     }).toList();

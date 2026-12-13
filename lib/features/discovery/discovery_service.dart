@@ -45,23 +45,6 @@ class DiscoveryService {
       supportsArchives: true,
     ),
     const ImageboardSource(
-      id: 'lainchan',
-      name: 'Lainchan (Vichan)',
-      baseUrl: 'https://lainchan.org',
-      softwareType: SourceSoftwareType.vichan,
-      pluginId: 'builtin.vichan',
-      capabilities: {
-        PluginCapability.boardDiscovery,
-        PluginCapability.catalogRetrieval,
-        PluginCapability.threadRetrieval,
-        PluginCapability.postParsing,
-        PluginCapability.attachmentResolution,
-        PluginCapability.pagination,
-      },
-      healthState: SourceHealthState.unknown,
-      supportsArchives: false,
-    ),
-    const ImageboardSource(
       id: '8kun',
       name: '8kun (Vichan)',
       baseUrl: 'https://8kun.top',
@@ -149,16 +132,20 @@ class DiscoveryService {
 
   /// Ensures built-in directory entries exist in the database.
   List<ImageboardSource> loadOrSeedSources() {
-    final existing = _db.getSources();
+    var existing = _db.getSources();
+    var changed = false;
+    if (existing.any((s) => s.id == 'lainchan')) {
+      _db.deleteSource('lainchan');
+      changed = true;
+    }
     final existingIds = {for (final s in existing) s.id};
-    var added = false;
     for (final source in builtInDirectory) {
       if (!existingIds.contains(source.id)) {
         _db.upsertSource(source);
-        added = true;
+        changed = true;
       }
     }
-    return added ? _db.getSources() : existing;
+    return changed ? _db.getSources() : existing;
   }
 
   static const String imageboardsNetUrl = 'https://imageboards.net/';
