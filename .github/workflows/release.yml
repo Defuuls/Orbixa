@@ -3,14 +3,14 @@ name: Orbixa Release
 on:
   push:
     tags:
-      - '[0-9]*.[0-9]*'
-      - 'v[0-9]*.[0-9]*'
+      - '[0-9]*.0'
+      - 'v[0-9]*.0'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 1.0, 1.01, 2.0)'
+        description: 'Major release version (e.g. 2.0, 3.0) — point releases are not allowed'
         required: true
-        default: '1.01'
+        default: '2.0'
       testflight:
         description: 'Upload the iOS build to TestFlight (App Store builds only)'
         type: boolean
@@ -71,14 +71,29 @@ jobs:
       - name: Verify tests
         run: flutter test
 
-      - name: Decode Android Keystore
+      # Release APKs must be signed with the real upload key — never fall back
+      # to the debug key. Validate the keystore up front so a bad secret fails
+      # in seconds instead of after a full Gradle build.
+      - name: Decode & verify Android keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/orbixa-release.jks"
-            echo "ANDROID_KEYSTORE_PATH=${{ runner.temp }}/orbixa-release.jks" >> "$GITHUB_ENV"
+          set -euo pipefail
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret $v is not set — refusing to build an unsigned/debug-signed release."
+              exit 1
+            fi
+          done
+          KS="${{ runner.temp }}/orbixa-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KS"
+          if ! keytool -list -keystore "$KS" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" > /dev/null; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not a valid keystore, or the password/alias secrets do not match it."
+            exit 1
           fi
+          echo "ANDROID_KEYSTORE_PATH=$KS" >> "$GITHUB_ENV"
 
       - name: Build Android APK
         env:

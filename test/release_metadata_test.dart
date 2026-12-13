@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import '../tool/release_metadata.dart';
 
 void main() {
@@ -20,12 +21,19 @@ void main() {
     expect(v3.version, '3.0');
     expect(v3.name, 'Nebula Indigo');
 
-    final v101 = resolveReleaseShade('1.01');
-    expect(v101.version, '1.01');
-    expect(v101.buildName, '1.0.1');
-    expect(v101.buildNumber, 101);
-    expect(v101.name, 'Obsidian Plum');
-    expect(v101.apkFilename, 'orbixa-1.01-obsidian-plum.apk');
+    expect(v2.buildNumber, 200);
+    expect(v2.releaseTitle, 'Orbixa 2.0 — Celestial Amber');
+    expect(v2.apkFilename, 'orbixa-2.0-celestial-amber.apk');
+
+    // Bare-major and full-semver spellings resolve to the same release.
+    expect(resolveReleaseShade('2').version, '2.0');
+    expect(resolveReleaseShade('v2.0.0').version, '2.0');
+  });
+
+  test('rejects point releases', () {
+    expect(() => resolveReleaseShade('1.01'), throwsFormatException);
+    expect(() => resolveReleaseShade('2.1'), throwsFormatException);
+    expect(() => resolveReleaseShade('v2.01'), throwsFormatException);
   });
 
   test('all 99 curated color shade names and hex codes are unique', () {
