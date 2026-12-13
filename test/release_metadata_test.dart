@@ -21,11 +21,17 @@ void main() {
     expect(v3.name, 'Nebula Indigo');
   });
 
-  test('all curated color shade names and hex codes are unique', () {
+  test('all 99 curated color shade names and hex codes are unique', () {
+    expect(kReleaseShades, hasLength(99));
     final names = kReleaseShades.map((s) => s.name.toLowerCase()).toSet();
     final hexes = kReleaseShades.map((s) => s.hex.toUpperCase()).toSet();
-    expect(names, hasLength(kReleaseShades.length));
-    expect(hexes, hasLength(kReleaseShades.length));
+    expect(names, hasLength(99));
+    expect(hexes, hasLength(99));
+
+    final v99 = resolveReleaseShade('99.0');
+    expect(v99.version, '99.0');
+    expect(v99.name, 'Astral Crown Gold');
+    expect(v99.apkFilename, 'orbixa-99.0-astral-crown-gold.apk');
   });
 
   test('rejects invalid release version formats', () {
