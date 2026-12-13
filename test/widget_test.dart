@@ -4,8 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/main.dart';
+
+class _CompletedOnboarding extends OnboardingController {
+  @override
+  bool build() => true;
+}
 
 void main() {
   testWidgets('Phone layout renders bottom navigation bar', (tester) async {
@@ -20,6 +26,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith(
             (ref) async => const [
               Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
@@ -48,6 +55,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith(
             (ref) async => const [
               Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
@@ -102,6 +110,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => [sampleThread]),
         ],
@@ -129,6 +138,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith(
             (_) async => const [
               Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
@@ -214,6 +224,7 @@ void main() {
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(db),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
             catalogProvider.overrideWith((_) async => [sampleThread]),
             activeThreadProvider.overrideWith((_) async => sampleThread),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../onboarding/onboarding_controller.dart';
 
 /// Settings, Plugin Ecosystem Manager, FTS5 Search, Content Filtering, Favorites, and History.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -120,6 +121,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const SnackBar(content: Text('Cleared disk media cache')),
                     );
                   }
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.rocket_launch_outlined),
+                title: const Text('Replay Welcome & Onboarding'),
+                onTap: () {
+                  ref
+                      .read(onboardingCompletedProvider.notifier)
+                      .resetOnboarding();
                 },
               ),
             ],

@@ -5,7 +5,13 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/main.dart';
+
+class _CompletedOnboarding extends OnboardingController {
+  @override
+  bool build() => true;
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +51,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => [sampleThread]),
         ],

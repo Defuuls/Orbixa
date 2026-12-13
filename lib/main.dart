@@ -6,9 +6,12 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'app/orbixa_shell.dart';
 import 'app/providers.dart';
 import 'app/theme.dart';
+import 'features/onboarding/onboarding_controller.dart';
+import 'features/onboarding/onboarding_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +26,7 @@ Future<void> main() async {
   await Directory(cacheDir).create(recursive: true);
 
   final db = OrbixaDatabase.openFile(dbPath);
+  final prefs = await SharedPreferences.getInstance();
 
   runApp(
     ProviderScope(
@@ -30,6 +34,7 @@ Future<void> main() async {
         databaseProvider.overrideWithValue(db),
         downloadsDirectoryProvider.overrideWithValue(downloadsDir),
         cacheDirectoryProvider.overrideWithValue(cacheDir),
+        sharedPreferencesProvider.overrideWithValue(prefs),
       ],
       child: const OrbixaApp(),
     ),
@@ -38,9 +43,26 @@ Future<void> main() async {
 
 final GoRouter _router = GoRouter(
   routes: [
-    GoRoute(path: '/', builder: (context, state) => const OrbixaShell()),
+    GoRoute(path: '/', builder: (context, state) => const OrbixaRootGate()),
   ],
 );
+
+/// Displays [OnboardingScreen] on first launch and [OrbixaShell] once completed.
+class OrbixaRootGate extends ConsumerWidget {
+  const OrbixaRootGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final completed = ref.watch(onboardingCompletedProvider);
+    if (!completed) {
+      return OnboardingScreen(
+        onCompleted: () =>
+            ref.read(onboardingCompletedProvider.notifier).completeOnboarding(),
+      );
+    }
+    return const OrbixaShell();
+  }
+}
 
 class OrbixaApp extends StatelessWidget {
   const OrbixaApp({super.key});

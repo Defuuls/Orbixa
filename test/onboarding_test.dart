@@ -1,0 +1,92 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/app/orbixa_shell.dart';
+import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
+import 'package:orbixa/features/onboarding/onboarding_screen.dart';
+import 'package:orbixa/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  testWidgets('First launch shows OnboardingScreen and transitions to shell', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          boardsProvider.overrideWith(
+            (ref) async => const [
+              Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
+            ],
+          ),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Initial Welcome screen
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(
+      find.text('Chart every board. Preserve every thread.'),
+      findsOneWidget,
+    );
+
+    // Step through all 4 onboarding pages
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Universal Sources'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy & Safety'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Offline Archiving & Media'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Start Browsing'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Browsing'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(find.byType(OrbixaShell), findsOneWidget);
+    expect(prefs.getBool(onboardingCompletedKey), isTrue);
+  });
+
+  testWidgets('Skip button completes onboarding immediately', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          boardsProvider.overrideWith((ref) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OrbixaShell), findsOneWidget);
+    expect(prefs.getBool(onboardingCompletedKey), isTrue);
+  });
+}
