@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
@@ -29,16 +28,6 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   final bool autoPlay;
 
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
-  static const int _maxRedirects = 5;
-  static final Dio _sharedDio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 4),
-      receiveTimeout: const Duration(seconds: 4),
-      headers: const {
-        'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
-      },
-    ),
-  );
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
       <String, ({Uri uri, DateTime cachedAt})>{};
   static const Duration _cacheTtl = Duration(seconds: 60);
@@ -56,8 +45,8 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     return completer.future;
   }
 
-  /// Pre-validates and caches the final redirect-free HTTPS URI (with a short
-  /// 60s TTL) so playback can start immediately when the user stops on this video.
+  /// Pre-validates and caches the HTTPS URI and DNS resolution (60s TTL)
+  /// without blocking playback on an extra network HEAD round-trip.
   static Future<Uri> resolveSafeUri(Uri initial) async {
     final key = initial.toString();
     final cached = _resolvedUriCache[key];
@@ -66,35 +55,14 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
       return cached.uri;
     }
 
-    var current = initial;
-    for (var hop = 0; hop <= _maxRedirects; hop++) {
-      _guard.validateRemoteUri(current);
-      await _guard.validateResolvedHost(current);
-      final head = await _sharedDio.head<dynamic>(
-        current.toString(),
-        options: Options(
-          followRedirects: false,
-          validateStatus: (s) => s != null && s < 500,
-        ),
-      );
-      final status = head.statusCode ?? 0;
-      if (status >= 300 && status < 400) {
-        final location = head.headers.value('location');
-        if (location == null || location.isEmpty) break;
-        if (hop == _maxRedirects) {
-          throw const PluginSecurityException('Too many redirects.');
-        }
-        current = current.resolve(location);
-        continue;
-      }
-      break;
-    }
+    _guard.validateRemoteUri(initial);
+    await _guard.validateResolvedHost(initial);
 
     if (_resolvedUriCache.length >= 128) {
       _resolvedUriCache.remove(_resolvedUriCache.keys.first);
     }
-    _resolvedUriCache[key] = (uri: current, cachedAt: DateTime.now());
-    return current;
+    _resolvedUriCache[key] = (uri: initial, cachedAt: DateTime.now());
+    return initial;
   }
 
   /// Fire-and-forget pre-validation for upcoming videos in a feed.
@@ -183,7 +151,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   void _scheduleInit() {
     _initDebounce?.cancel();
     final epoch = ++_initEpoch;
-    _initDebounce = Timer(const Duration(milliseconds: 120), () {
+    _initDebounce = Timer(const Duration(milliseconds: 40), () {
       _initDebounce = null;
       if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) return;
       unawaited(_initController(epoch));
@@ -241,8 +209,13 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           setState(() => _error = message);
         });
 
+        final saved = registry.getSavedPosition(widget.attachment.attachmentId);
+        final shouldAutoPlayImmediately = saved <= Duration.zero;
         await player.setPlaylistMode(PlaylistMode.single);
-        await player.open(Media(safeUri.toString()), play: false);
+        await player.open(
+          Media(safeUri.toString()),
+          play: shouldAutoPlayImmediately,
+        );
         if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           _playingSub?.cancel();
           _playingSub = null;
@@ -253,22 +226,21 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           return;
         }
 
-        final saved = registry.getSavedPosition(widget.attachment.attachmentId);
-        if (saved > Duration.zero) {
+        if (!shouldAutoPlayImmediately) {
           await player.seek(saved);
-        }
-        if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
-          _playingSub?.cancel();
-          _playingSub = null;
-          _player = null;
-          _videoController = null;
-          await player.stop();
-          await player.dispose();
-          return;
+          if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
+            _playingSub?.cancel();
+            _playingSub = null;
+            _player = null;
+            _videoController = null;
+            await player.stop();
+            await player.dispose();
+            return;
+          }
+          await player.play();
         }
 
         _initialized = true;
-        await player.play();
         if (mounted && !_disposed) {
           setState(() => _isPlaying = true);
         }

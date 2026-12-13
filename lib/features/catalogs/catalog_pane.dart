@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../media/orbixa_cached_image.dart';
-import '../media/thread_reels_screen.dart';
 
 /// Catalog & paginated board browser with keyword content filtering.
 class CatalogPane extends ConsumerStatefulWidget {
@@ -77,28 +76,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 onPressed: () =>
                     ref.read(usePagedBoardViewProvider.notifier).state =
                         !usePaged,
-              ),
-              IconButton(
-                icon: const Icon(Icons.amp_stories_rounded),
-                tooltip: 'Immersive Reels',
-                onPressed: () {
-                  final list = threadsAsync.value ?? const <Thread>[];
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => ThreadReelsScreen(
-                        board: board,
-                        threads: list,
-                        onOpenThread: (thread) {
-                          ref
-                                  .read(selectedThreadSummaryProvider.notifier)
-                                  .state =
-                              thread;
-                          widget.onThreadSelected?.call();
-                        },
-                      ),
-                    ),
-                  );
-                },
               ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),

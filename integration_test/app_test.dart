@@ -10,9 +10,7 @@ import 'package:orbixa/main.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('End-to-end Orbixa browsing, filtering, and Reels flow', (
-    tester,
-  ) async {
+  testWidgets('End-to-end Orbixa browsing flow', (tester) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
@@ -59,10 +57,5 @@ void main() {
     await tester.tap(find.text('/g/ — Technology'));
     await tester.pumpAndSettle();
     expect(find.text('Orbixa Integration'), findsOneWidget);
-
-    // Launch Thread Reels for /g/
-    await tester.tap(find.byTooltip('Immersive Reels'));
-    await tester.pumpAndSettle();
-    expect(find.text('/g/ • 1/1'), findsOneWidget);
   });
 }

@@ -47,7 +47,6 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   );
 
   File? _cachedFile;
-  bool _checkedCache = false;
   bool _blockedOrFailed = false;
   int _resolveEpoch = 0;
 
@@ -62,7 +61,6 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url) {
       _cachedFile = null;
-      _checkedCache = false;
       _blockedOrFailed = false;
       _resolveCache();
     }
@@ -87,14 +85,9 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     final existing = await cache.getFile(url);
     if (!mounted || epoch != _resolveEpoch) return;
     if (existing != null) {
-      setState(() {
-        _cachedFile = existing;
-        _checkedCache = true;
-      });
+      setState(() => _cachedFile = existing);
       return;
     }
-
-    setState(() => _checkedCache = true);
 
     try {
       var currentUri = parsed;
@@ -147,22 +140,23 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         return;
       }
 
-      final bytes = <int>[];
+      final builder = BytesBuilder(copy: false);
       final bodyStream = resp.data?.stream;
       if (bodyStream != null) {
         await for (final chunk in bodyStream) {
-          if (bytes.length + chunk.length > _maxImageBytes) {
+          if (builder.length + chunk.length > _maxImageBytes) {
             setState(() => _blockedOrFailed = true);
             return;
           }
-          bytes.addAll(chunk);
+          builder.add(chunk);
         }
       }
+      final bytes = builder.takeBytes();
       if (bytes.isEmpty) {
         setState(() => _blockedOrFailed = true);
         return;
       }
-      if (_media.isDangerousExecutableOrScript(Uint8List.fromList(bytes))) {
+      if (_media.isDangerousExecutableOrScript(bytes)) {
         setState(() => _blockedOrFailed = true);
         return;
       }
@@ -184,30 +178,39 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       return _fallback();
     }
     if (_cachedFile != null && _cachedFile!.existsSync()) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final cacheWidth =
+          (widget.width != null && widget.width!.isFinite && widget.width! > 0)
+          ? (widget.width! * dpr).round()
+          : null;
+      final cacheHeight =
+          (widget.height != null &&
+              widget.height!.isFinite &&
+              widget.height! > 0)
+          ? (widget.height! * dpr).round()
+          : null;
       return Image.file(
         _cachedFile!,
         width: widget.width,
         height: widget.height,
+        cacheWidth: cacheWidth,
+        cacheHeight: cacheHeight,
         fit: widget.fit,
         errorBuilder: (_, _, _) => _fallback(),
       );
     }
 
-    if (!_checkedCache) {
-      return SizedBox(
-        width: widget.width,
-        height: widget.height,
-        child: const Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: const Center(
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
         ),
-      );
-    }
-
-    return _fallback();
+      ),
+    );
   }
 
   Widget _fallback() {

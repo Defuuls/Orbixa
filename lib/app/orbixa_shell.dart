@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:imageboard_models/imageboard_models.dart';
 import '../features/archives/archives_screen.dart';
 import '../features/boards/boards_pane.dart';
 import '../features/catalogs/catalog_pane.dart';
 import '../features/downloads/downloads_screen.dart';
 import '../features/media/media_library_pane.dart';
-import '../features/media/thread_reels_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import 'providers.dart';
 
-/// Responsive shell supporting Phone 4-tab navigation and Tablet 3-panel layout.
+/// Responsive shell supporting Phone 3-tab navigation and Tablet 3-panel layout.
 class OrbixaShell extends ConsumerStatefulWidget {
   const OrbixaShell({super.key});
 
@@ -21,7 +19,7 @@ class OrbixaShell extends ConsumerStatefulWidget {
 }
 
 class _OrbixaShellState extends ConsumerState<OrbixaShell> {
-  // Phone tabs: 0 = Browse, 1 = Reels, 2 = Media, 3 = Settings
+  // Phone tabs: 0 = Browse, 1 = Media, 2 = Settings
   int _phoneTabIndex = 0;
   // Sub-step within the Browse tab: 0 = Boards, 1 = Catalog, 2 = Thread
   int _browseStep = 0;
@@ -55,11 +53,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         label: 'Browse',
       ),
       NavigationDestination(
-        icon: Icon(Icons.amp_stories_outlined),
-        selectedIcon: Icon(Icons.amp_stories_rounded),
-        label: 'Reels',
-      ),
-      NavigationDestination(
         icon: Icon(Icons.photo_library_outlined),
         selectedIcon: Icon(Icons.photo_library),
         label: 'Media',
@@ -73,20 +66,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
 
     final pages = [
       _buildPhoneBrowse(context),
-      _PhoneReelsTab(
-        isActive: _phoneTabIndex == 1,
-        onChooseBoard: () => setState(() {
-          _phoneTabIndex = 0;
-          _browseStep = 0;
-        }),
-        onOpenThread: (thread) {
-          ref.read(selectedThreadSummaryProvider.notifier).state = thread;
-          setState(() {
-            _phoneTabIndex = 0;
-            _browseStep = 2;
-          });
-        },
-      ),
       _buildPhoneMedia(context),
       SettingsScreen(
         onNavigateToCatalog: () => setState(() {
@@ -99,9 +78,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         }),
       ),
     ];
-
-    final showOuterAppBar =
-        !(_phoneTabIndex == 1 && ref.watch(selectedBoardProvider) != null);
 
     return PopScope(
       canPop: _phoneTabIndex == 0 && _browseStep == 0,
@@ -116,25 +92,23 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         });
       },
       child: Scaffold(
-        appBar: showOuterAppBar
-            ? AppBar(
-                title: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Image.asset(
-                        'assets/icons/orbixa_compass_icon.png',
-                        width: 28,
-                        height: 28,
-                        errorBuilder: (_, _, _) => const Icon(Icons.explore),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text('Orbixa'),
-                  ],
+        appBar: AppBar(
+          title: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Image.asset(
+                  'assets/icons/orbixa_compass_icon.png',
+                  width: 28,
+                  height: 28,
+                  errorBuilder: (_, _, _) => const Icon(Icons.explore),
                 ),
-              )
-            : null,
+              ),
+              const SizedBox(width: 10),
+              const Text('Orbixa'),
+            ],
+          ),
+        ),
         body: IndexedStack(index: _phoneTabIndex, children: pages),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _phoneTabIndex,
@@ -369,62 +343,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   ),
                 },
         ),
-      ),
-    );
-  }
-}
-
-class _PhoneReelsTab extends ConsumerWidget {
-  const _PhoneReelsTab({
-    required this.isActive,
-    required this.onChooseBoard,
-    required this.onOpenThread,
-  });
-
-  final bool isActive;
-  final VoidCallback onChooseBoard;
-  final void Function(Thread thread) onOpenThread;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final board = ref.watch(selectedBoardProvider);
-    if (board == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.amp_stories_outlined, size: 48),
-              const SizedBox(height: 12),
-              const Text(
-                'Select a board first to scroll its threads in Reels.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton.tonal(
-                onPressed: onChooseBoard,
-                child: const Text('Choose a Board'),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final catalogAsync = ref.watch(catalogProvider);
-    return catalogAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(
-        child: Text('Failed to load Reels for /${board.boardId}/: $err'),
-      ),
-      data: (threads) => ThreadReelsScreen(
-        key: ValueKey(board.scopedId),
-        board: board,
-        threads: threads,
-        embedded: true,
-        isActive: isActive,
-        onOpenThread: onOpenThread,
       ),
     );
   }

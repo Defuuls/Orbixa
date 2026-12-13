@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
@@ -11,14 +12,28 @@ class DiskMediaCache {
 
   final String cacheDirectory;
   final int maxBytes;
+  int _writesSinceEvict = 0;
+  DateTime _lastEvictCheck = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _evicting = false;
 
   String _keyForUrl(String url) => sha256.convert(url.codeUnits).toString();
 
   Future<File?> getFile(String url) async {
     final file = File('$cacheDirectory/${_keyForUrl(url)}');
     if (await file.exists()) {
-      // Touch modified time for LRU ordering.
-      await file.setLastModified(DateTime.now());
+      // Touch modified time only if stale, without blocking cache hit return.
+      unawaited(
+        file
+            .lastModified()
+            .then((modified) {
+              final now = DateTime.now();
+              if (now.difference(modified) > const Duration(minutes: 5)) {
+                return file.setLastModified(now);
+              }
+              return null;
+            })
+            .catchError((_) => null),
+      );
       return file;
     }
     return null;
@@ -36,8 +51,16 @@ class DiskMediaCache {
       await dir.create(recursive: true);
     }
     final file = File('$cacheDirectory/${_keyForUrl(url)}');
-    await file.writeAsBytes(bytes, flush: true);
-    await _evictIfNeeded();
+    await file.writeAsBytes(bytes);
+    _writesSinceEvict++;
+    final now = DateTime.now();
+    if (!_evicting &&
+        (_writesSinceEvict >= 30 ||
+            now.difference(_lastEvictCheck) > const Duration(seconds: 30))) {
+      _writesSinceEvict = 0;
+      _lastEvictCheck = now;
+      await _evictIfNeeded();
+    }
     return file;
   }
 
@@ -61,27 +84,33 @@ class DiskMediaCache {
   }
 
   Future<void> _evictIfNeeded() async {
-    final dir = Directory(cacheDirectory);
-    if (!await dir.exists()) return;
+    if (_evicting) return;
+    _evicting = true;
+    try {
+      final dir = Directory(cacheDirectory);
+      if (!await dir.exists()) return;
 
-    final entries = <({File file, int size, DateTime modified})>[];
-    var total = 0;
+      final entries = <({File file, int size, DateTime modified})>[];
+      var total = 0;
 
-    await for (final entity in dir.list(followLinks: false)) {
-      if (entity is File) {
-        final stat = await entity.stat();
-        total += stat.size;
-        entries.add((file: entity, size: stat.size, modified: stat.modified));
+      await for (final entity in dir.list(followLinks: false)) {
+        if (entity is File) {
+          final stat = await entity.stat();
+          total += stat.size;
+          entries.add((file: entity, size: stat.size, modified: stat.modified));
+        }
       }
-    }
 
-    if (total <= maxBytes) return;
+      if (total <= maxBytes) return;
 
-    entries.sort((a, b) => a.modified.compareTo(b.modified));
-    for (final entry in entries) {
-      if (total <= maxBytes) break;
-      await entry.file.delete();
-      total -= entry.size;
+      entries.sort((a, b) => a.modified.compareTo(b.modified));
+      for (final entry in entries) {
+        if (total <= maxBytes) break;
+        await entry.file.delete();
+        total -= entry.size;
+      }
+    } finally {
+      _evicting = false;
     }
   }
 }

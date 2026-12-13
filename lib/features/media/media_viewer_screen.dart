@@ -93,7 +93,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       ),
       body: PageView.builder(
         controller: _pageController,
-        allowImplicitScrolling: true,
         itemCount: widget.attachments.length,
         onPageChanged: (idx) {
           setState(() => _currentIndex = idx);

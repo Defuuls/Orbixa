@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
-import 'package:orbixa/features/media/thread_reels_screen.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/main.dart';
 
@@ -68,77 +67,7 @@ void main() {
     );
   });
 
-  testWidgets('ThreadReelsScreen swipes vertically between threads per board', (
-    tester,
-  ) async {
-    final db = OrbixaDatabase.openInMemory();
-    addTearDown(db.close);
-
-    const board = Board(
-      sourceId: 'fourchan',
-      boardId: 'g',
-      title: 'Technology',
-    );
-    final t1 = Thread(
-      sourceId: 'fourchan',
-      boardId: 'g',
-      threadId: '101',
-      subject: 'First Reel Thread',
-      replyCount: 5,
-      opPost: Post(
-        sourceId: 'fourchan',
-        boardId: 'g',
-        threadId: '101',
-        postId: '101',
-        timestamp: DateTime(2026, 12, 12),
-        subject: 'First Reel Thread',
-        commentText: 'Reel 1 content',
-        isOp: true,
-      ),
-    );
-    final t2 = Thread(
-      sourceId: 'fourchan',
-      boardId: 'g',
-      threadId: '102',
-      subject: 'Second Reel Thread',
-      replyCount: 8,
-      opPost: Post(
-        sourceId: 'fourchan',
-        boardId: 'g',
-        threadId: '102',
-        postId: '102',
-        timestamp: DateTime(2026, 12, 12),
-        subject: 'Second Reel Thread',
-        commentText: 'Reel 2 content',
-        isOp: true,
-      ),
-    );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
-        child: MaterialApp(
-          home: ThreadReelsScreen(board: board, threads: [t1, t2]),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('/g/ • 1/2'), findsOneWidget);
-    expect(find.text('First Reel Thread'), findsOneWidget);
-    expect(find.text('Save'), findsOneWidget);
-    expect(find.text('Archive'), findsOneWidget);
-
-    await tester.fling(find.byType(PageView), const Offset(0, -400), 1000);
-    await tester.pumpAndSettle();
-
-    expect(find.text('/g/ • 2/2'), findsOneWidget);
-    expect(find.text('Second Reel Thread'), findsOneWidget);
-  });
-
-  testWidgets('End-to-end board -> catalog -> Reels launch flow', (
-    tester,
-  ) async {
+  testWidgets('End-to-end board -> catalog flow', (tester) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
@@ -184,13 +113,9 @@ void main() {
     await tester.tap(find.text('/g/ — Technology'));
     await tester.pumpAndSettle();
     expect(find.text('Orbixa Integration'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Immersive Reels'));
-    await tester.pumpAndSettle();
-    expect(find.text('/g/ • 1/1'), findsOneWidget);
   });
 
-  testWidgets('Bottom navigation bar switches across all 4 tabs cleanly', (
+  testWidgets('Bottom navigation bar switches across all 3 tabs cleanly', (
     tester,
   ) async {
     final db = OrbixaDatabase.openInMemory();
@@ -217,7 +142,7 @@ void main() {
 
     final navBar = find.byType(NavigationBar);
     expect(navBar, findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(3));
 
     Future<void> tapTab(String label) async {
       await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
@@ -233,12 +158,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text('Select a thread from the catalog to read.'),
-      findsOneWidget,
-    );
-
-    await tapTab('Reels');
-    expect(
-      find.text('Select a board first to scroll its threads in Reels.'),
       findsOneWidget,
     );
 
@@ -355,13 +274,6 @@ void main() {
       // Should navigate directly back to Browse -> Thread.
       expect(tester.widget<NavigationBar>(navBar).selectedIndex, 0);
       expect(find.text('No.9001'), findsOneWidget);
-
-      // Reels tab should now load the active board's Reels feed directly.
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Reels')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('/g/ • 1/1'), findsOneWidget);
     },
   );
 }
