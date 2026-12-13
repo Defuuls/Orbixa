@@ -190,7 +190,7 @@ void main() {
     expect(find.text('/g/ • 1/1'), findsOneWidget);
   });
 
-  testWidgets('Bottom navigation bar switches across all 5 tabs cleanly', (
+  testWidgets('Bottom navigation bar switches across all 4 tabs cleanly', (
     tester,
   ) async {
     final db = OrbixaDatabase.openInMemory();
@@ -217,7 +217,7 @@ void main() {
 
     final navBar = find.byType(NavigationBar);
     expect(navBar, findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.byType(NavigationDestination), findsNWidgets(4));
 
     Future<void> tapTab(String label) async {
       await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
@@ -243,9 +243,7 @@ void main() {
     );
 
     await tapTab('Media');
-    expect(find.byType(NavigationBar), findsOneWidget);
-
-    await tapTab('Saved');
+    expect(find.text('Library'), findsOneWidget);
     expect(find.text('Archives'), findsOneWidget);
     expect(find.text('Downloads'), findsOneWidget);
 

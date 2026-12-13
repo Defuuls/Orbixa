@@ -12,7 +12,7 @@ import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import 'providers.dart';
 
-/// Responsive shell supporting Phone 5-tab navigation and Tablet 3-panel layout.
+/// Responsive shell supporting Phone 4-tab navigation and Tablet 3-panel layout.
 class OrbixaShell extends ConsumerStatefulWidget {
   const OrbixaShell({super.key});
 
@@ -21,12 +21,12 @@ class OrbixaShell extends ConsumerStatefulWidget {
 }
 
 class _OrbixaShellState extends ConsumerState<OrbixaShell> {
-  // Phone tabs: 0 = Browse, 1 = Reels, 2 = Media, 3 = Saved, 4 = Settings
+  // Phone tabs: 0 = Browse, 1 = Reels, 2 = Media, 3 = Settings
   int _phoneTabIndex = 0;
   // Sub-step within the Browse tab: 0 = Boards, 1 = Catalog, 2 = Thread
   int _browseStep = 0;
-  // Sub-step within the Saved tab: 0 = Archives, 1 = Downloads
-  int _savedSubTab = 0;
+  // Sub-step within the Media tab: 0 = Library, 1 = Archives, 2 = Downloads
+  int _mediaSubTab = 0;
 
   int _tabletSection =
       0; // 0 = Browse, 1 = Media, 2 = Archives, 3 = Downloads, 4 = Settings
@@ -65,11 +65,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         label: 'Media',
       ),
       NavigationDestination(
-        icon: Icon(Icons.bookmarks_outlined),
-        selectedIcon: Icon(Icons.bookmarks_rounded),
-        label: 'Saved',
-      ),
-      NavigationDestination(
         icon: Icon(Icons.settings_outlined),
         selectedIcon: Icon(Icons.settings),
         label: 'Settings',
@@ -91,8 +86,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
           });
         },
       ),
-      const MediaLibraryPane(),
-      _buildPhoneSaved(context),
+      _buildPhoneMedia(context),
       SettingsScreen(
         onNavigateToCatalog: () => setState(() {
           _phoneTabIndex = 0;
@@ -204,32 +198,38 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
     );
   }
 
-  Widget _buildPhoneSaved(BuildContext context) {
+  Widget _buildPhoneMedia(BuildContext context) {
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(
-                value: 0,
-                icon: Icon(Icons.inventory_2_outlined),
-                label: Text('Archives'),
-              ),
-              ButtonSegment(
-                value: 1,
-                icon: Icon(Icons.download_outlined),
-                label: Text('Downloads'),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Library')),
+                    ButtonSegment(value: 1, label: Text('Archives')),
+                    ButtonSegment(value: 2, label: Text('Downloads')),
+                  ],
+                  selected: {_mediaSubTab},
+                  onSelectionChanged: (s) =>
+                      setState(() => _mediaSubTab = s.first),
+                ),
               ),
             ],
-            selected: {_savedSubTab},
-            onSelectionChanged: (s) => setState(() => _savedSubTab = s.first),
           ),
         ),
         Expanded(
-          child: _savedSubTab == 0
-              ? const ArchivesScreen()
-              : const DownloadsScreen(),
+          child: IndexedStack(
+            index: _mediaSubTab,
+            children: const [
+              MediaLibraryPane(),
+              ArchivesScreen(),
+              DownloadsScreen(),
+            ],
+          ),
         ),
       ],
     );
