@@ -13,6 +13,7 @@ import 'app/providers.dart';
 import 'app/theme.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'platform/platform_bridge.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +29,8 @@ Future<void> main() async {
 
   final db = OrbixaDatabase.openFile(dbPath);
   final prefs = await SharedPreferences.getInstance();
+  final appVersion =
+      await const PlatformBridge().getAppVersion() ?? kDefaultAppVersion;
 
   runApp(
     ProviderScope(
@@ -36,6 +39,7 @@ Future<void> main() async {
         downloadsDirectoryProvider.overrideWithValue(downloadsDir),
         cacheDirectoryProvider.overrideWithValue(cacheDir),
         sharedPreferencesProvider.overrideWithValue(prefs),
+        appVersionProvider.overrideWithValue(appVersion),
       ],
       child: const OrbixaApp(),
     ),

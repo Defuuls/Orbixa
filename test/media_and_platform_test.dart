@@ -304,4 +304,24 @@ void main() {
       ]);
     },
   );
+
+  test('PlatformBridge getAppVersion reads native version string', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('com.orbixa/platform');
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'getAppVersion') {
+            return '12.0.0+1200';
+          }
+          return null;
+        });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    const bridge = PlatformBridge();
+    expect(await bridge.getAppVersion(), '12.0.0+1200');
+  });
 }

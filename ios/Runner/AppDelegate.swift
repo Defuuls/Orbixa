@@ -80,6 +80,17 @@ import UniformTypeIdentifiers
           return
         }
         result(self?.readKeychainSecret(sourceId: sourceId))
+      case "getAppVersion":
+        let info = Bundle.main.infoDictionary
+        let shortVersion = (info?["CFBundleShortVersionString"] as? String) ?? ""
+        let buildNumber = (info?["CFBundleVersion"] as? String) ?? ""
+        if shortVersion.isEmpty && buildNumber.isEmpty {
+          result(nil)
+        } else if buildNumber.isEmpty {
+          result(shortVersion)
+        } else {
+          result("\(shortVersion)+\(buildNumber)")
+        }
       default:
         result(FlutterMethodNotImplemented)
       }

@@ -84,9 +84,27 @@ class MainActivity : FlutterActivity() {
                         val stored = prefs.getString("cred_$sourceId", null)
                         result.success(stored?.let { decryptWithKeystore(it) })
                     }
+                    "getAppVersion" -> {
+                        result.success(readAppVersion())
+                    }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun readAppVersion(): String? {
+        return try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+            "${info.versionName}+$versionCode"
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

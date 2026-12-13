@@ -99,4 +99,16 @@ class PlatformBridge {
       return null;
     }
   }
+
+  /// Returns the installed native app version (`versionName+versionCode` on Android,
+  /// `CFBundleShortVersionString+CFBundleVersion` on iOS), or `null` if unavailable.
+  Future<String?> getAppVersion() async {
+    try {
+      final version = await _channel.invokeMethod<String>('getAppVersion');
+      if (version == null || version.isEmpty) return null;
+      return version;
+    } on MissingPluginException {
+      return null;
+    }
+  }
 }

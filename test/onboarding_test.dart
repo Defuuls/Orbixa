@@ -94,5 +94,75 @@ void main() {
 
     expect(find.byType(OrbixaShell), findsOneWidget);
     expect(prefs.getBool(onboardingCompletedKey), isTrue);
+    expect(prefs.getString(onboardingCompletedVersionKey), kDefaultAppVersion);
   });
+
+  testWidgets('App update forces user to redo onboarding', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      onboardingCompletedKey: true,
+      onboardingCompletedVersionKey: '11.0.0+1100',
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    // Same version skips onboarding.
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          appVersionProvider.overrideWithValue('11.0.0+1100'),
+          boardsProvider.overrideWith((ref) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(find.byType(OrbixaShell), findsOneWidget);
+
+    // Updated version forces onboarding again.
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          appVersionProvider.overrideWithValue('12.0.0+1200'),
+          boardsProvider.overrideWith((ref) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaShell), findsOneWidget);
+    expect(prefs.getString(onboardingCompletedVersionKey), '12.0.0+1200');
+  });
+
+  testWidgets(
+    'Legacy completed flag without version forces onboarding on update',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({onboardingCompletedKey: true});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            boardsProvider.overrideWith((ref) async => const []),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+    },
+  );
 }
