@@ -5,6 +5,14 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.0] — Abyssal Cerulean (`#164B73`) - 2026-12-13
+
+### Added
+- Unified `CatalogPane` aggregation across all starred/favorited boards (`starredBoardsProvider`, `starredCatalogProvider`) with `All Starred` and per-board filter chips, plus cross-source `activeThreadProvider` resolution.
+
+### Changed
+- Removed spoiler and NSFW thumbnail masking across `ThreadPane`, `SettingsScreen`, and `OnboardingScreen` so all media thumbnails display uncensored.
+
 ## [6.0] — Solaris Ochre (`#C88A2E`) - 2026-12-13
 
 ### Added
