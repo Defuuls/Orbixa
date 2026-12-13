@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbixa — Read-Only Imageboard Browser &amp; Media Archiver</title>
+    <meta
+      name="description"
+      content="A minimal, read-only cross-platform imageboard browser and media archiver built with Flutter for Android and iOS."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/orbixa-32.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="assets/orbixa-192.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="#top">
+          <img src="assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#release">Release 4.0</a>
+          <a href="#privacy">Privacy &amp; Security</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="container">
+          <img
+            class="hero-icon"
+            src="assets/orbixa_compass_icon.png"
+            alt="Orbixa application icon"
+          />
+          <div>
+            <a
+              id="release-pill"
+              class="release-pill"
+              href="https://github.com/Defuuls/Orbixa/releases/latest"
+            >
+              <span class="swatch" aria-hidden="true"></span>
+              <span id="release-label">4.0 — Crimson Nebula</span>
+            </a>
+          </div>
+          <h1>Browse &amp; archive imageboards, privately.</h1>
+          <p class="hero-subtitle">
+            A minimal, read-only cross-platform imageboard browser and media
+            archiver built with Flutter for Android and iOS.
+          </p>
+          <div class="cta-row">
+            <a
+              id="download-apk"
+              class="btn btn-primary"
+              href="https://github.com/Defuuls/Orbixa/releases/latest"
+            >
+              Download Android APK
+            </a>
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/Defuuls/Orbixa"
+            >
+              View on GitHub
+            </a>
+          </div>
+          <p class="platform-note">
+            Android APKs are published on GitHub Releases. iOS builds are
+            distributed via TestFlight.
+          </p>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2>Designed for fast, offline-capable reading</h2>
+            <p>
+              Four focused tabs — Browse, Reels, Media, and Settings — with
+              local-first archiving.
+            </p>
+          </div>
+          <div class="grid-3">
+            <article class="card">
+              <h3>Browse &amp; Reels</h3>
+              <p>
+                Read-only board, catalog, thread, and vertical Reels media
+                browsing with adjacent video pre-buffering and serialized
+                playback lifecycle.
+              </p>
+              <div class="tag-list">
+                <span class="tag">4chan</span>
+                <span class="tag">8kun</span>
+                <span class="tag">Endchan</span>
+                <span class="tag">Kohlchan</span>
+                <span class="tag">BBW-chan</span>
+                <span class="tag">2chan</span>
+                <span class="tag">Custom Sources</span>
+              </div>
+            </article>
+
+            <article class="card">
+              <h3>Media &amp; Archiving</h3>
+              <p>
+                Cross-platform <code>media_kit</code> (<code>libmpv</code>)
+                playback for WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS
+                and Android, paired with SQLite + FTS5 full-text search, thread
+                snapshots, and gallery export.
+              </p>
+            </article>
+
+            <article class="card">
+              <h3>Privacy &amp; Security</h3>
+              <p>
+                Strictly read-only with zero telemetry or central servers.
+                Enforces HTTPS-only requests, DNS-pinned SSRF checks,
+                streaming byte-capped downloads, and Keystore / Keychain
+                credential isolation.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="release" class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2>Latest Release: 4.0 — Crimson Nebula</h2>
+            <p>
+              Highlights from
+              <a
+                class="inline-link"
+                href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md"
+                >CHANGELOG.md</a
+              >
+              and
+              <a
+                class="inline-link"
+                href="https://github.com/Defuuls/Orbixa/releases"
+                >GitHub Releases</a
+              >.
+            </p>
+          </div>
+          <div class="grid-2">
+            <article class="card">
+              <h3>Playback &amp; Experience</h3>
+              <ul class="release-list">
+                <li>
+                  <code>media_kit</code> (<code>libmpv</code>) video playback
+                  for WebM, MP4, MKV, and HLS across iOS and Android.
+                </li>
+                <li>
+                  Consolidated 4-tab phone navigation (Browse, Reels, Media,
+                  Settings) with all boards visible by default.
+                </li>
+                <li>
+                  Updated <code>VichanAdapter</code> and
+                  <code>FutabaAdapter</code> parsing, plus Android &amp; iOS
+                  video gallery export support.
+                </li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <h3>Hardening &amp; Releases</h3>
+              <ul class="release-list">
+                <li>
+                  DNS-pinned <code>AppPluginHttpClient</code>, per-hop
+                  <code>enforceDomainAccess</code>, and SVG/XML/BOM rejection in
+                  <code>MediaInspector</code>.
+                </li>
+                <li>
+                  Streaming byte-capped downloads in
+                  <code>DownloadService</code> and
+                  <code>OrbixaCachedImage</code>.
+                </li>
+                <li>
+                  Built on <code>xcode-27</code> (iOS 27 SDK) with mandatory
+                  changelog notes for Releases and TestFlight.
+                </li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="privacy" class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2>Local-only by design</h2>
+            <p>
+              Your browsing history, FTS5 search index, cached media, and
+              archives never leave your device.
+            </p>
+          </div>
+          <div class="grid-2">
+            <article class="card">
+              <h3>Zero Telemetry</h3>
+              <p>
+                Orbixa ships without analytics SDKs, crash trackers, or ad
+                frameworks, disables Android <code>allowBackup</code> and iOS
+                iCloud backup for local storage, and lets you wipe history,
+                search indexes, and cache from Settings.
+              </p>
+              <p style="margin-top: 0.85rem">
+                <a
+                  class="inline-link"
+                  href="https://github.com/Defuuls/Orbixa/blob/main/PRIVACY.md"
+                  >Read PRIVACY.md &rarr;</a
+                >
+              </p>
+            </article>
+
+            <article class="card">
+              <h3>Read-Only Security Model</h3>
+              <p>
+                <code>PluginSecurityGuard</code> blocks localhost, loopback,
+                link-local, multicast, and RFC1918 targets, while download
+                inspectors sanitize filenames and reject executable or HTML/SVG
+                payloads before saving.
+              </p>
+              <p style="margin-top: 0.85rem">
+                <a
+                  class="inline-link"
+                  href="https://github.com/Defuuls/Orbixa/blob/main/SECURITY.md"
+                  >Read SECURITY.md &rarr;</a
+                >
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md"
+            >Changelog</a
+          >
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/PRIVACY.md"
+            >Privacy</a
+          >
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/SECURITY.md"
+            >Security</a
+          >
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/LICENSE"
+            >License</a
+          >
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var apiUrl =
+          "https://api.github.com/repos/Defuuls/Orbixa/releases/latest";
+        var releasePill = document.getElementById("release-pill");
+        var releaseLabel = document.getElementById("release-label");
+        var downloadApk = document.getElementById("download-apk");
+
+        fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } })
+          .then(function (res) {
+            return res.ok ? res.json() : null;
+          })
+          .then(function (data) {
+            if (!data || typeof data.html_url !== "string") return;
+            if (
+              data.html_url.indexOf("https://github.com/Defuuls/Orbixa/") === 0
+            ) {
+              releasePill.href = data.html_url;
+              downloadApk.href = data.html_url;
+            }
+            if (typeof data.name === "string" && data.name.trim()) {
+              releaseLabel.textContent = data.name.replace(/^Orbixa\s+/i, "");
+            } else if (typeof data.tag_name === "string" && data.tag_name) {
+              releaseLabel.textContent = data.tag_name;
+            }
+            if (Array.isArray(data.assets)) {
+              for (var i = 0; i < data.assets.length; i++) {
+                var asset = data.assets[i];
+                if (
+                  asset &&
+                  typeof asset.name === "string" &&
+                  /\.apk$/i.test(asset.name) &&
+                  typeof asset.browser_download_url === "string" &&
+                  asset.browser_download_url.indexOf(
+                    "https://github.com/Defuuls/Orbixa/"
+                  ) === 0
+                ) {
+                  downloadApk.href = asset.browser_download_url;
+                  break;
+                }
+              }
+            }
+          })
+          .catch(function () {});
+      })();
+    </script>
+  </body>
+</html>
