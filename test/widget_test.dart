@@ -190,7 +190,7 @@ void main() {
     expect(find.text('/g/ • 1/1'), findsOneWidget);
   });
 
-  testWidgets('Bottom navigation bar switches across all 7 tabs cleanly', (
+  testWidgets('Bottom navigation bar switches across all 5 tabs cleanly', (
     tester,
   ) async {
     final db = OrbixaDatabase.openInMemory();
@@ -217,34 +217,44 @@ void main() {
 
     final navBar = find.byType(NavigationBar);
     expect(navBar, findsOneWidget);
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
 
     Future<void> tapTab(String label) async {
       await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
       await tester.pumpAndSettle();
     }
 
-    await tapTab('Catalog');
+    // Browse sub-steps: Boards -> Catalog -> Thread
+    await tester.tap(find.text('Catalog'));
+    await tester.pumpAndSettle();
     expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
 
-    await tapTab('Thread');
+    await tester.tap(find.text('Thread'));
+    await tester.pumpAndSettle();
     expect(
       find.text('Select a thread from the catalog to read.'),
+      findsOneWidget,
+    );
+
+    await tapTab('Reels');
+    expect(
+      find.text('Select a board first to scroll its threads in Reels.'),
       findsOneWidget,
     );
 
     await tapTab('Media');
     expect(find.byType(NavigationBar), findsOneWidget);
 
-    await tapTab('Archives');
-    expect(find.byType(NavigationBar), findsOneWidget);
-
-    await tapTab('Downloads');
-    expect(find.byType(NavigationBar), findsOneWidget);
+    await tapTab('Saved');
+    expect(find.text('Archives'), findsOneWidget);
+    expect(find.text('Downloads'), findsOneWidget);
 
     await tapTab('Settings');
     expect(find.text('Privacy & Safety'), findsOneWidget);
 
-    await tapTab('Boards');
+    await tapTab('Browse');
+    await tester.tap(find.text('Boards'));
+    await tester.pumpAndSettle();
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
@@ -344,9 +354,16 @@ void main() {
       await tester.tap(favItem);
       await tester.pumpAndSettle();
 
-      // Should navigate directly back to the Thread tab.
-      expect(tester.widget<NavigationBar>(navBar).selectedIndex, 2);
+      // Should navigate directly back to Browse -> Thread.
+      expect(tester.widget<NavigationBar>(navBar).selectedIndex, 0);
       expect(find.text('No.9001'), findsOneWidget);
+
+      // Reels tab should now load the active board's Reels feed directly.
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Reels')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('/g/ • 1/1'), findsOneWidget);
     },
   );
 }

@@ -19,12 +19,14 @@ class ThreadReelsScreen extends ConsumerStatefulWidget {
     required this.threads,
     this.initialIndex = 0,
     this.onOpenThread,
+    this.embedded = false,
   });
 
   final Board board;
   final List<Thread> threads;
   final int initialIndex;
   final void Function(Thread thread)? onOpenThread;
+  final bool embedded;
 
   @override
   ConsumerState<ThreadReelsScreen> createState() => _ThreadReelsScreenState();
@@ -64,7 +66,10 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
     if (widget.threads.isEmpty) {
       return Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(title: Text('/${widget.board.boardId}/ Reels')),
+        appBar: AppBar(
+          automaticallyImplyLeading: !widget.embedded,
+          title: Text('/${widget.board.boardId}/ Reels'),
+        ),
         body: const Center(child: Text('No threads available on this board.')),
       );
     }
@@ -82,6 +87,7 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
           backgroundColor: Colors.black,
           extendBodyBehindAppBar: true,
           appBar: AppBar(
+            automaticallyImplyLeading: !widget.embedded,
             backgroundColor: Colors.black.withValues(alpha: 0.45),
             title: Text(
               '/${widget.board.boardId}/ • ${_currentThreadIndex + 1}/${widget.threads.length}',
@@ -99,7 +105,9 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
                 onOpenThread: widget.onOpenThread == null
                     ? null
                     : () {
-                        Navigator.of(context).pop();
+                        if (!widget.embedded) {
+                          Navigator.of(context).pop();
+                        }
                         widget.onOpenThread!(thread);
                       },
               );

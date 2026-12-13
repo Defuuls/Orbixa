@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_models/imageboard_models.dart';
 import '../features/archives/archives_screen.dart';
 import '../features/boards/boards_pane.dart';
 import '../features/catalogs/catalog_pane.dart';
 import '../features/downloads/downloads_screen.dart';
 import '../features/media/media_library_pane.dart';
+import '../features/media/thread_reels_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
+import 'providers.dart';
 
-/// Responsive shell supporting Phone 7-tab navigation and Tablet 3-panel layout.
+/// Responsive shell supporting Phone 5-tab navigation and Tablet 3-panel layout.
 class OrbixaShell extends ConsumerStatefulWidget {
   const OrbixaShell({super.key});
 
@@ -18,7 +21,13 @@ class OrbixaShell extends ConsumerStatefulWidget {
 }
 
 class _OrbixaShellState extends ConsumerState<OrbixaShell> {
+  // Phone tabs: 0 = Browse, 1 = Reels, 2 = Media, 3 = Saved, 4 = Settings
   int _phoneTabIndex = 0;
+  // Sub-step within the Browse tab: 0 = Boards, 1 = Catalog, 2 = Thread
+  int _browseStep = 0;
+  // Sub-step within the Saved tab: 0 = Archives, 1 = Downloads
+  int _savedSubTab = 0;
+
   int _tabletSection =
       0; // 0 = Browse, 1 = Media, 2 = Archives, 3 = Downloads, 4 = Settings
   double _leftPanelWidth = 280;
@@ -41,19 +50,14 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   Widget _buildPhoneScaffold(BuildContext context) {
     const destinations = [
       NavigationDestination(
-        icon: Icon(Icons.dashboard_outlined),
-        selectedIcon: Icon(Icons.dashboard),
-        label: 'Boards',
+        icon: Icon(Icons.explore_outlined),
+        selectedIcon: Icon(Icons.explore),
+        label: 'Browse',
       ),
       NavigationDestination(
-        icon: Icon(Icons.grid_view_outlined),
-        selectedIcon: Icon(Icons.grid_view_rounded),
-        label: 'Catalog',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.forum_outlined),
-        selectedIcon: Icon(Icons.forum_rounded),
-        label: 'Thread',
+        icon: Icon(Icons.amp_stories_outlined),
+        selectedIcon: Icon(Icons.amp_stories_rounded),
+        label: 'Reels',
       ),
       NavigationDestination(
         icon: Icon(Icons.photo_library_outlined),
@@ -61,14 +65,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         label: 'Media',
       ),
       NavigationDestination(
-        icon: Icon(Icons.inventory_2_outlined),
-        selectedIcon: Icon(Icons.inventory_2),
-        label: 'Archives',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.download_outlined),
-        selectedIcon: Icon(Icons.download_rounded),
-        label: 'Downloads',
+        icon: Icon(Icons.bookmarks_outlined),
+        selectedIcon: Icon(Icons.bookmarks_rounded),
+        label: 'Saved',
       ),
       NavigationDestination(
         icon: Icon(Icons.settings_outlined),
@@ -78,15 +77,31 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
     ];
 
     final pages = [
-      BoardsPane(onBoardSelected: () => setState(() => _phoneTabIndex = 1)),
-      CatalogPane(onThreadSelected: () => setState(() => _phoneTabIndex = 2)),
-      const ThreadPane(),
+      _buildPhoneBrowse(context),
+      _PhoneReelsTab(
+        onChooseBoard: () => setState(() {
+          _phoneTabIndex = 0;
+          _browseStep = 0;
+        }),
+        onOpenThread: (thread) {
+          ref.read(selectedThreadSummaryProvider.notifier).state = thread;
+          setState(() {
+            _phoneTabIndex = 0;
+            _browseStep = 2;
+          });
+        },
+      ),
       const MediaLibraryPane(),
-      const ArchivesScreen(),
-      const DownloadsScreen(),
+      _buildPhoneSaved(context),
       SettingsScreen(
-        onNavigateToCatalog: () => setState(() => _phoneTabIndex = 1),
-        onNavigateToThread: () => setState(() => _phoneTabIndex = 2),
+        onNavigateToCatalog: () => setState(() {
+          _phoneTabIndex = 0;
+          _browseStep = 1;
+        }),
+        onNavigateToThread: () => setState(() {
+          _phoneTabIndex = 0;
+          _browseStep = 2;
+        }),
       ),
     ];
 
@@ -114,6 +129,91 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         onDestinationSelected: (idx) => setState(() => _phoneTabIndex = idx),
         destinations: destinations,
       ),
+    );
+  }
+
+  Widget _buildPhoneBrowse(BuildContext context) {
+    final board = ref.watch(selectedBoardProvider);
+    final thread = ref.watch(selectedThreadSummaryProvider);
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: SegmentedButton<int>(
+                  showSelectedIcon: false,
+                  segments: [
+                    const ButtonSegment(value: 0, label: Text('Boards')),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text(
+                        board == null ? 'Catalog' : '/${board.boardId}/',
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: 2,
+                      label: Text(
+                        thread == null ? 'Thread' : '#${thread.threadId}',
+                      ),
+                    ),
+                  ],
+                  selected: {_browseStep},
+                  onSelectionChanged: (s) =>
+                      setState(() => _browseStep = s.first),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: _browseStep,
+            children: [
+              BoardsPane(
+                onBoardSelected: () => setState(() => _browseStep = 1),
+              ),
+              CatalogPane(
+                onThreadSelected: () => setState(() => _browseStep = 2),
+              ),
+              const ThreadPane(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPhoneSaved(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(
+                value: 0,
+                icon: Icon(Icons.inventory_2_outlined),
+                label: Text('Archives'),
+              ),
+              ButtonSegment(
+                value: 1,
+                icon: Icon(Icons.download_outlined),
+                label: Text('Downloads'),
+              ),
+            ],
+            selected: {_savedSubTab},
+            onSelectionChanged: (s) => setState(() => _savedSubTab = s.first),
+          ),
+        ),
+        Expanded(
+          child: _savedSubTab == 0
+              ? const ArchivesScreen()
+              : const DownloadsScreen(),
+        ),
+      ],
     );
   }
 
@@ -229,6 +329,58 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   ),
                 },
         ),
+      ),
+    );
+  }
+}
+
+class _PhoneReelsTab extends ConsumerWidget {
+  const _PhoneReelsTab({
+    required this.onChooseBoard,
+    required this.onOpenThread,
+  });
+
+  final VoidCallback onChooseBoard;
+  final void Function(Thread thread) onOpenThread;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final board = ref.watch(selectedBoardProvider);
+    if (board == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.amp_stories_outlined, size: 48),
+              const SizedBox(height: 12),
+              const Text(
+                'Select a board first to scroll its threads in Reels.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              FilledButton.tonal(
+                onPressed: onChooseBoard,
+                child: const Text('Choose a Board'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final catalogAsync = ref.watch(catalogProvider);
+    return catalogAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) => Center(
+        child: Text('Failed to load Reels for /${board.boardId}/: $err'),
+      ),
+      data: (threads) => ThreadReelsScreen(
+        board: board,
+        threads: threads,
+        embedded: true,
+        onOpenThread: onOpenThread,
       ),
     );
   }
