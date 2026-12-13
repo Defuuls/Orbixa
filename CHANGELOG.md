@@ -5,6 +5,19 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0] — Solaris Ochre (`#C88A2E`) - 2026-12-13
+
+### Added
+- First-launch `OnboardingScreen` with guided 3-step setup, skip support, and persisted completion state in `OrbixaDatabase`.
+- Toggleable full-height image card view (`CatalogCardStyle.fullHeightMedia` / `_FullHeightThreadCard`) in `CatalogPane` alongside the compact row view.
+
+### Changed
+- Streamlined Phone navigation to 3 tabs (`Browse`, `Media`, `Settings`) by removing the Reels tab.
+- Updated GitHub Pages and Wiki documentation to reflect onboarding, full-height catalog cards, and `DiskMediaCache` optimizations.
+
+### Performance
+- Added exact byte-usage tracking in `DiskMediaCache` for faster bounded LRU eviction without full directory scans, and optimized `OrbixaCachedImage` and `OrbixaVideoPlayer` lifecycles.
+
 ## [5.0] — Astral Viridian (`#1E6B5C`) - 2026-12-13
 
 ### Fixed
