@@ -175,4 +175,56 @@ void main() {
     expect(find.text('MIME Type: image/png'), findsOneWidget);
     expect(find.text('Dimensions: 800 x 600'), findsOneWidget);
   });
+
+  testWidgets(
+    'OrbixaCachedImage falls back to fallbackUrl when primary URL fails',
+    (tester) async {
+      late Directory dir;
+      late DiskMediaCache cache;
+      const fallbackUrl = 'https://i.4cdn.org/g/1700000000000s.jpg';
+      await tester.runAsync(() async {
+        dir = await Directory.systemTemp.createTemp('orbixa_fallback_');
+        cache = DiskMediaCache(cacheDirectory: dir.path);
+        await cache.putBytes(fallbackUrl, <int>[
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
+          0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+          0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+          0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+          0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+          0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+          0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+          0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+          0x42, 0x60, 0x82,
+        ]);
+      });
+      addTearDown(() async {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cacheDirectoryProvider.overrideWithValue(dir.path),
+            diskMediaCacheProvider.overrideWithValue(cache),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: OrbixaCachedImage(
+                url: 'http://127.0.0.1/blocked.png',
+                fallbackUrl: fallbackUrl,
+                width: 200,
+                errorWidget: Text('failed'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump();
+      expect(find.text('failed'), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
+    },
+  );
 }

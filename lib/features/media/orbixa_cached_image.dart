@@ -15,6 +15,7 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
   const OrbixaCachedImage({
     super.key,
     required this.url,
+    this.fallbackUrl,
     this.width,
     this.height,
     this.fit = BoxFit.cover,
@@ -22,6 +23,7 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
   });
 
   final String url;
+  final String? fallbackUrl;
   final double? width;
   final double? height;
   final BoxFit fit;
@@ -48,36 +50,59 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
 
   File? _cachedFile;
   bool _blockedOrFailed = false;
+  bool _triedFallback = false;
+  late String _activeUrl;
   int _resolveEpoch = 0;
 
   @override
   void initState() {
     super.initState();
+    _activeUrl = widget.url;
     _resolveCache();
   }
 
   @override
   void didUpdateWidget(covariant OrbixaCachedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
+    if (oldWidget.url != widget.url ||
+        oldWidget.fallbackUrl != widget.fallbackUrl) {
       _cachedFile = null;
       _blockedOrFailed = false;
+      _triedFallback = false;
+      _activeUrl = widget.url;
       _resolveCache();
     }
   }
 
+  void _handleFailure() {
+    if (!mounted) return;
+    final fallback = widget.fallbackUrl;
+    if (!_triedFallback &&
+        fallback != null &&
+        fallback.isNotEmpty &&
+        fallback != _activeUrl) {
+      _triedFallback = true;
+      _cachedFile = null;
+      _blockedOrFailed = false;
+      _activeUrl = fallback;
+      _resolveCache();
+      return;
+    }
+    setState(() => _blockedOrFailed = true);
+  }
+
   Future<void> _resolveCache() async {
     final epoch = ++_resolveEpoch;
-    final url = widget.url;
+    final url = _activeUrl;
     final parsed = Uri.tryParse(url);
     if (parsed == null) {
-      if (mounted) setState(() => _blockedOrFailed = true);
+      _handleFailure();
       return;
     }
     try {
       _guard.validateRemoteUri(parsed);
     } on PluginSecurityException {
-      if (mounted) setState(() => _blockedOrFailed = true);
+      _handleFailure();
       return;
     }
 
@@ -127,7 +152,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       final finalStatus = resp.statusCode ?? 0;
       if (finalStatus < 200 || finalStatus >= 300) {
         await resp.data?.stream.drain<void>();
-        setState(() => _blockedOrFailed = true);
+        _handleFailure();
         return;
       }
 
@@ -136,7 +161,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       );
       if (contentLength != null && contentLength > _maxImageBytes) {
         await resp.data?.stream.drain<void>();
-        setState(() => _blockedOrFailed = true);
+        _handleFailure();
         return;
       }
 
@@ -145,19 +170,15 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       if (bodyStream != null) {
         await for (final chunk in bodyStream) {
           if (builder.length + chunk.length > _maxImageBytes) {
-            setState(() => _blockedOrFailed = true);
+            _handleFailure();
             return;
           }
           builder.add(chunk);
         }
       }
       final bytes = builder.takeBytes();
-      if (bytes.isEmpty) {
-        setState(() => _blockedOrFailed = true);
-        return;
-      }
-      if (_media.isDangerousExecutableOrScript(bytes)) {
-        setState(() => _blockedOrFailed = true);
+      if (bytes.isEmpty || _media.isDangerousExecutableOrScript(bytes)) {
+        _handleFailure();
         return;
       }
 
@@ -167,36 +188,80 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       }
     } catch (_) {
       if (mounted && epoch == _resolveEpoch) {
-        setState(() => _blockedOrFailed = true);
+        _handleFailure();
       }
     }
+  }
+
+  void _retry() {
+    if (!mounted) return;
+    setState(() {
+      _cachedFile = null;
+      _triedFallback = false;
+      _blockedOrFailed = false;
+      _activeUrl = widget.url;
+    });
+    _resolveCache();
   }
 
   @override
   Widget build(BuildContext context) {
     if (_blockedOrFailed) {
-      return _fallback();
+      return _fallback(context);
     }
     if (_cachedFile != null && _cachedFile!.existsSync()) {
       final dpr = MediaQuery.devicePixelRatioOf(context);
-      final cacheWidth =
-          (widget.width != null && widget.width!.isFinite && widget.width! > 0)
-          ? (widget.width! * dpr).round()
-          : null;
-      final cacheHeight =
-          (widget.height != null &&
-              widget.height!.isFinite &&
-              widget.height! > 0)
-          ? (widget.height! * dpr).round()
-          : null;
-      return Image.file(
-        _cachedFile!,
-        width: widget.width,
-        height: widget.height,
-        cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
-        fit: widget.fit,
-        errorBuilder: (_, _, _) => _fallback(),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final effectiveWidth =
+              (widget.width != null &&
+                  widget.width!.isFinite &&
+                  widget.width! > 0)
+              ? widget.width!
+              : (constraints.maxWidth.isFinite && constraints.maxWidth > 0
+                    ? constraints.maxWidth
+                    : null);
+          final cacheWidth = effectiveWidth != null
+              ? (effectiveWidth * dpr).round()
+              : null;
+          final cacheHeight =
+              (widget.height != null &&
+                  widget.height!.isFinite &&
+                  widget.height! > 0)
+              ? (widget.height! * dpr).round()
+              : null;
+          return Image.file(
+            _cachedFile!,
+            width: widget.width,
+            height: widget.height,
+            cacheWidth: cacheWidth,
+            cacheHeight: cacheHeight,
+            fit: widget.fit,
+            errorBuilder: (_, _, _) {
+              final fallback = widget.fallbackUrl;
+              if (!_triedFallback &&
+                  fallback != null &&
+                  fallback.isNotEmpty &&
+                  fallback != _activeUrl) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _handleFailure();
+                });
+                return SizedBox(
+                  width: widget.width,
+                  height: widget.height,
+                  child: const Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                );
+              }
+              return _fallback(context);
+            },
+          );
+        },
       );
     }
 
@@ -213,13 +278,20 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     );
   }
 
-  Widget _fallback() {
-    return widget.errorWidget ??
-        Container(
-          width: widget.width,
-          height: widget.height,
-          color: Colors.black26,
-          child: const Icon(Icons.broken_image_outlined),
-        );
+  Widget _fallback(BuildContext context) {
+    return GestureDetector(
+      onTap: _retry,
+      child:
+          widget.errorWidget ??
+          Tooltip(
+            message: 'Tap to retry',
+            child: Container(
+              width: widget.width,
+              height: widget.height,
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: const Icon(Icons.broken_image_outlined),
+            ),
+          ),
+    );
   }
 }

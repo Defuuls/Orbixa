@@ -1,106 +1,283 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/orbixa_status_view.dart';
 import '../../platform/platform_bridge.dart';
 
 /// Dedicated Media tab showing local downloaded media, gallery export, and cache stats.
-class MediaLibraryPane extends ConsumerWidget {
+class MediaLibraryPane extends ConsumerStatefulWidget {
   const MediaLibraryPane({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final mediaFiles = ref.watch(databaseProvider).getMediaFiles();
+  ConsumerState<MediaLibraryPane> createState() => _MediaLibraryPaneState();
+}
 
-    if (mediaFiles.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'No local media files yet.\nDownload images or videos from any thread to manage them here.',
-            textAlign: TextAlign.center,
+class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
+  final Set<String> _exportingIds = <String>{};
+  int _cacheSizeBytes = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshCacheSize();
+  }
+
+  Future<void> _refreshCacheSize() async {
+    final size = await ref.read(diskMediaCacheProvider).currentSizeBytes();
+    if (mounted) {
+      setState(() => _cacheSizeBytes = size);
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _clearCache() async {
+    await ref.read(diskMediaCacheProvider).clear();
+    if (!mounted) return;
+    setState(() => _cacheSizeBytes = 0);
+    ref.read(mediaFilesProvider.notifier).state = ref
+        .read(databaseProvider)
+        .getMediaFiles();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Media cache cleared')));
+  }
+
+  Future<void> _exportItem(MediaFile item) async {
+    if (_exportingIds.contains(item.id)) return;
+    setState(() => _exportingIds.add(item.id));
+    try {
+      final ok = await const PlatformBridge().exportToGallery(
+        item.localPath,
+        item.mimeType,
+      );
+      if (ok) {
+        ref
+            .read(databaseProvider)
+            .upsertMediaFile(
+              MediaFile(
+                id: item.id,
+                attachmentId: item.attachmentId,
+                sourceId: item.sourceId,
+                localPath: item.localPath,
+                mimeType: item.mimeType,
+                fileSizeBytes: item.fileSizeBytes,
+                sha256Hash: item.sha256Hash,
+                createdAt: item.createdAt,
+                width: item.width,
+                height: item.height,
+                exportedToGallery: true,
+              ),
+            );
+        ref.read(mediaFilesProvider.notifier).state = ref
+            .read(databaseProvider)
+            .getMediaFiles();
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? 'Exported to device gallery'
+                  : 'Gallery export unavailable on this platform',
+            ),
           ),
-        ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _exportingIds.remove(item.id));
+      }
+    }
+  }
+
+  Future<void> _deleteItem(MediaFile item) async {
+    final file = File(item.localPath);
+    if (await file.exists()) {
+      try {
+        await file.delete();
+      } catch (_) {}
+    }
+    final current = ref.read(mediaFilesProvider);
+    ref.read(mediaFilesProvider.notifier).state = current
+        .where((m) => m.id != item.id)
+        .toList();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Deleted ${item.localPath.split('/').last}')),
       );
     }
+  }
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(12),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 200,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.85,
+  void _openImagePreview(BuildContext context, MediaFile item, File file) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black.withValues(alpha: 0.75),
+            title: Text(
+              item.localPath.split('/').last,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          body: InteractiveViewer(
+            minScale: 0.5,
+            maxScale: 5.0,
+            child: Center(child: Image.file(file, fit: BoxFit.contain)),
+          ),
+        ),
       ),
-      itemCount: mediaFiles.length,
-      itemBuilder: (context, index) {
-        final item = mediaFiles[index];
-        final file = File(item.localPath);
-        final isImage = item.mimeType.startsWith('image/');
+    );
+  }
 
-        return Card(
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  @override
+  Widget build(BuildContext context) {
+    final mediaFiles = ref.watch(mediaFilesProvider);
+    final totalMediaBytes = mediaFiles.fold<int>(
+      0,
+      (sum, m) => sum + m.fileSizeBytes,
+    );
+    final colors = Theme.of(context).colorScheme;
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(bottom: BorderSide(color: colors.outline)),
+          ),
+          child: Row(
             children: [
               Expanded(
-                child: isImage && file.existsSync()
-                    ? Image.file(file, fit: BoxFit.cover)
-                    : Container(
-                        color: Colors.black26,
-                        child: Icon(
-                          item.mimeType.startsWith('video/')
-                              ? Icons.videocam_rounded
-                              : Icons.insert_drive_file_outlined,
-                          size: 42,
-                        ),
-                      ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        item.localPath.split('/').last,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(
-                        item.exportedToGallery
-                            ? Icons.check_circle_outline
-                            : Icons.ios_share_rounded,
-                        size: 18,
-                      ),
-                      tooltip: 'Export to Device Gallery',
-                      onPressed: () async {
-                        final ok = await const PlatformBridge().exportToGallery(
-                          item.localPath,
-                          item.mimeType,
-                        );
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ok
-                                    ? 'Exported to device gallery'
-                                    : 'Gallery export unavailable on this platform',
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                  ],
+                child: Text(
+                  '${mediaFiles.length} files • ${_formatBytes(totalMediaBytes)} (Cache: ${_formatBytes(_cacheSizeBytes)})',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
+              ),
+              TextButton.icon(
+                onPressed: _clearCache,
+                icon: const Icon(Icons.cleaning_services_outlined, size: 18),
+                label: const Text('Clear Cache'),
               ),
             ],
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: mediaFiles.isEmpty
+              ? const OrbixaStatusView(
+                  icon: Icons.photo_library_outlined,
+                  title: 'No Local Media',
+                  message:
+                      'Download images or videos from any thread to manage them here.',
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 200,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.85,
+                  ),
+                  itemCount: mediaFiles.length,
+                  itemBuilder: (context, index) {
+                    final item = mediaFiles[index];
+                    final file = File(item.localPath);
+                    final isImage = item.mimeType.startsWith('image/');
+                    final canPreview = isImage && file.existsSync();
+                    final isExporting = _exportingIds.contains(item.id);
+
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              onTap: canPreview
+                                  ? () => _openImagePreview(context, item, file)
+                                  : null,
+                              child: canPreview
+                                  ? Image.file(file, fit: BoxFit.cover)
+                                  : Container(
+                                      color: colors.surfaceContainerHighest,
+                                      child: Icon(
+                                        item.mimeType.startsWith('video/')
+                                            ? Icons.videocam_rounded
+                                            : Icons.insert_drive_file_outlined,
+                                        size: 42,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    item.localPath.split('/').last,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelSmall,
+                                  ),
+                                ),
+                                if (isExporting)
+                                  const Padding(
+                                    padding: EdgeInsets.all(8),
+                                    child: SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  IconButton(
+                                    icon: Icon(
+                                      item.exportedToGallery
+                                          ? Icons.check_circle_outline
+                                          : Icons.ios_share_rounded,
+                                      size: 18,
+                                    ),
+                                    tooltip: 'Export to Device Gallery',
+                                    visualDensity: VisualDensity.compact,
+                                    onPressed: () => _exportItem(item),
+                                  ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                  ),
+                                  tooltip: 'Delete',
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => _deleteItem(item),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

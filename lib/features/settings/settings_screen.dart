@@ -21,10 +21,14 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _searchQuery = '';
+  bool _isClearingHistory = false;
+  bool _isClearingCache = false;
+  final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _muteCtrl = TextEditingController();
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _muteCtrl.dispose();
     super.dispose();
   }
@@ -36,244 +40,436 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final db = ref.watch(databaseProvider);
     final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
+    final showNsfw = ref.watch(showNsfwBoardsProvider);
     final history = db.getHistory(limit: 20);
-    final hits = _searchQuery.trim().isEmpty
+    final trimmedQuery = _searchQuery.trim();
+    final hits = trimmedQuery.isEmpty
         ? const []
-        : db.searchPosts(_searchQuery, limit: 25);
+        : db.searchPosts(trimmedQuery, limit: 25);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.asset(
-                    'assets/icons/orbixa_compass_icon.png',
-                    width: 60,
-                    height: 60,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.explore_rounded, size: 48),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.asset(
+                        'assets/icons/orbixa_compass_icon.png',
+                        width: 60,
+                        height: 60,
+                        errorBuilder: (_, _, _) =>
+                            const Icon(Icons.explore_rounded, size: 48),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Orbixa',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const Text(
+                            'Universal Read-Only Imageboard Browser & Media Archiver',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Privacy & Safety',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.visibility_outlined),
+                    title: const Text('Show NSFW Boards'),
+                    subtitle: const Text(
+                      'Include adult boards in board lists and search.',
+                    ),
+                    value: showNsfw,
+                    onChanged: (val) {
+                      ref.read(showNsfwBoardsProvider.notifier).state = val;
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.delete_sweep_outlined),
+                    title: const Text('Clear History & Search Index'),
+                    trailing: _isClearingHistory
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                    onTap: _isClearingHistory
+                        ? null
+                        : () => _confirmAndClearHistory(db),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.cleaning_services_outlined),
+                    title: const Text('Clear Disk Media Cache'),
+                    trailing: _isClearingCache
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : null,
+                    onTap: _isClearingCache ? null : _confirmAndClearCache,
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.rocket_launch_outlined),
+                    title: const Text('Replay Welcome & Onboarding'),
+                    onTap: () {
+                      ref
+                          .read(onboardingCompletedProvider.notifier)
+                          .resetOnboarding();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Full-Text Search (SQLite FTS5)',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                hintText: 'Search indexed posts, subjects, authors...',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: (v) => setState(() => _searchQuery = v),
+            ),
+            if (trimmedQuery.isNotEmpty && hits.isEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'No indexed posts matching "$trimmedQuery".',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ] else if (hits.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ...hits.map(
+                (h) => ListTile(
+                  dense: true,
+                  title: Text('/${h.boardId}/ #${h.threadId} • ${h.author}'),
+                  subtitle: Text(h.snippet),
+                  onTap: () => _openThread(
+                    sourceId: h.sourceId,
+                    boardId: h.boardId,
+                    threadId: h.threadId,
+                    title: h.subject.isNotEmpty
+                        ? h.subject
+                        : '/${h.boardId}/ #${h.threadId}',
                   ),
                 ),
-                const SizedBox(width: 16),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Text(
+              'Content Filtering (Muted Keywords)',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Orbixa',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const Text(
-                        'Universal Read-Only Imageboard Browser & Media Archiver',
-                      ),
-                    ],
+                  child: TextField(
+                    controller: _muteCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Add keyword to hide matching threads...',
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _addMutedKeyword(muted),
                   ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: () => _addMutedKeyword(muted),
+                  child: const Text('Mute'),
                 ),
               ],
             ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Privacy & Safety',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.delete_sweep_outlined),
-                title: const Text('Clear History & Search Index'),
-                onTap: () {
-                  db.clearHistoryAndSearch();
-                  setState(() {});
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Cleared browsing history and FTS5 index'),
-                    ),
-                  );
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.cleaning_services_outlined),
-                title: const Text('Clear Disk Media Cache'),
-                onTap: () async {
-                  await ref.read(diskMediaCacheProvider).clear();
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Cleared disk media cache')),
-                    );
-                  }
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.rocket_launch_outlined),
-                title: const Text('Replay Welcome & Onboarding'),
-                onTap: () {
-                  ref
-                      .read(onboardingCompletedProvider.notifier)
-                      .resetOnboarding();
-                },
+            if (muted.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: muted
+                    .map(
+                      (kw) => InputChip(
+                        label: Text(kw),
+                        onDeleted: () {
+                          ref.read(mutedKeywordsProvider.notifier).state = muted
+                              .where((k) => k != kw)
+                              .toList();
+                        },
+                      ),
+                    )
+                    .toList(),
               ),
             ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'Full-Text Search (SQLite FTS5)',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          decoration: const InputDecoration(
-            hintText: 'Search indexed posts, subjects, authors...',
-            prefixIcon: Icon(Icons.search),
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (v) => setState(() => _searchQuery = v),
-        ),
-        if (hits.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          ...hits.map(
-            (h) => ListTile(
-              dense: true,
-              title: Text('/${h.boardId}/ #${h.threadId} • ${h.author}'),
-              subtitle: Text(h.snippet),
+            const SizedBox(height: 20),
+            Text(
+              'Installed Plugins (${plugins.length})',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-          ),
-        ],
-        const SizedBox(height: 20),
-        Text(
-          'Content Filtering (Muted Keywords)',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _muteCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'Add keyword to hide matching threads...',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+            const SizedBox(height: 8),
+            ...plugins.map(
+              (p) => Card(
+                child: SwitchListTile(
+                  title: Text('${p.name} (v${p.version})'),
+                  subtitle: Text(
+                    '${p.description}\nCapabilities: ${p.capabilities.map((c) => c.name).join(', ')}',
+                  ),
+                  value: p.isEnabled,
+                  onChanged: (val) {
+                    setState(() {
+                      registry.setEnabled(p.id, val);
+                    });
+                  },
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            FilledButton.tonal(
-              onPressed: () {
-                final kw = _muteCtrl.text.trim();
-                if (kw.isEmpty) return;
-                ref.read(mutedKeywordsProvider.notifier).state = {
-                  ...muted,
-                  kw,
-                }.toList();
-                _muteCtrl.clear();
-              },
-              child: const Text('Mute'),
+            const SizedBox(height: 20),
+            Text(
+              'Favorites (${favorites.length})',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-          ],
-        ),
-        if (muted.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: muted
-                .map(
-                  (kw) => InputChip(
-                    label: Text(kw),
-                    onDeleted: () {
-                      ref.read(mutedKeywordsProvider.notifier).state = muted
-                          .where((k) => k != kw)
-                          .toList();
+            const SizedBox(height: 8),
+            if (favorites.isEmpty)
+              const Text('No favorites saved yet.')
+            else
+              ...favorites.map(
+                (f) => ListTile(
+                  leading: Icon(
+                    f.kind == FavoriteKind.board
+                        ? Icons.star_rounded
+                        : Icons.bookmark_rounded,
+                  ),
+                  title: Text(f.title),
+                  subtitle: Text(f.subtitle),
+                  onTap: () => _openFavorite(f),
+                  trailing: IconButton(
+                    tooltip: 'Remove from Favorites',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () {
+                      db.removeFavorite(f.id);
+                      ref.read(favoritesListProvider.notifier).state = db
+                          .getFavorites();
                     },
                   ),
-                )
-                .toList(),
-          ),
-        ],
-        const SizedBox(height: 20),
-        Text(
-          'Installed Plugins (${plugins.length})',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        ...plugins.map(
-          (p) => Card(
-            child: SwitchListTile(
-              title: Text('${p.name} (v${p.version})'),
-              subtitle: Text(
-                '${p.description}\nCapabilities: ${p.capabilities.map((c) => c.name).join(', ')}',
+                ),
               ),
-              value: p.isEnabled,
-              onChanged: (val) {
-                setState(() {
-                  registry.setEnabled(p.id, val);
-                });
-              },
+            const SizedBox(height: 20),
+            Text(
+              'Recent History (${history.length})',
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'Favorites (${favorites.length})',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        if (favorites.isEmpty)
-          const Text('No favorites saved yet.')
-        else
-          ...favorites.map(
-            (f) => ListTile(
-              leading: Icon(
-                f.kind == FavoriteKind.board
-                    ? Icons.star_rounded
-                    : Icons.bookmark_rounded,
+            const SizedBox(height: 8),
+            if (history.isEmpty)
+              const Text('No browsing history yet.')
+            else
+              ...history.map(
+                (h) => ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.history_rounded),
+                  title: Text(h.title),
+                  subtitle: Text('/${h.boardId}/ #${h.threadId}'),
+                  onTap: () => _openThread(
+                    sourceId: h.sourceId,
+                    boardId: h.boardId,
+                    threadId: h.threadId,
+                    title: h.title,
+                    timestamp: h.visitedAt,
+                  ),
+                ),
               ),
-              title: Text(f.title),
-              subtitle: Text(f.subtitle),
-              onTap: () => _openFavorite(f),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () {
-                  db.removeFavorite(f.id);
-                  ref.read(favoritesListProvider.notifier).state = db
-                      .getFavorites();
-                },
-              ),
-            ),
-          ),
-        const SizedBox(height: 20),
-        Text(
-          'Recent History (${history.length})',
-          style: Theme.of(context).textTheme.titleMedium,
+          ],
         ),
-        const SizedBox(height: 8),
-        if (history.isEmpty)
-          const Text('No browsing history yet.')
-        else
-          ...history.map(
-            (h) => ListTile(
-              dense: true,
-              leading: const Icon(Icons.history_rounded),
-              title: Text(h.title),
-              subtitle: Text('/${h.boardId}/ #${h.threadId}'),
-            ),
-          ),
-      ],
+      ),
     );
   }
 
+  void _addMutedKeyword(List<String> muted) {
+    final kw = _muteCtrl.text.trim();
+    if (kw.isEmpty) return;
+    ref.read(mutedKeywordsProvider.notifier).state = {...muted, kw}.toList();
+    _muteCtrl.clear();
+  }
+
+  Future<void> _confirmAndClearHistory(dynamic db) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear History & Search Index?'),
+        content: const Text(
+          'This will permanently remove your local browsing history and FTS5 search index.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isClearingHistory = true);
+    try {
+      db.clearHistoryAndSearch();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cleared browsing history and FTS5 index'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to clear history: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isClearingHistory = false);
+      }
+    }
+  }
+
+  Future<void> _confirmAndClearCache() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear Disk Media Cache?'),
+        content: const Text(
+          'Cached images and videos will be deleted from disk and re-fetched when viewed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isClearingCache = true);
+    try {
+      await ref.read(diskMediaCacheProvider).clear();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cleared disk media cache')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to clear disk media cache: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isClearingCache = false);
+      }
+    }
+  }
+
+  void _openThread({
+    required String sourceId,
+    required String boardId,
+    required String threadId,
+    required String title,
+    DateTime? timestamp,
+  }) {
+    final sources = ref.read(sourcesProvider);
+    final sourceMatch = sources.where((s) => s.id == sourceId);
+    if (sourceMatch.isNotEmpty) {
+      ref.read(selectedSourceProvider.notifier).state = sourceMatch.first;
+    }
+
+    final loadedBoards = ref.read(boardsProvider).value ?? const <Board>[];
+    final board = loadedBoards.firstWhere(
+      (b) => b.sourceId == sourceId && b.boardId == boardId,
+      orElse: () => Board(sourceId: sourceId, boardId: boardId, title: boardId),
+    );
+    ref.read(selectedBoardProvider.notifier).state = board;
+    ref.read(catalogFilterProvider.notifier).state = '';
+    ref.read(boardPageNumberProvider.notifier).state = 1;
+    ref.read(selectedThreadSummaryProvider.notifier).state = Thread(
+      sourceId: sourceId,
+      boardId: boardId,
+      threadId: threadId,
+      subject: title,
+      opPost: Post(
+        sourceId: sourceId,
+        boardId: boardId,
+        threadId: threadId,
+        postId: threadId,
+        timestamp: timestamp ?? DateTime.now(),
+        subject: title,
+        isOp: true,
+      ),
+    );
+    widget.onNavigateToThread?.call();
+  }
+
   void _openFavorite(Favorite fav) {
+    if (fav.kind == FavoriteKind.thread && fav.threadId != null) {
+      _openThread(
+        sourceId: fav.sourceId,
+        boardId: fav.boardId,
+        threadId: fav.threadId!,
+        title: fav.title,
+        timestamp: fav.createdAt,
+      );
+      return;
+    }
+
     final sources = ref.read(sourcesProvider);
     final sourceMatch = sources.where((s) => s.id == fav.sourceId);
     if (sourceMatch.isNotEmpty) {
@@ -292,27 +488,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref.read(selectedBoardProvider.notifier).state = board;
     ref.read(catalogFilterProvider.notifier).state = '';
     ref.read(boardPageNumberProvider.notifier).state = 1;
-
-    if (fav.kind == FavoriteKind.thread && fav.threadId != null) {
-      ref.read(selectedThreadSummaryProvider.notifier).state = Thread(
-        sourceId: fav.sourceId,
-        boardId: fav.boardId,
-        threadId: fav.threadId!,
-        subject: fav.title,
-        opPost: Post(
-          sourceId: fav.sourceId,
-          boardId: fav.boardId,
-          threadId: fav.threadId!,
-          postId: fav.threadId!,
-          timestamp: fav.createdAt,
-          subject: fav.title,
-          isOp: true,
-        ),
-      );
-      widget.onNavigateToThread?.call();
-    } else {
-      ref.read(selectedThreadSummaryProvider.notifier).state = null;
-      widget.onNavigateToCatalog?.call();
-    }
+    ref.read(selectedThreadSummaryProvider.notifier).state = null;
+    widget.onNavigateToCatalog?.call();
   }
 }

@@ -17,6 +17,7 @@ class OrbixaTheme {
       onSecondary: deepVoid,
       surface: plumSurface,
       onSurface: starlightText,
+      onSurfaceVariant: lavenderMuted,
       surfaceContainerHighest: plumCard,
       outline: const Color(0xFF3E2D5C),
       error: const Color(0xFFFF6B7A),
@@ -40,6 +41,71 @@ class OrbixaTheme {
           borderRadius: BorderRadius.circular(14),
           side: const BorderSide(color: Color(0xFF352452)),
         ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: plumSurface,
+        hintStyle: const TextStyle(color: lavenderMuted),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF352452)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: Color(0xFF352452)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: celestialGold, width: 1.5),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          backgroundColor: plumSurface,
+          foregroundColor: lavenderMuted,
+          selectedBackgroundColor: celestialGold.withValues(alpha: 0.2),
+          selectedForegroundColor: celestialGold,
+          side: const BorderSide(color: Color(0xFF352452)),
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: lavenderMuted,
+        textColor: starlightText,
+        subtitleTextStyle: TextStyle(color: lavenderMuted, fontSize: 12.5),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: celestialGold,
+          foregroundColor: deepVoid,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: plumCard,
+        contentTextStyle: TextStyle(color: starlightText),
+        behavior: SnackBarBehavior.floating,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return celestialGold;
+          }
+          return lavenderMuted;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return celestialGold.withValues(alpha: 0.35);
+          }
+          return plumCard;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return celestialGold.withValues(alpha: 0.6);
+          }
+          return const Color(0xFF3E2D5C);
+        }),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: plumSurface,

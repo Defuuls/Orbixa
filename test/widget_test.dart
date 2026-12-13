@@ -160,17 +160,14 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Browse sub-steps: Boards -> Catalog -> Thread
+    // Catalog and Thread segments stay disabled until a board/thread is selected.
     await tester.tap(find.text('Catalog'));
     await tester.pumpAndSettle();
-    expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
+    expect(find.text('/g/ — Technology'), findsOneWidget);
 
     await tester.tap(find.text('Thread'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Select a thread from the catalog to read.'),
-      findsOneWidget,
-    );
+    expect(find.text('/g/ — Technology'), findsOneWidget);
 
     await tapTab('Media');
     expect(find.text('Library'), findsOneWidget);

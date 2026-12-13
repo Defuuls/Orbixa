@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/orbixa_status_view.dart';
+import '../../platform/platform_bridge.dart';
 import 'orbixa_cached_image.dart';
 import 'orbixa_video_player.dart';
 
@@ -22,19 +24,37 @@ class MediaViewerScreen extends ConsumerStatefulWidget {
 
 class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   late final PageController _pageController;
+  late final TransformationController _transformationController;
   late int _currentIndex;
+  bool _showChrome = true;
+  bool _isZoomed = false;
+  TapDownDetails? _doubleTapDetails;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, widget.attachments.length - 1);
+    _currentIndex = widget.attachments.isEmpty
+        ? 0
+        : widget.initialIndex.clamp(0, widget.attachments.length - 1);
     _pageController = PageController(initialPage: _currentIndex);
+    _transformationController = TransformationController();
+    _transformationController.addListener(_onTransformChanged);
+  }
+
+  void _onTransformChanged() {
+    final scale = _transformationController.value.getMaxScaleOnAxis();
+    final zoomed = scale > 1.05;
+    if (zoomed != _isZoomed && mounted) {
+      setState(() => _isZoomed = zoomed);
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _preloadAdjacent(_currentIndex);
+    if (widget.attachments.isNotEmpty) {
+      _preloadAdjacent(_currentIndex);
+    }
   }
 
   void _preloadAdjacent(int index) {
@@ -49,79 +69,230 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     }
   }
 
+  void _handleDoubleTap() {
+    final scale = _transformationController.value.getMaxScaleOnAxis();
+    if (scale > 1.05) {
+      _transformationController.value = Matrix4.identity();
+      return;
+    }
+    const targetScale = 2.5;
+    final position = _doubleTapDetails?.localPosition ?? Offset.zero;
+    final matrix = Matrix4.identity()
+      ..translateByDouble(
+        -position.dx * (targetScale - 1),
+        -position.dy * (targetScale - 1),
+        0,
+        1,
+      )
+      ..scaleByDouble(targetScale, targetScale, 1, 1);
+    _transformationController.value = matrix;
+  }
+
   @override
   void dispose() {
+    _transformationController.removeListener(_onTransformChanged);
+    _transformationController.dispose();
     _pageController.dispose();
     super.dispose();
   }
 
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  Future<void> _downloadCurrent(Attachment current) async {
+    final svc = ref.read(downloadServiceProvider);
+    final item = svc.enqueue(current);
+    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Queued ${item.filename}')));
+    }
+    await svc.processDownload(item);
+    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+    ref.read(mediaFilesProvider.notifier).state = ref
+        .read(databaseProvider)
+        .getMediaFiles();
+  }
+
+  Future<void> _exportCurrentToGallery(Attachment current) async {
+    final svc = ref.read(downloadServiceProvider);
+    final item = svc.enqueue(current);
+    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Queued ${item.filename} for export...')),
+      );
+    }
+    final result = await svc.processDownload(item);
+    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+    ref.read(mediaFilesProvider.notifier).state = ref
+        .read(databaseProvider)
+        .getMediaFiles();
+
+    if (result.status != DownloadStatus.completed) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Export failed: ${result.errorMessage ?? result.status.name}',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    final ok = await const PlatformBridge().exportToGallery(
+      result.destinationPath,
+      current.mimeType,
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Exported ${item.filename} to device gallery'
+                : 'Gallery export unavailable on this platform',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.attachments.isEmpty) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(title: const Text('Media Viewer')),
+        body: const OrbixaStatusView(
+          icon: Icons.perm_media_outlined,
+          title: 'No Media',
+          message: 'There are no attachments to display.',
+        ),
+      );
+    }
+
     final current = widget.attachments[_currentIndex];
 
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black.withValues(alpha: 0.75),
-        title: Text(
-          '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.info_outline),
-            tooltip: 'Media Metadata',
-            onPressed: () => _showMetadata(context, current),
-          ),
-          IconButton(
-            icon: const Icon(Icons.download_rounded),
-            tooltip: 'Download',
-            onPressed: () async {
-              final svc = ref.read(downloadServiceProvider);
-              final item = svc.enqueue(current);
-              ref.read(downloadsListProvider.notifier).state = svc.getQueue();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Queued ${item.filename}')),
+      extendBodyBehindAppBar: true,
+      appBar: _showChrome
+          ? AppBar(
+              backgroundColor: Colors.black.withValues(alpha: 0.75),
+              title: Text(
+                '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.info_outline),
+                  tooltip: 'Media Metadata',
+                  onPressed: () => _showMetadata(context, current),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.ios_share_rounded),
+                  tooltip: 'Export to Gallery',
+                  onPressed: () => _exportCurrentToGallery(current),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.download_rounded),
+                  tooltip: 'Download',
+                  onPressed: () => _downloadCurrent(current),
+                ),
+              ],
+            )
+          : null,
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            physics: _isZoomed
+                ? const NeverScrollableScrollPhysics()
+                : const PageScrollPhysics(),
+            itemCount: widget.attachments.length,
+            onPageChanged: (idx) {
+              _transformationController.value = Matrix4.identity();
+              setState(() {
+                _currentIndex = idx;
+                _isZoomed = false;
+              });
+              _preloadAdjacent(idx);
+            },
+            itemBuilder: (context, index) {
+              final att = widget.attachments[index];
+              if (att.mediaKind == MediaKind.video) {
+                return OrbixaVideoPlayer(
+                  attachment: att,
+                  autoPlay: index == _currentIndex,
                 );
               }
-              await svc.processDownload(item);
-              ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+              return GestureDetector(
+                onTap: () => setState(() => _showChrome = !_showChrome),
+                onDoubleTapDown: (details) => _doubleTapDetails = details,
+                onDoubleTap: _handleDoubleTap,
+                child: InteractiveViewer(
+                  transformationController: index == _currentIndex
+                      ? _transformationController
+                      : null,
+                  minScale: 0.5,
+                  maxScale: 5.0,
+                  child: Center(
+                    child: OrbixaCachedImage(
+                      url: att.mediaUrl,
+                      fallbackUrl: att.thumbnailUrl,
+                      fit: BoxFit.contain,
+                      errorWidget: const Icon(
+                        Icons.broken_image_outlined,
+                        size: 64,
+                        color: Colors.white54,
+                      ),
+                    ),
+                  ),
+                ),
+              );
             },
           ),
-        ],
-      ),
-      body: PageView.builder(
-        controller: _pageController,
-        itemCount: widget.attachments.length,
-        onPageChanged: (idx) {
-          setState(() => _currentIndex = idx);
-          _preloadAdjacent(idx);
-        },
-        itemBuilder: (context, index) {
-          final att = widget.attachments[index];
-          if (att.mediaKind == MediaKind.video) {
-            return OrbixaVideoPlayer(
-              attachment: att,
-              autoPlay: index == _currentIndex,
-            );
-          }
-          return InteractiveViewer(
-            minScale: 0.5,
-            maxScale: 5.0,
-            child: Center(
-              child: OrbixaCachedImage(
-                url: att.mediaUrl,
-                fit: BoxFit.contain,
-                errorWidget: const Icon(
-                  Icons.broken_image_outlined,
-                  size: 64,
-                  color: Colors.white54,
+          if (_showChrome)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 16,
+              child: SafeArea(
+                top: false,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.15),
+                      ),
+                    ),
+                    child: Text(
+                      '${_currentIndex + 1} / ${widget.attachments.length}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          );
-        },
+        ],
       ),
     );
   }
@@ -129,20 +300,25 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   void _showMetadata(BuildContext context, Attachment att) {
     showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(att.fullFilename, style: Theme.of(ctx).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Text('MIME Type: ${att.mimeType}'),
-            if (att.width != null && att.height != null)
-              Text('Dimensions: ${att.width} x ${att.height}'),
-            Text('Size: ${(att.fileSizeBytes / 1024).toStringAsFixed(1)} KB'),
-            Text('Logical ID: ${att.attachmentId}'),
-          ],
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                att.fullFilename,
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Text('MIME Type: ${att.mimeType}'),
+              if (att.width != null && att.height != null)
+                Text('Dimensions: ${att.width} x ${att.height}'),
+              Text('Size: ${_formatBytes(att.fileSizeBytes)}'),
+              Text('Logical ID: ${att.attachmentId}'),
+            ],
+          ),
         ),
       ),
     );

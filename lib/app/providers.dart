@@ -209,3 +209,7 @@ final archiveSnapshotsProvider = StateProvider<List<ArchiveSnapshot>>((ref) {
 final favoritesListProvider = StateProvider<List<Favorite>>((ref) {
   return ref.read(databaseProvider).getFavorites();
 });
+
+final mediaFilesProvider = StateProvider<List<MediaFile>>((ref) {
+  return ref.read(databaseProvider).getMediaFiles();
+});

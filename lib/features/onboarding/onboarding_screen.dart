@@ -338,7 +338,7 @@ class _SourceOptionTile extends StatelessWidget {
             border: Border.all(
               color: isSelected
                   ? OrbixaTheme.celestialGold
-                  : const Color(0xFF352452),
+                  : Theme.of(context).dividerColor,
               width: isSelected ? 1.5 : 1,
             ),
           ),
@@ -618,7 +618,7 @@ class _FeatureTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: OrbixaTheme.plumSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF352452)),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -701,23 +701,30 @@ class _BottomNavigationBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: List.generate(pageCount, (index) {
               final active = index == currentPage;
-              return GestureDetector(
-                onTap: () => onDotTap(index),
-                behavior: HitTestBehavior.opaque,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 8,
-                  ),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width: active ? 22 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? OrbixaTheme.celestialGold
-                          : OrbixaTheme.lavenderMuted.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(999),
+              return Semantics(
+                label: 'Page ${index + 1} of $pageCount',
+                button: true,
+                selected: active,
+                child: GestureDetector(
+                  onTap: () => onDotTap(index),
+                  behavior: HitTestBehavior.opaque,
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: active ? 22 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: active
+                              ? OrbixaTheme.celestialGold
+                              : OrbixaTheme.lavenderMuted.withValues(
+                                  alpha: 0.35,
+                                ),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -727,24 +734,26 @@ class _BottomNavigationBar extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: onNext,
-                style: TextButton.styleFrom(
-                  foregroundColor: OrbixaTheme.celestialGold,
-                  textStyle: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(isLastPage ? 'Done' : 'Next'),
-                    const SizedBox(width: 4),
-                    Icon(
-                      isLastPage ? Icons.check : Icons.arrow_forward,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
+              child: currentPage > 0
+                  ? TextButton(
+                      onPressed: onNext,
+                      style: TextButton.styleFrom(
+                        foregroundColor: OrbixaTheme.celestialGold,
+                        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(isLastPage ? 'Done' : 'Next'),
+                          const SizedBox(width: 4),
+                          Icon(
+                            isLastPage ? Icons.check : Icons.arrow_forward,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ),
         ],

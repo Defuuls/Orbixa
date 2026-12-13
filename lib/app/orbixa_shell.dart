@@ -9,6 +9,7 @@ import '../features/media/media_library_pane.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import 'providers.dart';
+import 'theme.dart';
 
 /// Responsive shell supporting Phone 3-tab navigation and Tablet 3-panel layout.
 class OrbixaShell extends ConsumerStatefulWidget {
@@ -101,7 +102,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   'assets/icons/orbixa_compass_icon.png',
                   width: 28,
                   height: 28,
-                  errorBuilder: (_, _, _) => const Icon(Icons.explore),
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.explore,
+                    color: OrbixaTheme.celestialGold,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -122,6 +126,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   Widget _buildPhoneBrowse(BuildContext context) {
     final board = ref.watch(selectedBoardProvider);
     final thread = ref.watch(selectedThreadSummaryProvider);
+    final starredBoards = ref.watch(starredBoardsProvider);
 
     return Column(
       children: [
@@ -133,17 +138,30 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                 child: SegmentedButton<int>(
                   showSelectedIcon: false,
                   segments: [
-                    const ButtonSegment(value: 0, label: Text('Boards')),
+                    const ButtonSegment(
+                      value: 0,
+                      label: Text(
+                        'Boards',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     ButtonSegment(
                       value: 1,
+                      enabled: board != null || starredBoards.isNotEmpty,
                       label: Text(
                         board == null ? 'Catalog' : '/${board.boardId}/',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     ButtonSegment(
                       value: 2,
+                      enabled: thread != null,
                       label: Text(
                         thread == null ? 'Thread' : '#${thread.threadId}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
@@ -184,9 +202,30 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                 child: SegmentedButton<int>(
                   showSelectedIcon: false,
                   segments: const [
-                    ButtonSegment(value: 0, label: Text('Library')),
-                    ButtonSegment(value: 1, label: Text('Archives')),
-                    ButtonSegment(value: 2, label: Text('Downloads')),
+                    ButtonSegment(
+                      value: 0,
+                      label: Text(
+                        'Library',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text(
+                        'Archives',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: 2,
+                      label: Text(
+                        'Downloads',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                   selected: {_mediaSubTab},
                   onSelectionChanged: (s) =>
@@ -212,7 +251,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
 
   Widget _buildTabletScaffold(BuildContext context, double viewportWidth) {
     const minThreadWidth = 260.0;
-    const dividerWidth = 6.0;
+    const dividerWidth = 12.0;
     final leftMax = (viewportWidth - minThreadWidth - 280.0 - dividerWidth * 2)
         .clamp(220.0, 420.0);
     final effectiveLeftWidth = _leftCollapsed
@@ -230,6 +269,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
             setState(() => _leftCollapsed = !_leftCollapsed),
+        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
+            setState(() => _leftCollapsed = !_leftCollapsed),
       },
       child: Focus(
         autofocus: true,
@@ -239,7 +280,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               children: [
                 IconButton(
                   icon: Icon(_leftCollapsed ? Icons.menu_open : Icons.menu),
-                  tooltip: 'Toggle Boards Panel (Ctrl+B)',
+                  tooltip: 'Toggle Boards Panel (Ctrl+B / Cmd+B)',
                   onPressed: () =>
                       setState(() => _leftCollapsed = !_leftCollapsed),
                 ),
@@ -250,7 +291,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                     'assets/icons/orbixa_compass_icon.png',
                     width: 28,
                     height: 28,
-                    errorBuilder: (_, _, _) => const Icon(Icons.explore),
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.explore,
+                      color: OrbixaTheme.celestialGold,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -299,49 +343,49 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               const SizedBox(width: 12),
             ],
           ),
-          body: _tabletSection == 0
-              ? Row(
-                  children: [
-                    if (!_leftCollapsed) ...[
-                      SizedBox(
-                        width: effectiveLeftWidth,
-                        child: const BoardsPane(),
-                      ),
-                      _ResizeDivider(
-                        onDrag: (dx) => setState(() {
-                          _leftPanelWidth = (_leftPanelWidth + dx).clamp(
-                            220.0,
-                            leftMax,
-                          );
-                        }),
-                      ),
-                    ],
+          body: IndexedStack(
+            index: _tabletSection,
+            children: [
+              Row(
+                children: [
+                  if (!_leftCollapsed) ...[
                     SizedBox(
-                      width: effectiveCenterWidth,
-                      child: const CatalogPane(),
+                      width: effectiveLeftWidth,
+                      child: const BoardsPane(),
                     ),
                     _ResizeDivider(
                       onDrag: (dx) => setState(() {
-                        _centerPanelWidth = (_centerPanelWidth + dx).clamp(
-                          260.0,
-                          centerMax,
+                        _leftPanelWidth = (_leftPanelWidth + dx).clamp(
+                          220.0,
+                          leftMax,
                         );
                       }),
                     ),
-                    const Expanded(child: ThreadPane()),
                   ],
-                )
-              : switch (_tabletSection) {
-                  1 => const MediaLibraryPane(),
-                  2 => const ArchivesScreen(),
-                  3 => const DownloadsScreen(),
-                  _ => SettingsScreen(
-                    onNavigateToCatalog: () =>
-                        setState(() => _tabletSection = 0),
-                    onNavigateToThread: () =>
-                        setState(() => _tabletSection = 0),
+                  SizedBox(
+                    width: effectiveCenterWidth,
+                    child: const CatalogPane(),
                   ),
-                },
+                  _ResizeDivider(
+                    onDrag: (dx) => setState(() {
+                      _centerPanelWidth = (_centerPanelWidth + dx).clamp(
+                        260.0,
+                        centerMax,
+                      );
+                    }),
+                  ),
+                  const Expanded(child: ThreadPane()),
+                ],
+              ),
+              const MediaLibraryPane(),
+              const ArchivesScreen(),
+              const DownloadsScreen(),
+              SettingsScreen(
+                onNavigateToCatalog: () => setState(() => _tabletSection = 0),
+                onNavigateToThread: () => setState(() => _tabletSection = 0),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -355,14 +399,31 @@ class _ResizeDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
-      child: MouseRegion(
-        cursor: SystemMouseCursors.resizeColumn,
-        child: Container(
-          width: 6,
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
+    final dividerColor = Theme.of(context).dividerColor;
+    return Semantics(
+      label: 'Resize panel',
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.resizeColumn,
+          child: SizedBox(
+            width: 12,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(width: 1, color: dividerColor.withValues(alpha: 0.4)),
+                Container(
+                  width: 4,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: dividerColor,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

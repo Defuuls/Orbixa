@@ -3,14 +3,61 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/orbixa_status_view.dart';
+import '../media/media_viewer_screen.dart';
+import '../media/orbixa_cached_image.dart';
 
 /// Offline archive snapshots browser, JSON import/export, and external archive lookup.
-class ArchivesScreen extends ConsumerWidget {
+class ArchivesScreen extends ConsumerStatefulWidget {
   const ArchivesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArchivesScreen> createState() => _ArchivesScreenState();
+}
+
+class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  bool _isLookingUp = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  String _formatTimestamp(DateTime dt) {
+    final local = dt.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$y-$m-$d $hh:$mm';
+  }
+
+  void _deleteSnapshot(ArchiveSnapshot snap) {
+    final current = ref.read(archiveSnapshotsProvider);
+    ref.read(archiveSnapshotsProvider.notifier).state = current
+        .where((s) => s.snapshotId != snap.snapshotId)
+        .toList();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Snapshot removed')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final snapshots = ref.watch(archiveSnapshotsProvider);
+    final query = _searchQuery.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? snapshots
+        : snapshots.where((s) {
+            return s.title.toLowerCase().contains(query) ||
+                s.boardId.toLowerCase().contains(query) ||
+                s.threadId.toLowerCase().contains(query) ||
+                s.sourceId.toLowerCase().contains(query);
+          }).toList();
 
     return Column(
       children: [
@@ -20,37 +67,74 @@ class ArchivesScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: FilledButton.tonalIcon(
-                  icon: const Icon(Icons.travel_explore_rounded),
-                  label: const Text('External Archive Lookup'),
-                  onPressed: () => _showExternalLookupDialog(context, ref),
+                  icon: _isLookingUp
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.travel_explore_rounded),
+                  label: Text(
+                    _isLookingUp ? 'Looking up...' : 'External Archive Lookup',
+                  ),
+                  onPressed: _isLookingUp
+                      ? null
+                      : () => _showExternalLookupDialog(context),
                 ),
               ),
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.file_upload_outlined),
                 label: const Text('Import JSON'),
-                onPressed: () => _showImportDialog(context, ref),
+                onPressed: () => _showImportDialog(context),
               ),
             ],
           ),
         ),
+        if (_isLookingUp) const LinearProgressIndicator(minHeight: 2),
+        if (snapshots.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+            child: TextField(
+              controller: _searchCtrl,
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search, size: 20),
+                hintText: 'Filter snapshots by title, board, or ID...',
+                border: const OutlineInputBorder(),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: (value) => setState(() => _searchQuery = value),
+            ),
+          ),
         Expanded(
           child: snapshots.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'No preserved thread snapshots yet.\nOpen any thread and tap the Archive icon to preserve it offline.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+              ? const OrbixaStatusView(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'No Archive Snapshots',
+                  message:
+                      'Open any thread and tap the Archive icon to preserve it offline.',
+                )
+              : filtered.isEmpty
+              ? const OrbixaStatusView(
+                  icon: Icons.search_off_rounded,
+                  title: 'No Matching Snapshots',
+                  message: 'Try adjusting your filter query.',
                 )
               : ListView.separated(
                   padding: const EdgeInsets.all(12),
-                  itemCount: snapshots.length,
+                  itemCount: filtered.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
-                    final snap = snapshots[index];
+                    final snap = filtered[index];
                     return Card(
                       child: ListTile(
                         leading: const Icon(Icons.inventory_2_outlined),
@@ -60,25 +144,35 @@ class ArchivesScreen extends ConsumerWidget {
                               : 'Thread #${snap.threadId}',
                         ),
                         subtitle: Text(
-                          '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media\nCaptured ${snap.capturedAt.toLocal()}',
+                          '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media\nCaptured ${_formatTimestamp(snap.capturedAt)}',
                         ),
                         isThreeLine: true,
-                        trailing: IconButton(
-                          icon: const Icon(Icons.copy_all_outlined),
-                          tooltip: 'Export JSON Snapshot',
-                          onPressed: () {
-                            final json = ref
-                                .read(archiveServiceProvider)
-                                .exportSnapshotJson(snap);
-                            Clipboard.setData(ClipboardData(text: json));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Snapshot JSON copied to clipboard',
-                                ),
-                              ),
-                            );
-                          },
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.copy_all_outlined),
+                              tooltip: 'Export JSON Snapshot',
+                              onPressed: () {
+                                final json = ref
+                                    .read(archiveServiceProvider)
+                                    .exportSnapshotJson(snap);
+                                Clipboard.setData(ClipboardData(text: json));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Snapshot JSON copied to clipboard',
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              tooltip: 'Delete Snapshot',
+                              onPressed: () => _deleteSnapshot(snap),
+                            ),
+                          ],
                         ),
                         onTap: () => _openOfflineSnapshot(context, snap),
                       ),
@@ -94,155 +188,290 @@ class ArchivesScreen extends ConsumerWidget {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: Text('Offline: ${snap.title}')),
-          body: ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: snap.posts.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (ctx, i) {
-              final post = snap.posts[i];
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${post.author} • No.${post.postId}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(post.commentText),
-                    ],
-                  ),
-                ),
-              );
-            },
+          appBar: AppBar(
+            title: Text(
+              'Offline: ${snap.title.isNotEmpty ? snap.title : 'Thread #${snap.threadId}'}',
+            ),
           ),
+          body: snap.posts.isEmpty
+              ? const OrbixaStatusView(
+                  icon: Icons.article_outlined,
+                  title: 'Empty Snapshot',
+                  message: 'This snapshot contains no captured posts.',
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: snap.posts.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (ctx, i) {
+                    final post = snap.posts[i];
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${post.author} • No.${post.postId}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  _formatTimestamp(post.timestamp),
+                                  style: Theme.of(ctx).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                            if (post.subject != null &&
+                                post.subject!.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                post.subject!,
+                                style: Theme.of(ctx).textTheme.titleSmall,
+                              ),
+                            ],
+                            if (post.attachments.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: List.generate(
+                                  post.attachments.length,
+                                  (attIdx) {
+                                    final att = post.attachments[attIdx];
+                                    return InkWell(
+                                      onTap: () {
+                                        Navigator.of(ctx).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => MediaViewerScreen(
+                                              attachments: post.attachments,
+                                              initialIndex: attIdx,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: OrbixaCachedImage(
+                                          url: att.thumbnailUrl ?? att.mediaUrl,
+                                          fallbackUrl: att.mediaUrl,
+                                          width: 88,
+                                          height: 88,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                            if (post.commentText.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(post.commentText),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
         ),
       ),
     );
   }
 
-  Future<void> _showExternalLookupDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _showExternalLookupDialog(BuildContext context) async {
     final urlCtrl = TextEditingController(text: 'https://desuarchive.org');
     final boardCtrl = TextEditingController(text: 'g');
     final threadCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('External Archive Lookup'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: urlCtrl,
-              decoration: const InputDecoration(labelText: 'Archive Base URL'),
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('External Archive Lookup'),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: urlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Archive Base URL',
+                  ),
+                  validator: (value) {
+                    final parsed = Uri.tryParse((value ?? '').trim());
+                    if (parsed == null ||
+                        !(parsed.scheme == 'http' ||
+                            parsed.scheme == 'https') ||
+                        parsed.host.isEmpty) {
+                      return 'Enter a valid http/https URL';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: boardCtrl,
+                  decoration: const InputDecoration(labelText: 'Board ID'),
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'Board ID is required'
+                      : null,
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: threadCtrl,
+                  decoration: const InputDecoration(labelText: 'Thread ID'),
+                  validator: (value) => (value ?? '').trim().isEmpty
+                      ? 'Thread ID is required'
+                      : null,
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: boardCtrl,
-              decoration: const InputDecoration(labelText: 'Board ID'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: threadCtrl,
-              decoration: const InputDecoration(labelText: 'Thread ID'),
+            FilledButton(
+              onPressed: () {
+                if (formKey.currentState?.validate() ?? false) {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Lookup'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Lookup'),
-          ),
-        ],
-      ),
-    );
-
-    if (ok != true || threadCtrl.text.trim().isEmpty) return;
-
-    try {
-      final svc = ref.read(archiveServiceProvider);
-      final snap = await svc.lookupExternalThread(
-        archive: Archive(
-          id: 'ext_${Uri.parse(urlCtrl.text).host}',
-          name: Uri.parse(urlCtrl.text).host,
-          baseUrl: urlCtrl.text.trim(),
-        ),
-        pluginId: 'builtin.foolfuuka',
-        sourceId: 'fourchan',
-        boardId: boardCtrl.text.trim(),
-        threadId: threadCtrl.text.trim(),
       );
-      ref.read(archiveSnapshotsProvider.notifier).state = svc
-          .getLocalSnapshots();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              snap != null
-                  ? 'Archived snapshot retrieved (${snap.postCount} posts)'
-                  : 'Thread not found in external archive',
-            ),
+
+      if (ok != true || !mounted) return;
+
+      final baseUrl = urlCtrl.text.trim();
+      final parsedUri = Uri.parse(baseUrl);
+      final boardId = boardCtrl.text.trim();
+      final threadId = threadCtrl.text.trim();
+
+      setState(() => _isLookingUp = true);
+      try {
+        final svc = ref.read(archiveServiceProvider);
+        final snap = await svc.lookupExternalThread(
+          archive: Archive(
+            id: 'ext_${parsedUri.host}',
+            name: parsedUri.host,
+            baseUrl: baseUrl,
           ),
+          pluginId: 'builtin.foolfuuka',
+          sourceId: 'fourchan',
+          boardId: boardId,
+          threadId: threadId,
         );
+        ref.read(archiveSnapshotsProvider.notifier).state = svc
+            .getLocalSnapshots();
+        if (mounted) {
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            SnackBar(
+              content: Text(
+                snap != null
+                    ? 'Archived snapshot retrieved (${snap.postCount} posts)'
+                    : 'Thread not found in external archive',
+              ),
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            this.context,
+          ).showSnackBar(SnackBar(content: Text('Archive lookup failed: $e')));
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isLookingUp = false);
+        }
       }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Archive lookup failed: $e')));
-      }
+    } finally {
+      urlCtrl.dispose();
+      boardCtrl.dispose();
+      threadCtrl.dispose();
     }
   }
 
-  Future<void> _showImportDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _showImportDialog(BuildContext context) async {
     final jsonCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Import Snapshot JSON'),
-        content: TextField(
-          controller: jsonCtrl,
-          maxLines: 6,
-          decoration: const InputDecoration(
-            hintText: 'Paste exported Orbixa snapshot JSON...',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Import'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || jsonCtrl.text.trim().isEmpty) return;
     try {
-      final svc = ref.read(archiveServiceProvider);
-      svc.importSnapshotJson(jsonCtrl.text);
-      ref.read(archiveSnapshotsProvider.notifier).state = svc
-          .getLocalSnapshots();
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Invalid snapshot JSON: $e')));
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Import Snapshot JSON'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: jsonCtrl,
+                maxLines: 6,
+                decoration: const InputDecoration(
+                  hintText: 'Paste exported Orbixa snapshot JSON...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.content_paste_rounded, size: 18),
+                  label: const Text('Paste from Clipboard'),
+                  onPressed: () async {
+                    final data = await Clipboard.getData(Clipboard.kTextPlain);
+                    if (data?.text != null) {
+                      jsonCtrl.text = data!.text!;
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Import'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || jsonCtrl.text.trim().isEmpty || !mounted) return;
+      try {
+        final svc = ref.read(archiveServiceProvider);
+        final imported = svc.importSnapshotJson(jsonCtrl.text);
+        ref.read(archiveSnapshotsProvider.notifier).state = svc
+            .getLocalSnapshots();
+        if (mounted) {
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            SnackBar(content: Text('Imported snapshot "${imported.title}"')),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            this.context,
+          ).showSnackBar(SnackBar(content: Text('Invalid snapshot JSON: $e')));
+        }
       }
+    } finally {
+      jsonCtrl.dispose();
     }
   }
 }
