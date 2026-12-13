@@ -218,13 +218,6 @@ class ThreadPane extends ConsumerWidget {
                               runSpacing: 8,
                               children: post.attachments.map((att) {
                                 final globalIdx = allAttachments.indexOf(att);
-                                final mask =
-                                    ref.watch(maskSpoilersAndNsfwProvider) &&
-                                    (att.isSpoiler ||
-                                        (ref
-                                                .watch(selectedBoardProvider)
-                                                ?.isNsfw ??
-                                            false));
                                 return GestureDetector(
                                   onTap: () {
                                     Navigator.of(context).push(
@@ -240,45 +233,18 @@ class ThreadPane extends ConsumerWidget {
                                   },
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
-                                    child: mask
-                                        ? Container(
-                                            width: 110,
-                                            height: 110,
-                                            color: Colors.black54,
-                                            child: const Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  Icons.visibility_off_outlined,
-                                                  size: 28,
-                                                ),
-                                                SizedBox(height: 4),
-                                                Text(
-                                                  'SPOILER / 18+',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          )
-                                        : OrbixaCachedImage(
-                                            url:
-                                                att.thumbnailUrl ??
-                                                att.mediaUrl,
-                                            width: 110,
-                                            height: 110,
-                                            fit: BoxFit.cover,
-                                            errorWidget: Container(
-                                              width: 110,
-                                              height: 110,
-                                              color: Colors.black26,
-                                              child: const Icon(
-                                                Icons.broken_image,
-                                              ),
-                                            ),
-                                          ),
+                                    child: OrbixaCachedImage(
+                                      url: att.thumbnailUrl ?? att.mediaUrl,
+                                      width: 110,
+                                      height: 110,
+                                      fit: BoxFit.cover,
+                                      errorWidget: Container(
+                                        width: 110,
+                                        height: 110,
+                                        color: Colors.black26,
+                                        child: const Icon(Icons.broken_image),
+                                      ),
+                                    ),
                                   ),
                                 );
                               }).toList(),

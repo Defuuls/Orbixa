@@ -87,16 +87,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         Card(
           child: Column(
             children: [
-              SwitchListTile(
-                title: const Text('Mask Spoilers & NSFW Thumbnails'),
-                subtitle: const Text(
-                  'Obscure spoiler attachments until tapped.',
-                ),
-                value: ref.watch(maskSpoilersAndNsfwProvider),
-                onChanged: (v) =>
-                    ref.read(maskSpoilersAndNsfwProvider.notifier).state = v,
-              ),
-              const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.delete_sweep_outlined),
                 title: const Text('Clear History & Search Index'),

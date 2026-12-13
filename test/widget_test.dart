@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/main.dart';
@@ -378,5 +379,83 @@ void main() {
 
     expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
     expect(find.byType(AspectRatio), findsNothing);
+  });
+
+  testWidgets('ThreadPane displays spoiler and NSFW attachments uncensored', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    const nsfwBoard = Board(
+      sourceId: 'fourchan',
+      boardId: 'b',
+      title: 'Random',
+      isNsfw: true,
+    );
+    final spoilerThread = Thread(
+      sourceId: 'fourchan',
+      boardId: 'b',
+      threadId: '9003',
+      subject: 'Uncensored Media',
+      replyCount: 1,
+      imageCount: 1,
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'b',
+        threadId: '9003',
+        postId: '9003',
+        timestamp: DateTime(2026, 12, 13),
+        subject: 'Uncensored Media',
+        commentText: 'Spoiler attachment on NSFW board.',
+        isOp: true,
+        attachments: const [
+          Attachment(
+            attachmentId: '1700000000001',
+            sourceId: 'fourchan',
+            boardId: 'b',
+            threadId: '9003',
+            postId: '9003',
+            filename: 'spoiler',
+            extension: '.png',
+            mimeType: 'image/png',
+            mediaUrl: 'https://i.4cdn.org/b/1700000000001.png',
+            thumbnailUrl: 'https://i.4cdn.org/b/1700000000001s.jpg',
+            isSpoiler: true,
+            mediaKind: MediaKind.image,
+          ),
+        ],
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const [nsfwBoard]),
+          catalogProvider.overrideWith((_) async => [spoilerThread]),
+          activeThreadProvider.overrideWith((_) async => spoilerThread),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('/b/ — Random'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.text('Uncensored Media'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('SPOILER / 18+'), findsNothing);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
+    expect(find.byType(OrbixaCachedImage), findsWidgets);
   });
 }

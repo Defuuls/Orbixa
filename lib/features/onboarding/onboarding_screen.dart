@@ -391,7 +391,6 @@ class _PrivacySafetyPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final maskSpoilers = ref.watch(maskSpoilersAndNsfwProvider);
     final showNsfw = ref.watch(showNsfwBoardsProvider);
 
     return SingleChildScrollView(
@@ -403,33 +402,13 @@ class _PrivacySafetyPage extends ConsumerWidget {
             icon: Icons.shield_outlined,
             title: 'Privacy & Safety',
             subtitle:
-                'Configure content masking and board visibility before you start browsing.',
+                'Configure board visibility and review Orbixa’s built-in privacy protections.',
           ),
           const SizedBox(height: 18),
           Card(
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
-                SwitchListTile(
-                  title: const Text(
-                    'Mask Spoilers & NSFW Thumbnails',
-                    style: TextStyle(
-                      color: OrbixaTheme.starlightText,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Obscure spoiler and sensitive media until tapped.',
-                    style: TextStyle(color: OrbixaTheme.lavenderMuted),
-                  ),
-                  activeThumbColor: OrbixaTheme.celestialGold,
-                  value: maskSpoilers,
-                  onChanged: (value) {
-                    ref.read(maskSpoilersAndNsfwProvider.notifier).state =
-                        value;
-                  },
-                ),
-                const Divider(height: 1, color: Color(0xFF352452)),
                 SwitchListTile(
                   title: const Text(
                     'Show NSFW Boards',

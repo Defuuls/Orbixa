@@ -105,7 +105,6 @@ enum CatalogCardStyle { compact, fullHeightMedia }
 final catalogCardStyleProvider = StateProvider<CatalogCardStyle>(
   (ref) => CatalogCardStyle.compact,
 );
-final maskSpoilersAndNsfwProvider = StateProvider<bool>((ref) => true);
 
 final boardsProvider = FutureProvider<List<Board>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
