@@ -796,4 +796,119 @@ void main() {
       expect(find.text('Local Media'), findsOneWidget);
     },
   );
+
+  testWidgets('iPad portrait (768x1024) uses 2-pane NavigationRail layout', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    tester.view.physicalSize = const Size(768, 1024);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith(
+            (_) async => const [
+              Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
+            ],
+          ),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Uses NavigationRail instead of phone NavigationBar, and auto-collapses Boards.
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('/g/ — Technology'), findsNothing);
+    expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
+
+    // Explicitly toggling Boards opens it in 2-pane mode.
+    await tester.tap(find.byTooltip('Toggle Boards Panel (Ctrl+B / Cmd+B)'));
+    await tester.pumpAndSettle();
+    expect(find.text('/g/ — Technology'), findsOneWidget);
+  });
+
+  test(
+    'Tablet panel widths and collapse states persist across restarts',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final db1 = OrbixaDatabase.openInMemory();
+      addTearDown(db1.close);
+
+      final c1 = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db1),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(c1.dispose);
+
+      c1.read(tabletLeftPanelWidthProvider.notifier).state = 310.0;
+      c1.read(tabletCenterPanelWidthProvider.notifier).state = 420.0;
+      c1.read(tabletLeftCollapsedProvider.notifier).state = true;
+      c1.read(tabletCatalogCollapsedProvider.notifier).state = true;
+
+      final db2 = OrbixaDatabase.openInMemory();
+      addTearDown(db2.close);
+      final c2 = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db2),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
+      );
+      addTearDown(c2.dispose);
+
+      expect(c2.read(tabletLeftPanelWidthProvider), 310.0);
+      expect(c2.read(tabletCenterPanelWidthProvider), 420.0);
+      expect(c2.read(tabletLeftCollapsedProvider), isTrue);
+      expect(c2.read(tabletCatalogCollapsedProvider), isTrue);
+    },
+  );
+
+  testWidgets('Rotating from phone to iPad preserves active section', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    tester.view.physicalSize = const Size(420, 840);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy & Safety'), findsOneWidget);
+
+    // Rotate / resize to iPad portrait (820x1180).
+    tester.view.physicalSize = const Size(820, 1180);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.text('Privacy & Safety'), findsOneWidget);
+  });
 }

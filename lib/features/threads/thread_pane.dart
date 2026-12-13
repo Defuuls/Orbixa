@@ -391,7 +391,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         child: ListView.separated(
                           controller: _scrollController,
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(12),
+                          padding: EdgeInsets.fromLTRB(
+                            12,
+                            12,
+                            12,
+                            12 + MediaQuery.paddingOf(context).bottom,
+                          ),
                           itemCount: thread.posts.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 8),
                           itemBuilder: (context, index) {
@@ -536,8 +541,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                             size: 18,
                                           ),
                                           tooltip: 'Post options',
-                                          padding: EdgeInsets.zero,
-                                          constraints: const BoxConstraints(),
+                                          constraints: const BoxConstraints(
+                                            minWidth: 44,
+                                            minHeight: 44,
+                                          ),
                                           onSelected: (value) {
                                             if (value == 'mute_id') {
                                               final posterId = post.posterId;
@@ -828,46 +835,49 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             ),
           ],
         ),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (post.attachments.isNotEmpty) ...[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: post.attachments.map((att) {
-                    final globalIdx = allAttachments.indexOf(att);
-                    return _PostAttachmentTile(
-                      attachment: att,
-                      size: 88,
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => MediaViewerScreen(
-                              attachments: allAttachments,
-                              initialIndex: globalIdx < 0 ? 0 : globalIdx,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (post.attachments.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: post.attachments.map((att) {
+                      final globalIdx = allAttachments.indexOf(att);
+                      return _PostAttachmentTile(
+                        attachment: att,
+                        size: 88,
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => MediaViewerScreen(
+                                attachments: allAttachments,
+                                initialIndex: globalIdx < 0 ? 0 : globalIdx,
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (post.commentText.isNotEmpty)
-                SelectableText(post.commentText)
-              else
-                Text(
-                  '(No comment text)',
-                  style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
+                          );
+                        },
+                      );
+                    }).toList(),
                   ),
-                ),
-            ],
+                  const SizedBox(height: 10),
+                ],
+                if (post.commentText.isNotEmpty)
+                  SelectableText(post.commentText)
+                else
+                  Text(
+                    '(No comment text)',
+                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -942,21 +952,30 @@ class _QuotePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final enabled = onTap != null;
-    return Material(
-      color: enabled
-          ? colors.primary.withValues(alpha: 0.14)
-          : colors.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(6),
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: enabled ? colors.primary : colors.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Center(
+            widthFactor: 1,
+            child: Material(
+              color: enabled
+                  ? colors.primary.withValues(alpha: 0.14)
+                  : colors.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: enabled ? colors.primary : colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -990,60 +1009,63 @@ class _PostAttachmentTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          GestureDetector(
-            onTap: onTap,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  OrbixaCachedImage(
-                    url: attachment.thumbnailUrl ?? attachment.mediaUrl,
-                    width: size,
-                    height: size,
-                    fit: BoxFit.cover,
-                    errorWidget: Container(
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              onTap: onTap,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    OrbixaCachedImage(
+                      url: attachment.thumbnailUrl ?? attachment.mediaUrl,
                       width: size,
                       height: size,
-                      color: Colors.black26,
-                      child: const Icon(Icons.broken_image),
+                      fit: BoxFit.cover,
+                      errorWidget: Container(
+                        width: size,
+                        height: size,
+                        color: Colors.black26,
+                        child: const Icon(Icons.broken_image),
+                      ),
                     ),
-                  ),
-                  if (isVideo)
-                    Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.68),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                    if (isVideo)
+                      Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.68),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.play_arrow_rounded,
-                                size: 12,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 2),
-                              Text(
-                                'Video',
-                                style: TextStyle(
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 12,
                                   color: Colors.white,
-                                  fontSize: 10,
                                 ),
-                              ),
-                            ],
+                                SizedBox(width: 2),
+                                Text(
+                                  'Video',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

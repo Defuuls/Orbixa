@@ -75,7 +75,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 820;
+        final isWide = constraints.maxWidth >= 720;
         final listPane = _buildSnapshotListPane(
           context,
           snapshots: snapshots,
@@ -177,7 +177,12 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                   message: 'Try adjusting your filter query.',
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    12,
+                    12,
+                    12 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   itemCount: filtered.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
@@ -325,7 +330,12 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        12,
+        12,
+        12 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: snap.posts.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (ctx, i) {

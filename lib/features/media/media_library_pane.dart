@@ -5,6 +5,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../platform/platform_bridge.dart';
+import 'media_viewer_screen.dart';
 
 /// Dedicated Media tab showing local downloaded media, gallery export, and cache stats.
 class MediaLibraryPane extends ConsumerStatefulWidget {
@@ -117,23 +118,47 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
     }
   }
 
-  void _openImagePreview(BuildContext context, MediaFile item, File file) {
+  Attachment _toAttachment(MediaFile file) {
+    final base = file.localPath.split('/').last;
+    final dot = base.lastIndexOf('.');
+    final filename = dot > 0 ? base.substring(0, dot) : base;
+    final extension = dot > 0 && dot < base.length - 1
+        ? base.substring(dot + 1)
+        : '';
+    final kind = file.mimeType.startsWith('video/')
+        ? MediaKind.video
+        : file.mimeType.startsWith('image/')
+        ? MediaKind.image
+        : MediaKind.unknown;
+    return Attachment(
+      attachmentId: file.attachmentId,
+      sourceId: file.sourceId,
+      boardId: 'local',
+      threadId: 'library',
+      postId: file.id,
+      filename: filename,
+      extension: extension,
+      mimeType: file.mimeType,
+      mediaUrl: Uri.file(file.localPath).toString(),
+      fileSizeBytes: file.fileSizeBytes,
+      width: file.width,
+      height: file.height,
+      sha256Hash: file.sha256Hash,
+      mediaKind: kind,
+    );
+  }
+
+  void _openMediaViewer(
+    BuildContext context,
+    List<MediaFile> mediaFiles,
+    int initialIndex,
+  ) {
+    final attachments = mediaFiles.map(_toAttachment).toList();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            backgroundColor: Colors.black.withValues(alpha: 0.75),
-            title: Text(
-              item.localPath.split('/').last,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          body: InteractiveViewer(
-            minScale: 0.5,
-            maxScale: 5.0,
-            child: Center(child: Image.file(file, fit: BoxFit.contain)),
-          ),
+        builder: (_) => MediaViewerScreen(
+          attachments: attachments,
+          initialIndex: initialIndex,
         ),
       ),
     );
@@ -184,7 +209,12 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                       'Download images or videos from any thread to manage them here.',
                 )
               : GridView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    12,
+                    12,
+                    12 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 200,
                     mainAxisSpacing: 10,
@@ -196,7 +226,10 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                     final item = mediaFiles[index];
                     final file = File(item.localPath);
                     final isImage = item.mimeType.startsWith('image/');
-                    final canPreview = isImage && file.existsSync();
+                    final isVideo = item.mimeType.startsWith('video/');
+                    final exists = file.existsSync();
+                    final canPreview = (isImage || isVideo) && exists;
+                    final canShowImageThumb = isImage && exists;
                     final isExporting = _exportingIds.contains(item.id);
 
                     return Card(
@@ -207,14 +240,18 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                           Expanded(
                             child: InkWell(
                               onTap: canPreview
-                                  ? () => _openImagePreview(context, item, file)
+                                  ? () => _openMediaViewer(
+                                      context,
+                                      mediaFiles,
+                                      index,
+                                    )
                                   : null,
-                              child: canPreview
+                              child: canShowImageThumb
                                   ? Image.file(file, fit: BoxFit.cover)
                                   : Container(
                                       color: colors.surfaceContainerHighest,
                                       child: Icon(
-                                        item.mimeType.startsWith('video/')
+                                        isVideo
                                             ? Icons.videocam_rounded
                                             : Icons.insert_drive_file_outlined,
                                         size: 42,
@@ -256,7 +293,10 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                       size: 18,
                                     ),
                                     tooltip: 'Export to Device Gallery',
-                                    visualDensity: VisualDensity.compact,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 40,
+                                      minHeight: 40,
+                                    ),
                                     onPressed: () => _exportItem(item),
                                   ),
                                 IconButton(
@@ -265,7 +305,10 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                     size: 18,
                                   ),
                                   tooltip: 'Delete',
-                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 40,
+                                    minHeight: 40,
+                                  ),
                                   onPressed: () => _deleteItem(item),
                                 ),
                               ],

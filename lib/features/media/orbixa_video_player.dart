@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
@@ -48,6 +49,9 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   /// Pre-validates and caches the HTTPS URI and DNS resolution (60s TTL)
   /// without blocking playback on an extra network HEAD round-trip.
   static Future<Uri> resolveSafeUri(Uri initial) async {
+    if (initial.scheme == 'file') {
+      return initial;
+    }
     final key = initial.toString();
     final cached = _resolvedUriCache[key];
     if (cached != null &&
@@ -372,6 +376,33 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     _scheduleInit();
   }
 
+  void _togglePlayPause() {
+    if (!_initialized) {
+      if (!_shouldPlay && _error == null) {
+        _triggerManualPlay();
+      }
+      return;
+    }
+    _player?.playOrPause();
+    _resetHudTimer();
+  }
+
+  void _toggleMute() {
+    final next = !_isMuted;
+    setState(() => _isMuted = next);
+    unawaited(_player?.setVolume(next ? 0.0 : 100.0));
+    _resetHudTimer();
+  }
+
+  void _toggleLoop() {
+    final next = !_isLooping;
+    setState(() => _isLooping = next);
+    unawaited(
+      _player?.setPlaylistMode(next ? PlaylistMode.loop : PlaylistMode.single),
+    );
+    _resetHudTimer();
+  }
+
   @override
   void dispose() {
     _disposed = true;
@@ -437,51 +468,57 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
 
     if (!_initialized || _videoController == null) {
       final isLoading = _shouldPlay;
-      return GestureDetector(
-        onTap: isLoading ? null : _triggerManualPlay,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (thumb != null && thumb.isNotEmpty)
-              OrbixaCachedImage(
-                url: thumb,
-                fit: BoxFit.contain,
-                errorWidget: const SizedBox.shrink(),
-              ),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isLoading)
-                    const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: CircularProgressIndicator(
+      return MouseRegion(
+        cursor: isLoading ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: isLoading ? null : _triggerManualPlay,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (thumb != null && thumb.isNotEmpty)
+                OrbixaCachedImage(
+                  url: thumb,
+                  fit: BoxFit.contain,
+                  errorWidget: const SizedBox.shrink(),
+                ),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isLoading)
+                      const SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: CircularProgressIndicator(
+                          color: OrbixaTheme.celestialGold,
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.play_circle_outline,
+                        size: 68,
                         color: OrbixaTheme.celestialGold,
                       ),
-                    )
-                  else
-                    const Icon(
-                      Icons.play_circle_outline,
-                      size: 68,
-                      color: OrbixaTheme.celestialGold,
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.attachment.fullFilename,
+                      style: const TextStyle(color: Colors.white),
                     ),
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.attachment.fullFilename,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isLoading
-                        ? 'Loading ${registry.nativeBackendName}...'
-                        : 'Tap to play (${registry.nativeBackendName})',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      isLoading
+                          ? 'Loading ${registry.nativeBackendName}...'
+                          : 'Tap to play (${registry.nativeBackendName})',
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -494,203 +531,210 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         .clamp(0, maxMs.round())
         .toDouble();
 
-    return GestureDetector(
-      onTap: _toggleHud,
-      behavior: HitTestBehavior.opaque,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Video(controller: _videoController!, controls: NoVideoControls),
-          if (!_isPlaying)
-            GestureDetector(
-              onTap: () {
-                _player?.playOrPause();
-                _resetHudTimer();
-              },
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  size: 46,
-                  color: OrbixaTheme.celestialGold,
-                ),
-              ),
-            ),
-          if (_showHud)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.8),
-                      ],
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.space): _togglePlayPause,
+        const SingleActivator(LogicalKeyboardKey.keyM): _toggleMute,
+        const SingleActivator(LogicalKeyboardKey.keyL): _toggleLoop,
+      },
+      child: Focus(
+        autofocus: widget.autoPlay,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            onTap: _toggleHud,
+            behavior: HitTestBehavior.opaque,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Video(controller: _videoController!, controls: NoVideoControls),
+                if (!_isPlaying)
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      onTap: _togglePlayPause,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          size: 46,
+                          color: OrbixaTheme.celestialGold,
+                        ),
+                      ),
                     ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            _formatDuration(currentPos),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
+                if (_showHud)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.8),
+                            ],
                           ),
-                          Expanded(
-                            child: Slider(
-                              value: sliderValue,
-                              min: 0,
-                              max: maxMs,
-                              activeColor: OrbixaTheme.celestialGold,
-                              inactiveColor: Colors.white24,
-                              onChangeStart: (v) {
-                                _hudTimer?.cancel();
-                                setState(() {
-                                  _isScrubbing = true;
-                                  _scrubPosition = Duration(
-                                    milliseconds: v.round(),
-                                  );
-                                });
-                              },
-                              onChanged: (v) {
-                                setState(() {
-                                  _scrubPosition = Duration(
-                                    milliseconds: v.round(),
-                                  );
-                                });
-                              },
-                              onChangeEnd: (v) {
-                                final target = Duration(
-                                  milliseconds: v.round(),
-                                );
-                                setState(() {
-                                  _isScrubbing = false;
-                                  _position = target;
-                                });
-                                unawaited(_player?.seek(target));
-                                _resetHudTimer();
-                              },
-                            ),
-                          ),
-                          Text(
-                            _formatDuration(_duration),
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          IconButton(
-                            icon: Icon(
-                              _isPlaying
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: Colors.white,
-                            ),
-                            tooltip: _isPlaying ? 'Pause' : 'Play',
-                            onPressed: () {
-                              _player?.playOrPause();
-                              _resetHudTimer();
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              _isMuted
-                                  ? Icons.volume_off_rounded
-                                  : Icons.volume_up_rounded,
-                              color: Colors.white,
-                            ),
-                            tooltip: _isMuted ? 'Unmute' : 'Mute',
-                            onPressed: () {
-                              final next = !_isMuted;
-                              setState(() => _isMuted = next);
-                              unawaited(_player?.setVolume(next ? 0.0 : 100.0));
-                              _resetHudTimer();
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              Icons.repeat_rounded,
-                              color: _isLooping
-                                  ? OrbixaTheme.celestialGold
-                                  : Colors.white70,
-                            ),
-                            tooltip: _isLooping ? 'Loop On' : 'Loop Off',
-                            onPressed: () {
-                              final next = !_isLooping;
-                              setState(() => _isLooping = next);
-                              unawaited(
-                                _player?.setPlaylistMode(
-                                  next
-                                      ? PlaylistMode.loop
-                                      : PlaylistMode.single,
-                                ),
-                              );
-                              _resetHudTimer();
-                            },
-                          ),
-                          const Spacer(),
-                          PopupMenuButton<double>(
-                            initialValue: _playbackSpeed,
-                            tooltip: 'Playback Speed',
-                            onSelected: (rate) {
-                              setState(() => _playbackSpeed = rate);
-                              unawaited(_player?.setRate(rate));
-                              _resetHudTimer();
-                            },
-                            itemBuilder: (_) => _speedOptions
-                                .map(
-                                  (s) => PopupMenuItem<double>(
-                                    value: s,
-                                    child: Text('${s}x'),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  _formatDuration(currentPos),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
                                   ),
-                                )
-                                .toList(),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white12,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                '${_playbackSpeed}x',
-                                style: const TextStyle(
-                                  color: OrbixaTheme.celestialGold,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
                                 ),
-                              ),
+                                Expanded(
+                                  child: Slider(
+                                    value: sliderValue,
+                                    min: 0,
+                                    max: maxMs,
+                                    activeColor: OrbixaTheme.celestialGold,
+                                    inactiveColor: Colors.white24,
+                                    onChangeStart: (v) {
+                                      _hudTimer?.cancel();
+                                      setState(() {
+                                        _isScrubbing = true;
+                                        _scrubPosition = Duration(
+                                          milliseconds: v.round(),
+                                        );
+                                      });
+                                    },
+                                    onChanged: (v) {
+                                      setState(() {
+                                        _scrubPosition = Duration(
+                                          milliseconds: v.round(),
+                                        );
+                                      });
+                                    },
+                                    onChangeEnd: (v) {
+                                      final target = Duration(
+                                        milliseconds: v.round(),
+                                      );
+                                      setState(() {
+                                        _isScrubbing = false;
+                                        _position = target;
+                                      });
+                                      unawaited(_player?.seek(target));
+                                      _resetHudTimer();
+                                    },
+                                  ),
+                                ),
+                                Text(
+                                  _formatDuration(_duration),
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: Icon(
+                                    _isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    color: Colors.white,
+                                  ),
+                                  tooltip: _isPlaying ? 'Pause' : 'Play',
+                                  onPressed: _togglePlayPause,
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    _isMuted
+                                        ? Icons.volume_off_rounded
+                                        : Icons.volume_up_rounded,
+                                    color: Colors.white,
+                                  ),
+                                  tooltip: _isMuted ? 'Unmute' : 'Mute',
+                                  onPressed: _toggleMute,
+                                ),
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.repeat_rounded,
+                                    color: _isLooping
+                                        ? OrbixaTheme.celestialGold
+                                        : Colors.white70,
+                                  ),
+                                  tooltip: _isLooping ? 'Loop On' : 'Loop Off',
+                                  onPressed: _toggleLoop,
+                                ),
+                                const Spacer(),
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: PopupMenuButton<double>(
+                                    initialValue: _playbackSpeed,
+                                    tooltip: 'Playback Speed',
+                                    onSelected: (rate) {
+                                      setState(() => _playbackSpeed = rate);
+                                      unawaited(_player?.setRate(rate));
+                                      _resetHudTimer();
+                                    },
+                                    itemBuilder: (_) => _speedOptions
+                                        .map(
+                                          (s) => PopupMenuItem<double>(
+                                            value: s,
+                                            child: Text('${s}x'),
+                                          ),
+                                        )
+                                        .toList(),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 40,
+                                      ),
+                                      child: Center(
+                                        widthFactor: 1.0,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white12,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${_playbackSpeed}x',
+                                            style: const TextStyle(
+                                              color: OrbixaTheme.celestialGold,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }

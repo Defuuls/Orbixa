@@ -27,18 +27,60 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   // Sub-step within the Media tab: 0 = Library, 1 = Archives, 2 = Downloads
   int _mediaSubTab = 0;
 
-  int _tabletSection =
-      0; // 0 = Browse, 1 = Media, 2 = Archives, 3 = Downloads, 4 = Settings
-  double _leftPanelWidth = 280;
-  double _centerPanelWidth = 360;
-  bool _leftCollapsed = false;
-  bool _catalogCollapsed = false;
+  // 0 = Browse, 1 = Media, 2 = Archives, 3 = Downloads, 4 = Settings
+  int _tabletSection = 0;
+  // Explicit user override for BoardsPane collapse state in < 1100px 2-pane mode.
+  bool? _compactLeftOverride;
+
+  void _setSection(int tabletSection, {int? browseStep}) {
+    setState(() {
+      _tabletSection = tabletSection;
+      if (browseStep != null) {
+        _browseStep = browseStep;
+      }
+      switch (tabletSection) {
+        case 0:
+          _phoneTabIndex = 0;
+        case 1:
+          _phoneTabIndex = 1;
+          _mediaSubTab = 0;
+        case 2:
+          _phoneTabIndex = 1;
+          _mediaSubTab = 1;
+        case 3:
+          _phoneTabIndex = 1;
+          _mediaSubTab = 2;
+        case 4:
+          _phoneTabIndex = 2;
+      }
+    });
+  }
+
+  void _toggleLeftPanel(bool isCompactTablet, bool currentCollapsed) {
+    if (isCompactTablet) {
+      setState(() => _compactLeftOverride = !currentCollapsed);
+    } else {
+      ref.read(tabletLeftCollapsedProvider.notifier).state = !currentCollapsed;
+    }
+  }
+
+  void _toggleCatalogPanel() {
+    final current = ref.read(tabletCatalogCollapsedProvider);
+    ref.read(tabletCatalogCollapsedProvider.notifier).state = !current;
+  }
+
+  void _refreshActiveData() {
+    ref.invalidate(boardsProvider);
+    ref.invalidate(catalogProvider);
+    ref.invalidate(starredCatalogProvider);
+    ref.invalidate(activeThreadProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isTablet = constraints.maxWidth >= 900;
+        final isTablet = constraints.maxWidth >= 600;
         if (isTablet) {
           return _buildTabletScaffold(context, constraints.maxWidth);
         }
@@ -70,14 +112,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       _buildPhoneBrowse(context),
       _buildPhoneMedia(context),
       SettingsScreen(
-        onNavigateToCatalog: () => setState(() {
-          _phoneTabIndex = 0;
-          _browseStep = 1;
-        }),
-        onNavigateToThread: () => setState(() {
-          _phoneTabIndex = 0;
-          _browseStep = 2;
-        }),
+        onNavigateToCatalog: () => _setSection(0, browseStep: 1),
+        onNavigateToThread: () => _setSection(0, browseStep: 2),
       ),
     ];
 
@@ -85,13 +121,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       canPop: _phoneTabIndex == 0 && _browseStep == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        setState(() {
-          if (_phoneTabIndex != 0) {
-            _phoneTabIndex = 0;
-          } else if (_browseStep > 0) {
-            _browseStep -= 1;
-          }
-        });
+        if (_phoneTabIndex != 0) {
+          _setSection(0);
+        } else if (_browseStep > 0) {
+          setState(() => _browseStep -= 1);
+        }
       },
       child: Scaffold(
         appBar: AppBar(
@@ -117,7 +151,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
         body: IndexedStack(index: _phoneTabIndex, children: pages),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _phoneTabIndex,
-          onDestinationSelected: (idx) => setState(() => _phoneTabIndex = idx),
+          onDestinationSelected: (idx) {
+            switch (idx) {
+              case 0:
+                _setSection(0);
+              case 1:
+                _setSection(1 + _mediaSubTab);
+              case 2:
+                _setSection(4);
+            }
+          },
           destinations: destinations,
         ),
       ),
@@ -229,8 +272,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                     ),
                   ],
                   selected: {_mediaSubTab},
-                  onSelectionChanged: (s) =>
-                      setState(() => _mediaSubTab = s.first),
+                  onSelectionChanged: (s) => _setSection(1 + s.first),
                 ),
               ),
             ],
@@ -253,32 +295,55 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   Widget _buildTabletScaffold(BuildContext context, double viewportWidth) {
     const navRailWidth = 76.0;
     const navDividerWidth = 1.0;
-    const minThreadWidth = 260.0;
-    const dividerWidth = 12.0;
+    const dividerWidth = 24.0;
+
+    final isCompactTablet = viewportWidth < 1100;
+    final persistedLeftCollapsed = ref.watch(tabletLeftCollapsedProvider);
+    final leftCollapsed = isCompactTablet
+        ? (_compactLeftOverride ?? true)
+        : persistedLeftCollapsed;
+    final catalogCollapsed = ref.watch(tabletCatalogCollapsedProvider);
+    final leftPanelWidth = ref.watch(tabletLeftPanelWidthProvider);
+    final centerPanelWidth = ref.watch(tabletCenterPanelWidthProvider);
 
     final panelAreaWidth = viewportWidth - navRailWidth - navDividerWidth;
-    final activeDividers =
-        (_leftCollapsed ? 0 : 1) + (_catalogCollapsed ? 0 : 1);
-    final reservedCenterMin = _catalogCollapsed ? 0.0 : 260.0;
+    final minThreadWidth = panelAreaWidth >= 900
+        ? 260.0
+        : panelAreaWidth >= 700
+        ? 220.0
+        : 150.0;
+    final minLeftWidth = panelAreaWidth >= 900
+        ? 220.0
+        : panelAreaWidth >= 700
+        ? 160.0
+        : 140.0;
+    final minCenterWidth = panelAreaWidth >= 900
+        ? 260.0
+        : panelAreaWidth >= 700
+        ? 200.0
+        : 160.0;
+
+    final activeDividers = (leftCollapsed ? 0 : 1) + (catalogCollapsed ? 0 : 1);
+    final reservedCenterMin = catalogCollapsed ? 0.0 : minCenterWidth;
 
     final leftMax =
         (panelAreaWidth -
                 minThreadWidth -
                 reservedCenterMin -
                 dividerWidth * activeDividers)
-            .clamp(220.0, 420.0);
-    final effectiveLeftWidth = _leftCollapsed
+            .clamp(minLeftWidth, 420.0);
+    final effectiveLeftWidth = leftCollapsed
         ? 0.0
-        : _leftPanelWidth.clamp(220.0, leftMax);
+        : leftPanelWidth.clamp(minLeftWidth, leftMax);
     final centerMax =
         (panelAreaWidth -
                 effectiveLeftWidth -
                 minThreadWidth -
                 dividerWidth * activeDividers)
-            .clamp(260.0, 560.0);
-    final effectiveCenterWidth = _catalogCollapsed
+            .clamp(minCenterWidth, 560.0);
+    final effectiveCenterWidth = catalogCollapsed
         ? 0.0
-        : _centerPanelWidth.clamp(260.0, centerMax);
+        : centerPanelWidth.clamp(minCenterWidth, centerMax);
 
     final source = ref.watch(selectedSourceProvider);
     final board = ref.watch(selectedBoardProvider);
@@ -292,16 +357,37 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-            setState(() => _leftCollapsed = !_leftCollapsed),
+            _toggleLeftPanel(isCompactTablet, leftCollapsed),
         const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
-            setState(() => _leftCollapsed = !_leftCollapsed),
-        const SingleActivator(
-          LogicalKeyboardKey.backslash,
-          control: true,
-        ): () =>
-            setState(() => _catalogCollapsed = !_catalogCollapsed),
-        const SingleActivator(LogicalKeyboardKey.backslash, meta: true): () =>
-            setState(() => _catalogCollapsed = !_catalogCollapsed),
+            _toggleLeftPanel(isCompactTablet, leftCollapsed),
+        const SingleActivator(LogicalKeyboardKey.backslash, control: true):
+            _toggleCatalogPanel,
+        const SingleActivator(LogicalKeyboardKey.backslash, meta: true):
+            _toggleCatalogPanel,
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+            _setSection(0),
+        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
+            _setSection(0),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+            _setSection(1),
+        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
+            _setSection(1),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+            _setSection(2),
+        const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
+            _setSection(2),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+            _setSection(3),
+        const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
+            _setSection(3),
+        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
+            _setSection(4),
+        const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
+            _setSection(4),
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true):
+            _refreshActiveData,
+        const SingleActivator(LogicalKeyboardKey.keyR, meta: true):
+            _refreshActiveData,
       },
       child: Focus(
         autofocus: true,
@@ -310,21 +396,20 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
             title: Row(
               children: [
                 IconButton(
-                  icon: Icon(_leftCollapsed ? Icons.menu_open : Icons.menu),
+                  icon: Icon(leftCollapsed ? Icons.menu_open : Icons.menu),
                   tooltip: 'Toggle Boards Panel (Ctrl+B / Cmd+B)',
                   onPressed: () =>
-                      setState(() => _leftCollapsed = !_leftCollapsed),
+                      _toggleLeftPanel(isCompactTablet, leftCollapsed),
                 ),
                 if (_tabletSection == 0)
                   IconButton(
                     icon: Icon(
-                      _catalogCollapsed
+                      catalogCollapsed
                           ? Icons.view_sidebar_outlined
                           : Icons.view_sidebar_rounded,
                     ),
                     tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
-                    onPressed: () =>
-                        setState(() => _catalogCollapsed = !_catalogCollapsed),
+                    onPressed: _toggleCatalogPanel,
                   ),
                 const SizedBox(width: 4),
                 ClipRRect(
@@ -364,8 +449,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               NavigationRail(
                 minWidth: navRailWidth,
                 selectedIndex: _tabletSection,
-                onDestinationSelected: (idx) =>
-                    setState(() => _tabletSection = idx),
+                onDestinationSelected: _setSection,
                 labelType: NavigationRailLabelType.all,
                 destinations: const [
                   NavigationRailDestination(
@@ -402,34 +486,57 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   children: [
                     Row(
                       children: [
-                        if (!_leftCollapsed) ...[
+                        if (!leftCollapsed) ...[
                           SizedBox(
                             width: effectiveLeftWidth,
                             child: const BoardsPane(),
                           ),
                           _ResizeDivider(
-                            onDrag: (dx) => setState(() {
-                              _leftPanelWidth = (_leftPanelWidth + dx).clamp(
-                                220.0,
+                            onDrag: (dx) {
+                              final current = ref
+                                  .read(tabletLeftPanelWidthProvider)
+                                  .clamp(minLeftWidth, leftMax);
+                              ref
+                                  .read(tabletLeftPanelWidthProvider.notifier)
+                                  .state = (current + dx).clamp(
+                                minLeftWidth,
                                 leftMax,
                               );
-                            }),
+                            },
                             onDoubleTap: () =>
-                                setState(() => _leftPanelWidth = 280.0),
+                                ref
+                                        .read(
+                                          tabletLeftPanelWidthProvider.notifier,
+                                        )
+                                        .state =
+                                    280.0,
                           ),
                         ],
-                        if (!_catalogCollapsed) ...[
+                        if (!catalogCollapsed) ...[
                           SizedBox(
                             width: effectiveCenterWidth,
                             child: const CatalogPane(),
                           ),
                           _ResizeDivider(
-                            onDrag: (dx) => setState(() {
-                              _centerPanelWidth = (_centerPanelWidth + dx)
-                                  .clamp(260.0, centerMax);
-                            }),
+                            onDrag: (dx) {
+                              final current = ref
+                                  .read(tabletCenterPanelWidthProvider)
+                                  .clamp(minCenterWidth, centerMax);
+                              ref
+                                  .read(tabletCenterPanelWidthProvider.notifier)
+                                  .state = (current + dx).clamp(
+                                minCenterWidth,
+                                centerMax,
+                              );
+                            },
                             onDoubleTap: () =>
-                                setState(() => _centerPanelWidth = 360.0),
+                                ref
+                                        .read(
+                                          tabletCenterPanelWidthProvider
+                                              .notifier,
+                                        )
+                                        .state =
+                                    360.0,
                           ),
                         ],
                         const Expanded(child: ThreadPane()),
@@ -439,10 +546,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                     const ArchivesScreen(),
                     const DownloadsScreen(),
                     SettingsScreen(
-                      onNavigateToCatalog: () =>
-                          setState(() => _tabletSection = 0),
-                      onNavigateToThread: () =>
-                          setState(() => _tabletSection = 0),
+                      onNavigateToCatalog: () => _setSection(0, browseStep: 1),
+                      onNavigateToThread: () => _setSection(0, browseStep: 2),
                     ),
                   ],
                 ),
@@ -473,7 +578,7 @@ class _ResizeDivider extends StatelessWidget {
         child: MouseRegion(
           cursor: SystemMouseCursors.resizeColumn,
           child: SizedBox(
-            width: 12,
+            width: 24,
             child: Stack(
               alignment: Alignment.center,
               children: [

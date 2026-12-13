@@ -44,9 +44,9 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: [
-              Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
                   key: ValueKey(selectedSource?.id),
                   initialValue: selectedSource?.id,
@@ -73,13 +73,9 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                         null;
                   },
                 ),
-              ),
-              if (selectedSource != null) ...[
-                const SizedBox(width: 8),
-                _SourceHealthIndicator(healthState: selectedSource.healthState),
-              ],
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
+              );
+
+              final syncButton = IconButton.filledTonal(
                 icon: _syncing
                     ? const SizedBox(
                         width: 18,
@@ -89,9 +85,9 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                     : const Icon(Icons.sync_rounded),
                 tooltip: 'Sync from imageboards.net',
                 onPressed: _syncing ? null : _syncSources,
-              ),
-              const SizedBox(width: 6),
-              IconButton.filledTonal(
+              );
+
+              final addButton = IconButton.filledTonal(
                 icon: _registering
                     ? const SizedBox(
                         width: 18,
@@ -101,8 +97,52 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                     : const Icon(Icons.add_link_rounded),
                 tooltip: 'Register Manual Source',
                 onPressed: _registering ? null : _showAddSourceDialog,
-              ),
-            ],
+              );
+
+              if (constraints.maxWidth < 340) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        dropdown,
+                        if (selectedSource != null) ...[
+                          const SizedBox(width: 4),
+                          _SourceHealthIndicator(
+                            healthState: selectedSource.healthState,
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        syncButton,
+                        const SizedBox(width: 6),
+                        addButton,
+                      ],
+                    ),
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  dropdown,
+                  if (selectedSource != null) ...[
+                    const SizedBox(width: 4),
+                    _SourceHealthIndicator(
+                      healthState: selectedSource.healthState,
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  syncButton,
+                  const SizedBox(width: 6),
+                  addButton,
+                ],
+              );
+            },
           ),
         ),
         Padding(
@@ -185,6 +225,9 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               final visible = [...starred, ...unstarred];
 
               return ListView.builder(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.paddingOf(context).bottom,
+                ),
                 itemCount: visible.length,
                 itemBuilder: (context, index) {
                   final board = visible[index];
@@ -446,17 +489,23 @@ class _SourceHealthIndicator extends StatelessWidget {
       ),
     };
 
-    return Tooltip(
-      message: label,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(color: colors.surface, width: 1.5),
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Tooltip(
+        message: label,
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: Center(
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.surface, width: 1.5),
+              ),
+            ),
           ),
         ),
       ),

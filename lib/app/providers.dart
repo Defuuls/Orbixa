@@ -180,6 +180,43 @@ final hiddenThreadIdsProvider =
 
 final threadAutoRefreshProvider = StateProvider<bool>((ref) => false);
 
+class _PersistedDoubleNotifier extends Notifier<double> {
+  _PersistedDoubleNotifier(this._key, this._defaultValue);
+
+  final String _key;
+  final double _defaultValue;
+
+  @override
+  double build() =>
+      ref.watch(sharedPreferencesProvider)?.getDouble(_key) ?? _defaultValue;
+
+  @override
+  set state(double value) {
+    super.state = value;
+    ref.read(sharedPreferencesProvider)?.setDouble(_key, value);
+  }
+}
+
+final tabletLeftPanelWidthProvider =
+    NotifierProvider<_PersistedDoubleNotifier, double>(
+      () => _PersistedDoubleNotifier('orbixa_tablet_left_width', 280.0),
+    );
+
+final tabletCenterPanelWidthProvider =
+    NotifierProvider<_PersistedDoubleNotifier, double>(
+      () => _PersistedDoubleNotifier('orbixa_tablet_center_width', 360.0),
+    );
+
+final tabletLeftCollapsedProvider =
+    NotifierProvider<_PersistedBoolNotifier, bool>(
+      () => _PersistedBoolNotifier('orbixa_tablet_left_collapsed', false),
+    );
+
+final tabletCatalogCollapsedProvider =
+    NotifierProvider<_PersistedBoolNotifier, bool>(
+      () => _PersistedBoolNotifier('orbixa_tablet_catalog_collapsed', false),
+    );
+
 enum CatalogCardStyle { compact, fullHeightMedia }
 
 class _PersistedCatalogCardStyleNotifier extends Notifier<CatalogCardStyle> {
