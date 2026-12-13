@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 
 /// Source & Board discovery panel (left column on tablet, tab on phone).
 class BoardsPane extends ConsumerWidget {
@@ -122,13 +123,7 @@ class BoardsPane extends ConsumerWidget {
               if (boards.isEmpty) {
                 return const Center(child: Text('No boards available.'));
               }
-              final visible = List<Board>.of(boards);
-              // Show subscribed boards first while preserving original order.
-              visible.sort((a, b) {
-                final aSub = subscribedBoardIds.contains(a.scopedId) ? 0 : 1;
-                final bSub = subscribedBoardIds.contains(b.scopedId) ? 0 : 1;
-                return aSub.compareTo(bSub);
-              });
+              final visible = boards;
               return ListView.builder(
                 itemCount: visible.length,
                 itemBuilder: (context, index) {
@@ -173,7 +168,7 @@ class BoardsPane extends ConsumerWidget {
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,
                             color: isSubscribed
-                                ? Theme.of(context).colorScheme.primary
+                                ? OrbixaTheme.lavenderMuted
                                 : null,
                           ),
                           tooltip: isSubscribed
