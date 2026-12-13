@@ -223,6 +223,7 @@ class OrbixaDatabase {
         .join(' ');
     if (sanitized.isEmpty) return const <SearchHit>[];
 
+    final safeLimit = limit.clamp(1, 500);
     final rows = _db.select(
       '''
       SELECT scoped_id, source_id, board_id, thread_id, post_id, subject, author,
@@ -231,7 +232,7 @@ class OrbixaDatabase {
       WHERE search_index MATCH ?
       LIMIT ?;
       ''',
-      [sanitized, limit],
+      [sanitized, safeLimit],
     );
 
     return rows
@@ -536,9 +537,10 @@ class OrbixaDatabase {
   }
 
   List<BrowsingHistory> getHistory({int limit = 100}) {
+    final safeLimit = limit.clamp(1, 500);
     final rows = _db.select(
       'SELECT * FROM browsing_history ORDER BY visited_at DESC LIMIT ?;',
-      [limit],
+      [safeLimit],
     );
     return rows
         .map(
@@ -557,10 +559,13 @@ class OrbixaDatabase {
         .toList();
   }
 
-  /// Clears browsing history and FTS5 search index entries.
+  /// Clears browsing history, FTS5 search index, and cached posts, then
+  /// vacuums the SQLite file to reclaim freed pages.
   void clearHistoryAndSearch() {
     _db.execute('DELETE FROM browsing_history;');
     _db.execute('DELETE FROM search_index;');
+    _db.execute('DELETE FROM posts;');
+    _db.execute('VACUUM;');
   }
 
   // --- Verification Results ---

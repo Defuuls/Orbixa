@@ -36,7 +36,9 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
       receiveTimeout: const Duration(seconds: 4),
     ),
   );
-  static final Map<String, Uri> _resolvedUriCache = <String, Uri>{};
+  static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
+      <String, ({Uri uri, DateTime cachedAt})>{};
+  static const Duration _cacheTtl = Duration(seconds: 60);
   static Future<void> _nativeLifecycleQueue = Future<void>.value();
 
   static Future<T> _runSerialized<T>(Future<T> Function() action) {
@@ -51,12 +53,15 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     return completer.future;
   }
 
-  /// Pre-validates and caches the final redirect-free HTTPS URI so playback
-  /// can start immediately when the user stops on this video.
+  /// Pre-validates and caches the final redirect-free HTTPS URI (with a short
+  /// 60s TTL) so playback can start immediately when the user stops on this video.
   static Future<Uri> resolveSafeUri(Uri initial) async {
     final key = initial.toString();
     final cached = _resolvedUriCache[key];
-    if (cached != null) return cached;
+    if (cached != null &&
+        DateTime.now().difference(cached.cachedAt) < _cacheTtl) {
+      return cached.uri;
+    }
 
     var current = initial;
     for (var hop = 0; hop <= _maxRedirects; hop++) {
@@ -85,7 +90,7 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     if (_resolvedUriCache.length >= 128) {
       _resolvedUriCache.remove(_resolvedUriCache.keys.first);
     }
-    _resolvedUriCache[key] = current;
+    _resolvedUriCache[key] = (uri: current, cachedAt: DateTime.now());
     return current;
   }
 

@@ -2,8 +2,7 @@ import 'package:flutter/services.dart';
 
 /// Platform integration bridge for Android (Kotlin) and iOS (Swift).
 ///
-/// Handles MediaStore / Apple Photos export, background download scheduling,
-/// and per-source isolated credential storage.
+/// Handles MediaStore / Apple Photos export and per-source isolated credential storage.
 class PlatformBridge {
   const PlatformBridge();
 
@@ -15,26 +14,6 @@ class PlatformBridge {
         'localPath': localPath,
         'mimeType': mimeType,
       });
-      return result ?? false;
-    } on MissingPluginException {
-      return false;
-    }
-  }
-
-  Future<bool> scheduleBackgroundDownload({
-    required String downloadId,
-    required String url,
-    required String destinationPath,
-  }) async {
-    try {
-      final result = await _channel.invokeMethod<bool>(
-        'scheduleBackgroundDownload',
-        {
-          'downloadId': downloadId,
-          'url': url,
-          'destinationPath': destinationPath,
-        },
-      );
       return result ?? false;
     } on MissingPluginException {
       return false;

@@ -4,15 +4,8 @@ import Security
 import UIKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, URLSessionDownloadDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let channelName = "com.orbixa/platform"
-  private var pendingDownloads: [Int: URL] = [:]
-  private lazy var backgroundSession: URLSession = {
-    let config = URLSessionConfiguration.background(withIdentifier: "com.orbixa.downloads")
-    config.isDiscretionary = false
-    config.sessionSendsLaunchEvents = true
-    return URLSession(configuration: config, delegate: self, delegateQueue: nil)
-  }()
 
   override func application(
     _ application: UIApplication,
@@ -68,21 +61,6 @@ import UIKit
           return
         }
         result(self?.readKeychainSecret(sourceId: sourceId))
-      case "scheduleBackgroundDownload":
-        guard let self = self,
-              let args = call.arguments as? [String: Any],
-              let urlStr = args["url"] as? String,
-              let destPath = args["destinationPath"] as? String,
-              let url = URL(string: urlStr),
-              url.scheme?.lowercased() == "https",
-              self.isPathInsideAppSandbox(destPath) else {
-          result(false)
-          return
-        }
-        let task = self.backgroundSession.downloadTask(with: url)
-        self.pendingDownloads[task.taskIdentifier] = URL(fileURLWithPath: destPath)
-        task.resume()
-        result(true)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -98,30 +76,6 @@ import UIKit
       URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true),
     ].compactMap { $0?.standardizedFileURL.resolvingSymlinksInPath().path }
     return roots.contains { resolved.hasPrefix($0 + "/") }
-  }
-
-  func urlSession(
-    _ session: URLSession,
-    downloadTask: URLSessionDownloadTask,
-    didFinishDownloadingTo location: URL
-  ) {
-    guard let destUrl = pendingDownloads.removeValue(forKey: downloadTask.taskIdentifier) else {
-      return
-    }
-    let fm = FileManager.default
-    try? fm.createDirectory(at: destUrl.deletingLastPathComponent(), withIntermediateDirectories: true)
-    if fm.fileExists(atPath: destUrl.path) {
-      try? fm.removeItem(at: destUrl)
-    }
-    try? fm.moveItem(at: location, to: destUrl)
-  }
-
-  func urlSession(
-    _ session: URLSession,
-    task: URLSessionTask,
-    didCompleteWithError error: Error?
-  ) {
-    pendingDownloads.removeValue(forKey: task.taskIdentifier)
   }
 
   private func exportToPhotos(localPath: String, mimeType: String, result: @escaping FlutterResult) {

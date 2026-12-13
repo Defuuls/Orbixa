@@ -20,5 +20,6 @@
   - Declarative `ConfigDrivenAdapter` for custom JSON APIs without executing arbitrary code.
   - Central `PluginSecurityGuard` enforcing HTTPS, private/loopback SSRF blocking, per-plugin domain isolation, and filename sanitization.
 - **SQLite + FTS5 Persistence (`packages/imageboard_database`)**: 14-table schema with full-text post search (`search_index`), SHA-256 media deduplication, persistent download queue, and immutable thread snapshots.
-- **Media & Download Services (`packages/imageboard_media`, `lib/services/`)**: Magic-byte file signature inspection, bounded LRU disk cache, HTTP `Range` resume validation, and external/local archiving.
-- **Responsive UI (`lib/app/`, `lib/features/`)**: Phone 7-tab navigation and resizable Tablet three-panel layout with Riverpod state management and GoRouter navigation.
+- **Media & Download Services (`packages/imageboard_media`, `lib/services/`)**: Magic-byte file signature inspection, bounded LRU disk cache, HTTP `Range` resume validation, cross-platform `media_kit` (`libmpv`) video/WebM playback, and external/local archiving.
+- **Discovery (`lib/features/discovery/`)**: Built-in directory (`4chan`, `8kun`, `Endchan`, `Kohlchan`, `BBW-chan`, `2chan / Futaba`), one-tap `imageboards.net` sync, and manual HTTPS source probing.
+- **Responsive UI (`lib/app/`, `lib/features/`)**: Phone 4-tab navigation (`Browse`, `Reels`, `Media`, `Settings`) and resizable Tablet three-panel layout with Riverpod state management and GoRouter navigation.

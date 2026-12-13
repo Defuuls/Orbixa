@@ -95,23 +95,24 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
 
     try {
       var currentUri = parsed;
-      late Response<List<int>> resp;
+      late Response<ResponseBody> resp;
 
       for (var hop = 0; hop <= _maxRedirects; hop++) {
         _guard.validateRemoteUri(currentUri);
         await _guard.validateResolvedHost(currentUri);
         if (!mounted || epoch != _resolveEpoch) return;
 
-        resp = await _sharedDio.get<List<int>>(
+        resp = await _sharedDio.get<ResponseBody>(
           currentUri.toString(),
           options: Options(
-            responseType: ResponseType.bytes,
+            responseType: ResponseType.stream,
             followRedirects: false,
             validateStatus: (s) => s != null && s < 500,
           ),
         );
         final status = resp.statusCode ?? 0;
         if (status >= 300 && status < 400) {
+          await resp.data?.stream.drain<void>();
           final location = resp.headers.value('location');
           if (location == null || location.isEmpty) break;
           if (hop == _maxRedirects) {
@@ -123,9 +124,13 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         break;
       }
 
-      if (!mounted || epoch != _resolveEpoch) return;
+      if (!mounted || epoch != _resolveEpoch) {
+        await resp.data?.stream.drain<void>();
+        return;
+      }
       final finalStatus = resp.statusCode ?? 0;
       if (finalStatus < 200 || finalStatus >= 300) {
+        await resp.data?.stream.drain<void>();
         setState(() => _blockedOrFailed = true);
         return;
       }
@@ -134,12 +139,23 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         resp.headers.value('content-length') ?? '',
       );
       if (contentLength != null && contentLength > _maxImageBytes) {
+        await resp.data?.stream.drain<void>();
         setState(() => _blockedOrFailed = true);
         return;
       }
 
-      final bytes = resp.data;
-      if (bytes == null || bytes.isEmpty || bytes.length > _maxImageBytes) {
+      final bytes = <int>[];
+      final bodyStream = resp.data?.stream;
+      if (bodyStream != null) {
+        await for (final chunk in bodyStream) {
+          if (bytes.length + chunk.length > _maxImageBytes) {
+            setState(() => _blockedOrFailed = true);
+            return;
+          }
+          bytes.addAll(chunk);
+        }
+      }
+      if (bytes.isEmpty) {
         setState(() => _blockedOrFailed = true);
         return;
       }

@@ -1,12 +1,15 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 
 /// Application-managed HTTP client backed by Dio.
 ///
-/// Enforces HTTPS, DNS-rebinding/SSRF blocking, pre-flight redirect
-/// validation on every hop, and per-plugin domain isolation.
+/// Enforces HTTPS, DNS-rebinding/SSRF blocking with pinned socket IPs,
+/// pre-flight redirect validation on every hop, response size caps, and
+/// per-plugin domain isolation.
 class AppPluginHttpClient implements PluginHttpClient {
   AppPluginHttpClient({
     Dio? dio,
@@ -14,6 +17,7 @@ class AppPluginHttpClient implements PluginHttpClient {
     this.plugin,
     this.sourceBaseUrl,
     this.resolveDns = true,
+    this.maxResponseBytes = 25 * 1024 * 1024,
   }) : _dio =
            dio ??
            Dio(
@@ -23,18 +27,21 @@ class AppPluginHttpClient implements PluginHttpClient {
                followRedirects: false,
                validateStatus: (status) => status != null && status < 600,
                headers: const {
-                 'User-Agent': 'Orbixa/1.0 (Read-Only Imageboard Browser)',
+                 'User-Agent': 'Orbixa/3.0 (Read-Only Imageboard Browser)',
                  'Accept': 'application/json, text/plain, */*',
                },
              ),
            ),
+       _customDio = dio != null,
        _guard = securityGuard;
 
   final Dio _dio;
+  final bool _customDio;
   final PluginSecurityGuard _guard;
   final Plugin? plugin;
   final String? sourceBaseUrl;
   final bool resolveDns;
+  final int maxResponseBytes;
   static const int _maxRedirects = 5;
 
   @override
@@ -55,10 +62,10 @@ class AppPluginHttpClient implements PluginHttpClient {
     Map<String, String> headers = const <String, String>{},
   }) async {
     var currentUri = url;
-    late Response<dynamic> response;
+    late Response<ResponseBody> response;
 
     for (var hop = 0; hop <= _maxRedirects; hop++) {
-      if (hop == 0 && plugin != null) {
+      if (plugin != null) {
         _guard.enforceDomainAccess(
           plugin: plugin!,
           targetUri: currentUri,
@@ -68,23 +75,26 @@ class AppPluginHttpClient implements PluginHttpClient {
         _guard.validateRemoteUri(currentUri);
       }
 
+      List<InternetAddress>? pinned;
       if (resolveDns) {
-        await _guard.validateResolvedHost(currentUri);
+        pinned = await _guard.validateResolvedHost(currentUri);
       }
 
-      response = await _dio.request<dynamic>(
+      final client = _dioForHop(pinned);
+      response = await client.request<ResponseBody>(
         currentUri.toString(),
         options: Options(
           method: method,
           headers: headers,
           followRedirects: false,
           validateStatus: (status) => status != null && status < 600,
-          responseType: ResponseType.plain,
+          responseType: ResponseType.stream,
         ),
       );
 
       final status = response.statusCode ?? 0;
       if (status >= 300 && status < 400) {
+        await response.data?.stream.drain<void>();
         final location = response.headers.value('location');
         if (location == null || location.isEmpty) break;
         if (hop == _maxRedirects) {
@@ -103,14 +113,45 @@ class AppPluginHttpClient implements PluginHttpClient {
       }
     });
 
-    final rawData = response.data;
-    final body = rawData is String ? rawData : jsonEncode(rawData ?? '');
+    final chunks = <int>[];
+    final bodyStream = response.data?.stream;
+    if (bodyStream != null) {
+      await for (final chunk in bodyStream) {
+        if (chunks.length + chunk.length > maxResponseBytes) {
+          throw const PluginSecurityException(
+            'HTTP response exceeds maximum allowed size.',
+          );
+        }
+        chunks.addAll(chunk);
+      }
+    }
 
     return PluginHttpResponse(
       statusCode: response.statusCode ?? 0,
-      body: body,
+      body: utf8.decode(chunks, allowMalformed: true),
       headers: flatHeaders,
       finalUrl: currentUri.toString(),
     );
+  }
+
+  Dio _dioForHop(List<InternetAddress>? pinned) {
+    if (_customDio || pinned == null || pinned.isEmpty) {
+      return _dio;
+    }
+    final pinnedIp = pinned.first;
+    final hopDio = Dio(_dio.options);
+    hopDio.httpClientAdapter = IOHttpClientAdapter(
+      createHttpClient: () {
+        final httpClient = HttpClient();
+        httpClient.connectionFactory = (targetUri, proxyHost, proxyPort) {
+          final port = targetUri.hasPort
+              ? targetUri.port
+              : (targetUri.scheme == 'https' ? 443 : 80);
+          return Socket.startConnect(pinnedIp, port);
+        };
+        return httpClient;
+      },
+    );
+    return hopDio;
   }
 }

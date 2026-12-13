@@ -5,6 +5,21 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `media_kit` (`libmpv`) video playback for WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS and Android, with serialized lifecycle and adjacent Reels pre-buffering.
+- `ITSAppUsesNonExemptEncryption = false` in iOS `Info.plist` for TestFlight export compliance.
+- `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion="28"`) for Android 9 and below gallery export, and iOS `PHAssetChangeRequest.creationRequestForAssetFromVideo` support.
+
+### Changed
+- Consolidated Phone bottom navigation to 4 tabs (`Browse`, `Reels`, `Media` [Library/Archives/Downloads], `Settings`) and removed the NSFW board gate so all boards display by default.
+- Updated `VichanAdapter` for 8kun integer `sfw` values, `FutabaAdapter` for single-quoted HTML attributes, and removed broken `lainchan`.
+- Removed Incognito mode completely; `clearHistoryAndSearch()` now purges `posts` and runs `VACUUM`.
+
+### Security
+- Pinned validated DNS IPs in `AppPluginHttpClient`, enforced per-hop `enforceDomainAccess`, switched `DownloadService` and `OrbixaCachedImage` to streaming with incremental byte caps, added SVG/XML/BOM rejection in `MediaInspector`, hardened IPv6/multicast checks in `PluginSecurityGuard`, and pinned GitHub Actions to commit SHAs with least-privilege permissions.
+
 ## [3.0] — Nebula Indigo (`#3B2D7A`) - 2026-12-12
 
 ### Added

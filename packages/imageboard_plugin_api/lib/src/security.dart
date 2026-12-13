@@ -35,14 +35,20 @@ class PluginSecurityGuard {
     return uri;
   }
 
-  /// Resolves [uri.host] and rejects any private/loopback IPs (DNS rebinding guard).
-  Future<void> validateResolvedHost(
+  /// Resolves [uri.host] and rejects empty results or any private/loopback IPs
+  /// (DNS rebinding guard), returning the validated addresses.
+  Future<List<InternetAddress>> validateResolvedHost(
     Uri uri, {
     Future<List<InternetAddress>> Function(String host)? lookup,
   }) async {
     validateRemoteUri(uri);
     final resolver = lookup ?? InternetAddress.lookup;
     final addresses = await resolver(uri.host);
+    if (addresses.isEmpty) {
+      throw PluginSecurityException(
+        'DNS lookup returned no addresses for "${uri.host}".',
+      );
+    }
     for (final addr in addresses) {
       if (addr.isLoopback ||
           addr.isLinkLocal ||
@@ -53,6 +59,7 @@ class PluginSecurityGuard {
         );
       }
     }
+    return addresses;
   }
 
   /// Ensures a plugin only accesses domains it declared (or the registered source host).
@@ -114,29 +121,65 @@ class PluginSecurityGuard {
     if (normalized.startsWith('[') && normalized.endsWith(']')) {
       normalized = normalized.substring(1, normalized.length - 1);
     }
-    if (normalized.startsWith('::ffff:')) {
-      normalized = normalized.substring(7);
+    final zoneIdx = normalized.indexOf('%');
+    if (zoneIdx != -1) {
+      normalized = normalized.substring(0, zoneIdx);
     }
     if (normalized == 'localhost' ||
         normalized.endsWith('.localhost') ||
-        normalized.endsWith('.local') ||
-        normalized == '::1' ||
-        normalized.startsWith('fc') ||
-        normalized.startsWith('fd') ||
-        normalized.startsWith('fe80:')) {
+        normalized.endsWith('.local')) {
       return true;
+    }
+
+    final parsed = InternetAddress.tryParse(normalized);
+    if (parsed != null) {
+      if (parsed.isLoopback || parsed.isLinkLocal || parsed.isMulticast) {
+        return true;
+      }
+      final raw = parsed.rawAddress;
+      if (parsed.type == InternetAddressType.IPv4 && raw.length == 4) {
+        return _isBlockedIpv4Bytes(raw[0], raw[1], raw[2], raw[3]);
+      }
+      if (parsed.type == InternetAddressType.IPv6 && raw.length == 16) {
+        final isAllZero = raw.every((b) => b == 0);
+        if (isAllZero) return true;
+        // ::ffff:0:0/96 (IPv4-mapped IPv6) or ::0:0/96 (IPv4-compatible IPv6)
+        final isV4Mapped =
+            raw.sublist(0, 10).every((b) => b == 0) &&
+            ((raw[10] == 0xff && raw[11] == 0xff) ||
+                (raw[10] == 0 && raw[11] == 0));
+        if (isV4Mapped) {
+          return _isBlockedIpv4Bytes(raw[12], raw[13], raw[14], raw[15]);
+        }
+        // fc00::/7 (Unique Local Addresses)
+        if ((raw[0] & 0xfe) == 0xfc) return true;
+        // fe80::/10 (Link-local)
+        if (raw[0] == 0xfe && (raw[1] & 0xc0) == 0x80) return true;
+        // ff00::/8 (Multicast)
+        if (raw[0] == 0xff) return true;
+      }
+      return false;
     }
 
     final match = _ipv4Regex.firstMatch(normalized);
     if (match != null) {
       final a = int.tryParse(match.group(1)!) ?? -1;
       final b = int.tryParse(match.group(2)!) ?? -1;
-      if (a == 10 || a == 127 || a == 0) return true;
-      if (a == 169 && b == 254) return true;
-      if (a == 172 && b >= 16 && b <= 31) return true;
-      if (a == 192 && b == 168) return true;
-      if (a == 100 && b >= 64 && b <= 127) return true;
+      final c = int.tryParse(match.group(3)!) ?? -1;
+      final d = int.tryParse(match.group(4)!) ?? -1;
+      return _isBlockedIpv4Bytes(a, b, c, d);
     }
+    return false;
+  }
+
+  static bool _isBlockedIpv4Bytes(int a, int b, int c, int d) {
+    if (a == 0 || a == 10 || a == 127) return true;
+    if (a == 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
+    if (a == 169 && b == 254) return true; // Link-local
+    if (a == 172 && b >= 16 && b <= 31) return true; // RFC1918
+    if (a == 192 && b == 168) return true; // RFC1918
+    if (a >= 224)
+      return true; // Multicast & broadcast (224.0.0.0 - 255.255.255.255)
     return false;
   }
 }

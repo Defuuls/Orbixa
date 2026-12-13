@@ -12,10 +12,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.KeyStore
-import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -24,7 +21,6 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
     private val channelName = "com.orbixa/platform"
     private val keystoreAlias = "com.orbixa.credentials.aes"
-    private val downloadExecutor = Executors.newFixedThreadPool(2)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -54,36 +50,6 @@ class MainActivity : FlutterActivity() {
                         val stored = prefs.getString("cred_$sourceId", null)
                         result.success(stored?.let { decryptWithKeystore(it) })
                     }
-                    "scheduleBackgroundDownload" -> {
-                        val url = call.argument<String>("url")
-                        val dest = call.argument<String>("destinationPath")
-                        if (url == null || dest == null) {
-                            result.success(false)
-                            return@setMethodCallHandler
-                        }
-                        val parsed = Uri.parse(url)
-                        val destFile = File(dest)
-                        if (!isSafeRemoteHttpsUri(parsed) || !isPathInsideAppSandbox(destFile)) {
-                            result.success(false)
-                            return@setMethodCallHandler
-                        }
-                        downloadExecutor.execute {
-                            try {
-                                destFile.parentFile?.mkdirs()
-                                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                                    instanceFollowRedirects = false
-                                    connectTimeout = 10_000
-                                    readTimeout = 20_000
-                                }
-                                conn.inputStream.use { input ->
-                                    destFile.outputStream().use { out -> input.copyTo(out) }
-                                }
-                            } catch (_: Exception) {
-                                // Best-effort background fetch; UI queue tracks authoritative state.
-                            }
-                        }
-                        result.success(true)
-                    }
                     else -> result.notImplemented()
                 }
             }
@@ -94,34 +60,6 @@ class MainActivity : FlutterActivity() {
         val filesRoot = filesDir.canonicalPath + File.separator
         val cacheRoot = cacheDir.canonicalPath + File.separator
         return canonical.startsWith(filesRoot) || canonical.startsWith(cacheRoot)
-    }
-
-    private fun isSafeRemoteHttpsUri(uri: Uri): Boolean {
-        if (!"https".equals(uri.scheme, ignoreCase = true)) return false
-        val host = uri.host?.lowercase() ?: return false
-        val bareHost = host.removePrefix("[").removeSuffix("]")
-        if (bareHost.isEmpty() ||
-            bareHost == "localhost" ||
-            bareHost.endsWith(".localhost") ||
-            bareHost.endsWith(".local") ||
-            bareHost == "::1" ||
-            bareHost.startsWith("fc") ||
-            bareHost.startsWith("fd") ||
-            bareHost.startsWith("fe80:")
-        ) {
-            return false
-        }
-        val ipv4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(bareHost)
-        if (ipv4 != null) {
-            val a = ipv4.groupValues[1].toIntOrNull() ?: return false
-            val b = ipv4.groupValues[2].toIntOrNull() ?: return false
-            if (a == 10 || a == 127 || a == 0) return false
-            if (a == 169 && b == 254) return false
-            if (a == 172 && b in 16..31) return false
-            if (a == 192 && b == 168) return false
-            if (a == 100 && b in 64..127) return false
-        }
-        return true
     }
 
     private fun getOrCreateKeystoreKey(): SecretKey {

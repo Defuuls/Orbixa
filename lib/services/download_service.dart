@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
@@ -186,59 +187,89 @@ class DownloadService {
         headers['Range'] = 'bytes=$existingBytes-';
       }
 
-      final response = await _dio.get<List<int>>(
+      final response = await _dio.get<ResponseBody>(
         uri.toString(),
         options: Options(
-          responseType: ResponseType.bytes,
+          responseType: ResponseType.stream,
           headers: headers,
           followRedirects: false,
           validateStatus: (s) => s != null && (s == 200 || s == 206),
         ),
       );
 
-      final bytes = response.data ?? const <int>[];
-      final projectedTotal =
-          (useResume && response.statusCode == 206 ? existingBytes : 0) +
-          bytes.length;
-      if (projectedTotal > maxFileBytes) {
+      final contentLength = int.tryParse(
+        response.headers.value('content-length') ?? '',
+      );
+      final baseBytes = useResume && response.statusCode == 206
+          ? existingBytes
+          : 0;
+      if (contentLength != null && baseBytes + contentLength > maxFileBytes) {
+        await response.data?.stream.drain<void>();
         throw const PluginSecurityException(
           'Downloaded payload exceeds size limit.',
         );
       }
 
-      if (useResume &&
-          response.statusCode == 206 &&
-          await partialFile.exists()) {
-        final raf = partialFile.openSync(mode: FileMode.append);
-        try {
-          raf.writeFromSync(bytes);
-        } finally {
-          raf.closeSync();
+      final appendMode =
+          useResume && response.statusCode == 206 && await partialFile.exists();
+      final raf = await partialFile.open(
+        mode: appendMode ? FileMode.append : FileMode.write,
+      );
+      var receivedNow = 0;
+      try {
+        final stream = response.data?.stream;
+        if (stream != null) {
+          await for (final chunk in stream) {
+            receivedNow += chunk.length;
+            if (baseBytes + receivedNow > maxFileBytes) {
+              throw const PluginSecurityException(
+                'Downloaded payload exceeds size limit.',
+              );
+            }
+            await raf.writeFrom(chunk);
+          }
         }
-      } else {
-        await partialFile.writeAsBytes(bytes, flush: true);
+      } catch (e) {
+        await raf.close();
+        if (!appendMode && await partialFile.exists()) {
+          await partialFile.delete();
+        }
+        rethrow;
       }
+      await raf.close();
 
-      final finalBytes = await partialFile.readAsBytes();
-      if (_media.isDangerousExecutableOrScript(
-        Uint8List.fromList(finalBytes),
-      )) {
+      // Inspect only the leading header bytes and hash via chunked streaming.
+      final headerBytes = <int>[];
+      var totalLength = 0;
+      await for (final chunk in partialFile.openRead()) {
+        totalLength += chunk.length;
+        if (headerBytes.length < 256) {
+          final needed = 256 - headerBytes.length;
+          headerBytes.addAll(chunk.take(needed));
+        }
+      }
+      final headerPrefix = Uint8List.fromList(headerBytes);
+
+      if (_media.isDangerousExecutableOrScript(headerPrefix)) {
         await partialFile.delete();
         throw const PluginSecurityException(
           'Blocked unsafe executable or script payload.',
         );
       }
-      final hash = _media.sha256Hex(finalBytes);
+      final digest = await sha256.bind(partialFile.openRead()).first;
+      final hash = digest.toString();
 
-      // Duplicate detection by SHA-256.
+      // Duplicate detection by SHA-256 (with sandbox containment check).
       final duplicate = _db.findMediaFileBySha256(hash);
       String finalPath = canonicalDest;
-      if (duplicate != null && await File(duplicate.localPath).exists()) {
+      if (duplicate != null &&
+          p.isWithin(root, p.canonicalize(duplicate.localPath)) &&
+          await File(duplicate.localPath).exists()) {
         await partialFile.delete();
         finalPath = duplicate.localPath;
       } else {
         await partialFile.rename(canonicalDest);
-        final sig = _media.detectFileSignature(Uint8List.fromList(finalBytes));
+        final sig = _media.detectFileSignature(headerPrefix);
         _db.upsertMediaFile(
           MediaFile(
             id: 'media:${item.attachmentId}:$hash',
@@ -246,7 +277,7 @@ class DownloadService {
             sourceId: item.sourceId,
             localPath: finalPath,
             mimeType: sig ?? 'application/octet-stream',
-            fileSizeBytes: finalBytes.length,
+            fileSizeBytes: totalLength,
             sha256Hash: hash,
             createdAt: DateTime.now(),
           ),
@@ -256,8 +287,8 @@ class DownloadService {
       current = current.copyWith(
         status: DownloadStatus.completed,
         updatedAt: DateTime.now(),
-        bytesReceived: finalBytes.length,
-        totalBytes: finalBytes.length,
+        bytesReceived: totalLength,
+        totalBytes: totalLength,
         sha256Hash: hash,
       );
       _db.upsertDownload(current);

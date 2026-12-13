@@ -136,14 +136,23 @@ class MediaInspector {
     if (bytes.length >= 2 && bytes[0] == 0x23 && bytes[1] == 0x21) {
       return true;
     }
-    // HTML masquerading as media
-    final prefixLen = bytes.length < 64 ? bytes.length : 64;
+    // HTML/SVG/XML masquerading as media (strip optional UTF-8 BOM)
+    final prefixLen = bytes.length < 256 ? bytes.length : 256;
+    var start = 0;
+    if (prefixLen >= 3 &&
+        bytes[0] == 0xEF &&
+        bytes[1] == 0xBB &&
+        bytes[2] == 0xBF) {
+      start = 3;
+    }
     final head = String.fromCharCodes(
-      bytes.sublist(0, prefixLen),
+      bytes.sublist(start, prefixLen),
     ).trimLeft().toLowerCase();
     if (head.startsWith('<!doctype html') ||
         head.startsWith('<html') ||
-        head.startsWith('<script')) {
+        head.startsWith('<script') ||
+        head.startsWith('<svg') ||
+        head.startsWith('<?xml')) {
       return true;
     }
     return false;
