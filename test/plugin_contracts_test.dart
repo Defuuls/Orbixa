@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:imageboard_testing/imageboard_testing.dart';
+import 'package:orbixa/features/discovery/discovery_service.dart';
 import 'package:orbixa/plugins/built_in/foolfuuka_archive_adapter.dart';
 import 'package:orbixa/plugins/built_in/fourchan_adapter.dart';
 import 'package:orbixa/plugins/built_in/futaba_adapter.dart';
@@ -10,6 +12,7 @@ import 'package:orbixa/plugins/built_in/lynxchan_adapter.dart';
 import 'package:orbixa/plugins/built_in/textboard_adapter.dart';
 import 'package:orbixa/plugins/built_in/vichan_adapter.dart';
 import 'package:orbixa/plugins/configuration/config_adapter.dart';
+import 'package:orbixa/plugins/registry/plugin_registry.dart';
 
 void main() {
   // 1. 4chan Adapter Contract
@@ -279,6 +282,56 @@ void main() {
     expect(adapter.metadata.isBuiltIn, isFalse);
     expect(adapter.metadata.supportedDomains, ['demo.example.org']);
   });
+
+  test(
+    'DiscoveryService syncs compatible HTTPS sources from imageboards.net',
+    () async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+      final registry = PluginRegistry()
+        ..registerAdapter(VichanAdapter())
+        ..registerAdapter(LynxchanAdapter())
+        ..registerAdapter(FutabaAdapter());
+      final discovery = DiscoveryService(database: db, registry: registry);
+
+      final mockClient = MockPluginHttpClient({
+        'https://imageboards.net/': const PluginHttpResponse(
+          statusCode: 200,
+          body: '''
+          <h5 class="card-title mb-0">39chan</h5>
+          <a href="https://39chan.moe/" target="_blank" class="link-light">https://39chan.moe/</a>
+          <span class="badge"><i class="bi bi-cpu"></i> vichan</span>
+
+          <h5 class="card-title mb-0">BBW-Chan</h5>
+          <a href="https://bbw-chan.link/" target="_blank" class="link-light">https://bbw-chan.link/</a>
+          <span class="badge"><i class="bi bi-cpu"></i> LynxChan</span>
+
+          <h5 class="card-title mb-0">Insecure</h5>
+          <a href="http://insecure.example/" target="_blank" class="link-light">http://insecure.example/</a>
+          <span class="badge"><i class="bi bi-cpu"></i> vichan</span>
+
+          <h5 class="card-title mb-0">LocalSSRF</h5>
+          <a href="https://127.0.0.1/" target="_blank" class="link-light">https://127.0.0.1/</a>
+          <span class="badge"><i class="bi bi-cpu"></i> vichan</span>
+        ''',
+        ),
+      });
+
+      final result = await discovery.syncFromImageboardsNet(client: mockClient);
+      expect(result.addedCount, 2);
+      expect(
+        result.sources.map((s) => s.baseUrl),
+        containsAll(['https://39chan.moe', 'https://bbw-chan.link']),
+      );
+      expect(
+        result.sources.any(
+          (s) =>
+              s.baseUrl.contains('insecure') || s.baseUrl.contains('127.0.0.1'),
+        ),
+        isFalse,
+      );
+    },
+  );
 
   // 5. Futaba Adapter Contract
   runImageboardAdapterContractTests(

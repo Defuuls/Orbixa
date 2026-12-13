@@ -57,6 +57,36 @@ class BoardsPane extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               IconButton.filledTonal(
+                icon: const Icon(Icons.sync_rounded),
+                tooltip: 'Sync from imageboards.net',
+                onPressed: () async {
+                  try {
+                    final result = await ref
+                        .read(discoveryServiceProvider)
+                        .syncFromImageboardsNet();
+                    ref.read(sourcesProvider.notifier).state = result.sources;
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            result.addedCount == 0
+                                ? 'Directory up to date (${result.sources.length} sources)'
+                                : 'Added ${result.addedCount} imageboards from imageboards.net',
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Sync failed: $e')),
+                      );
+                    }
+                  }
+                },
+              ),
+              const SizedBox(width: 6),
+              IconButton.filledTonal(
                 icon: const Icon(Icons.add_link_rounded),
                 tooltip: 'Register Manual Source',
                 onPressed: () => _showAddSourceDialog(context, ref),

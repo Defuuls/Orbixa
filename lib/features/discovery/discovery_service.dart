@@ -2,6 +2,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../../core/networking/app_http_client.dart';
+import '../../plugins/built_in/html_utils.dart';
 import '../../plugins/registry/plugin_registry.dart';
 
 /// Built-in directory and manual URL discovery/registration service.
@@ -158,6 +159,146 @@ class DiscoveryService {
       }
     }
     return added ? _db.getSources() : existing;
+  }
+
+  static const String imageboardsNetUrl = 'https://imageboards.net/';
+
+  /// Fetches the live directory from `https://imageboards.net/` via
+  /// [AppPluginHttpClient] (with HTTPS + SSRF validation), imports compatible
+  /// HTTPS imageboards, and returns the updated source list.
+  Future<({List<ImageboardSource> sources, int addedCount})>
+  syncFromImageboardsNet({PluginHttpClient? client}) async {
+    final directoryPlugin = const Plugin(
+      id: 'discovery.imageboards_net',
+      name: 'ImageBoards.net Directory',
+      version: '1.0.0',
+      description: 'Reads the public directory from imageboards.net.',
+      softwareType: SourceSoftwareType.unknown,
+      capabilities: {PluginCapability.boardDiscovery},
+      supportedDomains: ['imageboards.net'],
+    );
+    final http =
+        client ?? _clientFactory(directoryPlugin, 'https://imageboards.net');
+    final response = await http.get(Uri.parse(imageboardsNetUrl));
+    if (response.statusCode != 200) {
+      throw PluginException(
+        'Failed to fetch imageboards.net directory',
+        statusCode: response.statusCode,
+      );
+    }
+
+    final parsed = parseImageboardsNetDirectory(response.body);
+    final existingIds = {for (final s in _db.getSources()) s.id};
+    var addedCount = 0;
+    for (final source in parsed) {
+      if (!existingIds.contains(source.id)) {
+        _db.upsertSource(source);
+        existingIds.add(source.id);
+        addedCount++;
+      }
+    }
+    return (sources: _db.getSources(), addedCount: addedCount);
+  }
+
+  /// Parses directory cards from `https://imageboards.net/` HTML into
+  /// compatible, HTTPS-only [ImageboardSource] entries.
+  List<ImageboardSource> parseImageboardsNetDirectory(String html) {
+    final cardRegex = RegExp(
+      r'<h5 class="card-title mb-0">(.*?)</h5>.*?<a href="(https?://[^"]+)"[^>]*class="link-light.*?<i class="bi bi-cpu"></i>\s*([^<\n]+)',
+      dotAll: true,
+    );
+    final results = <ImageboardSource>[];
+    final seenIds = <String>{};
+
+    for (final match in cardRegex.allMatches(html)) {
+      final rawName = PostHtmlUtils.htmlToPlainText(match.group(1) ?? '');
+      final rawUrl = (match.group(2) ?? '').trim();
+      final rawSoftware = PostHtmlUtils.htmlToPlainText(match.group(3) ?? '');
+
+      if (rawName.isEmpty || rawUrl.isEmpty) continue;
+      final uri = Uri.tryParse(rawUrl);
+      if (uri == null) continue;
+      try {
+        _guard.validateRemoteUri(uri);
+      } on PluginSecurityException {
+        continue;
+      }
+
+      final mapped = _mapSoftwareToPlugin(rawSoftware);
+      if (mapped == null) continue;
+
+      final adapter = _registry.getAdapter(mapped.pluginId);
+      final normalizedUrl = uri
+          .replace(
+            scheme: 'https',
+            host: uri.host.toLowerCase(),
+            path: uri.path == '/'
+                ? ''
+                : uri.path.replaceAll(RegExp(r'/+$'), ''),
+            query: null,
+            fragment: null,
+          )
+          .toString();
+      final id = uri.host.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
+      if (id.isEmpty || !seenIds.add(id)) continue;
+
+      results.add(
+        ImageboardSource(
+          id: id,
+          name: '$rawName ($rawSoftware)',
+          baseUrl: normalizedUrl,
+          softwareType: mapped.softwareType,
+          pluginId: mapped.pluginId,
+          capabilities:
+              adapter?.metadata.capabilities ??
+              const {
+                PluginCapability.boardDiscovery,
+                PluginCapability.catalogRetrieval,
+                PluginCapability.threadRetrieval,
+                PluginCapability.postParsing,
+                PluginCapability.attachmentResolution,
+              },
+          healthState: SourceHealthState.unknown,
+          supportsArchives: mapped.softwareType == SourceSoftwareType.archive,
+        ),
+      );
+    }
+    return results;
+  }
+
+  ({SourceSoftwareType softwareType, String pluginId})? _mapSoftwareToPlugin(
+    String rawSoftware,
+  ) {
+    final lower = rawSoftware.toLowerCase();
+    if (lower.contains('lynxchan')) {
+      return (
+        softwareType: SourceSoftwareType.lynxchan,
+        pluginId: 'builtin.lynxchan',
+      );
+    }
+    if (lower.contains('vichan') ||
+        lower.contains('tinyboard') ||
+        lower.contains('tinyib')) {
+      return (
+        softwareType: SourceSoftwareType.vichan,
+        pluginId: 'builtin.vichan',
+      );
+    }
+    if (lower.contains('futaba') ||
+        lower.contains('futallaby') ||
+        lower.contains('mitsuba')) {
+      return (
+        softwareType: SourceSoftwareType.futaba,
+        pluginId: 'builtin.futaba',
+      );
+    }
+    if (lower.contains('foolfuuka')) {
+      return (
+        softwareType: SourceSoftwareType.archive,
+        pluginId: 'builtin.foolfuuka',
+      );
+    }
+    return null;
   }
 
   /// Normalizes a user-supplied URL, enforces security policy, probes plugins,
