@@ -1,0 +1,35 @@
+import 'package:flutter_test/flutter_test.dart';
+import '../tool/release_metadata.dart';
+
+void main() {
+  test('resolves 1.0, 2.0, 3.0 versions to unique color shades', () {
+    final v1 = resolveReleaseShade('1.0');
+    final v2 = resolveReleaseShade('v2.0');
+    final v3 = resolveReleaseShade('3.0');
+
+    expect(v1.version, '1.0');
+    expect(v1.name, 'Obsidian Plum');
+    expect(v1.releaseTitle, 'Orbixa 1.0 — Obsidian Plum');
+    expect(v1.apkFilename, 'orbixa-1.0-obsidian-plum.apk');
+
+    expect(v2.version, '2.0');
+    expect(v2.name, 'Celestial Amber');
+    expect(v2.buildName, '2.0.0');
+    expect(v2.major, 2);
+
+    expect(v3.version, '3.0');
+    expect(v3.name, 'Nebula Indigo');
+  });
+
+  test('all curated color shade names and hex codes are unique', () {
+    final names = kReleaseShades.map((s) => s.name.toLowerCase()).toSet();
+    final hexes = kReleaseShades.map((s) => s.hex.toUpperCase()).toSet();
+    expect(names, hasLength(kReleaseShades.length));
+    expect(hexes, hasLength(kReleaseShades.length));
+  });
+
+  test('rejects invalid release version formats', () {
+    expect(() => resolveReleaseShade('1.2.3'), throwsFormatException);
+    expect(() => resolveReleaseShade('0.0'), throwsFormatException);
+  });
+}
