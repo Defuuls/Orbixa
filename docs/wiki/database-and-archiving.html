@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Database &amp; Archiving — Orbixa Wiki</title>
+    <meta
+      name="description"
+      content="Orbixa SQLite schema, 14 tables, FTS5 full-text search, thread snapshots, download queue, and data-wipe controls."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="wiki.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="../index.html">
+          <img src="../assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="index.html">Wiki</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container wiki-layout">
+      <aside class="wiki-sidebar" aria-label="Wiki navigation">
+        <p class="wiki-sidebar-title">Orbixa Wiki</p>
+        <nav class="wiki-nav">
+          <a href="index.html">Architecture &amp; Overview</a>
+          <a href="design-and-ui.html">Design System &amp; UI Shell</a>
+          <a href="plugins-and-sources.html">Plugins &amp; Sources</a>
+          <a href="media-and-reels.html">Media, Video &amp; Reels</a>
+          <a class="active" href="database-and-archiving.html">Database &amp; Archiving</a>
+          <a href="security-and-privacy.html">Security &amp; Privacy</a>
+          <a href="build-and-release.html">CI/CD &amp; Releases</a>
+        </nav>
+      </aside>
+
+      <div class="wiki-content">
+        <div class="wiki-breadcrumb">
+          <a href="../index.html">Orbixa</a>
+          <span>/</span>
+          <a href="index.html">Wiki</a>
+          <span>/</span>
+          <span>Database &amp; Archiving</span>
+        </div>
+
+        <article class="wiki-article">
+          <h1>Database &amp; Archiving</h1>
+          <p class="wiki-lead">
+            All state in Orbixa lives in a local SQLite database
+            (<code>orbixa.sqlite</code>) managed by
+            <code>packages/imageboard_database</code> with FTS5 full-text
+            search and snapshot archiving.
+          </p>
+
+          <h2>SQLite Schema (<code>OrbixaSchema</code>)</h2>
+          <p>
+            <code>OrbixaSchema</code> enables <code>PRAGMA foreign_keys = ON</code>
+            and manages versioned migrations via <code>PRAGMA user_version</code>.
+            Core tables include:
+          </p>
+          <ul>
+            <li>
+              <strong>Catalog &amp; Content:</strong> <code>sources</code>,
+              <code>plugins</code>, <code>boards</code>, <code>threads</code>,
+              <code>posts</code>, and attachment records keyed by
+              <code>scoped_id</code>.
+            </li>
+            <li>
+              <strong>User State:</strong> Favorites, browsing history, download
+              queue state, and local thread archive snapshots.
+            </li>
+            <li>
+              <strong>Full-Text Search (FTS5):</strong> Virtual FTS5 tables
+              indexing cached posts and subjects for instant offline keyword
+              queries.
+            </li>
+          </ul>
+
+          <h2>Archiving &amp; Downloads</h2>
+          <ul>
+            <li>
+              <code>ArchiveService</code> captures complete thread snapshots
+              (metadata, posts, and media references) for offline reading even
+              after a thread prunes on the origin board.
+            </li>
+            <li>
+              <code>DownloadService</code> persists download queue progress and
+              streams files directly to disk with sanitized filenames and byte
+              limits.
+            </li>
+          </ul>
+
+          <h2>Data Cleanup &amp; Backup Exclusions</h2>
+          <p>
+            In <strong>Settings</strong>, <code>clearHistoryAndSearch()</code>
+            purges cached <code>posts</code>, clears FTS5 search indexes, and
+            runs SQLite <code>VACUUM</code> to reclaim disk space. Cloud backups
+            are disabled at the OS level (<code>android:allowBackup="false"</code>
+            and iOS iCloud backup exclusion).
+          </p>
+
+          <div class="wiki-pager">
+            <a href="media-and-reels.html">&larr; Media, Video &amp; Reels</a>
+            <a href="security-and-privacy.html">Next: Security &amp; Privacy &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa Wiki — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="../index.html">Home</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

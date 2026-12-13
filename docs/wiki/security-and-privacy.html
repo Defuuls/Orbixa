@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Security &amp; Privacy — Orbixa Wiki</title>
+    <meta
+      name="description"
+      content="Orbixa security architecture: DNS-pinned HTTP client, SSRF blocking, payload inspection, Keystore/Keychain isolation, and zero telemetry."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="wiki.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="../index.html">
+          <img src="../assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="index.html">Wiki</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container wiki-layout">
+      <aside class="wiki-sidebar" aria-label="Wiki navigation">
+        <p class="wiki-sidebar-title">Orbixa Wiki</p>
+        <nav class="wiki-nav">
+          <a href="index.html">Architecture &amp; Overview</a>
+          <a href="design-and-ui.html">Design System &amp; UI Shell</a>
+          <a href="plugins-and-sources.html">Plugins &amp; Sources</a>
+          <a href="media-and-reels.html">Media, Video &amp; Reels</a>
+          <a href="database-and-archiving.html">Database &amp; Archiving</a>
+          <a class="active" href="security-and-privacy.html">Security &amp; Privacy</a>
+          <a href="build-and-release.html">CI/CD &amp; Releases</a>
+        </nav>
+      </aside>
+
+      <div class="wiki-content">
+        <div class="wiki-breadcrumb">
+          <a href="../index.html">Orbixa</a>
+          <span>/</span>
+          <a href="index.html">Wiki</a>
+          <span>/</span>
+          <span>Security &amp; Privacy</span>
+        </div>
+
+        <article class="wiki-article">
+          <h1>Security &amp; Privacy</h1>
+          <p class="wiki-lead">
+            Orbixa is engineered as a strictly read-only client with defense-in-depth
+            against SSRF, DNS rebinding, malicious payloads, and unintended data
+            collection.
+          </p>
+
+          <h2>Network &amp; SSRF Hardening</h2>
+          <p>
+            All plugin traffic routes through
+            <code>AppPluginHttpClient</code>
+            (<code>lib/core/networking/app_http_client.dart</code>) and
+            <code>PluginSecurityGuard</code>
+            (<code>packages/imageboard_plugin_api/lib/src/security.dart</code>):
+          </p>
+          <ul>
+            <li>
+              <strong>HTTPS-Only:</strong> Non-HTTPS schemes are rejected by
+              default.
+            </li>
+            <li>
+              <strong>Private &amp; Reserved Range Blocking:</strong> Blocks
+              <code>localhost</code>, loopback (<code>127.0.0.1</code>,
+              <code>::1</code>), link-local (<code>169.254.0.0/16</code>),
+              IPv6 multicast/ULA ranges, and RFC1918 private networks
+              (<code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>,
+              <code>192.168.0.0/16</code>).
+            </li>
+            <li>
+              <strong>DNS IP Pinning &amp; Per-Hop Checks:</strong> Resolved IPs
+              are validated and pinned in <code>AppPluginHttpClient</code> to
+              prevent DNS rebinding, and every redirect hop re-runs
+              <code>enforceDomainAccess</code> against the plugin's declared
+              <code>supportedDomains</code>.
+            </li>
+          </ul>
+
+          <h2>Download &amp; Media Safety</h2>
+          <ul>
+            <li>
+              Filenames are sanitized against path traversal (<code>../</code>,
+              null bytes, control characters).
+            </li>
+            <li>
+              <code>DownloadService</code> and <code>OrbixaCachedImage</code>
+              stream responses with incremental byte caps.
+            </li>
+            <li>
+              <code>MediaInspector</code> inspects magic bytes and rejects
+              executables (ELF, PE/MZ, Mach-O) as well as HTML, SVG, XML, and
+              BOM-prefixed active content.
+            </li>
+          </ul>
+
+          <h2>Privacy &amp; Credential Isolation</h2>
+          <ul>
+            <li>
+              <strong>Zero Telemetry:</strong> No analytics SDKs, crash
+              reporters, ad networks, or central backend servers.
+            </li>
+            <li>
+              <strong>Encrypted Credentials:</strong> Optional read-access
+              credentials are stored per <code>sourceId</code> in Android
+              Keystore (AES-GCM) or iOS Keychain.
+            </li>
+          </ul>
+
+          <div class="wiki-pager">
+            <a href="database-and-archiving.html">&larr; Database &amp; Archiving</a>
+            <a href="build-and-release.html">Next: CI/CD &amp; Releases &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa Wiki — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="../index.html">Home</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/PRIVACY.md">PRIVACY.md</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/SECURITY.md">SECURITY.md</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

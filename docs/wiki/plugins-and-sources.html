@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plugins &amp; Sources — Orbixa Wiki</title>
+    <meta
+      name="description"
+      content="Orbixa plugin architecture, ImageboardAdapter & ArchiveAdapter contracts, built-in adapters, and source discovery."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="wiki.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="../index.html">
+          <img src="../assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="index.html">Wiki</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container wiki-layout">
+      <aside class="wiki-sidebar" aria-label="Wiki navigation">
+        <p class="wiki-sidebar-title">Orbixa Wiki</p>
+        <nav class="wiki-nav">
+          <a href="index.html">Architecture &amp; Overview</a>
+          <a href="design-and-ui.html">Design System &amp; UI Shell</a>
+          <a class="active" href="plugins-and-sources.html">Plugins &amp; Sources</a>
+          <a href="media-and-reels.html">Media, Video &amp; Reels</a>
+          <a href="database-and-archiving.html">Database &amp; Archiving</a>
+          <a href="security-and-privacy.html">Security &amp; Privacy</a>
+          <a href="build-and-release.html">CI/CD &amp; Releases</a>
+        </nav>
+      </aside>
+
+      <div class="wiki-content">
+        <div class="wiki-breadcrumb">
+          <a href="../index.html">Orbixa</a>
+          <span>/</span>
+          <a href="index.html">Wiki</a>
+          <span>/</span>
+          <span>Plugins &amp; Sources</span>
+        </div>
+
+        <article class="wiki-article">
+          <h1>Plugins &amp; Sources</h1>
+          <p class="wiki-lead">
+            Every imageboard and archive in Orbixa is powered by a capability-scoped
+            adapter registered in <code>PluginRegistry</code> and verified
+            against <code>imageboard_testing</code> contracts.
+          </p>
+
+          <h2>Adapter Contracts</h2>
+          <p>
+            <code>packages/imageboard_plugin_api</code> defines two core
+            interfaces:
+          </p>
+          <ul>
+            <li>
+              <code>ImageboardAdapter</code> — Board discovery, catalog
+              retrieval, paginated thread lists, full thread/post parsing, and
+              attachment URL resolution.
+            </li>
+            <li>
+              <code>ArchiveAdapter</code> — Read-only historical thread lookup
+              and post retrieval for archive backends such as FoolFuuka.
+            </li>
+          </ul>
+          <p>
+            Each plugin declares a <code>Plugin</code> metadata descriptor
+            containing <code>supportedDomains</code> and a
+            <code>Set&lt;PluginCapability&gt;</code>
+            (<code>boardDiscovery</code>, <code>catalogRetrieval</code>,
+            <code>threadRetrieval</code>, <code>postParsing</code>,
+            <code>attachmentResolution</code>, <code>pagination</code>,
+            <code>mediaMetadata</code>).
+          </p>
+
+          <h2>Built-In Adapters</h2>
+          <div class="wiki-table-wrap">
+            <table class="wiki-table">
+              <thead>
+                <tr>
+                  <th>Adapter</th>
+                  <th>File</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>FourChanAdapter</code></td>
+                  <td><code>fourchan_adapter.dart</code></td>
+                  <td>
+                    Reads 4chan JSON endpoints (<code>a.4cdn.org</code>),
+                    catalogs, threads, and attachment CDN URLs.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>VichanAdapter</code></td>
+                  <td><code>vichan_adapter.dart</code></td>
+                  <td>
+                    Supports Vichan/Tinyboard JSON schemas including integer
+                    <code>sfw</code> flags used by 8kun.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>LynxchanAdapter</code></td>
+                  <td><code>lynxchan_adapter.dart</code></td>
+                  <td>
+                    Handles Lynxchan board/catalog/thread JSON for Endchan,
+                    Kohlchan, and BBW-chan.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>FutabaAdapter</code></td>
+                  <td><code>futaba_adapter.dart</code></td>
+                  <td>
+                    Parses 2chan/Futaba HTML boards including single-quoted
+                    attributes via <code>html_utils.dart</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>FoolFuukaArchiveAdapter</code></td>
+                  <td><code>foolfuuka_archive_adapter.dart</code></td>
+                  <td>
+                    Queries FoolFuuka-compatible thread archives.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>TextboardAdapter</code></td>
+                  <td><code>textboard_adapter.dart</code></td>
+                  <td>
+                    Minimal textboard parser for discussion-only boards.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>ConfigAdapter</code></td>
+                  <td><code>config_adapter.dart</code></td>
+                  <td>
+                    Declarative configuration-driven adapter for custom
+                    JSON/HTML sources.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2>Built-In Source Directory &amp; Discovery</h2>
+          <p>
+            <code>DiscoveryService.builtInDirectory</code> ships pre-configured
+            entries for <strong>4chan</strong>, <strong>8kun</strong>,
+            <strong>Endchan</strong>, <strong>Kohlchan</strong>,
+            <strong>BBW-chan</strong>, and <strong>2chan</strong>. Users can
+            also register custom HTTPS URLs; <code>DiscoveryService</code> and
+            <code>VerificationService</code> probe the source through
+            <code>AppPluginHttpClient</code> to determine software type,
+            capabilities, and health state before persisting to SQLite.
+          </p>
+
+          <h2>Contract Testing</h2>
+          <p>
+            <code>packages/imageboard_testing/lib/src/contract_suite.dart</code>
+            provides shared behavioral tests to ensure adapters parse boards,
+            catalogs, threads, replies, and media attachments consistently.
+          </p>
+
+          <div class="wiki-pager">
+            <a href="design-and-ui.html">&larr; Design System &amp; UI Shell</a>
+            <a href="media-and-reels.html">Next: Media, Video &amp; Reels &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa Wiki — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="../index.html">Home</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

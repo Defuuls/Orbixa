@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbixa Wiki — Architecture &amp; Overview</title>
+    <meta
+      name="description"
+      content="Technical wiki for Orbixa: Flutter architecture, workspace packages, design system, plugins, media playback, SQLite storage, security, and CI/CD."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="wiki.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="../index.html">
+          <img src="../assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="index.html">Wiki</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container wiki-layout">
+      <aside class="wiki-sidebar" aria-label="Wiki navigation">
+        <p class="wiki-sidebar-title">Orbixa Wiki</p>
+        <nav class="wiki-nav">
+          <a class="active" href="index.html">Architecture &amp; Overview</a>
+          <a href="design-and-ui.html">Design System &amp; UI Shell</a>
+          <a href="plugins-and-sources.html">Plugins &amp; Sources</a>
+          <a href="media-and-reels.html">Media, Video &amp; Reels</a>
+          <a href="database-and-archiving.html">Database &amp; Archiving</a>
+          <a href="security-and-privacy.html">Security &amp; Privacy</a>
+          <a href="build-and-release.html">CI/CD &amp; Releases</a>
+        </nav>
+      </aside>
+
+      <div class="wiki-content">
+        <div class="wiki-breadcrumb">
+          <a href="../index.html">Orbixa</a>
+          <span>/</span>
+          <span>Wiki</span>
+          <span>/</span>
+          <span>Architecture &amp; Overview</span>
+        </div>
+
+        <article class="wiki-article">
+          <h1>Orbixa Architecture &amp; Overview</h1>
+          <p class="wiki-lead">
+            Orbixa is a strictly read-only, local-first imageboard browser and
+            media archiver built with Flutter and Riverpod for Android and iOS.
+          </p>
+
+          <div class="callout">
+            <strong>Core Principle:</strong> Every network call flows through
+            read-only adapters guarded by <code>PluginSecurityGuard</code>, and
+            all browsing history, FTS5 search indexes, archives, and media caches
+            remain exclusively on the user's device.
+          </div>
+
+          <h2>Workspace Structure</h2>
+          <p>
+            The repository splits UI/application orchestration in
+            <code>lib/</code> from reusable, independently tested Dart packages
+            under <code>packages/</code>:
+          </p>
+
+          <div class="wiki-table-wrap">
+            <table class="wiki-table">
+              <thead>
+                <tr>
+                  <th>Module</th>
+                  <th>Responsibility</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>lib/app/</code></td>
+                  <td>
+                    <code>OrbixaTheme</code>, Riverpod providers
+                    (<code>providers.dart</code>), and the adaptive
+                    <code>OrbixaShell</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>lib/features/</code></td>
+                  <td>
+                    Feature screens and panes: <code>boards</code>,
+                    <code>catalogs</code>, <code>threads</code>,
+                    <code>media</code> (Reels, video player, cached image,
+                    library), <code>archives</code>, <code>downloads</code>,
+                    <code>discovery</code>, and <code>settings</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>lib/plugins/</code></td>
+                  <td>
+                    Built-in adapters (4chan, Vichan, Lynxchan, Futaba,
+                    FoolFuuka, Textboard), declarative
+                    <code>ConfigAdapter</code>, and <code>PluginRegistry</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>lib/core/networking/</code></td>
+                  <td>
+                    <code>AppPluginHttpClient</code> with HTTPS enforcement,
+                    DNS IP pinning, and per-hop domain checks.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>lib/services/</code></td>
+                  <td>
+                    <code>BoardThreadService</code>, <code>ArchiveService</code>,
+                    <code>DownloadService</code>, and
+                    <code>VerificationService</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>packages/imageboard_models</code></td>
+                  <td>
+                    Domain entities and enums (sources, boards, threads, posts,
+                    attachments, plugins, capabilities).
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>packages/imageboard_plugin_api</code></td>
+                  <td>
+                    <code>ImageboardAdapter</code>, <code>ArchiveAdapter</code>,
+                    <code>PluginHttpClient</code>, and
+                    <code>PluginSecurityGuard</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>packages/imageboard_database</code></td>
+                  <td>
+                    <code>OrbixaDatabase</code> and <code>OrbixaSchema</code>
+                    (SQLite + FTS5 full-text search).
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>packages/imageboard_media</code></td>
+                  <td>
+                    <code>DiskCache</code> and <code>MediaInspector</code>
+                    magic-byte payload validation.
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>packages/imageboard_testing</code></td>
+                  <td>
+                    Shared adapter contract test suite
+                    (<code>contract_suite.dart</code>).
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2>End-to-End Data Flow</h2>
+          <pre><code>UI (OrbixaShell / Panes / ThreadReelsScreen)
+   │
+   ▼  Riverpod State &amp; Services
+BoardThreadService / ArchiveService / DownloadService
+   │
+   ├──▶ PluginRegistry ──▶ ImageboardAdapter / ArchiveAdapter
+   │                              │
+   │                              ▼
+   │                       AppPluginHttpClient + PluginSecurityGuard
+   │                              │ (HTTPS + DNS pin + SSRF block)
+   │                              ▼
+   │                       External Imageboard / Archive Origin
+   │
+   └──▶ OrbixaDatabase (SQLite + FTS5) &amp; DiskCache / MediaInspector</code></pre>
+
+          <h2>Release &amp; Automation Tooling</h2>
+          <ul>
+            <li>
+              <code>tool/release_metadata.dart</code> — Maps major release
+              versions (<code>1.0</code>, <code>2.0</code>, <code>3.0</code>,
+              <code>4.0</code>, ...) to curated color shades and build numbers.
+            </li>
+            <li>
+              <code>tool/release_changelog.dart</code> — Validates and extracts
+              mandatory <code>CHANGELOG.md</code> sections for GitHub Releases
+              and TestFlight.
+            </li>
+            <li>
+              <code>tool/upload_testflight_notes.py</code> — Publishes
+              <code>en-US</code> "What to Test" notes to App Store Connect via
+              ES256 JWT authentication.
+            </li>
+          </ul>
+
+          <div class="wiki-pager">
+            <span></span>
+            <a href="design-and-ui.html">Next: Design System &amp; UI Shell &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa Wiki — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="../index.html">Home</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CI/CD &amp; Releases — Orbixa Wiki</title>
+    <meta
+      name="description"
+      content="Orbixa GitHub Actions CI, Android APK release pipeline, xcode-27 TestFlight signing, and mandatory CHANGELOG validation."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="wiki.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="../index.html">
+          <img src="../assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="index.html">Wiki</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container wiki-layout">
+      <aside class="wiki-sidebar" aria-label="Wiki navigation">
+        <p class="wiki-sidebar-title">Orbixa Wiki</p>
+        <nav class="wiki-nav">
+          <a href="index.html">Architecture &amp; Overview</a>
+          <a href="design-and-ui.html">Design System &amp; UI Shell</a>
+          <a href="plugins-and-sources.html">Plugins &amp; Sources</a>
+          <a href="media-and-reels.html">Media, Video &amp; Reels</a>
+          <a href="database-and-archiving.html">Database &amp; Archiving</a>
+          <a href="security-and-privacy.html">Security &amp; Privacy</a>
+          <a class="active" href="build-and-release.html">CI/CD &amp; Releases</a>
+        </nav>
+      </aside>
+
+      <div class="wiki-content">
+        <div class="wiki-breadcrumb">
+          <a href="../index.html">Orbixa</a>
+          <span>/</span>
+          <a href="index.html">Wiki</a>
+          <span>/</span>
+          <span>CI/CD &amp; Releases</span>
+        </div>
+
+        <article class="wiki-article">
+          <h1>CI/CD &amp; Releases</h1>
+          <p class="wiki-lead">
+            Orbixa automates testing, Android APK signing, iOS TestFlight
+            distribution, changelog validation, and GitHub Pages deployment
+            using SHA-pinned GitHub Actions.
+          </p>
+
+          <h2>Continuous Integration (<code>ci.yml</code>)</h2>
+          <p>
+            Every push and pull request targeting <code>main</code> runs three
+            jobs:
+          </p>
+          <ul>
+            <li>
+              <code>analyze-and-test</code> — <code>dart format</code>,
+              <code>flutter analyze --no-fatal-infos</code>, and
+              <code>flutter test --coverage</code>.
+            </li>
+            <li>
+              <code>android-build</code> — Builds a debug Android APK with Java
+              17 (Temurin) and stable Flutter.
+            </li>
+            <li>
+              <code>ios-build</code> — Builds an unsigned iOS Simulator binary
+              on <code>xcode-27</code>.
+            </li>
+          </ul>
+
+          <h2>Release Pipeline (<code>release.yml</code>)</h2>
+          <ol>
+            <li>
+              <strong><code>meta</code></strong> — Resolves version and color
+              shade via <code>tool/release_metadata.dart</code> (rejecting point
+              releases), then runs <code>tool/release_changelog.dart</code> to
+              require a non-empty <code>## [&lt;version&gt;]</code> entry in
+              <code>CHANGELOG.md</code>.
+            </li>
+            <li>
+              <strong><code>android</code></strong> — Builds and signs
+              <code>orbixa-&lt;version&gt;-&lt;shade&gt;.apk</code> using
+              repository signing secrets.
+            </li>
+            <li>
+              <strong><code>ios</code></strong> — Runs on <code>xcode-27</code>
+              (iOS 27 SDK / <code>ITMS-90725</code> compliant) with
+              <code>ITSAppUsesNonExemptEncryption = false</code>, signs the
+              archive, uploads strictly to <strong>TestFlight</strong> (never
+              published to GitHub Releases), and syncs <code>en-US</code> "What
+              to Test" notes via <code>tool/upload_testflight_notes.py</code>.
+            </li>
+            <li>
+              <strong><code>publish</code></strong> — Creates the GitHub Release
+              with the signed Android APK and formatted
+              <code>CHANGELOG.md</code> release notes.
+            </li>
+          </ol>
+
+          <h2>Supply-Chain &amp; Pages Deployment</h2>
+          <ul>
+            <li>
+              All third-party GitHub Actions in <code>ci.yml</code>,
+              <code>release.yml</code>, and <code>pages.yml</code> are pinned to
+              full commit SHAs with least-privilege <code>permissions</code> and
+              <code>persist-credentials: false</code>.
+            </li>
+            <li>
+              <code>.github/workflows/pages.yml</code> deploys <code>docs/</code>
+              to GitHub Pages on updates to <code>main</code>.
+            </li>
+          </ul>
+
+          <div class="wiki-pager">
+            <a href="security-and-privacy.html">&larr; Security &amp; Privacy</a>
+            <a href="../index.html">Back to Orbixa Home &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa Wiki — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="../index.html">Home</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

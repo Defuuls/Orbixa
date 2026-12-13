@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design System &amp; UI Shell — Orbixa Wiki</title>
+    <meta
+      name="description"
+      content="Orbixa visual theme, Golden Celestial Compass palette, release color shades, and responsive Phone/Tablet shell layout."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="wiki.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="../index.html">
+          <img src="../assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="index.html">Wiki</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container wiki-layout">
+      <aside class="wiki-sidebar" aria-label="Wiki navigation">
+        <p class="wiki-sidebar-title">Orbixa Wiki</p>
+        <nav class="wiki-nav">
+          <a href="index.html">Architecture &amp; Overview</a>
+          <a class="active" href="design-and-ui.html">Design System &amp; UI Shell</a>
+          <a href="plugins-and-sources.html">Plugins &amp; Sources</a>
+          <a href="media-and-reels.html">Media, Video &amp; Reels</a>
+          <a href="database-and-archiving.html">Database &amp; Archiving</a>
+          <a href="security-and-privacy.html">Security &amp; Privacy</a>
+          <a href="build-and-release.html">CI/CD &amp; Releases</a>
+        </nav>
+      </aside>
+
+      <div class="wiki-content">
+        <div class="wiki-breadcrumb">
+          <a href="../index.html">Orbixa</a>
+          <span>/</span>
+          <a href="index.html">Wiki</a>
+          <span>/</span>
+          <span>Design System &amp; UI Shell</span>
+        </div>
+
+        <article class="wiki-article">
+          <h1>Design System &amp; UI Shell</h1>
+          <p class="wiki-lead">
+            Orbixa uses a dark-first Material 3 theme inspired by its Golden
+            Celestial Compass icon, paired with an adaptive shell that scales
+            from a 4-tab phone layout to a 3-panel tablet workspace.
+          </p>
+
+          <h2>Golden Celestial Compass Palette</h2>
+          <p>
+            Defined in <code>lib/app/theme.dart</code> (<code>OrbixaTheme</code>),
+            the in-app palette pairs deep plum-void surfaces with warm celestial
+            gold highlights for low-glare reading:
+          </p>
+
+          <div class="swatch-grid">
+            <div class="swatch-card">
+              <div class="swatch-chip" style="background: #0e0818"></div>
+              <div class="swatch-meta">
+                <div class="swatch-name">deepVoid</div>
+                <div class="swatch-hex">#0E0818</div>
+              </div>
+            </div>
+            <div class="swatch-card">
+              <div class="swatch-chip" style="background: #1a102b"></div>
+              <div class="swatch-meta">
+                <div class="swatch-name">plumSurface</div>
+                <div class="swatch-hex">#1A102B</div>
+              </div>
+            </div>
+            <div class="swatch-card">
+              <div class="swatch-chip" style="background: #24173b"></div>
+              <div class="swatch-meta">
+                <div class="swatch-name">plumCard</div>
+                <div class="swatch-hex">#24173B</div>
+              </div>
+            </div>
+            <div class="swatch-card">
+              <div class="swatch-chip" style="background: #f2c57c"></div>
+              <div class="swatch-meta">
+                <div class="swatch-name">celestialGold</div>
+                <div class="swatch-hex">#F2C57C</div>
+              </div>
+            </div>
+            <div class="swatch-card">
+              <div class="swatch-chip" style="background: #f6f1e7"></div>
+              <div class="swatch-meta">
+                <div class="swatch-name">starlightText</div>
+                <div class="swatch-hex">#F6F1E7</div>
+              </div>
+            </div>
+            <div class="swatch-card">
+              <div class="swatch-chip" style="background: #b3a5cc"></div>
+              <div class="swatch-meta">
+                <div class="swatch-name">lavenderMuted</div>
+                <div class="swatch-hex">#B3A5CC</div>
+              </div>
+            </div>
+          </div>
+
+          <h2>Release Color Shades</h2>
+          <p>
+            Major releases follow an integer versioning scheme (<code>1.0</code>,
+            <code>2.0</code>, <code>3.0</code>, <code>4.0</code>, ...), where
+            each release is paired with a unique curated color shade in
+            <code>tool/release_metadata.dart</code> (such as
+            <strong>4.0 — Crimson Nebula</strong>, <code>#9E2A4B</code>).
+          </p>
+
+          <h2>Responsive Shell (<code>OrbixaShell</code>)</h2>
+          <p>
+            <code>lib/app/orbixa_shell.dart</code> switches layouts at a
+            <code>900px</code> width breakpoint via <code>LayoutBuilder</code>:
+          </p>
+
+          <h3>Phone Layout (&lt; 900px)</h3>
+          <ul>
+            <li>
+              <strong>Browse</strong> — Progressive drill-down across
+              <em>Boards &rarr; Catalog &rarr; Thread</em> without losing
+              scroll state. All boards display by default without an NSFW gate,
+              and favorited boards stay in their natural order with a purple
+              star indicator.
+            </li>
+            <li>
+              <strong>Reels</strong> — Vertical swipeable media feed
+              (<code>ThreadReelsScreen</code>) with active-tab awareness so
+              video and audio pause immediately when switching tabs.
+            </li>
+            <li>
+              <strong>Media</strong> — Consolidated hub for <em>Library</em>,
+              <em>Archives</em>, and <em>Downloads</em>.
+            </li>
+            <li>
+              <strong>Settings</strong> — Source management, plugin toggles,
+              cache/history wiping, and diagnostics.
+            </li>
+          </ul>
+
+          <h3>Tablet &amp; Wide Layout (&ge; 900px)</h3>
+          <ul>
+            <li>
+              Three-panel workspace with resizable left
+              (<code>_leftPanelWidth = 280</code>) and center
+              (<code>_centerPanelWidth = 360</code>) panes plus collapsible
+              board navigation.
+            </li>
+            <li>
+              Section switcher covering Browse, Media, Archives, Downloads, and
+              Settings, with keyboard shortcuts for rapid navigation.
+            </li>
+          </ul>
+
+          <div class="wiki-pager">
+            <a href="index.html">&larr; Architecture &amp; Overview</a>
+            <a href="plugins-and-sources.html">Next: Plugins &amp; Sources &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa Wiki — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="../index.html">Home</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

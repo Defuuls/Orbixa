@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Media, Video &amp; Reels — Orbixa Wiki</title>
+    <meta
+      name="description"
+      content="Cross-platform libmpv video playback, WebM/MP4/MKV/HLS support, Reels pre-buffering, streaming image cache, and gallery export."
+    />
+    <meta name="theme-color" content="#9E2A4B" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="wiki.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav">
+        <a class="brand" href="../index.html">
+          <img src="../assets/orbixa_compass_icon.png" alt="Orbixa compass logo" />
+          <span>Orbixa</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="index.html">Wiki</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container wiki-layout">
+      <aside class="wiki-sidebar" aria-label="Wiki navigation">
+        <p class="wiki-sidebar-title">Orbixa Wiki</p>
+        <nav class="wiki-nav">
+          <a href="index.html">Architecture &amp; Overview</a>
+          <a href="design-and-ui.html">Design System &amp; UI Shell</a>
+          <a href="plugins-and-sources.html">Plugins &amp; Sources</a>
+          <a class="active" href="media-and-reels.html">Media, Video &amp; Reels</a>
+          <a href="database-and-archiving.html">Database &amp; Archiving</a>
+          <a href="security-and-privacy.html">Security &amp; Privacy</a>
+          <a href="build-and-release.html">CI/CD &amp; Releases</a>
+        </nav>
+      </aside>
+
+      <div class="wiki-content">
+        <div class="wiki-breadcrumb">
+          <a href="../index.html">Orbixa</a>
+          <span>/</span>
+          <a href="index.html">Wiki</a>
+          <span>/</span>
+          <span>Media, Video &amp; Reels</span>
+        </div>
+
+        <article class="wiki-article">
+          <h1>Media, Video &amp; Reels</h1>
+          <p class="wiki-lead">
+            Orbixa combines <code>media_kit</code> (<code>libmpv</code>) video
+            playback with a serialized lifecycle controller, adjacent Reels
+            pre-buffering, and streaming disk caching.
+          </p>
+
+          <h2>Cross-Platform Video Playback (<code>libmpv</code>)</h2>
+          <p>
+            Unlike native platform players that lack WebM support on iOS,
+            <code>OrbixaVideoPlayer</code> uses <code>media_kit</code> backed by
+            <code>libmpv</code> to decode <strong>WebM (VP8/VP9/AV1)</strong>,
+            <strong>MP4</strong>, <strong>MKV</strong>, and <strong>HLS</strong>
+            uniformly on both Android and iOS.
+          </p>
+
+          <h3>Serialized Playback Lifecycle</h3>
+          <p>
+            Rapid scrolling across video-heavy threads or Reels can otherwise
+            cause native decoder crashes or lingering background audio.
+            <code>VideoPlaybackController</code> coordinates player creation,
+            play/pause transitions, mute state, and disposal:
+          </p>
+          <ul>
+            <li>
+              Only the active visible item plays audio/video; navigating away or
+              switching bottom tabs immediately pauses and silences playback.
+            </li>
+            <li>
+              Player initialization and disposal are serialized to prevent
+              concurrent native <code>libmpv</code> teardown races.
+            </li>
+            <li>
+              <code>ThreadReelsScreen</code> pre-buffers adjacent Reels items so
+              swiping between clips feels instantaneous instead of stalling for
+              5&ndash;10 seconds.
+            </li>
+          </ul>
+
+          <h2>Streaming Image Cache &amp; Payload Inspection</h2>
+          <ul>
+            <li>
+              <code>OrbixaCachedImage</code> streams remote thumbnails and
+              full-resolution images into <code>DiskCache</code> with
+              incremental byte-count caps rather than buffering unbounded
+              responses in memory.
+            </li>
+            <li>
+              <code>MediaInspector</code> (in
+              <code>packages/imageboard_media</code>) validates file headers
+              before writing to disk, rejecting ELF, PE/MZ, Mach-O, HTML, and
+              SVG/XML/BOM payloads.
+            </li>
+          </ul>
+
+          <h2>Gallery Export</h2>
+          <ul>
+            <li>
+              <strong>Android:</strong> Uses scoped storage on Android 10+ and
+              <code>WRITE_EXTERNAL_STORAGE</code>
+              (<code>maxSdkVersion="28"</code>) for Android 9 and below.
+            </li>
+            <li>
+              <strong>iOS:</strong> Saves images and videos via
+              <code>PHAssetChangeRequest.creationRequestForAssetFromVideo</code>
+              (bridged through <code>lib/platform/platform_bridge.dart</code>).
+            </li>
+          </ul>
+
+          <div class="wiki-pager">
+            <a href="plugins-and-sources.html">&larr; Plugins &amp; Sources</a>
+            <a href="database-and-archiving.html">Next: Database &amp; Archiving &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <span>Orbixa Wiki — Built with Flutter</span>
+        <div class="footer-links">
+          <a href="../index.html">Home</a>
+          <a href="https://github.com/Defuuls/Orbixa/releases">Releases</a>
+          <a href="https://github.com/Defuuls/Orbixa/blob/main/CHANGELOG.md">Changelog</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
