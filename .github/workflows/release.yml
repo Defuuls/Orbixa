@@ -34,6 +34,8 @@ jobs:
       SLUG: ${{ steps.meta.outputs.SLUG }}
       TITLE: ${{ steps.meta.outputs.TITLE }}
       APK_FILENAME: ${{ steps.meta.outputs.APK_FILENAME }}
+      RELEASE_NOTES_BASE64: ${{ steps.changelog.outputs.RELEASE_NOTES_BASE64 }}
+      TESTFLIGHT_NOTES_BASE64: ${{ steps.changelog.outputs.TESTFLIGHT_NOTES_BASE64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -48,6 +50,18 @@ jobs:
         env:
           RAW_VER: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}
         run: dart run tool/release_metadata.dart "$RAW_VER" >> "$GITHUB_OUTPUT"
+
+      - name: Require & Extract CHANGELOG.md Release Notes
+        id: changelog
+        run: |
+          set -euo pipefail
+          dart run tool/release_changelog.dart \
+            "${{ steps.meta.outputs.VERSION }}" \
+            CHANGELOG.md \
+            "${{ runner.temp }}/release_notes.md" \
+            "${{ runner.temp }}/testflight_notes.txt"
+          echo "RELEASE_NOTES_BASE64=$(base64 -w0 "${{ runner.temp }}/release_notes.md")" >> "$GITHUB_OUTPUT"
+          echo "TESTFLIGHT_NOTES_BASE64=$(base64 -w0 "${{ runner.temp }}/testflight_notes.txt")" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
   # Android — signed with the release keystore.
@@ -340,6 +354,18 @@ jobs:
             --apiKey "$ASC_KEY_ID" \
             --apiIssuer "$ASC_ISSUER_ID"
 
+      - name: Publish TestFlight What to Test Notes
+        if: env.EXPORT_METHOD == 'app-store-connect' && env.ASC_KEY_PATH != '' && (github.event_name != 'workflow_dispatch' || github.event.inputs.testflight == 'true')
+        env:
+          TESTFLIGHT_NOTES_BASE64: ${{ needs.meta.outputs.TESTFLIGHT_NOTES_BASE64 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TESTFLIGHT_NOTES_BASE64" | base64 --decode > "$RUNNER_TEMP/testflight_notes.txt"
+          python3 tool/upload_testflight_notes.py \
+            "$IOS_BUNDLE_ID" \
+            "${{ needs.meta.outputs.BUILD_NUMBER }}" \
+            "$RUNNER_TEMP/testflight_notes.txt"
+
       - name: Clean up signing material
         if: always()
         run: |
@@ -366,6 +392,18 @@ jobs:
           name: android-release
           path: dist
 
+      - name: Prepare GitHub Release Notes
+        env:
+          RELEASE_NOTES_BASE64: ${{ needs.meta.outputs.RELEASE_NOTES_BASE64 }}
+        run: |
+          set -euo pipefail
+          {
+            echo "**Release**: \`${{ needs.meta.outputs.VERSION }}\`"
+            echo "**Color Shade**: \`${{ needs.meta.outputs.CODENAME }}\` (\`${{ needs.meta.outputs.HEX }}\`)"
+            echo ""
+            printf '%s' "$RELEASE_NOTES_BASE64" | base64 --decode
+          } > "${{ runner.temp }}/release_notes.md"
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
@@ -374,6 +412,4 @@ jobs:
           files: dist/*.apk
           fail_on_unmatched_files: true
           generate_release_notes: true
-          body: |
-            **Release**: `${{ needs.meta.outputs.VERSION }}`
-            **Color Shade**: `${{ needs.meta.outputs.CODENAME }}` (`${{ needs.meta.outputs.HEX }}`)
+          body_path: "${{ runner.temp }}/release_notes.md"

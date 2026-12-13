@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import '../tool/release_changelog.dart';
 import '../tool/release_metadata.dart';
 
 void main() {
@@ -52,5 +53,40 @@ void main() {
   test('rejects invalid release version formats', () {
     expect(() => resolveReleaseShade('1.2.3'), throwsFormatException);
     expect(() => resolveReleaseShade('0.0'), throwsFormatException);
+  });
+
+  test('extracts CHANGELOG section and rejects missing or empty entries', () {
+    const sample = '''
+# Changelog
+
+## [4.0] — Crimson Nebula (`#9E2A4B`) - 2026-12-12
+
+### Added
+- Cross-platform WebM playback via `media_kit`.
+
+## [3.0] — Nebula Indigo (`#3B2D7A`) - 2026-12-12
+
+### Added
+- Built-in directory entries.
+
+## [5.0] — Empty
+
+''';
+
+    final body = extractChangelogForVersion(sample, 'v4.0');
+    expect(body, contains('Cross-platform WebM playback'));
+
+    final tf = formatForTestFlight(body);
+    expect(tf, contains('Added:'));
+    expect(tf, isNot(contains('`')));
+
+    expect(
+      () => extractChangelogForVersion(sample, '6.0'),
+      throwsFormatException,
+    );
+    expect(
+      () => extractChangelogForVersion(sample, '5.0'),
+      throwsFormatException,
+    );
   });
 }
