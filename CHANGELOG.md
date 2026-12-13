@@ -5,6 +5,15 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [12.0] — Velvet Carmine (`#7E1E3A`) - 2026-12-13
+
+### Added
+- **Per-Update Onboarding**: `OnboardingController` now tracks `orbixa_onboarding_completed_version` against the installed native app version (`PlatformBridge.getAppVersion` on Android and iOS), requiring users to complete onboarding after every app update.
+- **Archive Feature Switch**: Added `archivesEnabledProvider` (off by default, persisted in `SharedPreferences`) and an **Enable Archive Feature** toggle in `SettingsScreen`.
+
+### Changed
+- **Toolbar & Navigation Cleanup**: Hidden the **Archives** tab from the Phone Media segmented bar and Tablet `NavigationRail`, and hidden **Preserve Thread** (`Icons.archive_outlined`) from `ThreadPane` when the Archive feature is disabled.
+
 ## [11.0] — Cobalt Eclipse (`#223B7A`) - 2026-12-13
 
 ### Added
