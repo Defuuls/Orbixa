@@ -45,7 +45,12 @@ class LynxchanAdapter extends ImageboardAdapter {
       final response = await client.get(boardsUri);
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
-        if (decoded is Map<String, dynamic> && decoded['boards'] is List) {
+        final payload =
+            decoded is Map<String, dynamic> &&
+                decoded['data'] is Map<String, dynamic>
+            ? decoded['data'] as Map<String, dynamic>
+            : decoded;
+        if (payload is Map<String, dynamic> && payload['boards'] is List) {
           return const SourceProbeResult(
             isCompatible: true,
             healthState: SourceHealthState.operational,
@@ -84,7 +89,10 @@ class LynxchanAdapter extends ImageboardAdapter {
         statusCode: response.statusCode,
       );
     }
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    final data = decoded['data'] is Map<String, dynamic>
+        ? decoded['data'] as Map<String, dynamic>
+        : decoded;
     final rawBoards = (data['boards'] as List?) ?? const [];
     return rawBoards.map((item) {
       final m = item as Map<String, dynamic>;

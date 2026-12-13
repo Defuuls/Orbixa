@@ -60,18 +60,87 @@ class DiscoveryService {
       healthState: SourceHealthState.unknown,
       supportsArchives: false,
     ),
+    const ImageboardSource(
+      id: '8kun',
+      name: '8kun (Vichan)',
+      baseUrl: 'https://8kun.top',
+      softwareType: SourceSoftwareType.vichan,
+      pluginId: 'builtin.vichan',
+      capabilities: {
+        PluginCapability.boardDiscovery,
+        PluginCapability.catalogRetrieval,
+        PluginCapability.threadRetrieval,
+        PluginCapability.postParsing,
+        PluginCapability.attachmentResolution,
+        PluginCapability.pagination,
+      },
+      healthState: SourceHealthState.unknown,
+      supportsArchives: false,
+    ),
+    const ImageboardSource(
+      id: 'endchan',
+      name: 'Endchan (Lynxchan)',
+      baseUrl: 'https://endchan.net',
+      softwareType: SourceSoftwareType.lynxchan,
+      pluginId: 'builtin.lynxchan',
+      capabilities: {
+        PluginCapability.boardDiscovery,
+        PluginCapability.catalogRetrieval,
+        PluginCapability.threadRetrieval,
+        PluginCapability.postParsing,
+        PluginCapability.attachmentResolution,
+        PluginCapability.pagination,
+      },
+      healthState: SourceHealthState.unknown,
+      supportsArchives: false,
+    ),
+    const ImageboardSource(
+      id: 'kohlchan',
+      name: 'Kohlchan (Lynxchan)',
+      baseUrl: 'https://kohlchan.net',
+      softwareType: SourceSoftwareType.lynxchan,
+      pluginId: 'builtin.lynxchan',
+      capabilities: {
+        PluginCapability.boardDiscovery,
+        PluginCapability.catalogRetrieval,
+        PluginCapability.threadRetrieval,
+        PluginCapability.postParsing,
+        PluginCapability.attachmentResolution,
+        PluginCapability.pagination,
+      },
+      healthState: SourceHealthState.unknown,
+      supportsArchives: false,
+    ),
+    const ImageboardSource(
+      id: 'futaba_2chan',
+      name: '2chan / Futaba',
+      baseUrl: 'https://may.2chan.net',
+      softwareType: SourceSoftwareType.futaba,
+      pluginId: 'builtin.futaba',
+      capabilities: {
+        PluginCapability.boardDiscovery,
+        PluginCapability.catalogRetrieval,
+        PluginCapability.threadRetrieval,
+        PluginCapability.postParsing,
+        PluginCapability.attachmentResolution,
+      },
+      healthState: SourceHealthState.unknown,
+      supportsArchives: false,
+    ),
   ];
 
   /// Ensures built-in directory entries exist in the database.
   List<ImageboardSource> loadOrSeedSources() {
     final existing = _db.getSources();
-    if (existing.isEmpty) {
-      for (final source in builtInDirectory) {
+    final existingIds = {for (final s in existing) s.id};
+    var added = false;
+    for (final source in builtInDirectory) {
+      if (!existingIds.contains(source.id)) {
         _db.upsertSource(source);
+        added = true;
       }
-      return _db.getSources();
     }
-    return existing;
+    return added ? _db.getSources() : existing;
   }
 
   /// Normalizes a user-supplied URL, enforces security policy, probes plugins,

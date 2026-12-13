@@ -85,7 +85,11 @@ final sourcesProvider = StateProvider<List<ImageboardSource>>((ref) {
 
 final selectedSourceProvider = StateProvider<ImageboardSource?>((ref) {
   final sources = ref.watch(sourcesProvider);
-  return sources.isNotEmpty ? sources.first : null;
+  if (sources.isEmpty) return null;
+  return sources.firstWhere(
+    (s) => s.id == 'fourchan',
+    orElse: () => sources.first,
+  );
 });
 
 final selectedBoardProvider = StateProvider<Board?>((ref) => null);
