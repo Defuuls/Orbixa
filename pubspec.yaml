@@ -18,7 +18,7 @@ dependencies:
   path_provider: ^2.1.5
   shared_preferences: ^2.5.2
   sqlite3: ^2.7.5
-  sqlite3_flutter_libs: ^0.5.30
+  sqlite3_flutter_libs: ^0.6.0+eol
   video_player: ^2.9.5
   imageboard_models:
     path: packages/imageboard_models
