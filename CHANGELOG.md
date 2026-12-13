@@ -5,6 +5,16 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0] — Astral Viridian (`#1E6B5C`) - 2026-12-13
+
+### Fixed
+- Upgraded DNS-pinned `https://` sockets in `AppPluginHttpClient` with `SecureSocket.secure` and multi-IP fallback so board, catalog, thread, and media requests succeed on both Android and iOS.
+- Added `Orbixa/4.0` `User-Agent` headers to `OrbixaCachedImage` and `OrbixaVideoPlayer` media requests, and properly closed per-hop `Dio` clients in `AppPluginHttpClient`.
+- Fixed `tool/upload_testflight_notes.py` App Store Connect `betaBuildLocalizations` query by removing the unsupported `filter[locale]` query parameter so TestFlight "What to Test" notes sync cleanly.
+
+### Added
+- Static GitHub Pages site (`docs/`) and multi-page technical Wiki (`docs/wiki/`) deployed via `.github/workflows/pages.yml`.
+
 ## [4.0] — Crimson Nebula (`#9E2A4B`) - 2026-12-12
 
 ### Added
