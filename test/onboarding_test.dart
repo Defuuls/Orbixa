@@ -41,7 +41,7 @@ void main() {
       findsOneWidget,
     );
 
-    // Step through all 4 onboarding pages
+    // Step through all 5 onboarding pages
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     expect(find.text('Universal Sources'), findsOneWidget);
@@ -49,6 +49,12 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Privacy & Safety'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Icon & Controls Guide'), findsOneWidget);
+    expect(find.text('Navigation & Panes'), findsOneWidget);
+    expect(find.text('Download All Media'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();

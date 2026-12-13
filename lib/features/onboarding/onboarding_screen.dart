@@ -4,7 +4,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 
-/// Initial 4-page welcome and onboarding experience for Orbixa.
+/// Initial 5-page welcome and onboarding experience for Orbixa.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.onCompleted});
 
@@ -15,7 +15,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  static const int _pageCount = 4;
+  static const int _pageCount = 5;
 
   late final PageController _pageController;
   int _currentPage = 0;
@@ -80,6 +80,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const _UniversalSourcesPage(),
                       const _PrivacySafetyPage(),
+                      const _IconGuidePage(),
                       _OfflineArchivingPage(
                         onStartBrowsing: () => widget.onCompleted?.call(),
                       ),
@@ -453,6 +454,276 @@ class _PrivacySafetyPage extends ConsumerWidget {
             description:
                 'No analytics, crash beacons, or third-party tracking. Your history stays local.',
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IconGuidePage extends StatelessWidget {
+  const _IconGuidePage();
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: const [
+          _PageHeader(
+            icon: Icons.apps_rounded,
+            title: 'Icon & Controls Guide',
+            subtitle:
+                'Quick reference for toolbar and action icons across Orbixa.',
+          ),
+          SizedBox(height: 16),
+          _IconGuideSection(
+            title: 'Navigation & Panes',
+            items: [
+              _IconGuideItem(
+                icon: Icons.explore_outlined,
+                label: 'Browse',
+                description: 'Open Boards, Catalog, and Thread views.',
+              ),
+              _IconGuideItem(
+                icon: Icons.photo_library_outlined,
+                label: 'Media & Library',
+                description: 'Access Local Media, Archives, and Downloads.',
+              ),
+              _IconGuideItem(
+                icon: Icons.inventory_2_outlined,
+                label: 'Archives',
+                description: 'Browse or capture offline thread snapshots.',
+              ),
+              _IconGuideItem(
+                icon: Icons.download_outlined,
+                label: 'Downloads',
+                description: 'Monitor queued, active, and completed files.',
+              ),
+              _IconGuideItem(
+                icon: Icons.settings_outlined,
+                label: 'Settings',
+                description: 'Manage sources, storage, and privacy options.',
+              ),
+              _IconGuideItem(
+                icon: Icons.view_sidebar_rounded,
+                label: 'Toggle Sidebars',
+                description:
+                    'Show or collapse Boards and Catalog panes on tablet.',
+              ),
+            ],
+          ),
+          SizedBox(height: 12),
+          _IconGuideSection(
+            title: 'Boards & Catalog',
+            items: [
+              _IconGuideItem(
+                icon: Icons.sync_rounded,
+                label: 'Refresh',
+                description: 'Reload the board list or catalog threads.',
+              ),
+              _IconGuideItem(
+                icon: Icons.add_link_rounded,
+                label: 'Add Custom Source',
+                description: 'Connect an external imageboard or archive URL.',
+              ),
+              _IconGuideItem(
+                icon: Icons.star_rounded,
+                label: 'Star Board',
+                description: 'Pin a board to your Starred Catalog feed.',
+              ),
+              _IconGuideItem(
+                icon: Icons.view_agenda_rounded,
+                label: 'Card Height',
+                description: 'Switch between compact and full-height cards.',
+              ),
+              _IconGuideItem(
+                icon: Icons.grid_view_rounded,
+                label: 'Grid / List View',
+                description: 'Toggle between catalog grid and list layouts.',
+              ),
+              _IconGuideItem(
+                icon: Icons.visibility_off_outlined,
+                label: 'Hidden Threads',
+                description: 'Hide a thread or restore hidden threads.',
+              ),
+              _IconGuideItem(
+                icon: Icons.push_pin_rounded,
+                label: 'Sticky / Locked',
+                description:
+                    'Pin badge (Sticky) or lock badge (Closed thread).',
+              ),
+            ],
+          ),
+          SizedBox(height: 12),
+          _IconGuideSection(
+            title: 'Threads & Posts',
+            items: [
+              _IconGuideItem(
+                icon: Icons.vertical_align_top_rounded,
+                label: 'Jump to Top / Bottom',
+                description: 'Scroll to OP or the latest reply in a thread.',
+              ),
+              _IconGuideItem(
+                icon: Icons.sync_disabled_rounded,
+                label: 'Auto-Refresh',
+                description: 'Toggle automatic polling for new replies.',
+              ),
+              _IconGuideItem(
+                icon: Icons.bookmark_add_outlined,
+                label: 'Bookmark Thread',
+                description: 'Save or remove a thread from Favorites.',
+              ),
+              _IconGuideItem(
+                icon: Icons.archive_outlined,
+                label: 'Archive Snapshot',
+                description: 'Save a permanent offline copy of the thread.',
+              ),
+              _IconGuideItem(
+                icon: Icons.download_for_offline_outlined,
+                label: 'Download All Media',
+                description: 'Queue every image and video in the thread.',
+              ),
+              _IconGuideItem(
+                icon: Icons.more_vert_rounded,
+                label: 'More Actions',
+                description: 'Open thread or post menu (hide, copy, filter).',
+              ),
+            ],
+          ),
+          SizedBox(height: 12),
+          _IconGuideSection(
+            title: 'Media, Video & Storage',
+            items: [
+              _IconGuideItem(
+                icon: Icons.info_outline,
+                label: 'Media Metadata',
+                description: 'Inspect MIME type, dimensions, and file size.',
+              ),
+              _IconGuideItem(
+                icon: Icons.ios_share_rounded,
+                label: 'Export to Photos',
+                description: 'Save a downloaded item to your device gallery.',
+              ),
+              _IconGuideItem(
+                icon: Icons.download_rounded,
+                label: 'Download File',
+                description: 'Save the viewed image or video locally.',
+              ),
+              _IconGuideItem(
+                icon: Icons.play_arrow_rounded,
+                label: 'Play / Pause',
+                description: 'Control video playback or download queue items.',
+              ),
+              _IconGuideItem(
+                icon: Icons.volume_off_rounded,
+                label: 'Mute / Loop',
+                description: 'Toggle video audio or continuous repeat.',
+              ),
+              _IconGuideItem(
+                icon: Icons.folder_open_outlined,
+                label: 'Download Location',
+                description:
+                    'Pick a custom save folder or reset to App Storage.',
+              ),
+              _IconGuideItem(
+                icon: Icons.delete_outline_rounded,
+                label: 'Delete / Copy',
+                description: 'Remove local files or copy archived post text.',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IconGuideItem {
+  const _IconGuideItem({
+    required this.icon,
+    required this.label,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String label;
+  final String description;
+}
+
+class _IconGuideSection extends StatelessWidget {
+  const _IconGuideSection({required this.title, required this.items});
+
+  final String title;
+  final List<_IconGuideItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: OrbixaTheme.plumSurface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: OrbixaTheme.celestialGold,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: OrbixaTheme.plumCard,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    items[i].icon,
+                    size: 17,
+                    color: OrbixaTheme.celestialGold,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        items[i].label,
+                        style: const TextStyle(
+                          color: OrbixaTheme.starlightText,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        items[i].description,
+                        style: const TextStyle(
+                          color: OrbixaTheme.lavenderMuted,
+                          fontSize: 12,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
