@@ -8,9 +8,15 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import 'orbixa_cached_image.dart';
 
 /// Cross-platform video player powered by libmpv (`media_kit`), supporting
 /// WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS and Android.
+///
+/// Only the currently active video allocates a native `libmpv` [Player] and
+/// [VideoController] (serialized through [_nativeLifecycleQueue] with a short
+/// scroll-settle debounce) so rapid concurrent scrolling never exhausts native
+/// decoders or GPU textures.
 class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   const OrbixaVideoPlayer({
     super.key,
@@ -30,9 +36,22 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     ),
   );
   static final Map<String, Uri> _resolvedUriCache = <String, Uri>{};
+  static Future<void> _nativeLifecycleQueue = Future<void>.value();
+
+  static Future<T> _runSerialized<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _nativeLifecycleQueue = _nativeLifecycleQueue.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
 
   /// Pre-validates and caches the final redirect-free HTTPS URI so playback
-  /// can start immediately when the user swipes to this video.
+  /// can start immediately when the user stops on this video.
   static Future<Uri> resolveSafeUri(Uri initial) async {
     final key = initial.toString();
     final cached = _resolvedUriCache[key];
@@ -85,6 +104,8 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   Player? _player;
   VideoController? _videoController;
   StreamSubscription<bool>? _playingSub;
+  Timer? _initDebounce;
+  int _initEpoch = 0;
   bool _initialized = false;
   bool _isPlaying = false;
   bool _disposed = false;
@@ -97,119 +118,159 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _initController();
+    if (widget.autoPlay) {
+      _scheduleInit();
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
-      unawaited(_player?.pause());
+      _teardownPlayer();
+    } else if (mounted && !_disposed && _shouldPlay && _player == null) {
+      _scheduleInit();
     }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_initialized) {
-      unawaited(_syncPlaybackState());
-    }
+    _syncActiveState();
   }
 
   @override
   void didUpdateWidget(covariant OrbixaVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.attachment.mediaUrl != widget.attachment.mediaUrl) {
-      _disposePlayer();
-      _initialized = false;
-      _isPlaying = false;
+      _teardownPlayer();
       _error = null;
-      _initController();
+      if (_shouldPlay) {
+        _scheduleInit();
+      }
       return;
     }
-    if (oldWidget.autoPlay != widget.autoPlay && _initialized) {
-      unawaited(_syncPlaybackState());
+    if (oldWidget.autoPlay != widget.autoPlay) {
+      _syncActiveState();
     }
   }
 
-  Future<void> _syncPlaybackState() async {
-    final player = _player;
-    if (player == null || _disposed) return;
+  void _syncActiveState() {
+    if (!mounted || _disposed) return;
     if (_shouldPlay) {
-      await player.play();
+      if (_player == null && _initDebounce == null) {
+        _scheduleInit();
+      } else if (_initialized) {
+        unawaited(_player?.play());
+      }
     } else {
-      await player.pause();
+      _teardownPlayer();
     }
   }
 
-  Future<void> _initController() async {
-    final registry = ref.read(videoPlaybackRegistryProvider);
+  void _scheduleInit() {
+    _initDebounce?.cancel();
+    final epoch = ++_initEpoch;
+    _initDebounce = Timer(const Duration(milliseconds: 120), () {
+      _initDebounce = null;
+      if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) return;
+      unawaited(_initController(epoch));
+    });
+  }
+
+  Future<void> _initController(int epoch) async {
     final uri = Uri.tryParse(widget.attachment.mediaUrl);
     if (uri == null) {
-      setState(() => _error = 'Invalid video URL');
+      if (mounted) setState(() => _error = 'Invalid video URL');
       return;
     }
 
     try {
       final safeUri = await OrbixaVideoPlayer.resolveSafeUri(uri);
-      if (!mounted || _disposed) return;
+      if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) return;
 
-      final player = Player(
-        configuration: const PlayerConfiguration(bufferSize: 8 * 1024 * 1024),
-      );
-      final controller = VideoController(player);
-      _player = player;
-      _videoController = controller;
-
-      _playingSub = player.stream.playing.listen((playing) {
-        if (!mounted || _disposed) return;
-        // Guard against race where player starts playing while inactive.
-        if (playing && !_shouldPlay) {
-          unawaited(player.pause());
+      await OrbixaVideoPlayer._runSerialized<void>(() async {
+        if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           return;
         }
-        if (playing != _isPlaying) {
-          setState(() => _isPlaying = playing);
+        final player = Player(
+          configuration: const PlayerConfiguration(bufferSize: 4 * 1024 * 1024),
+        );
+        final controller = VideoController(player);
+
+        if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
+          await player.dispose();
+          return;
+        }
+
+        _player = player;
+        _videoController = controller;
+        _playingSub = player.stream.playing.listen((playing) {
+          if (!mounted || _disposed) return;
+          if (playing && !_shouldPlay) {
+            unawaited(player.pause());
+            return;
+          }
+          if (playing != _isPlaying) {
+            setState(() => _isPlaying = playing);
+          }
+        });
+
+        await player.setPlaylistMode(PlaylistMode.single);
+        await player.open(Media(safeUri.toString()), play: false);
+        if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
+          _playingSub?.cancel();
+          _playingSub = null;
+          _player = null;
+          _videoController = null;
+          await player.stop();
+          await player.dispose();
+          return;
+        }
+
+        final registry = ref.read(videoPlaybackRegistryProvider);
+        final saved = registry.getSavedPosition(widget.attachment.attachmentId);
+        if (saved > Duration.zero) {
+          await player.seek(saved);
+        }
+        if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
+          _playingSub?.cancel();
+          _playingSub = null;
+          _player = null;
+          _videoController = null;
+          await player.stop();
+          await player.dispose();
+          return;
+        }
+
+        _initialized = true;
+        await player.play();
+        if (mounted && !_disposed) {
+          setState(() => _isPlaying = true);
         }
       });
-
-      await player.setPlaylistMode(PlaylistMode.single);
-      await player.open(Media(safeUri.toString()), play: false);
-      if (!mounted || _disposed) {
-        await player.stop();
-        await player.dispose();
-        return;
-      }
-
-      final saved = registry.getSavedPosition(widget.attachment.attachmentId);
-      if (saved > Duration.zero) {
-        await player.seek(saved);
-      }
-      if (!mounted || _disposed) {
-        await player.stop();
-        await player.dispose();
-        return;
-      }
-
-      _initialized = true;
-      await _syncPlaybackState();
-      if (mounted && !_disposed) {
-        setState(() => _isPlaying = _shouldPlay);
-      }
     } catch (e) {
-      if (mounted && !_disposed) {
+      if (mounted && !_disposed && epoch == _initEpoch) {
         setState(() => _error = e.toString());
       }
     }
   }
 
-  void _disposePlayer() {
+  void _teardownPlayer() {
+    _initEpoch++;
+    _initDebounce?.cancel();
+    _initDebounce = null;
     _playingSub?.cancel();
     _playingSub = null;
+
     final player = _player;
+    final wasInitialized = _initialized;
     _player = null;
     _videoController = null;
+    _initialized = false;
+    _isPlaying = false;
+
     if (player != null) {
-      if (_initialized) {
+      if (wasInitialized) {
         ref
             .read(videoPlaybackRegistryProvider)
             .savePosition(
@@ -217,8 +278,12 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
               player.state.position,
             );
       }
-      _initialized = false;
-      unawaited(player.stop().then((_) => player.dispose()));
+      unawaited(
+        OrbixaVideoPlayer._runSerialized<void>(() async {
+          await player.stop();
+          await player.dispose();
+        }),
+      );
     }
   }
 
@@ -226,7 +291,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   void dispose() {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
-    _disposePlayer();
+    _teardownPlayer();
     super.dispose();
   }
 
@@ -234,29 +299,41 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   Widget build(BuildContext context) {
     final registry = ref.watch(videoPlaybackRegistryProvider);
     if (_error != null || !_initialized || _videoController == null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.play_circle_outline,
-              size: 68,
-              color: OrbixaTheme.celestialGold,
+      final thumb = widget.attachment.thumbnailUrl;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (thumb != null && thumb.isNotEmpty)
+            OrbixaCachedImage(
+              url: thumb,
+              fit: BoxFit.contain,
+              errorWidget: const SizedBox.shrink(),
             ),
-            const SizedBox(height: 10),
-            Text(
-              widget.attachment.fullFilename,
-              style: const TextStyle(color: Colors.white),
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.play_circle_outline,
+                  size: 68,
+                  color: OrbixaTheme.celestialGold,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  widget.attachment.fullFilename,
+                  style: const TextStyle(color: Colors.white),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _error != null
+                      ? '${registry.nativeBackendName} (preview unavailable)'
+                      : 'Loading ${registry.nativeBackendName}...',
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              _error != null
-                  ? '${registry.nativeBackendName} (preview unavailable)'
-                  : 'Loading ${registry.nativeBackendName}...',
-              style: const TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
