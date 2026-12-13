@@ -71,6 +71,64 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         const SizedBox(height: 16),
         Text(
+          'Privacy & Safety',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: Column(
+            children: [
+              SwitchListTile(
+                title: const Text('Incognito Mode (Pause History)'),
+                subtitle: const Text(
+                  'Do not record threads to browsing history or search index.',
+                ),
+                value: ref.watch(incognitoModeProvider),
+                onChanged: (v) =>
+                    ref.read(incognitoModeProvider.notifier).state = v,
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: const Text('Mask Spoilers & NSFW Thumbnails'),
+                subtitle: const Text(
+                  'Obscure spoiler attachments until tapped.',
+                ),
+                value: ref.watch(maskSpoilersAndNsfwProvider),
+                onChanged: (v) =>
+                    ref.read(maskSpoilersAndNsfwProvider.notifier).state = v,
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.delete_sweep_outlined),
+                title: const Text('Clear History & Search Index'),
+                onTap: () {
+                  db.clearHistoryAndSearch();
+                  setState(() {});
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Cleared browsing history and FTS5 index'),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.cleaning_services_outlined),
+                title: const Text('Clear Disk Media Cache'),
+                onTap: () async {
+                  await ref.read(diskMediaCacheProvider).clear();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Cleared disk media cache')),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
           'Full-Text Search (SQLite FTS5)',
           style: Theme.of(context).textTheme.titleMedium,
         ),

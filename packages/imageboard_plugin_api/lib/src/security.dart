@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'http_client.dart';
 
@@ -30,6 +31,26 @@ class PluginSecurityGuard {
     }
 
     return uri;
+  }
+
+  /// Resolves [uri.host] and rejects any private/loopback IPs (DNS rebinding guard).
+  Future<void> validateResolvedHost(
+    Uri uri, {
+    Future<List<InternetAddress>> Function(String host)? lookup,
+  }) async {
+    validateRemoteUri(uri);
+    final resolver = lookup ?? InternetAddress.lookup;
+    final addresses = await resolver(uri.host);
+    for (final addr in addresses) {
+      if (addr.isLoopback ||
+          addr.isLinkLocal ||
+          addr.isMulticast ||
+          _isPrivateOrLoopbackHost(addr.address)) {
+        throw PluginSecurityException(
+          'Resolved IP "${addr.address}" for "${uri.host}" is in a blocked range.',
+        );
+      }
+    }
   }
 
   /// Ensures a plugin only accesses domains it declared (or the registered source host).

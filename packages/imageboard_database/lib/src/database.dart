@@ -557,6 +557,12 @@ class OrbixaDatabase {
         .toList();
   }
 
+  /// Clears browsing history and FTS5 search index entries.
+  void clearHistoryAndSearch() {
+    _db.execute('DELETE FROM browsing_history;');
+    _db.execute('DELETE FROM search_index;');
+  }
+
   // --- Verification Results ---
 
   void upsertVerificationResult(VerificationResult result) {

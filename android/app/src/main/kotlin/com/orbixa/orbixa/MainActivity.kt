@@ -6,13 +6,22 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.orbixa/platform"
+    private val keystoreAlias = "com.orbixa.credentials.aes"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -31,14 +40,16 @@ class MainActivity : FlutterActivity() {
                     "saveSourceCredential" -> {
                         val sourceId = call.argument<String>("sourceId") ?: ""
                         val secret = call.argument<String>("secret") ?: ""
+                        val encrypted = encryptWithKeystore(secret)
                         val prefs = getSharedPreferences("orbixa_credentials", Context.MODE_PRIVATE)
-                        prefs.edit().putString("cred_$sourceId", secret).apply()
+                        prefs.edit().putString("cred_$sourceId", encrypted).apply()
                         result.success(null)
                     }
                     "readSourceCredential" -> {
                         val sourceId = call.argument<String>("sourceId") ?: ""
                         val prefs = getSharedPreferences("orbixa_credentials", Context.MODE_PRIVATE)
-                        result.success(prefs.getString("cred_$sourceId", null))
+                        val stored = prefs.getString("cred_$sourceId", null)
+                        result.success(stored?.let { decryptWithKeystore(it) })
                     }
                     "scheduleBackgroundDownload" -> {
                         val url = call.argument<String>("url")
@@ -58,6 +69,56 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun getOrCreateKeystoreKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = ks.getEntry(keystoreAlias, null) as? KeyStore.SecretKeyEntry
+        if (existing != null) return existing.secretKey
+
+        val generator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            "AndroidKeyStore"
+        )
+        val spec = KeyGenParameterSpec.Builder(
+            keystoreAlias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        generator.init(spec)
+        return generator.generateKey()
+    }
+
+    private fun encryptWithKeystore(plaintext: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKeystoreKey())
+        val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
+        val ciphertext = Base64.encodeToString(
+            cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8)),
+            Base64.NO_WRAP
+        )
+        return "$iv:$ciphertext"
+    }
+
+    private fun decryptWithKeystore(encoded: String): String? {
+        return try {
+            val parts = encoded.split(":")
+            if (parts.size != 2) return null
+            val iv = Base64.decode(parts[0], Base64.NO_WRAP)
+            val data = Base64.decode(parts[1], Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getOrCreateKeystoreKey(),
+                GCMParameterSpec(128, iv)
+            )
+            String(cipher.doFinal(data), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun exportMediaStore(localPath: String, mimeType: String): Boolean {

@@ -147,6 +147,12 @@ class DownloadService {
       }
 
       final finalBytes = await partialFile.readAsBytes();
+      if (_media.isDangerousExecutableOrScript(Uint8List.fromList(finalBytes))) {
+        await partialFile.delete();
+        throw const PluginSecurityException(
+          'Blocked unsafe executable or script payload.',
+        );
+      }
       final hash = _media.sha256Hex(finalBytes);
 
       // Duplicate detection by SHA-256.

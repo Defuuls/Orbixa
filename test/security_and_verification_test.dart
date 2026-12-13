@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
@@ -137,6 +138,72 @@ void main() {
       expect(r1.isSafe, isTrue);
       expect(r2.state, VerificationState.expired);
       expect(db.getVerificationResult('a1')?.state, VerificationState.available);
+    });
+
+    test('blocks DNS rebinding to private IPs and dangerous executable payloads',
+        () async {
+      await expectLater(
+        () => guard.validateResolvedHost(
+          Uri.parse('https://rebind.example.org/data.json'),
+          lookup: (_) async => [InternetAddress('192.168.1.50')],
+        ),
+        throwsA(isA<PluginSecurityException>()),
+      );
+
+      expect(
+        media.isDangerousExecutableOrScript(
+          Uint8List.fromList([0x7F, 0x45, 0x4C, 0x46]),
+        ),
+        isTrue,
+      );
+      expect(
+        media.isDangerousExecutableOrScript(
+          Uint8List.fromList('<!DOCTYPE html><html>'.codeUnits),
+        ),
+        isTrue,
+      );
+      expect(
+        media.isDangerousExecutableOrScript(
+          Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]),
+        ),
+        isFalse,
+      );
+    });
+
+    test('OrbixaDatabase.clearHistoryAndSearch wipes history and FTS5 index',
+        () {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      db.indexPosts([
+        Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '1',
+          postId: '1',
+          timestamp: DateTime(2026, 12, 12),
+          commentText: 'Sensitive query term',
+          isOp: true,
+        ),
+      ]);
+      db.recordHistory(
+        BrowsingHistory(
+          id: 'h1',
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '1',
+          title: 'Thread 1',
+          visitedAt: DateTime(2026, 12, 12),
+        ),
+      );
+
+      expect(db.searchPosts('Sensitive'), hasLength(1));
+      expect(db.getHistory(), hasLength(1));
+
+      db.clearHistoryAndSearch();
+
+      expect(db.searchPosts('Sensitive'), isEmpty);
+      expect(db.getHistory(), isEmpty);
     });
   });
 }

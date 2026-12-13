@@ -80,8 +80,9 @@ class BoardThreadService {
   Future<Thread> loadThread(
     ImageboardSource source,
     Board board,
-    String threadId,
-  ) async {
+    String threadId, {
+    bool incognito = false,
+  }) async {
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
       throw PluginException('Plugin ${source.pluginId} is disabled or missing.');
@@ -92,18 +93,21 @@ class BoardThreadService {
       threadId,
       _clientFactory(adapter.metadata, source.baseUrl),
     );
-    _db.indexPosts(thread.posts);
-    _db.recordHistory(
-      BrowsingHistory(
-        id: '${source.id}:${board.boardId}:$threadId',
-        sourceId: source.id,
-        boardId: board.boardId,
-        threadId: threadId,
-        title: thread.displayTitle,
-        visitedAt: DateTime.now(),
-        lastReadPostId: thread.posts.isNotEmpty ? thread.posts.last.postId : null,
-      ),
-    );
+    if (!incognito) {
+      _db.indexPosts(thread.posts);
+      _db.recordHistory(
+        BrowsingHistory(
+          id: '${source.id}:${board.boardId}:$threadId',
+          sourceId: source.id,
+          boardId: board.boardId,
+          threadId: threadId,
+          title: thread.displayTitle,
+          visitedAt: DateTime.now(),
+          lastReadPostId:
+              thread.posts.isNotEmpty ? thread.posts.last.postId : null,
+        ),
+      );
+    }
     return thread;
   }
 }

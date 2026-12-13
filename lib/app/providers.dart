@@ -92,6 +92,8 @@ final showNsfwBoardsProvider = StateProvider<bool>((ref) => false);
 final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
 final boardPageNumberProvider = StateProvider<int>((ref) => 1);
 final mutedKeywordsProvider = StateProvider<List<String>>((ref) => const []);
+final incognitoModeProvider = StateProvider<bool>((ref) => false);
+final maskSpoilersAndNsfwProvider = StateProvider<bool>((ref) => true);
 
 final boardsProvider = FutureProvider<List<Board>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
@@ -118,11 +120,13 @@ final activeThreadProvider = FutureProvider<Thread?>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final board = ref.watch(selectedBoardProvider);
   final summary = ref.watch(selectedThreadSummaryProvider);
+  final incognito = ref.watch(incognitoModeProvider);
   if (source == null || board == null || summary == null) return null;
   return ref.read(boardThreadServiceProvider).loadThread(
         source,
         board,
         summary.threadId,
+        incognito: incognito,
       );
 });
 

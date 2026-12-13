@@ -11,7 +11,22 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    excludeAppSupportFromBackup()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  private func excludeAppSupportFromBackup() {
+    guard var appSupport = FileManager.default.urls(
+      for: .applicationSupportDirectory,
+      in: .userDomainMask
+    ).first else { return }
+    try? FileManager.default.createDirectory(
+      at: appSupport,
+      withIntermediateDirectories: true
+    )
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? appSupport.setResourceValues(values)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {

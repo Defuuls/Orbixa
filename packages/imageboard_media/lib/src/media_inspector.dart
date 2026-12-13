@@ -91,6 +91,42 @@ class MediaInspector {
     if (detected == 'image/jpeg' && norm == 'image/jpg') return true;
     return false;
   }
+
+  /// Rejects executable binaries (ELF, PE/MZ, Mach-O) and active script/HTML payloads.
+  bool isDangerousExecutableOrScript(Uint8List bytes) {
+    if (bytes.length >= 4) {
+      // ELF: 7F 45 4C 46
+      if (bytes[0] == 0x7F &&
+          bytes[1] == 0x45 &&
+          bytes[2] == 0x4C &&
+          bytes[3] == 0x46) {
+        return true;
+      }
+      // Mach-O: FE ED FA CE / FE ED FA CF / CF FA ED FE / CA FE BA BE
+      if ((bytes[0] == 0xFE && bytes[1] == 0xED && bytes[2] == 0xFA) ||
+          (bytes[0] == 0xCF && bytes[1] == 0xFA && bytes[2] == 0xED) ||
+          (bytes[0] == 0xCA && bytes[1] == 0xFE && bytes[2] == 0xBA && bytes[3] == 0xBE)) {
+        return true;
+      }
+    }
+    // PE/MZ: 4D 5A
+    if (bytes.length >= 2 && bytes[0] == 0x4D && bytes[1] == 0x5A) {
+      return true;
+    }
+    // Shebang (#!)
+    if (bytes.length >= 2 && bytes[0] == 0x23 && bytes[1] == 0x21) {
+      return true;
+    }
+    // HTML masquerading as media
+    final prefixLen = bytes.length < 64 ? bytes.length : 64;
+    final head = String.fromCharCodes(bytes.sublist(0, prefixLen)).trimLeft().toLowerCase();
+    if (head.startsWith('<!doctype html') ||
+        head.startsWith('<html') ||
+        head.startsWith('<script')) {
+      return true;
+    }
+    return false;
+  }
 }
 
 /// Bounded in-memory LRU cache for thumbnails & metadata.
