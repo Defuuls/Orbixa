@@ -135,7 +135,7 @@ jobs:
   # ---------------------------------------------------------------------------
   ios:
     needs: meta
-    runs-on: macos-latest
+    runs-on: xcode-27
     env:
       IOS_BUNDLE_ID: com.orbixa.orbixa
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
