@@ -5,6 +5,21 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0] — Amethyst Dusk (`#5C3478`) - 2026-12-13
+
+### Added
+- Full `OrbixaVideoPlayer` auto-hiding HUD (play/pause, seekbar with duration, mute, loop, playback speed) and tap-to-load when `autoPlay` is off.
+- Immersive `MediaViewerScreen` chrome toggle, double-tap zoom, scale-aware swipe locking, and Gallery export action.
+- `ThreadPane` rich `>greentext` and clickable `>>postId` jump-to-post links, post timestamps/tripcodes/subjects, compact quote pills, and attachment metadata badges.
+- Reactive `mediaFilesProvider` in `MediaLibraryPane`, unified `Local Media` tab and bulk queue controls in `DownloadsScreen`, and snapshot search/delete/attachment previews in `ArchivesScreen`.
+- Shared `OrbixaStatusView` for consistent empty/error/retry states, plus board search, starred pinning, and `Show NSFW Boards` filtering in `BoardsPane` and `SettingsScreen`.
+
+### Changed
+- Completed `OrbixaTheme` component themes, preserved tablet 3-panel state via `IndexedStack`, widened `_ResizeDivider` drag handles, removed duplicate onboarding CTAs, and made Settings FTS5 search hits and history items tappable.
+
+### Fixed
+- Fixed full-height catalog card images (`_FullHeightThreadCard`) using `thumbnailUrl` for video/non-image attachments, `fallbackUrl` recovery, and `LayoutBuilder`-bounded decode sizes in `OrbixaCachedImage`.
+
 ## [7.0] — Abyssal Cerulean (`#164B73`) - 2026-12-13
 
 ### Added
