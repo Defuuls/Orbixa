@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
-import 'video_playback_controller.dart';
+import 'orbixa_cached_image.dart';
+import 'orbixa_video_player.dart';
 
-/// Fullscreen media viewer with pinch-to-zoom, swipe navigation, preloading, and video controls.
+/// Fullscreen media viewer with pinch-to-zoom, swipe navigation, disk cache, and native video playback.
 class MediaViewerScreen extends ConsumerStatefulWidget {
   const MediaViewerScreen({
     super.key,
@@ -22,8 +23,6 @@ class MediaViewerScreen extends ConsumerStatefulWidget {
 class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   late final PageController _pageController;
   late int _currentIndex;
-  final VideoPlaybackRegistry _videoRegistry = VideoPlaybackRegistry();
-  bool _isPlaying = false;
 
   @override
   void initState() {
@@ -96,63 +95,22 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         controller: _pageController,
         itemCount: widget.attachments.length,
         onPageChanged: (idx) {
-          setState(() {
-            _currentIndex = idx;
-            _isPlaying = false;
-          });
+          setState(() => _currentIndex = idx);
           _preloadAdjacent(idx);
         },
         itemBuilder: (context, index) {
           final att = widget.attachments[index];
           if (att.mediaKind == MediaKind.video) {
-            final supported = _videoRegistry.isFormatSupported(att);
-            final savedPos = _videoRegistry.getSavedPosition(att.attachmentId);
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    iconSize: 72,
-                    icon: Icon(
-                      _isPlaying
-                          ? Icons.pause_circle_filled
-                          : Icons.play_circle_outline,
-                      color: Colors.white,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _isPlaying = !_isPlaying;
-                        if (!_isPlaying) {
-                          _videoRegistry.savePosition(
-                            att.attachmentId,
-                            savedPos + const Duration(seconds: 5),
-                          );
-                        }
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    att.fullFilename,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${_videoRegistry.nativeBackendName} • ${supported ? "Supported" : "Fallback"} • Resume at ${savedPos.inSeconds}s',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                ],
-              ),
-            );
+            return OrbixaVideoPlayer(attachment: att, autoPlay: true);
           }
           return InteractiveViewer(
             minScale: 0.5,
             maxScale: 5.0,
             child: Center(
-              child: Image.network(
-                att.mediaUrl,
+              child: OrbixaCachedImage(
+                url: att.mediaUrl,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Icon(
+                errorWidget: const Icon(
                   Icons.broken_image_outlined,
                   size: 64,
                   color: Colors.white54,

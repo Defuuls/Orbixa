@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../features/discovery/discovery_service.dart';
+import '../features/media/video_playback_controller.dart';
 import '../plugins/built_in/foolfuuka_archive_adapter.dart';
 import '../plugins/built_in/fourchan_adapter.dart';
 import '../plugins/built_in/futaba_adapter.dart';
@@ -23,6 +25,15 @@ final databaseProvider = Provider<OrbixaDatabase>((ref) {
 });
 
 final downloadsDirectoryProvider = Provider<String>((ref) => '/tmp/orbixa_downloads');
+final cacheDirectoryProvider = Provider<String>((ref) => '/tmp/orbixa_cache');
+
+final diskMediaCacheProvider = Provider<DiskMediaCache>((ref) {
+  return DiskMediaCache(cacheDirectory: ref.watch(cacheDirectoryProvider));
+});
+
+final videoPlaybackRegistryProvider = Provider<VideoPlaybackRegistry>((ref) {
+  return VideoPlaybackRegistry();
+});
 
 final pluginRegistryProvider = Provider<PluginRegistry>((ref) {
   final registry = PluginRegistry();

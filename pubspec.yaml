@@ -19,6 +19,7 @@ dependencies:
   shared_preferences: ^2.5.2
   sqlite3: ^2.7.5
   sqlite3_flutter_libs: ^0.5.30
+  video_player: ^2.9.5
   imageboard_models:
     path: packages/imageboard_models
   imageboard_plugin_api:
@@ -30,6 +31,8 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   imageboard_testing:

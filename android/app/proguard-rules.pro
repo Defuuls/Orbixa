@@ -1,0 +1,3 @@
+-keep class com.orbixa.orbixa.** { *; }
+-keep class org.sqlite.** { *; }
+-dontwarn java.lang.invoke.**

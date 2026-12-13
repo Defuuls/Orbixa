@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../media/orbixa_cached_image.dart';
+import '../media/thread_reels_screen.dart';
 
 /// Catalog & paginated board browser with keyword content filtering.
 class CatalogPane extends ConsumerWidget {
@@ -55,6 +57,22 @@ class CatalogPane extends ConsumerWidget {
                 onPressed: () => ref
                     .read(usePagedBoardViewProvider.notifier)
                     .state = !usePaged,
+              ),
+              IconButton(
+                icon: const Icon(Icons.amp_stories_rounded),
+                tooltip: 'Immersive Reels',
+                onPressed: () {
+                  final list = threadsAsync.valueOrNull ?? const <Thread>[];
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ThreadReelsScreen(
+                        board: board,
+                        threads: list,
+                        onOpenThread: (_) => onThreadSelected?.call(),
+                      ),
+                    ),
+                  );
+                },
               ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
@@ -163,12 +181,12 @@ class CatalogPane extends ConsumerWidget {
                             if (thumb != null) ...[
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
-                                child: Image.network(
-                                  thumb,
+                                child: OrbixaCachedImage(
+                                  url: thumb,
                                   width: 68,
                                   height: 68,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
+                                  errorWidget: Container(
                                     width: 68,
                                     height: 68,
                                     color: Colors.black26,

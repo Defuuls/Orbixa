@@ -13,9 +13,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final supportDir = await getApplicationSupportDirectory();
+  final tempDir = await getTemporaryDirectory();
   final dbPath = p.join(supportDir.path, 'orbixa.sqlite');
   final downloadsDir = p.join(supportDir.path, 'downloads');
+  final cacheDir = p.join(tempDir.path, 'orbixa_cache');
   await Directory(downloadsDir).create(recursive: true);
+  await Directory(cacheDir).create(recursive: true);
 
   final db = OrbixaDatabase.openFile(dbPath);
 
@@ -24,6 +27,7 @@ Future<void> main() async {
       overrides: [
         databaseProvider.overrideWithValue(db),
         downloadsDirectoryProvider.overrideWithValue(downloadsDir),
+        cacheDirectoryProvider.overrideWithValue(cacheDir),
       ],
       child: const OrbixaApp(),
     ),

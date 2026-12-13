@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/plugins/registry/plugin_registry.dart';
 import 'package:orbixa/services/archive_service.dart';
@@ -104,5 +106,20 @@ void main() {
     final imported = archiveSvc.importSnapshotJson(exported);
     expect(imported.threadId, '42');
     expect(db.getArchiveSnapshots(), hasLength(3));
+  });
+
+  test('DiskMediaCache enforces maxBytes via LRU eviction', () async {
+    final tmp = await Directory.systemTemp.createTemp('orbixa_cache_test_');
+    addTearDown(() async {
+      if (await tmp.exists()) await tmp.delete(recursive: true);
+    });
+
+    final cache = DiskMediaCache(cacheDirectory: tmp.path, maxBytes: 10);
+    await cache.putBytes('https://example.com/1.png', [1, 2, 3, 4, 5, 6]);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await cache.putBytes('https://example.com/2.png', [1, 2, 3, 4, 5, 6]);
+
+    expect(await cache.currentSizeBytes(), lessThanOrEqualTo(10));
+    expect(await cache.getFile('https://example.com/2.png'), isNotNull);
   });
 }

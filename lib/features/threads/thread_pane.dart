@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../media/media_viewer_screen.dart';
+import '../media/orbixa_cached_image.dart';
 
 /// Read-only thread reader with quote links, backlinks, inline media, archiving, and batch downloads.
 class ThreadPane extends ConsumerWidget {
@@ -207,12 +208,12 @@ class ThreadPane extends ConsumerWidget {
                                   },
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(8),
-                                    child: Image.network(
-                                      att.thumbnailUrl ?? att.mediaUrl,
+                                    child: OrbixaCachedImage(
+                                      url: att.thumbnailUrl ?? att.mediaUrl,
                                       width: 110,
                                       height: 110,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => Container(
+                                      errorWidget: Container(
                                         width: 110,
                                         height: 110,
                                         color: Colors.black26,

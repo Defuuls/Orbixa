@@ -1,7 +1,9 @@
 package com.orbixa.orbixa
 
+import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
@@ -39,6 +41,18 @@ class MainActivity : FlutterActivity() {
                         result.success(prefs.getString("cred_$sourceId", null))
                     }
                     "scheduleBackgroundDownload" -> {
+                        val url = call.argument<String>("url")
+                        val dest = call.argument<String>("destinationPath")
+                        if (url == null || dest == null || !url.startsWith("https://")) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                        val request = DownloadManager.Request(Uri.parse(url))
+                            .setAllowedOverMetered(true)
+                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                            .setDestinationUri(Uri.fromFile(File(dest)))
+                        dm.enqueue(request)
                         result.success(true)
                     }
                     else -> result.notImplemented()

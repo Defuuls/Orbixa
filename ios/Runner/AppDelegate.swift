@@ -46,6 +46,18 @@ import UIKit
         }
         result(self?.readKeychainSecret(sourceId: sourceId))
       case "scheduleBackgroundDownload":
+        guard let args = call.arguments as? [String: Any],
+              let urlStr = args["url"] as? String,
+              let url = URL(string: urlStr),
+              url.scheme?.lowercased() == "https" else {
+          result(false)
+          return
+        }
+        let config = URLSessionConfiguration.background(withIdentifier: "com.orbixa.downloads")
+        config.isDiscretionary = false
+        config.sessionSendsLaunchEvents = true
+        let session = URLSession(configuration: config)
+        session.downloadTask(with: url).resume()
         result(true)
       default:
         result(FlutterMethodNotImplemented)
