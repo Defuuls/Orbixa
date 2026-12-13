@@ -42,8 +42,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       final target = index + offset;
       if (target >= 0 && target < widget.attachments.length) {
         final att = widget.attachments[target];
-        if (att.mediaKind == MediaKind.image) {
-          precacheImage(NetworkImage(att.mediaUrl), context);
+        if (att.mediaKind == MediaKind.video) {
+          OrbixaVideoPlayer.prewarm(att.mediaUrl);
         }
       }
     }

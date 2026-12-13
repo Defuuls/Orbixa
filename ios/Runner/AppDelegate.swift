@@ -4,8 +4,15 @@ import Security
 import UIKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, URLSessionDownloadDelegate {
   private let channelName = "com.orbixa/platform"
+  private var pendingDownloads: [Int: URL] = [:]
+  private lazy var backgroundSession: URLSession = {
+    let config = URLSessionConfiguration.background(withIdentifier: "com.orbixa.downloads")
+    config.isDiscretionary = false
+    config.sessionSendsLaunchEvents = true
+    return URLSession(configuration: config, delegate: self, delegateQueue: nil)
+  }()
 
   override func application(
     _ application: UIApplication,
@@ -43,7 +50,8 @@ import UIKit
           result(false)
           return
         }
-        self?.exportToPhotos(localPath: localPath, result: result)
+        let mimeType = (args["mimeType"] as? String) ?? "application/octet-stream"
+        self?.exportToPhotos(localPath: localPath, mimeType: mimeType, result: result)
       case "saveSourceCredential":
         guard let args = call.arguments as? [String: Any],
               let sourceId = args["sourceId"] as? String,
@@ -61,18 +69,19 @@ import UIKit
         }
         result(self?.readKeychainSecret(sourceId: sourceId))
       case "scheduleBackgroundDownload":
-        guard let args = call.arguments as? [String: Any],
+        guard let self = self,
+              let args = call.arguments as? [String: Any],
               let urlStr = args["url"] as? String,
+              let destPath = args["destinationPath"] as? String,
               let url = URL(string: urlStr),
-              url.scheme?.lowercased() == "https" else {
+              url.scheme?.lowercased() == "https",
+              self.isPathInsideAppSandbox(destPath) else {
           result(false)
           return
         }
-        let config = URLSessionConfiguration.background(withIdentifier: "com.orbixa.downloads")
-        config.isDiscretionary = false
-        config.sessionSendsLaunchEvents = true
-        let session = URLSession(configuration: config)
-        session.downloadTask(with: url).resume()
+        let task = self.backgroundSession.downloadTask(with: url)
+        self.pendingDownloads[task.taskIdentifier] = URL(fileURLWithPath: destPath)
+        task.resume()
         result(true)
       default:
         result(FlutterMethodNotImplemented)
@@ -80,14 +89,55 @@ import UIKit
     }
   }
 
-  private func exportToPhotos(localPath: String, result: @escaping FlutterResult) {
+  private func isPathInsideAppSandbox(_ path: String) -> Bool {
+    let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+    let fm = FileManager.default
+    let roots = [
+      fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+      fm.urls(for: .cachesDirectory, in: .userDomainMask).first,
+      URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true),
+    ].compactMap { $0?.standardizedFileURL.resolvingSymlinksInPath().path }
+    return roots.contains { resolved.hasPrefix($0 + "/") }
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    downloadTask: URLSessionDownloadTask,
+    didFinishDownloadingTo location: URL
+  ) {
+    guard let destUrl = pendingDownloads.removeValue(forKey: downloadTask.taskIdentifier) else {
+      return
+    }
+    let fm = FileManager.default
+    try? fm.createDirectory(at: destUrl.deletingLastPathComponent(), withIntermediateDirectories: true)
+    if fm.fileExists(atPath: destUrl.path) {
+      try? fm.removeItem(at: destUrl)
+    }
+    try? fm.moveItem(at: location, to: destUrl)
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    didCompleteWithError error: Error?
+  ) {
+    pendingDownloads.removeValue(forKey: task.taskIdentifier)
+  }
+
+  private func exportToPhotos(localPath: String, mimeType: String, result: @escaping FlutterResult) {
     let url = URL(fileURLWithPath: localPath)
-    guard FileManager.default.fileExists(atPath: localPath) else {
+    guard isPathInsideAppSandbox(localPath),
+          FileManager.default.fileExists(atPath: localPath) else {
       result(false)
       return
     }
+    let isVideo = mimeType.lowercased().hasPrefix("video/")
     PHPhotoLibrary.shared().performChanges({
-      PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url)
+      if isVideo {
+        PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+      } else {
+        PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url)
+      }
     }) { success, _ in
       DispatchQueue.main.async {
         result(success)

@@ -289,12 +289,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ref.read(selectedSourceProvider.notifier).state = sourceMatch.first;
     }
 
-    final board = Board(
-      sourceId: fav.sourceId,
-      boardId: fav.boardId,
-      title: fav.kind == FavoriteKind.board ? fav.title : fav.boardId,
+    final loadedBoards = ref.read(boardsProvider).value ?? const <Board>[];
+    final board = loadedBoards.firstWhere(
+      (b) => b.sourceId == fav.sourceId && b.boardId == fav.boardId,
+      orElse: () => Board(
+        sourceId: fav.sourceId,
+        boardId: fav.boardId,
+        title: fav.kind == FavoriteKind.board ? fav.title : fav.boardId,
+      ),
     );
     ref.read(selectedBoardProvider.notifier).state = board;
+    ref.read(catalogFilterProvider.notifier).state = '';
+    ref.read(boardPageNumberProvider.notifier).state = 1;
 
     if (fav.kind == FavoriteKind.thread && fav.threadId != null) {
       ref.read(selectedThreadSummaryProvider.notifier).state = Thread(

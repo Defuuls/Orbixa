@@ -121,6 +121,7 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
             itemBuilder: (context, index) {
               final thread = widget.threads[index];
               return _ReelThreadPage(
+                key: ValueKey(thread.scopedId),
                 thread: thread,
                 isActive: widget.isActive && index == _currentThreadIndex,
                 onOpenThread: widget.onOpenThread == null
@@ -142,6 +143,7 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
 
 class _ReelThreadPage extends ConsumerStatefulWidget {
   const _ReelThreadPage({
+    super.key,
     required this.thread,
     required this.isActive,
     this.onOpenThread,
@@ -197,8 +199,11 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
         ? active.posts.expand((p) => p.attachments).toList()
         : active.opPost.attachments;
 
+    final clampedMediaIndex = attachments.isEmpty
+        ? 0
+        : _mediaIndex.clamp(0, attachments.length - 1);
     final currentAttachment = attachments.isNotEmpty
-        ? attachments[_mediaIndex.clamp(0, attachments.length - 1)]
+        ? attachments[clampedMediaIndex]
         : null;
 
     return Stack(

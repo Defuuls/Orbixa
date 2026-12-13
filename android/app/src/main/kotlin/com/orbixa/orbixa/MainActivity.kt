@@ -1,6 +1,5 @@
 package com.orbixa.orbixa
 
-import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -13,7 +12,10 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.KeyStore
+import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -22,6 +24,7 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
     private val channelName = "com.orbixa/platform"
     private val keystoreAlias = "com.orbixa.credentials.aes"
+    private val downloadExecutor = Executors.newFixedThreadPool(2)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -64,12 +67,21 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                             return@setMethodCallHandler
                         }
-                        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                        val request = DownloadManager.Request(parsed)
-                            .setAllowedOverMetered(true)
-                            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                            .setDestinationUri(Uri.fromFile(destFile))
-                        dm.enqueue(request)
+                        downloadExecutor.execute {
+                            try {
+                                destFile.parentFile?.mkdirs()
+                                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                                    instanceFollowRedirects = false
+                                    connectTimeout = 10_000
+                                    readTimeout = 20_000
+                                }
+                                conn.inputStream.use { input ->
+                                    destFile.outputStream().use { out -> input.copyTo(out) }
+                                }
+                            } catch (_: Exception) {
+                                // Best-effort background fetch; UI queue tracks authoritative state.
+                            }
+                        }
                         result.success(true)
                     }
                     else -> result.notImplemented()

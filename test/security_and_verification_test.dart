@@ -286,6 +286,17 @@ void main() {
         );
       },
     );
+
+    test('blocks IPv4-mapped IPv6 loopback and private literals', () {
+      expect(
+        () => guard.validateRemoteUri(Uri.parse('https://[::ffff:127.0.0.1]/')),
+        throwsA(isA<PluginSecurityException>()),
+      );
+      expect(
+        () => guard.validateRemoteUri(Uri.parse('https://[::ffff:10.0.0.1]/')),
+        throwsA(isA<PluginSecurityException>()),
+      );
+    });
   });
 }
 

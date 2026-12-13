@@ -36,10 +36,17 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   static const MediaInspector _media = MediaInspector();
   static const int _maxRedirects = 5;
   static const int _maxImageBytes = 50 * 1024 * 1024;
+  static final Dio _sharedDio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 6),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
 
   File? _cachedFile;
   bool _checkedCache = false;
   bool _blockedOrFailed = false;
+  int _resolveEpoch = 0;
 
   @override
   void initState() {
@@ -59,7 +66,9 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   }
 
   Future<void> _resolveCache() async {
-    final parsed = Uri.tryParse(widget.url);
+    final epoch = ++_resolveEpoch;
+    final url = widget.url;
+    final parsed = Uri.tryParse(url);
     if (parsed == null) {
       if (mounted) setState(() => _blockedOrFailed = true);
       return;
@@ -72,35 +81,31 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     }
 
     final cache = ref.read(diskMediaCacheProvider);
-    final existing = await cache.getFile(widget.url);
+    final existing = await cache.getFile(url);
+    if (!mounted || epoch != _resolveEpoch) return;
     if (existing != null) {
-      if (mounted) {
-        setState(() {
-          _cachedFile = existing;
-          _checkedCache = true;
-        });
-      }
+      setState(() {
+        _cachedFile = existing;
+        _checkedCache = true;
+      });
       return;
     }
 
-    if (mounted) {
-      setState(() => _checkedCache = true);
-    }
+    setState(() => _checkedCache = true);
 
     try {
       var currentUri = parsed;
-      final dio = Dio();
       late Response<List<int>> resp;
 
       for (var hop = 0; hop <= _maxRedirects; hop++) {
         _guard.validateRemoteUri(currentUri);
         await _guard.validateResolvedHost(currentUri);
+        if (!mounted || epoch != _resolveEpoch) return;
 
-        resp = await dio.get<List<int>>(
+        resp = await _sharedDio.get<List<int>>(
           currentUri.toString(),
           options: Options(
             responseType: ResponseType.bytes,
-            receiveTimeout: const Duration(seconds: 15),
             followRedirects: false,
             validateStatus: (s) => s != null && s < 500,
           ),
@@ -118,30 +123,39 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         break;
       }
 
+      if (!mounted || epoch != _resolveEpoch) return;
+      final finalStatus = resp.statusCode ?? 0;
+      if (finalStatus < 200 || finalStatus >= 300) {
+        setState(() => _blockedOrFailed = true);
+        return;
+      }
+
       final contentLength = int.tryParse(
         resp.headers.value('content-length') ?? '',
       );
       if (contentLength != null && contentLength > _maxImageBytes) {
-        if (mounted) setState(() => _blockedOrFailed = true);
+        setState(() => _blockedOrFailed = true);
         return;
       }
 
       final bytes = resp.data;
       if (bytes == null || bytes.isEmpty || bytes.length > _maxImageBytes) {
-        if (mounted) setState(() => _blockedOrFailed = true);
+        setState(() => _blockedOrFailed = true);
         return;
       }
       if (_media.isDangerousExecutableOrScript(Uint8List.fromList(bytes))) {
-        if (mounted) setState(() => _blockedOrFailed = true);
+        setState(() => _blockedOrFailed = true);
         return;
       }
 
-      final stored = await cache.putBytes(widget.url, bytes);
-      if (mounted) {
+      final stored = await cache.putBytes(url, bytes);
+      if (mounted && epoch == _resolveEpoch) {
         setState(() => _cachedFile = stored);
       }
     } catch (_) {
-      if (mounted) setState(() => _blockedOrFailed = true);
+      if (mounted && epoch == _resolveEpoch) {
+        setState(() => _blockedOrFailed = true);
+      }
     }
   }
 

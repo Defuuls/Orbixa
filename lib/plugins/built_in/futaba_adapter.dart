@@ -33,12 +33,12 @@ class FutabaAdapter extends ImageboardAdapter {
   Plugin get metadata => pluginMetadata;
 
   static final RegExp _threadBlockRegex = RegExp(
-    r'<a\s+href="res/(\d+)\.htm"[^>]*>(.*?)</a>',
+    r'''<a\s+[^>]*href=["'](?:[^"']*?/)?res/(\d+)\.htm["'][^>]*>(.*?)</a>''',
     caseSensitive: false,
     dotAll: true,
   );
   static final RegExp _imgRegex = RegExp(
-    r'<img[^>]+src="([^"]+)"',
+    r'''<img[^>]+src=["']([^"']+)["']''',
     caseSensitive: false,
   );
   static final RegExp _postRegex = RegExp(
@@ -53,7 +53,10 @@ class FutabaAdapter extends ImageboardAdapter {
     PluginHttpClient client,
   ) async {
     try {
-      final resp = await client.get(sourceBaseUrl.replace(path: '/futaba.htm'));
+      var resp = await client.get(sourceBaseUrl.replace(path: '/futaba.htm'));
+      if (resp.statusCode != 200) {
+        resp = await client.get(sourceBaseUrl.replace(path: '/b/futaba.htm'));
+      }
       final isFutaba =
           resp.statusCode == 200 &&
           (resp.body.contains('futaba') || resp.body.contains('res/'));
@@ -132,6 +135,8 @@ class FutabaAdapter extends ImageboardAdapter {
       if (thumbPath != null && thumbPath.isNotEmpty) {
         final fullThumb = thumbPath.startsWith('http')
             ? thumbPath
+            : thumbPath.startsWith('/')
+            ? '$base$thumbPath'
             : '$base/${board.boardId}/$thumbPath';
         attachments.add(
           Attachment(

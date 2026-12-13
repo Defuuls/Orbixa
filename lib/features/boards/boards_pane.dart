@@ -30,6 +30,7 @@ class BoardsPane extends ConsumerWidget {
             children: [
               Expanded(
                 child: DropdownButtonFormField<String>(
+                  key: ValueKey(selectedSource?.id),
                   initialValue: selectedSource?.id,
                   isExpanded: true,
                   decoration: const InputDecoration(

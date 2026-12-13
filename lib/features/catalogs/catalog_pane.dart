@@ -6,15 +6,34 @@ import '../media/orbixa_cached_image.dart';
 import '../media/thread_reels_screen.dart';
 
 /// Catalog & paginated board browser with keyword content filtering.
-class CatalogPane extends ConsumerWidget {
+class CatalogPane extends ConsumerStatefulWidget {
   const CatalogPane({super.key, this.onThreadSelected});
 
   final VoidCallback? onThreadSelected;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CatalogPane> createState() => _CatalogPaneState();
+}
+
+class _CatalogPaneState extends ConsumerState<CatalogPane> {
+  final TextEditingController _filterCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _filterCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final board = ref.watch(selectedBoardProvider);
     final filter = ref.watch(catalogFilterProvider);
+    if (_filterCtrl.text != filter) {
+      _filterCtrl.value = TextEditingValue(
+        text: filter,
+        selection: TextSelection.collapsed(offset: filter.length),
+      );
+    }
     final muted = ref.watch(mutedKeywordsProvider);
     final usePaged = ref.watch(usePagedBoardViewProvider);
     final pageNum = ref.watch(boardPageNumberProvider);
@@ -38,6 +57,7 @@ class CatalogPane extends ConsumerWidget {
             children: [
               Expanded(
                 child: TextField(
+                  controller: _filterCtrl,
                   decoration: InputDecoration(
                     hintText: 'Filter /${board.boardId}/...',
                     prefixIcon: const Icon(Icons.search),
@@ -68,7 +88,13 @@ class CatalogPane extends ConsumerWidget {
                       builder: (_) => ThreadReelsScreen(
                         board: board,
                         threads: list,
-                        onOpenThread: (_) => onThreadSelected?.call(),
+                        onOpenThread: (thread) {
+                          ref
+                                  .read(selectedThreadSummaryProvider.notifier)
+                                  .state =
+                              thread;
+                          widget.onThreadSelected?.call();
+                        },
                       ),
                     ),
                   );
@@ -170,7 +196,7 @@ class CatalogPane extends ConsumerWidget {
                       onTap: () {
                         ref.read(selectedThreadSummaryProvider.notifier).state =
                             thread;
-                        onThreadSelected?.call();
+                        widget.onThreadSelected?.call();
                       },
                       child: Padding(
                         padding: const EdgeInsets.all(12),

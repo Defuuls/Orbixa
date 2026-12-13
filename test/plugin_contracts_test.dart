@@ -333,6 +333,50 @@ void main() {
     },
   );
 
+  test(
+    'FutabaAdapter parses single-quoted HTML catalog and /b/futaba.htm probe',
+    () async {
+      final adapter = FutabaAdapter();
+      const source = ImageboardSource(
+        id: 'futaba_2chan',
+        name: '2chan',
+        baseUrl: 'https://may.2chan.net',
+        softwareType: SourceSoftwareType.futaba,
+        pluginId: 'builtin.futaba',
+      );
+      const board = Board(sourceId: 'futaba_2chan', boardId: 'b', title: 'b');
+      final client = MockPluginHttpClient({
+        'https://may.2chan.net/futaba.htm': const PluginHttpResponse(
+          statusCode: 404,
+          body: 'Not Found',
+        ),
+        'https://may.2chan.net/b/futaba.htm': const PluginHttpResponse(
+          statusCode: 200,
+          body: '<html>futaba res/</html>',
+        ),
+        'https://may.2chan.net/b/futaba.php?mode=cat': const PluginHttpResponse(
+          statusCode: 200,
+          body:
+              "<a href='res/1453138448.htm' target='_blank'><img src='/b/cat/1453138448s.jpg' border=0><br>Single quote thread</a>",
+        ),
+      });
+
+      final probe = await adapter.probeSource(
+        Uri.parse(source.baseUrl),
+        client,
+      );
+      expect(probe.isCompatible, isTrue);
+
+      final threads = await adapter.getCatalog(source, board, client);
+      expect(threads, hasLength(1));
+      expect(threads.first.threadId, '1453138448');
+      expect(
+        threads.first.opPost.attachments.first.thumbnailUrl,
+        'https://may.2chan.net/b/cat/1453138448s.jpg',
+      );
+    },
+  );
+
   // 5. Futaba Adapter Contract
   runImageboardAdapterContractTests(
     suiteName: 'FutabaAdapter',

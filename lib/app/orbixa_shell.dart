@@ -40,7 +40,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       builder: (context, constraints) {
         final isTablet = constraints.maxWidth >= 900;
         if (isTablet) {
-          return _buildTabletScaffold(context);
+          return _buildTabletScaffold(context, constraints.maxWidth);
         }
         return _buildPhoneScaffold(context);
       },
@@ -236,7 +236,22 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
     );
   }
 
-  Widget _buildTabletScaffold(BuildContext context) {
+  Widget _buildTabletScaffold(BuildContext context, double viewportWidth) {
+    const minThreadWidth = 260.0;
+    const dividerWidth = 6.0;
+    final leftMax = (viewportWidth - minThreadWidth - 280.0 - dividerWidth * 2)
+        .clamp(220.0, 420.0);
+    final effectiveLeftWidth = _leftCollapsed
+        ? 0.0
+        : _leftPanelWidth.clamp(220.0, leftMax);
+    final centerMax =
+        (viewportWidth -
+                effectiveLeftWidth -
+                minThreadWidth -
+                (_leftCollapsed ? dividerWidth : dividerWidth * 2))
+            .clamp(260.0, 560.0);
+    final effectiveCenterWidth = _centerPanelWidth.clamp(260.0, centerMax);
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
@@ -269,37 +284,43 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               ],
             ),
             actions: [
-              SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(
-                    value: 0,
-                    icon: Icon(Icons.view_column_rounded),
-                    label: Text('Browse'),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: viewportWidth * 0.65),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(
+                        value: 0,
+                        icon: Icon(Icons.view_column_rounded),
+                        label: Text('Browse'),
+                      ),
+                      ButtonSegment(
+                        value: 1,
+                        icon: Icon(Icons.photo_library_outlined),
+                        label: Text('Media'),
+                      ),
+                      ButtonSegment(
+                        value: 2,
+                        icon: Icon(Icons.inventory_2_outlined),
+                        label: Text('Archives'),
+                      ),
+                      ButtonSegment(
+                        value: 3,
+                        icon: Icon(Icons.download_outlined),
+                        label: Text('Downloads'),
+                      ),
+                      ButtonSegment(
+                        value: 4,
+                        icon: Icon(Icons.settings_outlined),
+                        label: Text('Settings'),
+                      ),
+                    ],
+                    selected: {_tabletSection},
+                    onSelectionChanged: (s) =>
+                        setState(() => _tabletSection = s.first),
                   ),
-                  ButtonSegment(
-                    value: 1,
-                    icon: Icon(Icons.photo_library_outlined),
-                    label: Text('Media'),
-                  ),
-                  ButtonSegment(
-                    value: 2,
-                    icon: Icon(Icons.inventory_2_outlined),
-                    label: Text('Archives'),
-                  ),
-                  ButtonSegment(
-                    value: 3,
-                    icon: Icon(Icons.download_outlined),
-                    label: Text('Downloads'),
-                  ),
-                  ButtonSegment(
-                    value: 4,
-                    icon: Icon(Icons.settings_outlined),
-                    label: Text('Settings'),
-                  ),
-                ],
-                selected: {_tabletSection},
-                onSelectionChanged: (s) =>
-                    setState(() => _tabletSection = s.first),
+                ),
               ),
               const SizedBox(width: 12),
             ],
@@ -309,27 +330,27 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   children: [
                     if (!_leftCollapsed) ...[
                       SizedBox(
-                        width: _leftPanelWidth,
+                        width: effectiveLeftWidth,
                         child: const BoardsPane(),
                       ),
                       _ResizeDivider(
                         onDrag: (dx) => setState(() {
                           _leftPanelWidth = (_leftPanelWidth + dx).clamp(
                             220.0,
-                            420.0,
+                            leftMax,
                           );
                         }),
                       ),
                     ],
                     SizedBox(
-                      width: _centerPanelWidth,
+                      width: effectiveCenterWidth,
                       child: const CatalogPane(),
                     ),
                     _ResizeDivider(
                       onDrag: (dx) => setState(() {
                         _centerPanelWidth = (_centerPanelWidth + dx).clamp(
-                          280.0,
-                          560.0,
+                          260.0,
+                          centerMax,
                         );
                       }),
                     ),
@@ -398,6 +419,7 @@ class _PhoneReelsTab extends ConsumerWidget {
         child: Text('Failed to load Reels for /${board.boardId}/: $err'),
       ),
       data: (threads) => ThreadReelsScreen(
+        key: ValueKey(board.scopedId),
         board: board,
         threads: threads,
         embedded: true,

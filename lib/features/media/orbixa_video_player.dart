@@ -9,6 +9,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import 'orbixa_cached_image.dart';
+import 'video_playback_controller.dart';
 
 /// Cross-platform video player powered by libmpv (`media_kit`), supporting
 /// WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS and Android.
@@ -101,9 +102,13 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
 
 class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     with WidgetsBindingObserver {
+  late final VideoPlaybackRegistry _registry = ref.read(
+    videoPlaybackRegistryProvider,
+  );
   Player? _player;
   VideoController? _videoController;
   StreamSubscription<bool>? _playingSub;
+  StreamSubscription<String>? _errorSub;
   Timer? _initDebounce;
   int _initEpoch = 0;
   bool _initialized = false;
@@ -178,6 +183,15 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   }
 
   Future<void> _initController(int epoch) async {
+    final registry = _registry;
+    if (!registry.isFormatSupported(widget.attachment)) {
+      if (mounted) {
+        setState(
+          () => _error = 'Unsupported format: .${widget.attachment.extension}',
+        );
+      }
+      return;
+    }
     final uri = Uri.tryParse(widget.attachment.mediaUrl);
     if (uri == null) {
       if (mounted) setState(() => _error = 'Invalid video URL');
@@ -214,6 +228,10 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
             setState(() => _isPlaying = playing);
           }
         });
+        _errorSub = player.stream.error.listen((message) {
+          if (!mounted || _disposed || message.isEmpty) return;
+          setState(() => _error = message);
+        });
 
         await player.setPlaylistMode(PlaylistMode.single);
         await player.open(Media(safeUri.toString()), play: false);
@@ -227,7 +245,6 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           return;
         }
 
-        final registry = ref.read(videoPlaybackRegistryProvider);
         final saved = registry.getSavedPosition(widget.attachment.attachmentId);
         if (saved > Duration.zero) {
           await player.seek(saved);
@@ -261,6 +278,8 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     _initDebounce = null;
     _playingSub?.cancel();
     _playingSub = null;
+    _errorSub?.cancel();
+    _errorSub = null;
 
     final player = _player;
     final wasInitialized = _initialized;
@@ -271,12 +290,10 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
 
     if (player != null) {
       if (wasInitialized) {
-        ref
-            .read(videoPlaybackRegistryProvider)
-            .savePosition(
-              widget.attachment.attachmentId,
-              player.state.position,
-            );
+        _registry.savePosition(
+          widget.attachment.attachmentId,
+          player.state.position,
+        );
       }
       unawaited(
         OrbixaVideoPlayer._runSerialized<void>(() async {

@@ -110,18 +110,24 @@ class PluginSecurityGuard {
   }
 
   static bool _isPrivateOrLoopbackHost(String host) {
-    if (host == 'localhost' ||
-        host.endsWith('.localhost') ||
-        host.endsWith('.local') ||
-        host == '::1' ||
-        host == '[::1]' ||
-        host.startsWith('fc') ||
-        host.startsWith('fd') ||
-        host.startsWith('fe80:')) {
+    var normalized = host.toLowerCase();
+    if (normalized.startsWith('[') && normalized.endsWith(']')) {
+      normalized = normalized.substring(1, normalized.length - 1);
+    }
+    if (normalized.startsWith('::ffff:')) {
+      normalized = normalized.substring(7);
+    }
+    if (normalized == 'localhost' ||
+        normalized.endsWith('.localhost') ||
+        normalized.endsWith('.local') ||
+        normalized == '::1' ||
+        normalized.startsWith('fc') ||
+        normalized.startsWith('fd') ||
+        normalized.startsWith('fe80:')) {
       return true;
     }
 
-    final match = _ipv4Regex.firstMatch(host);
+    final match = _ipv4Regex.firstMatch(normalized);
     if (match != null) {
       final a = int.tryParse(match.group(1)!) ?? -1;
       final b = int.tryParse(match.group(2)!) ?? -1;
