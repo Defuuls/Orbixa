@@ -352,28 +352,25 @@ jobs:
           rm -f "$RUNNER_TEMP/orbixa.mobileprovision" "$RUNNER_TEMP/profile.plist"
 
   # ---------------------------------------------------------------------------
-  # Publish — attach every successfully built artifact to the GitHub release.
-  # The release still goes out if only the iOS job fails.
+  # Publish — attach the signed Android APK to the GitHub release.
+  # The iOS build is distributed via TestFlight only (never as a public IPA).
   # ---------------------------------------------------------------------------
   publish:
-    needs: [meta, android, ios]
-    if: always() && needs.meta.result == 'success' && needs.android.result == 'success'
+    needs: [meta, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: android-release
           path: dist
-          merge-multiple: true
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: "${{ needs.meta.outputs.VERSION }}"
           name: "${{ needs.meta.outputs.TITLE }}"
-          files: |
-            dist/*.apk
-            dist/*.ipa
-          fail_on_unmatched_files: false
+          files: dist/*.apk
+          fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
             **Release**: `${{ needs.meta.outputs.VERSION }}`
