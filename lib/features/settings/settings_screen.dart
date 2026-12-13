@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 
 /// Settings, Plugin Ecosystem Manager, FTS5 Search, Content Filtering, Favorites, and History.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({
+    super.key,
+    this.onNavigateToCatalog,
+    this.onNavigateToThread,
+  });
+
+  final VoidCallback? onNavigateToCatalog;
+  final VoidCallback? onNavigateToThread;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -235,9 +243,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         else
           ...favorites.map(
             (f) => ListTile(
-              leading: const Icon(Icons.bookmark_rounded),
+              leading: Icon(
+                f.kind == FavoriteKind.board
+                    ? Icons.star_rounded
+                    : Icons.bookmark_rounded,
+              ),
               title: Text(f.title),
               subtitle: Text(f.subtitle),
+              onTap: () => _openFavorite(f),
               trailing: IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () {
@@ -267,5 +280,42 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
       ],
     );
+  }
+
+  void _openFavorite(Favorite fav) {
+    final sources = ref.read(sourcesProvider);
+    final sourceMatch = sources.where((s) => s.id == fav.sourceId);
+    if (sourceMatch.isNotEmpty) {
+      ref.read(selectedSourceProvider.notifier).state = sourceMatch.first;
+    }
+
+    final board = Board(
+      sourceId: fav.sourceId,
+      boardId: fav.boardId,
+      title: fav.kind == FavoriteKind.board ? fav.title : fav.boardId,
+    );
+    ref.read(selectedBoardProvider.notifier).state = board;
+
+    if (fav.kind == FavoriteKind.thread && fav.threadId != null) {
+      ref.read(selectedThreadSummaryProvider.notifier).state = Thread(
+        sourceId: fav.sourceId,
+        boardId: fav.boardId,
+        threadId: fav.threadId!,
+        subject: fav.title,
+        opPost: Post(
+          sourceId: fav.sourceId,
+          boardId: fav.boardId,
+          threadId: fav.threadId!,
+          postId: fav.threadId!,
+          timestamp: fav.createdAt,
+          subject: fav.title,
+          isOp: true,
+        ),
+      );
+      widget.onNavigateToThread?.call();
+    } else {
+      ref.read(selectedThreadSummaryProvider.notifier).state = null;
+      widget.onNavigateToCatalog?.call();
+    }
   }
 }

@@ -13,6 +13,7 @@ class ThreadPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final threadAsync = ref.watch(activeThreadProvider);
     final summary = ref.watch(selectedThreadSummaryProvider);
+    final favorites = ref.watch(favoritesListProvider);
 
     if (summary == null) {
       return const Center(
@@ -38,6 +39,7 @@ class ThreadPane extends ConsumerWidget {
           }
         }
 
+        final isFavorited = favorites.any((f) => f.id == thread.scopedId);
         return Column(
           children: [
             Container(
@@ -58,27 +60,46 @@ class ThreadPane extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.bookmark_add_outlined),
-                    tooltip: 'Add to Favorites',
+                    icon: Icon(
+                      isFavorited
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_add_outlined,
+                      color: isFavorited
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                    ),
+                    tooltip: isFavorited
+                        ? 'Remove from Favorites'
+                        : 'Add to Favorites',
                     onPressed: () {
                       final db = ref.read(databaseProvider);
-                      db.upsertFavorite(
-                        Favorite(
-                          id: thread.scopedId,
-                          kind: FavoriteKind.thread,
-                          sourceId: thread.sourceId,
-                          boardId: thread.boardId,
-                          threadId: thread.threadId,
-                          title: thread.displayTitle,
-                          subtitle:
-                              '/${thread.boardId}/ • ${thread.posts.length} posts',
-                          createdAt: DateTime.now(),
-                        ),
-                      );
+                      if (isFavorited) {
+                        db.removeFavorite(thread.scopedId);
+                      } else {
+                        db.upsertFavorite(
+                          Favorite(
+                            id: thread.scopedId,
+                            kind: FavoriteKind.thread,
+                            sourceId: thread.sourceId,
+                            boardId: thread.boardId,
+                            threadId: thread.threadId,
+                            title: thread.displayTitle,
+                            subtitle:
+                                '/${thread.boardId}/ • ${thread.posts.length} posts',
+                            createdAt: DateTime.now(),
+                          ),
+                        );
+                      }
                       ref.read(favoritesListProvider.notifier).state = db
                           .getFavorites();
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Saved to Favorites')),
+                        SnackBar(
+                          content: Text(
+                            isFavorited
+                                ? 'Removed from Favorites'
+                                : 'Saved to Favorites',
+                          ),
+                        ),
                       );
                     },
                   ),

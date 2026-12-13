@@ -84,7 +84,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       const MediaLibraryPane(),
       const ArchivesScreen(),
       const DownloadsScreen(),
-      const SettingsScreen(),
+      SettingsScreen(
+        onNavigateToCatalog: () => setState(() => _phoneTabIndex = 1),
+        onNavigateToThread: () => setState(() => _phoneTabIndex = 2),
+      ),
     ];
 
     return Scaffold(
@@ -218,7 +221,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   1 => const MediaLibraryPane(),
                   2 => const ArchivesScreen(),
                   3 => const DownloadsScreen(),
-                  _ => const SettingsScreen(),
+                  _ => SettingsScreen(
+                    onNavigateToCatalog: () =>
+                        setState(() => _tabletSection = 0),
+                    onNavigateToThread: () =>
+                        setState(() => _tabletSection = 0),
+                  ),
                 },
         ),
       ),

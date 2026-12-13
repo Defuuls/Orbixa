@@ -5,6 +5,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/media/thread_reels_screen.dart';
+import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/main.dart';
 
 void main() {
@@ -188,4 +189,164 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('/g/ • 1/1'), findsOneWidget);
   });
+
+  testWidgets('Bottom navigation bar switches across all 7 tabs cleanly', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    tester.view.physicalSize = const Size(420, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          boardsProvider.overrideWith(
+            (_) async => const [
+              Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
+            ],
+          ),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final navBar = find.byType(NavigationBar);
+    expect(navBar, findsOneWidget);
+
+    Future<void> tapTab(String label) async {
+      await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
+      await tester.pumpAndSettle();
+    }
+
+    await tapTab('Catalog');
+    expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
+
+    await tapTab('Thread');
+    expect(
+      find.text('Select a thread from the catalog to read.'),
+      findsOneWidget,
+    );
+
+    await tapTab('Media');
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tapTab('Archives');
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tapTab('Downloads');
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tapTab('Settings');
+    expect(find.text('Privacy & Safety'), findsOneWidget);
+
+    await tapTab('Boards');
+    expect(find.text('/g/ — Technology'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Phone flow: subscribe board, open catalog, favorite thread, open from Settings',
+    (tester) async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      const board = Board(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        title: 'Technology',
+      );
+      final opPost = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9001',
+        postId: '9001',
+        timestamp: DateTime(2026, 12, 12),
+        subject: 'Orbixa Fav Test',
+        commentText: 'Testing board subscribe and thread favorite.',
+        isOp: true,
+      );
+      final sampleThread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9001',
+        subject: 'Orbixa Fav Test',
+        replyCount: 3,
+        opPost: opPost,
+        posts: [opPost],
+      );
+
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            boardsProvider.overrideWith((_) async => const [board]),
+            catalogProvider.overrideWith((_) async => [sampleThread]),
+            activeThreadProvider.overrideWith((_) async => sampleThread),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Subscribe to /g/ board in BoardsPane.
+      await tester.tap(find.byTooltip('Subscribe to /g/'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Unsubscribe from /g/'), findsOneWidget);
+
+      // 2. Tap /g/ board -> automatically switches to Catalog tab.
+      await tester.tap(find.text('/g/ — Technology'));
+      await tester.pumpAndSettle();
+      expect(find.text('Orbixa Fav Test'), findsOneWidget);
+
+      // 3. Favorite the thread directly from CatalogPane.
+      await tester.tap(find.byTooltip('Save to Favorites').first);
+      await tester.pumpAndSettle();
+      expect(db.getFavorites().length, 2);
+
+      // 4. Tap the thread -> automatically switches to Thread tab.
+      await tester.tap(find.text('Orbixa Fav Test'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Remove from Favorites'), findsWidgets);
+
+      // 5. Switch to Settings and verify both favorites are listed & clickable.
+      final navBar = find.byType(NavigationBar);
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Settings')),
+      );
+      await tester.pumpAndSettle();
+
+      // Scroll down to Favorites and tap the saved thread favorite.
+      final settingsList = find
+          .descendant(
+            of: find.byType(SettingsScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Favorites (2)'),
+        200,
+        scrollable: settingsList,
+      );
+      expect(find.text('Favorites (2)'), findsOneWidget);
+      final favItem = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.text('Orbixa Fav Test'),
+      );
+      await tester.scrollUntilVisible(favItem, 200, scrollable: settingsList);
+      await tester.tap(favItem);
+      await tester.pumpAndSettle();
+
+      // Should navigate directly back to the Thread tab.
+      expect(tester.widget<NavigationBar>(navBar).selectedIndex, 2);
+      expect(find.text('No.9001'), findsOneWidget);
+    },
+  );
 }

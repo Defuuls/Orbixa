@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 
 /// Source & Board discovery panel (left column on tablet, tab on phone).
@@ -15,6 +16,11 @@ class BoardsPane extends ConsumerWidget {
     final selectedBoard = ref.watch(selectedBoardProvider);
     final showNsfw = ref.watch(showNsfwBoardsProvider);
     final boardsAsync = ref.watch(boardsProvider);
+    final favorites = ref.watch(favoritesListProvider);
+    final subscribedBoardIds = {
+      for (final f in favorites)
+        if (f.kind == FavoriteKind.board) '${f.sourceId}:${f.boardId}',
+    };
 
     return Column(
       children: [
@@ -96,11 +102,20 @@ class BoardsPane extends ConsumerWidget {
               if (visible.isEmpty) {
                 return const Center(child: Text('No boards available.'));
               }
+              // Show subscribed boards first while preserving original order.
+              visible.sort((a, b) {
+                final aSub = subscribedBoardIds.contains(a.scopedId) ? 0 : 1;
+                final bSub = subscribedBoardIds.contains(b.scopedId) ? 0 : 1;
+                return aSub.compareTo(bSub);
+              });
               return ListView.builder(
                 itemCount: visible.length,
                 itemBuilder: (context, index) {
                   final board = visible[index];
                   final isSelected = selectedBoard?.scopedId == board.scopedId;
+                  final isSubscribed = subscribedBoardIds.contains(
+                    board.scopedId,
+                  );
                   return ListTile(
                     selected: isSelected,
                     leading: CircleAvatar(
@@ -120,12 +135,54 @@ class BoardsPane extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           )
                         : null,
-                    trailing: board.isNsfw
-                        ? const Chip(
-                            label: Text('18+'),
-                            visualDensity: VisualDensity.compact,
-                          )
-                        : null,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (board.isNsfw)
+                          const Padding(
+                            padding: EdgeInsets.only(right: 4),
+                            child: Chip(
+                              label: Text('18+'),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        IconButton(
+                          icon: Icon(
+                            isSubscribed
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: isSubscribed
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                          ),
+                          tooltip: isSubscribed
+                              ? 'Unsubscribe from /${board.boardId}/'
+                              : 'Subscribe to /${board.boardId}/',
+                          onPressed: () {
+                            final db = ref.read(databaseProvider);
+                            final favId = 'board:${board.scopedId}';
+                            if (isSubscribed) {
+                              db.removeFavorite(favId);
+                            } else {
+                              db.upsertFavorite(
+                                Favorite(
+                                  id: favId,
+                                  kind: FavoriteKind.board,
+                                  sourceId: board.sourceId,
+                                  boardId: board.boardId,
+                                  title: '/${board.boardId}/ — ${board.title}',
+                                  subtitle:
+                                      selectedSource?.name ?? board.sourceId,
+                                  createdAt: DateTime.now(),
+                                ),
+                              );
+                            }
+                            ref.read(favoritesListProvider.notifier).state = db
+                                .getFavorites();
+                          },
+                        ),
+                      ],
+                    ),
                     onTap: () {
                       ref.read(selectedBoardProvider.notifier).state = board;
                       ref.read(selectedThreadSummaryProvider.notifier).state =

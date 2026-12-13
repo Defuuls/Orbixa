@@ -19,6 +19,8 @@ class CatalogPane extends ConsumerWidget {
     final usePaged = ref.watch(usePagedBoardViewProvider);
     final pageNum = ref.watch(boardPageNumberProvider);
     final activeThread = ref.watch(selectedThreadSummaryProvider);
+    final favorites = ref.watch(favoritesListProvider);
+    final favoriteIds = {for (final f in favorites) f.id};
 
     if (board == null) {
       return const Center(child: Text('Select a board to browse its catalog.'));
@@ -231,6 +233,42 @@ class CatalogPane extends ConsumerWidget {
                                   ),
                                 ],
                               ),
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                favoriteIds.contains(thread.scopedId)
+                                    ? Icons.bookmark_rounded
+                                    : Icons.bookmark_border_rounded,
+                                color: favoriteIds.contains(thread.scopedId)
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
+                              tooltip: favoriteIds.contains(thread.scopedId)
+                                  ? 'Remove from Favorites'
+                                  : 'Save to Favorites',
+                              onPressed: () {
+                                final db = ref.read(databaseProvider);
+                                if (favoriteIds.contains(thread.scopedId)) {
+                                  db.removeFavorite(thread.scopedId);
+                                } else {
+                                  db.upsertFavorite(
+                                    Favorite(
+                                      id: thread.scopedId,
+                                      kind: FavoriteKind.thread,
+                                      sourceId: thread.sourceId,
+                                      boardId: thread.boardId,
+                                      threadId: thread.threadId,
+                                      title: thread.displayTitle,
+                                      subtitle:
+                                          '/${thread.boardId}/ • ${thread.replyCount} replies',
+                                      thumbnailUrl: thumb,
+                                      createdAt: DateTime.now(),
+                                    ),
+                                  );
+                                }
+                                ref.read(favoritesListProvider.notifier).state =
+                                    db.getFavorites();
+                              },
                             ),
                           ],
                         ),
