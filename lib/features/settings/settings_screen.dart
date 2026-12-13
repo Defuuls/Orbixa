@@ -87,16 +87,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: Column(
             children: [
               SwitchListTile(
-                title: const Text('Incognito Mode (Pause History)'),
-                subtitle: const Text(
-                  'Do not record threads to browsing history or search index.',
-                ),
-                value: ref.watch(incognitoModeProvider),
-                onChanged: (v) =>
-                    ref.read(incognitoModeProvider.notifier).state = v,
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
                 title: const Text('Mask Spoilers & NSFW Thumbnails'),
                 subtitle: const Text(
                   'Obscure spoiler attachments until tapped.',

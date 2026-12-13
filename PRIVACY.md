@@ -16,5 +16,4 @@
 
 ## Your Controls
 
-- **Incognito Mode**: Enable **Pause History (Incognito)** in **Settings** to browse without recording entries to `browsing_history` or `search_index`.
 - **Wipe Local Data**: Clear browsing history, FTS5 search indexes, and disk media cache at any time from **Settings**.
