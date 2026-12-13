@@ -21,7 +21,17 @@ class DownloadService {
     this.resolveDns = true,
   }) : _db = database,
        _downloadsDir = downloadsDirectory,
-       _dio = dio ?? Dio(),
+       _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 12),
+               receiveTimeout: const Duration(seconds: 45),
+               headers: const {
+                 'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
+               },
+             ),
+           ),
        _guard = securityGuard,
        _media = mediaInspector;
 
@@ -34,6 +44,7 @@ class DownloadService {
   final int maxFileBytes;
   final bool resolveDns;
   static const int _maxRedirects = 5;
+  static const int _maxRateLimitRetries = 3;
 
   List<Download> getQueue() => _db.getDownloads();
 
@@ -113,33 +124,81 @@ class DownloadService {
     );
   }
 
-  Future<Uri> _resolveSafeRedirectTarget(Uri initial) async {
-    var current = initial;
-    for (var hop = 0; hop <= _maxRedirects; hop++) {
-      _guard.validateRemoteUri(current);
-      if (resolveDns) {
-        await _guard.validateResolvedHost(current);
-      }
-      final head = await _dio.head<dynamic>(
-        current.toString(),
-        options: Options(
-          followRedirects: false,
-          validateStatus: (s) => s != null && s < 500,
-        ),
-      );
-      final status = head.statusCode ?? 0;
-      if (status >= 300 && status < 400) {
-        final location = head.headers.value('location');
-        if (location == null || location.isEmpty) return current;
-        if (hop == _maxRedirects) {
-          throw const PluginSecurityException('Too many redirects.');
-        }
-        current = current.resolve(location);
-        continue;
-      }
-      return current;
+  Duration _rateLimitDelay(Headers headers, int attempt) {
+    final raw = headers.value('retry-after')?.trim();
+    final parsedSeconds = raw != null ? int.tryParse(raw) : null;
+    if (parsedSeconds != null && parsedSeconds > 0) {
+      return Duration(seconds: parsedSeconds.clamp(1, 15));
     }
-    return current;
+    return Duration(seconds: 2 * (attempt + 1));
+  }
+
+  Future<Response<ResponseBody>> _getStreamWithRedirectsAndBackoff(
+    Uri initial, {
+    required Map<String, String> headers,
+  }) async {
+    for (var attempt = 0; attempt <= _maxRateLimitRetries; attempt++) {
+      var current = initial;
+      for (var hop = 0; hop <= _maxRedirects; hop++) {
+        _guard.validateRemoteUri(current);
+        if (resolveDns) {
+          await _guard.validateResolvedHost(current);
+        }
+
+        final resp = await _dio.get<ResponseBody>(
+          current.toString(),
+          options: Options(
+            responseType: ResponseType.stream,
+            headers: headers,
+            followRedirects: false,
+            validateStatus: (s) => s != null && s < 600,
+          ),
+        );
+        final status = resp.statusCode ?? 0;
+
+        if (status >= 300 && status < 400) {
+          await resp.data?.stream.drain<void>();
+          final location = resp.headers.value('location');
+          if (location == null || location.isEmpty) {
+            throw PluginException(
+              'Redirect ($status) missing Location header.',
+            );
+          }
+          if (hop == _maxRedirects) {
+            throw const PluginSecurityException('Too many redirects.');
+          }
+          current = current.resolve(location);
+          continue;
+        }
+
+        if ((status == 429 || status == 503) &&
+            attempt < _maxRateLimitRetries) {
+          await resp.data?.stream.drain<void>();
+          await Future<void>.delayed(_rateLimitDelay(resp.headers, attempt));
+          break;
+        }
+
+        if (status != 200 && status != 206) {
+          await resp.data?.stream.drain<void>();
+          if (status == 429) {
+            throw const PluginException(
+              'Rate limited (HTTP 429). Wait a moment and tap Resume All.',
+              statusCode: 429,
+            );
+          }
+          throw PluginException(
+            'Download failed with HTTP $status.',
+            statusCode: status,
+          );
+        }
+
+        return resp;
+      }
+    }
+    throw const PluginException(
+      'Rate limited (HTTP 429). Wait a moment and tap Resume All.',
+      statusCode: 429,
+    );
   }
 
   /// Executes or resumes a single download with HTTP Range validation and SHA-256 deduplication.
@@ -153,7 +212,12 @@ class DownloadService {
         );
       }
 
-      final uri = await _resolveSafeRedirectTarget(Uri.parse(item.url));
+      final uri = Uri.parse(item.url);
+      _guard.validateRemoteUri(uri);
+      if (resolveDns) {
+        await _guard.validateResolvedHost(uri);
+      }
+
       final destFile = File(canonicalDest);
       await destFile.parent.create(recursive: true);
 
@@ -167,7 +231,10 @@ class DownloadService {
       if (existingBytes > 0) {
         final headResp = await _dio.head<dynamic>(
           uri.toString(),
-          options: Options(followRedirects: false),
+          options: Options(
+            followRedirects: false,
+            validateStatus: (s) => s != null && s < 500,
+          ),
         );
         final acceptRanges =
             headResp.headers.value('accept-ranges')?.toLowerCase() ?? '';
@@ -187,14 +254,9 @@ class DownloadService {
         headers['Range'] = 'bytes=$existingBytes-';
       }
 
-      final response = await _dio.get<ResponseBody>(
-        uri.toString(),
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: headers,
-          followRedirects: false,
-          validateStatus: (s) => s != null && (s == 200 || s == 206),
-        ),
+      final response = await _getStreamWithRedirectsAndBackoff(
+        uri,
+        headers: headers,
       );
 
       final contentLength = int.tryParse(

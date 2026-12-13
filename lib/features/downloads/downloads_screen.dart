@@ -6,10 +6,19 @@ import '../../app/widgets/orbixa_status_view.dart';
 import '../media/media_library_pane.dart';
 
 /// Persistent download queue and local media library view.
-class DownloadsScreen extends ConsumerWidget {
+class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
 
+  @override
+  ConsumerState<DownloadsScreen> createState() => _DownloadsScreenState();
+}
+
+class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
+  bool _batchRunning = false;
+  bool _pauseRequested = false;
+
   void _refreshProviders(WidgetRef ref) {
+    if (!mounted) return;
     final svc = ref.read(downloadServiceProvider);
     ref.read(downloadsListProvider.notifier).state = svc.getQueue();
     ref.read(mediaFilesProvider.notifier).state = ref
@@ -18,20 +27,38 @@ class DownloadsScreen extends ConsumerWidget {
   }
 
   Future<void> _resumeAll(WidgetRef ref, List<Download> downloads) async {
+    if (_batchRunning) return;
+    setState(() {
+      _batchRunning = true;
+      _pauseRequested = false;
+    });
     final svc = ref.read(downloadServiceProvider);
-    final targets = downloads.where(
-      (d) =>
-          d.status == DownloadStatus.queued ||
-          d.status == DownloadStatus.paused ||
-          d.status == DownloadStatus.failed,
-    );
-    for (final item in targets) {
-      await svc.processDownload(item);
-      _refreshProviders(ref);
+    final targets = downloads
+        .where(
+          (d) =>
+              d.status == DownloadStatus.queued ||
+              d.status == DownloadStatus.paused ||
+              d.status == DownloadStatus.failed,
+        )
+        .toList();
+    try {
+      for (var i = 0; i < targets.length; i++) {
+        if (!mounted || _pauseRequested) break;
+        await svc.processDownload(targets[i]);
+        _refreshProviders(ref);
+        if (i + 1 < targets.length && mounted && !_pauseRequested) {
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _batchRunning = false);
+      }
     }
   }
 
   void _pauseAll(WidgetRef ref, List<Download> downloads) {
+    _pauseRequested = true;
     final svc = ref.read(downloadServiceProvider);
     for (final item in downloads) {
       if (item.status == DownloadStatus.downloading ||
@@ -56,7 +83,7 @@ class DownloadsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final downloads = ref.watch(downloadsListProvider);
 
     return LayoutBuilder(
@@ -177,9 +204,19 @@ class DownloadsScreen extends ConsumerWidget {
                 runSpacing: 8,
                 children: [
                   FilledButton.tonalIcon(
-                    onPressed: () => _resumeAll(ref, downloads),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: const Text('Resume All'),
+                    onPressed: _batchRunning
+                        ? null
+                        : () => _resumeAll(ref, downloads),
+                    icon: _batchRunning
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: Text(
+                      _batchRunning ? 'Downloading...' : 'Resume All',
+                    ),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _pauseAll(ref, downloads),

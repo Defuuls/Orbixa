@@ -297,6 +297,43 @@ void main() {
         throwsA(isA<PluginSecurityException>()),
       );
     });
+
+    test(
+      'DownloadService retries HTTP 429 with Retry-After and succeeds',
+      () async {
+        final tmp = await Directory.systemTemp.createTemp('orbixa_dl_429_');
+        addTearDown(() async {
+          if (await tmp.exists()) await tmp.delete(recursive: true);
+        });
+
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+
+        final dio = Dio();
+        dio.httpClientAdapter = _RateLimitMockAdapter();
+        final svc = DownloadService(
+          database: db,
+          downloadsDirectory: tmp.path,
+          dio: dio,
+          resolveDns: false,
+        );
+
+        const att = Attachment(
+          attachmentId: 'rl1',
+          sourceId: 'fourchan',
+          boardId: 'gif',
+          threadId: '1',
+          postId: '1',
+          filename: 'clip',
+          extension: 'png',
+          mimeType: 'image/png',
+          mediaUrl: 'https://i.4cdn.org/gif/123.png',
+        );
+        final queued = svc.enqueue(att);
+        final completed = await svc.processDownload(queued);
+        expect(completed.status, DownloadStatus.completed);
+      },
+    );
   });
 }
 
@@ -317,5 +354,41 @@ class _RedirectMockAdapter implements HttpClientAdapter {
         'location': ['https://127.0.0.1/internal'],
       },
     );
+  }
+}
+
+class _RateLimitMockAdapter implements HttpClientAdapter {
+  int _calls = 0;
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    _calls += 1;
+    if (_calls == 1) {
+      return ResponseBody.fromString(
+        'Too Many Requests',
+        429,
+        headers: {
+          'retry-after': ['1'],
+        },
+      );
+    }
+    return ResponseBody.fromBytes(<int>[
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
+      0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+      0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+      0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+      0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+      0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+      0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+      0x42, 0x60, 0x82,
+    ], 200);
   }
 }
