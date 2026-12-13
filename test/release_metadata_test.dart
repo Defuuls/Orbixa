@@ -19,6 +19,13 @@ void main() {
 
     expect(v3.version, '3.0');
     expect(v3.name, 'Nebula Indigo');
+
+    final v101 = resolveReleaseShade('1.01');
+    expect(v101.version, '1.01');
+    expect(v101.buildName, '1.0.1');
+    expect(v101.buildNumber, 101);
+    expect(v101.name, 'Obsidian Plum');
+    expect(v101.apkFilename, 'orbixa-1.01-obsidian-plum.apk');
   });
 
   test('all 99 curated color shade names and hex codes are unique', () {

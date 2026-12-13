@@ -6,14 +6,18 @@ class ReleaseShade {
     required this.major,
     required this.name,
     required this.hex,
+    this.minorLabel = '0',
   });
 
   final int major;
+  final String minorLabel;
   final String name;
   final String hex;
 
-  String get version => '$major.0';
-  String get buildName => '$major.0.0';
+  int get minor => int.parse(minorLabel);
+  String get version => '$major.$minorLabel';
+  String get buildName => '$major.0.$minor';
+  int get buildNumber => major * 100 + minor;
   String get slug => name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
   String get releaseTitle => 'Orbixa $version — $name';
   String get apkFilename => 'orbixa-$version-$slug.apk';
@@ -121,24 +125,31 @@ const List<ReleaseShade> kReleaseShades = [
   ReleaseShade(major: 99, name: 'Astral Crown Gold', hex: '#F7D07A'),
 ];
 
-/// Parses a tag or version input like `v1.0`, `1.0`, `v2.0`, `99.0` into a [ReleaseShade].
+/// Parses a tag or version input like `v1.0`, `1.1`, `v2.0`, `99.0` into a [ReleaseShade].
 ReleaseShade resolveReleaseShade(String rawVersion) {
   final cleaned = rawVersion.trim().replaceFirst(
     RegExp(r'^v', caseSensitive: false),
     '',
   );
-  final match = RegExp(r'^(\d+)\.0(?:\.0)?$').firstMatch(cleaned);
+  final match = RegExp(r'^(\d+)\.(\d+)(?:\.0)?$').firstMatch(cleaned);
   if (match == null) {
     throw FormatException(
-      'Invalid release version "$rawVersion". Expected format: 1.0, 2.0, ..., 99.0.',
+      'Invalid release version "$rawVersion". Expected format: 1.0, 1.1, 2.0, ..., 99.0.',
     );
   }
   final major = int.parse(match.group(1)!);
+  final minorLabel = match.group(2)!;
   if (major < 1) {
     throw FormatException('Major version must be >= 1 (got $major).');
   }
   if (major <= kReleaseShades.length) {
-    return kReleaseShades[major - 1];
+    final base = kReleaseShades[major - 1];
+    return ReleaseShade(
+      major: base.major,
+      minorLabel: minorLabel,
+      name: base.name,
+      hex: base.hex,
+    );
   }
   const extraPrefixes = [
     'Astral',
@@ -160,7 +171,12 @@ ReleaseShade resolveReleaseShade(String rawVersion) {
   final idx = major - kReleaseShades.length - 1;
   final name =
       '${extraPrefixes[idx % extraPrefixes.length]} ${extraHues[(idx ~/ extraPrefixes.length) % extraHues.length]} #$major';
-  return ReleaseShade(major: major, name: name, hex: '#4B3A6B');
+  return ReleaseShade(
+    major: major,
+    minorLabel: minorLabel,
+    name: name,
+    hex: '#4B3A6B',
+  );
 }
 
 void main(List<String> args) {
@@ -171,7 +187,7 @@ void main(List<String> args) {
   final shade = resolveReleaseShade(args.first);
   stdout.writeln('VERSION=${shade.version}');
   stdout.writeln('BUILD_NAME=${shade.buildName}');
-  stdout.writeln('BUILD_NUMBER=${shade.major}');
+  stdout.writeln('BUILD_NUMBER=${shade.buildNumber}');
   stdout.writeln('CODENAME=${shade.name}');
   stdout.writeln('HEX=${shade.hex}');
   stdout.writeln('SLUG=${shade.slug}');
