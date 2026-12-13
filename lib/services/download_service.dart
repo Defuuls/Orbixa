@@ -19,6 +19,7 @@ class DownloadService {
     this.maxConcurrentDownloads = 3,
     this.maxFileBytes = 250 * 1024 * 1024,
     this.resolveDns = true,
+    this.onFileCompleted,
   }) : _db = database,
        _downloadsDir = downloadsDirectory,
        _dio =
@@ -43,6 +44,12 @@ class DownloadService {
   final int maxConcurrentDownloads;
   final int maxFileBytes;
   final bool resolveDns;
+  final Future<void> Function(
+    String localPath,
+    String filename,
+    String mimeType,
+  )?
+  onFileCompleted;
   static const int _maxRedirects = 5;
   static const int _maxRateLimitRetries = 3;
 
@@ -324,21 +331,25 @@ class DownloadService {
       // Duplicate detection by SHA-256 (with sandbox containment check).
       final duplicate = _db.findMediaFileBySha256(hash);
       String finalPath = canonicalDest;
+      String resolvedMimeType;
       if (duplicate != null &&
           p.isWithin(root, p.canonicalize(duplicate.localPath)) &&
           await File(duplicate.localPath).exists()) {
         await partialFile.delete();
         finalPath = duplicate.localPath;
+        resolvedMimeType = duplicate.mimeType;
       } else {
         await partialFile.rename(canonicalDest);
-        final sig = _media.detectFileSignature(headerPrefix);
+        resolvedMimeType =
+            _media.detectFileSignature(headerPrefix) ??
+            'application/octet-stream';
         _db.upsertMediaFile(
           MediaFile(
             id: 'media:${item.attachmentId}:$hash',
             attachmentId: item.attachmentId,
             sourceId: item.sourceId,
             localPath: finalPath,
-            mimeType: sig ?? 'application/octet-stream',
+            mimeType: resolvedMimeType,
             fileSizeBytes: totalLength,
             sha256Hash: hash,
             createdAt: DateTime.now(),
@@ -354,6 +365,13 @@ class DownloadService {
         sha256Hash: hash,
       );
       _db.upsertDownload(current);
+      if (onFileCompleted != null) {
+        try {
+          await onFileCompleted!(finalPath, current.filename, resolvedMimeType);
+        } catch (_) {
+          // Custom location export is best-effort; keep primary download completed.
+        }
+      }
       return current;
     } catch (e) {
       final failed = item.copyWith(

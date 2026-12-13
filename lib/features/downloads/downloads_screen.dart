@@ -188,8 +188,52 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     List<Download> downloads,
   ) {
     final colors = Theme.of(context).colorScheme;
+    final downloadLocation = ref.watch(downloadLocationProvider);
     return Column(
       children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest.withValues(alpha: 0.4),
+            border: Border(bottom: BorderSide(color: colors.outline)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.folder_open_outlined, size: 18, color: colors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  downloadLocation != null
+                      ? 'Save to: ${downloadLocation.label}'
+                      : 'Save to: App Storage (Default)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              if (downloadLocation != null)
+                IconButton(
+                  tooltip: 'Reset to Default',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                  onPressed: () {
+                    ref
+                        .read(downloadLocationProvider.notifier)
+                        .resetToDefault();
+                  },
+                ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: () {
+                  ref.read(downloadLocationProvider.notifier).pickLocation();
+                },
+                child: const Text('Change'),
+              ),
+            ],
+          ),
+        ),
         if (downloads.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

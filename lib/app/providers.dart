@@ -7,6 +7,7 @@ import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../features/discovery/discovery_service.dart';
 import '../features/media/video_playback_controller.dart';
 import '../features/onboarding/onboarding_controller.dart';
+import '../platform/platform_bridge.dart';
 import '../plugins/built_in/foolfuuka_archive_adapter.dart';
 import '../plugins/built_in/fourchan_adapter.dart';
 import '../plugins/built_in/futaba_adapter.dart';
@@ -64,10 +65,72 @@ final boardThreadServiceProvider = Provider<BoardThreadService>((ref) {
   );
 });
 
+const String downloadLocationUriKey = 'orbixa_download_location_uri';
+const String downloadLocationLabelKey = 'orbixa_download_location_label';
+
+final platformBridgeProvider = Provider<PlatformBridge>((ref) {
+  return const PlatformBridge();
+});
+
+class DownloadLocationController extends Notifier<DownloadLocation?> {
+  @override
+  DownloadLocation? build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final uri = prefs?.getString(downloadLocationUriKey);
+    if (uri == null || uri.isEmpty) return null;
+    final label = prefs?.getString(downloadLocationLabelKey);
+    return DownloadLocation(
+      uri: uri,
+      label: (label != null && label.isNotEmpty) ? label : uri,
+    );
+  }
+
+  Future<DownloadLocation?> pickLocation() async {
+    final picked = await ref
+        .read(platformBridgeProvider)
+        .pickDownloadLocation();
+    if (picked == null) return null;
+    await setLocation(picked);
+    return picked;
+  }
+
+  Future<void> setLocation(DownloadLocation? location) async {
+    state = location;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs == null) return;
+    if (location == null) {
+      await prefs.remove(downloadLocationUriKey);
+      await prefs.remove(downloadLocationLabelKey);
+    } else {
+      await prefs.setString(downloadLocationUriKey, location.uri);
+      await prefs.setString(downloadLocationLabelKey, location.label);
+    }
+  }
+
+  Future<void> resetToDefault() => setLocation(null);
+}
+
+final downloadLocationProvider =
+    NotifierProvider<DownloadLocationController, DownloadLocation?>(
+      DownloadLocationController.new,
+    );
+
 final downloadServiceProvider = Provider<DownloadService>((ref) {
   return DownloadService(
     database: ref.watch(databaseProvider),
     downloadsDirectory: ref.watch(downloadsDirectoryProvider),
+    onFileCompleted: (localPath, filename, mimeType) async {
+      final location = ref.read(downloadLocationProvider);
+      if (location == null) return;
+      await ref
+          .read(platformBridgeProvider)
+          .saveToCustomLocation(
+            localPath: localPath,
+            filename: filename,
+            mimeType: mimeType,
+            destinationUri: location.uri,
+          );
+    },
   );
 });
 

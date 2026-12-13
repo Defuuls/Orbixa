@@ -8,6 +8,7 @@ import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/main.dart';
+import 'package:orbixa/platform/platform_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _CompletedOnboarding extends OnboardingController {
@@ -1127,4 +1128,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Privacy & Safety'), findsOneWidget);
   });
+
+  testWidgets(
+    'SettingsScreen allows choosing and resetting download location',
+    (tester) async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const []),
+            platformBridgeProvider.overrideWithValue(_FakePlatformBridge()),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Download Location'), findsOneWidget);
+      expect(find.text('App Storage (Default)'), findsOneWidget);
+
+      await tester.tap(find.text('Choose'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Custom folder: Orbixa Saves'), findsOneWidget);
+      expect(find.byTooltip('Reset to Default'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Reset to Default'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('App Storage (Default)'), findsOneWidget);
+    },
+  );
+}
+
+class _FakePlatformBridge extends PlatformBridge {
+  @override
+  Future<DownloadLocation?> pickDownloadLocation() async {
+    return const DownloadLocation(
+      uri: '/storage/emulated/0/Download/Orbixa',
+      label: 'Orbixa Saves',
+    );
+  }
 }

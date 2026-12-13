@@ -227,4 +227,81 @@ void main() {
       expect(find.byType(Image), findsOneWidget);
     },
   );
+
+  test(
+    'PlatformBridge pickDownloadLocation & saveToCustomLocation channel calls',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('com.orbixa/platform');
+      final recorded = <MethodCall>[];
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            recorded.add(call);
+            if (call.method == 'pickDownloadLocation') {
+              return <String, dynamic>{
+                'uri':
+                    'content://com.android.externalstorage.documents/tree/primary%3ADownload%2FOrbixa',
+                'label': 'Download/Orbixa',
+              };
+            }
+            if (call.method == 'saveToCustomLocation') {
+              return true;
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      const bridge = PlatformBridge();
+      final picked = await bridge.pickDownloadLocation();
+      expect(picked, isNotNull);
+      expect(picked!.label, 'Download/Orbixa');
+      expect(picked.uri, contains('primary%3ADownload%2FOrbixa'));
+
+      final saved = await bridge.saveToCustomLocation(
+        localPath: '/tmp/sample.png',
+        filename: 'sample.png',
+        mimeType: 'image/png',
+        destinationUri: picked.uri,
+      );
+      expect(saved, isTrue);
+      expect(recorded.map((c) => c.method), [
+        'pickDownloadLocation',
+        'saveToCustomLocation',
+      ]);
+    },
+  );
+
+  test(
+    'PlatformBridge saveToCustomLocation falls back to local directory copy',
+    () async {
+      final srcDir = await Directory.systemTemp.createTemp('orbixa_src_');
+      final destDir = await Directory.systemTemp.createTemp('orbixa_dest_');
+      addTearDown(() {
+        if (srcDir.existsSync()) srcDir.deleteSync(recursive: true);
+        if (destDir.existsSync()) destDir.deleteSync(recursive: true);
+      });
+
+      final srcFile = File('${srcDir.path}/image.png');
+      await srcFile.writeAsBytes(const [1, 2, 3, 4]);
+
+      const bridge = PlatformBridge();
+      final saved = await bridge.saveToCustomLocation(
+        localPath: srcFile.path,
+        filename: 'copied.png',
+        mimeType: 'image/png',
+        destinationUri: destDir.path,
+      );
+      expect(saved, isTrue);
+      expect(File('${destDir.path}/copied.png').readAsBytesSync(), [
+        1,
+        2,
+        3,
+        4,
+      ]);
+    },
+  );
 }

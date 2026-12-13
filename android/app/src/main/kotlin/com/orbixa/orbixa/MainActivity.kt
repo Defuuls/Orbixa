@@ -1,9 +1,12 @@
 package com.orbixa.orbixa
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -21,6 +24,8 @@ import javax.crypto.spec.GCMParameterSpec
 class MainActivity : FlutterActivity() {
     private val channelName = "com.orbixa/platform"
     private val keystoreAlias = "com.orbixa.credentials.aes"
+    private val requestPickDirectory = 4107
+    private var pendingPickResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -35,6 +40,35 @@ class MainActivity : FlutterActivity() {
                             return@setMethodCallHandler
                         }
                         result.success(exportMediaStore(localPath, mimeType))
+                    }
+                    "pickDownloadLocation" -> {
+                        if (pendingPickResult != null) {
+                            pendingPickResult?.success(null)
+                            pendingPickResult = null
+                        }
+                        pendingPickResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                            )
+                        }
+                        startActivityForResult(intent, requestPickDirectory)
+                    }
+                    "saveToCustomLocation" -> {
+                        val localPath = call.argument<String>("localPath")
+                        val filename = call.argument<String>("filename")
+                        val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                        val destinationUri = call.argument<String>("destinationUri")
+                        if (localPath == null || filename == null || destinationUri == null) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        result.success(
+                            saveFileToTreeUri(localPath, filename, mimeType, destinationUri)
+                        )
                     }
                     "saveSourceCredential" -> {
                         val sourceId = call.argument<String>("sourceId") ?: ""
@@ -53,6 +87,70 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == requestPickDirectory) {
+            val callback = pendingPickResult
+            pendingPickResult = null
+            if (callback == null) return
+
+            val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (uri == null) {
+                callback.success(null)
+                return
+            }
+
+            try {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                contentResolver.takePersistableUriPermission(uri, flags)
+            } catch (_: Exception) {
+                // Best-effort persistable permission; some providers grant temporary access.
+            }
+
+            val label = extractTreeLabel(uri)
+            callback.success(mapOf("uri" to uri.toString(), "label" to label))
+        }
+    }
+
+    private fun extractTreeLabel(uri: Uri): String {
+        return try {
+            val docId = DocumentsContract.getTreeDocumentId(uri)
+            val cleaned = docId.substringAfter(':', docId)
+            cleaned.ifEmpty { uri.lastPathSegment ?: uri.toString() }
+        } catch (_: Exception) {
+            uri.lastPathSegment ?: uri.toString()
+        }
+    }
+
+    private fun saveFileToTreeUri(
+        localPath: String,
+        filename: String,
+        mimeType: String,
+        destinationUri: String,
+    ): Boolean {
+        val file = File(localPath)
+        if (!file.exists() || !isPathInsideAppSandbox(file)) return false
+        return try {
+            val treeUri = Uri.parse(destinationUri)
+            val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+            val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+            val safeName = File(filename).name.ifEmpty { file.name }
+            val createdUri = DocumentsContract.createDocument(
+                contentResolver,
+                parentDocUri,
+                mimeType,
+                safeName
+            ) ?: return false
+            contentResolver.openOutputStream(createdUri)?.use { out ->
+                file.inputStream().use { input -> input.copyTo(out) }
+            } ?: return false
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun isPathInsideAppSandbox(file: File): Boolean {

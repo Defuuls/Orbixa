@@ -1,8 +1,19 @@
+import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+
+/// Represents a user-selected download folder on Android (SAF tree URI) or iOS (folder path).
+class DownloadLocation {
+  const DownloadLocation({required this.uri, required this.label});
+
+  final String uri;
+  final String label;
+}
 
 /// Platform integration bridge for Android (Kotlin) and iOS (Swift).
 ///
-/// Handles MediaStore / Apple Photos export and per-source isolated credential storage.
+/// Handles MediaStore / Apple Photos export, download location picking/saving,
+/// and per-source isolated credential storage.
 class PlatformBridge {
   const PlatformBridge();
 
@@ -17,6 +28,54 @@ class PlatformBridge {
       return result ?? false;
     } on MissingPluginException {
       return false;
+    }
+  }
+
+  /// Opens the native folder picker (Android SAF or iOS UIDocumentPicker)
+  /// and returns the selected location, or `null` if canceled.
+  Future<DownloadLocation?> pickDownloadLocation() async {
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'pickDownloadLocation',
+      );
+      if (result == null) return null;
+      final uri = result['uri']?.toString() ?? '';
+      if (uri.isEmpty) return null;
+      final label = result['label']?.toString() ?? uri;
+      return DownloadLocation(uri: uri, label: label);
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Copies a completed download file from app sandbox storage to the
+  /// user-selected [destinationUri] folder.
+  Future<bool> saveToCustomLocation({
+    required String localPath,
+    required String filename,
+    required String mimeType,
+    required String destinationUri,
+  }) async {
+    try {
+      final result = await _channel.invokeMethod<bool>('saveToCustomLocation', {
+        'localPath': localPath,
+        'filename': filename,
+        'mimeType': mimeType,
+        'destinationUri': destinationUri,
+      });
+      return result ?? false;
+    } on MissingPluginException {
+      if (destinationUri.startsWith('content://')) return false;
+      try {
+        final source = File(localPath);
+        final targetDir = Directory(destinationUri);
+        if (!await source.exists() || !await targetDir.exists()) return false;
+        final safeName = p.basename(filename);
+        await source.copy(p.join(targetDir.path, safeName));
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
   }
 

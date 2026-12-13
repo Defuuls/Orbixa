@@ -41,6 +41,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
     final showNsfw = ref.watch(showNsfwBoardsProvider);
+    final downloadLocation = ref.watch(downloadLocationProvider);
     final history = db.getHistory(limit: 20);
     final trimmedQuery = _searchQuery.trim();
     final hits = trimmedQuery.isEmpty
@@ -123,6 +124,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onTap: _isClearingHistory
                           ? null
                           : () => _confirmAndClearHistory(db),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.folder_open_outlined),
+                      title: const Text('Download Location'),
+                      subtitle: Text(
+                        downloadLocation != null
+                            ? 'Custom folder: ${downloadLocation.label}'
+                            : 'App Storage (Default)',
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (downloadLocation != null)
+                            IconButton(
+                              tooltip: 'Reset to Default',
+                              icon: const Icon(Icons.restart_alt_rounded),
+                              onPressed: () async {
+                                await ref
+                                    .read(downloadLocationProvider.notifier)
+                                    .resetToDefault();
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Download location reset to App Storage.',
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          TextButton(
+                            onPressed: () async {
+                              final picked = await ref
+                                  .read(downloadLocationProvider.notifier)
+                                  .pickLocation();
+                              if (!context.mounted || picked == null) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Downloads will also save to "${picked.label}".',
+                                  ),
+                                ),
+                              );
+                            },
+                            child: const Text('Choose'),
+                          ),
+                        ],
+                      ),
                     ),
                     const Divider(height: 1),
                     ListTile(

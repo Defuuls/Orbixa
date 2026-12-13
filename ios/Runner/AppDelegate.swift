@@ -2,10 +2,13 @@ import Flutter
 import Photos
 import Security
 import UIKit
+import UniformTypeIdentifiers
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate {
   private let channelName = "com.orbixa/platform"
+  private let downloadBookmarkKey = "orbixa_custom_download_bookmark"
+  private var pendingPickResult: FlutterResult?
 
   override func application(
     _ application: UIApplication,
@@ -45,6 +48,22 @@ import UIKit
         }
         let mimeType = (args["mimeType"] as? String) ?? "application/octet-stream"
         self?.exportToPhotos(localPath: localPath, mimeType: mimeType, result: result)
+      case "pickDownloadLocation":
+        self?.presentFolderPicker(result: result)
+      case "saveToCustomLocation":
+        guard let args = call.arguments as? [String: Any],
+              let localPath = args["localPath"] as? String,
+              let filename = args["filename"] as? String,
+              let destinationUri = args["destinationUri"] as? String else {
+          result(false)
+          return
+        }
+        let ok = self?.saveFileToCustomFolder(
+          localPath: localPath,
+          filename: filename,
+          destinationPath: destinationUri
+        ) ?? false
+        result(ok)
       case "saveSourceCredential":
         guard let args = call.arguments as? [String: Any],
               let sourceId = args["sourceId"] as? String,
@@ -64,6 +83,117 @@ import UIKit
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  private func presentFolderPicker(result: @escaping FlutterResult) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      if let previous = self.pendingPickResult {
+        previous(nil)
+        self.pendingPickResult = nil
+      }
+      guard let presenter = self.topViewController() else {
+        result(nil)
+        return
+      }
+      self.pendingPickResult = result
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+      picker.delegate = self
+      picker.allowsMultipleSelection = false
+      presenter.present(picker, animated: true)
+    }
+  }
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let root = scenes.flatMap { $0.windows }.first(where: { $0.isKeyWindow })?.rootViewController
+      ?? window?.rootViewController
+    var current = root
+    while let presented = current?.presentedViewController {
+      current = presented
+    }
+    return current
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    let callback = pendingPickResult
+    pendingPickResult = nil
+    guard let url = urls.first else {
+      callback?(nil)
+      return
+    }
+    let accessed = url.startAccessingSecurityScopedResource()
+    defer {
+      if accessed { url.stopAccessingSecurityScopedResource() }
+    }
+    if let bookmark = try? url.bookmarkData(
+      options: .minimalBookmark,
+      includingResourceValuesForKeys: nil,
+      relativeTo: nil
+    ) {
+      UserDefaults.standard.set(bookmark, forKey: downloadBookmarkKey)
+    }
+    let label = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
+    callback?(["uri": url.path, "label": label])
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    let callback = pendingPickResult
+    pendingPickResult = nil
+    callback?(nil)
+  }
+
+  private func saveFileToCustomFolder(
+    localPath: String,
+    filename: String,
+    destinationPath: String
+  ) -> Bool {
+    guard isPathInsideAppSandbox(localPath),
+          FileManager.default.fileExists(atPath: localPath) else {
+      return false
+    }
+
+    var folderURL = URL(fileURLWithPath: destinationPath, isDirectory: true)
+    if let bookmarkData = UserDefaults.standard.data(forKey: downloadBookmarkKey) {
+      var isStale = false
+      if let resolved = try? URL(
+        resolvingBookmarkData: bookmarkData,
+        bookmarkDataIsStale: &isStale
+      ) {
+        folderURL = resolved
+      }
+    }
+
+    let accessed = folderURL.startAccessingSecurityScopedResource()
+    defer {
+      if accessed { folderURL.stopAccessingSecurityScopedResource() }
+    }
+
+    let sourceURL = URL(fileURLWithPath: localPath)
+    let sanitizedName = URL(fileURLWithPath: filename).lastPathComponent
+    let baseName = sanitizedName.isEmpty ? sourceURL.lastPathComponent : sanitizedName
+    var targetURL = folderURL.appendingPathComponent(baseName)
+    let fm = FileManager.default
+    if fm.fileExists(atPath: targetURL.path) {
+      let stem = targetURL.deletingPathExtension().lastPathComponent
+      let ext = targetURL.pathExtension
+      var counter = 1
+      while fm.fileExists(atPath: targetURL.path) && counter < 1000 {
+        let candidate = ext.isEmpty ? "\(stem) (\(counter))" : "\(stem) (\(counter)).\(ext)"
+        targetURL = folderURL.appendingPathComponent(candidate)
+        counter += 1
+      }
+    }
+
+    do {
+      try fm.copyItem(at: sourceURL, to: targetURL)
+      return true
+    } catch {
+      return false
     }
   }
 
