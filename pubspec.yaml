@@ -19,7 +19,6 @@ dependencies:
   shared_preferences: ^2.5.2
   sqlite3: ^2.7.5
   sqlite3_flutter_libs: ^0.5.30
-  video_player: ^2.9.5
   imageboard_models:
     path: packages/imageboard_models
   imageboard_plugin_api:
@@ -28,6 +27,9 @@ dependencies:
     path: packages/imageboard_database
   imageboard_media:
     path: packages/imageboard_media
+  media_kit: ^1.2.6
+  media_kit_video: ^2.0.1
+  media_kit_libs_video: ^1.0.7
 
 dev_dependencies:
   flutter_test:

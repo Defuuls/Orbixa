@@ -1,15 +1,16 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
-import 'package:video_player/video_player.dart';
-
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 
-/// Native-backed video player (Media3/ExoPlayer on Android, AVPlayer on iOS)
-/// with playback controls and position restoration.
+/// Cross-platform video player powered by libmpv (`media_kit`), supporting
+/// WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS and Android.
 class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   const OrbixaVideoPlayer({
     super.key,
@@ -27,8 +28,12 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
 class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static const int _maxRedirects = 5;
-  VideoPlayerController? _controller;
+
+  Player? _player;
+  VideoController? _videoController;
+  StreamSubscription<bool>? _playingSub;
   bool _initialized = false;
+  bool _isPlaying = false;
   String? _error;
 
   @override
@@ -75,19 +80,30 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
 
     try {
       final safeUri = await _resolveSafeRedirectTarget(uri);
-      final ctrl = VideoPlayerController.networkUrl(safeUri);
-      _controller = ctrl;
-      await ctrl.initialize();
+      final player = Player();
+      final controller = VideoController(player);
+      _player = player;
+      _videoController = controller;
+
+      _playingSub = player.stream.playing.listen((playing) {
+        if (mounted && playing != _isPlaying) {
+          setState(() => _isPlaying = playing);
+        }
+      });
+
+      await player.setPlaylistMode(PlaylistMode.single);
+      await player.open(Media(safeUri.toString()), play: widget.autoPlay);
+
       final saved = registry.getSavedPosition(widget.attachment.attachmentId);
-      if (saved > Duration.zero && saved < ctrl.value.duration) {
-        await ctrl.seekTo(saved);
+      if (saved > Duration.zero) {
+        await player.seek(saved);
       }
-      await ctrl.setLooping(true);
-      if (widget.autoPlay) {
-        await ctrl.play();
-      }
+
       if (mounted) {
-        setState(() => _initialized = true);
+        setState(() {
+          _initialized = true;
+          _isPlaying = widget.autoPlay;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -98,14 +114,18 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
 
   @override
   void dispose() {
-    final ctrl = _controller;
-    if (ctrl != null) {
+    _playingSub?.cancel();
+    final player = _player;
+    if (player != null) {
       if (_initialized) {
         ref
             .read(videoPlaybackRegistryProvider)
-            .savePosition(widget.attachment.attachmentId, ctrl.value.position);
+            .savePosition(
+              widget.attachment.attachmentId,
+              player.state.position,
+            );
       }
-      ctrl.dispose();
+      unawaited(player.dispose());
     }
     super.dispose();
   }
@@ -113,7 +133,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
   @override
   Widget build(BuildContext context) {
     final registry = ref.watch(videoPlaybackRegistryProvider);
-    if (_error != null || !_initialized || _controller == null) {
+    if (_error != null || !_initialized || _videoController == null) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -140,23 +160,13 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
       );
     }
 
-    final ctrl = _controller!;
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          ctrl.value.isPlaying ? ctrl.pause() : ctrl.play();
-        });
-      },
+      onTap: () => _player?.playOrPause(),
       child: Stack(
         alignment: Alignment.center,
         children: [
-          AspectRatio(
-            aspectRatio: ctrl.value.aspectRatio > 0
-                ? ctrl.value.aspectRatio
-                : 16 / 9,
-            child: VideoPlayer(ctrl),
-          ),
-          if (!ctrl.value.isPlaying)
+          Video(controller: _videoController!, controls: NoVideoControls),
+          if (!_isPlaying)
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -165,24 +175,10 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
               ),
               child: const Icon(
                 Icons.play_arrow_rounded,
-                size: 48,
+                size: 46,
                 color: OrbixaTheme.celestialGold,
               ),
             ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 12,
-            child: VideoProgressIndicator(
-              ctrl,
-              allowScrubbing: true,
-              colors: const VideoProgressColors(
-                playedColor: OrbixaTheme.celestialGold,
-                bufferedColor: Colors.white30,
-                backgroundColor: Colors.white12,
-              ),
-            ),
-          ),
         ],
       ),
     );
