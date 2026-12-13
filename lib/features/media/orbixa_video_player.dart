@@ -80,18 +80,39 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   ConsumerState<OrbixaVideoPlayer> createState() => _OrbixaVideoPlayerState();
 }
 
-class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
+class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
+    with WidgetsBindingObserver {
   Player? _player;
   VideoController? _videoController;
   StreamSubscription<bool>? _playingSub;
   bool _initialized = false;
   bool _isPlaying = false;
+  bool _disposed = false;
   String? _error;
+
+  bool get _shouldPlay =>
+      widget.autoPlay && (ModalRoute.of(context)?.isCurrent ?? true);
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initController();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      unawaited(_player?.pause());
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_initialized) {
+      unawaited(_syncPlaybackState());
+    }
   }
 
   @override
@@ -106,11 +127,17 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
       return;
     }
     if (oldWidget.autoPlay != widget.autoPlay && _initialized) {
-      if (widget.autoPlay) {
-        unawaited(_player?.play());
-      } else {
-        unawaited(_player?.pause());
-      }
+      unawaited(_syncPlaybackState());
+    }
+  }
+
+  Future<void> _syncPlaybackState() async {
+    final player = _player;
+    if (player == null || _disposed) return;
+    if (_shouldPlay) {
+      await player.play();
+    } else {
+      await player.pause();
     }
   }
 
@@ -124,7 +151,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
 
     try {
       final safeUri = await OrbixaVideoPlayer.resolveSafeUri(uri);
-      if (!mounted) return;
+      if (!mounted || _disposed) return;
 
       final player = Player(
         configuration: const PlayerConfiguration(bufferSize: 8 * 1024 * 1024),
@@ -134,27 +161,42 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
       _videoController = controller;
 
       _playingSub = player.stream.playing.listen((playing) {
-        if (mounted && playing != _isPlaying) {
+        if (!mounted || _disposed) return;
+        // Guard against race where player starts playing while inactive.
+        if (playing && !_shouldPlay) {
+          unawaited(player.pause());
+          return;
+        }
+        if (playing != _isPlaying) {
           setState(() => _isPlaying = playing);
         }
       });
 
       await player.setPlaylistMode(PlaylistMode.single);
-      await player.open(Media(safeUri.toString()), play: widget.autoPlay);
+      await player.open(Media(safeUri.toString()), play: false);
+      if (!mounted || _disposed) {
+        await player.stop();
+        await player.dispose();
+        return;
+      }
 
       final saved = registry.getSavedPosition(widget.attachment.attachmentId);
       if (saved > Duration.zero) {
         await player.seek(saved);
       }
+      if (!mounted || _disposed) {
+        await player.stop();
+        await player.dispose();
+        return;
+      }
 
-      if (mounted) {
-        setState(() {
-          _initialized = true;
-          _isPlaying = widget.autoPlay;
-        });
+      _initialized = true;
+      await _syncPlaybackState();
+      if (mounted && !_disposed) {
+        setState(() => _isPlaying = _shouldPlay);
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && !_disposed) {
         setState(() => _error = e.toString());
       }
     }
@@ -175,12 +217,15 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
               player.state.position,
             );
       }
-      unawaited(player.dispose());
+      _initialized = false;
+      unawaited(player.stop().then((_) => player.dispose()));
     }
   }
 
   @override
   void dispose() {
+    _disposed = true;
+    WidgetsBinding.instance.removeObserver(this);
     _disposePlayer();
     super.dispose();
   }

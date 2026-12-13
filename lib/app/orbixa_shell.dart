@@ -74,6 +74,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
     final pages = [
       _buildPhoneBrowse(context),
       _PhoneReelsTab(
+        isActive: _phoneTabIndex == 1,
         onChooseBoard: () => setState(() {
           _phoneTabIndex = 0;
           _browseStep = 0;
@@ -354,10 +355,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
 
 class _PhoneReelsTab extends ConsumerWidget {
   const _PhoneReelsTab({
+    required this.isActive,
     required this.onChooseBoard,
     required this.onOpenThread,
   });
 
+  final bool isActive;
   final VoidCallback onChooseBoard;
   final void Function(Thread thread) onOpenThread;
 
@@ -398,6 +401,7 @@ class _PhoneReelsTab extends ConsumerWidget {
         board: board,
         threads: threads,
         embedded: true,
+        isActive: isActive,
         onOpenThread: onOpenThread,
       ),
     );

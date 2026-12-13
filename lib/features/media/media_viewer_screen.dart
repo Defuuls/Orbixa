@@ -93,6 +93,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       ),
       body: PageView.builder(
         controller: _pageController,
+        allowImplicitScrolling: true,
         itemCount: widget.attachments.length,
         onPageChanged: (idx) {
           setState(() => _currentIndex = idx);
@@ -101,7 +102,10 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         itemBuilder: (context, index) {
           final att = widget.attachments[index];
           if (att.mediaKind == MediaKind.video) {
-            return OrbixaVideoPlayer(attachment: att, autoPlay: true);
+            return OrbixaVideoPlayer(
+              attachment: att,
+              autoPlay: index == _currentIndex,
+            );
           }
           return InteractiveViewer(
             minScale: 0.5,

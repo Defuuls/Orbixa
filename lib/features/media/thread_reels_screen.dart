@@ -20,6 +20,7 @@ class ThreadReelsScreen extends ConsumerStatefulWidget {
     this.initialIndex = 0,
     this.onOpenThread,
     this.embedded = false,
+    this.isActive = true,
   });
 
   final Board board;
@@ -27,6 +28,7 @@ class ThreadReelsScreen extends ConsumerStatefulWidget {
   final int initialIndex;
   final void Function(Thread thread)? onOpenThread;
   final bool embedded;
+  final bool isActive;
 
   @override
   ConsumerState<ThreadReelsScreen> createState() => _ThreadReelsScreenState();
@@ -120,7 +122,7 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
               final thread = widget.threads[index];
               return _ReelThreadPage(
                 thread: thread,
-                isActive: index == _currentThreadIndex,
+                isActive: widget.isActive && index == _currentThreadIndex,
                 onOpenThread: widget.onOpenThread == null
                     ? null
                     : () {
