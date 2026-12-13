@@ -112,11 +112,57 @@ final boardsProvider = FutureProvider<List<Board>>((ref) async {
   return ref.read(boardThreadServiceProvider).loadBoards(source);
 });
 
+final starredBoardsProvider = Provider<List<Favorite>>((ref) {
+  final favorites = ref.watch(favoritesListProvider);
+  return favorites.where((f) => f.kind == FavoriteKind.board).toList();
+});
+
 final catalogProvider = FutureProvider<List<Thread>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final board = ref.watch(selectedBoardProvider);
   if (source == null || board == null) return const <Thread>[];
   return ref.read(boardThreadServiceProvider).loadCatalog(source, board);
+});
+
+final starredCatalogProvider = FutureProvider<List<Thread>>((ref) async {
+  final starred = ref.watch(starredBoardsProvider);
+  if (starred.isEmpty) return const <Thread>[];
+
+  final sourcesById = {for (final s in ref.watch(sourcesProvider)) s.id: s};
+  final service = ref.read(boardThreadServiceProvider);
+
+  final results = await Future.wait(
+    starred.map((fav) async {
+      final source = sourcesById[fav.sourceId];
+      if (source == null) return const <Thread>[];
+      final board = Board(
+        sourceId: fav.sourceId,
+        boardId: fav.boardId,
+        title: fav.title,
+      );
+      try {
+        return await service.loadCatalog(source, board);
+      } catch (_) {
+        return const <Thread>[];
+      }
+    }),
+  );
+
+  final merged = <Thread>[];
+  final seen = <String>{};
+  for (final list in results) {
+    for (final thread in list) {
+      if (seen.add(thread.scopedId)) {
+        merged.add(thread);
+      }
+    }
+  }
+  merged.sort((a, b) {
+    final aTime = a.lastModified ?? a.opPost.timestamp;
+    final bTime = b.lastModified ?? b.opPost.timestamp;
+    return bTime.compareTo(aTime);
+  });
+  return merged;
 });
 
 final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
@@ -130,10 +176,23 @@ final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
 });
 
 final activeThreadProvider = FutureProvider<Thread?>((ref) async {
-  final source = ref.watch(selectedSourceProvider);
-  final board = ref.watch(selectedBoardProvider);
   final summary = ref.watch(selectedThreadSummaryProvider);
-  if (source == null || board == null || summary == null) return null;
+  if (summary == null) return null;
+  final sourcesById = {for (final s in ref.watch(sourcesProvider)) s.id: s};
+  final source =
+      sourcesById[summary.sourceId] ?? ref.watch(selectedSourceProvider);
+  if (source == null) return null;
+  final selectedBoard = ref.watch(selectedBoardProvider);
+  final board =
+      (selectedBoard != null &&
+          selectedBoard.sourceId == summary.sourceId &&
+          selectedBoard.boardId == summary.boardId)
+      ? selectedBoard
+      : Board(
+          sourceId: summary.sourceId,
+          boardId: summary.boardId,
+          title: summary.boardId,
+        );
   return ref
       .read(boardThreadServiceProvider)
       .loadThread(source, board, summary.threadId);

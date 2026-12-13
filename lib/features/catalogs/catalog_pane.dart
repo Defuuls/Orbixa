@@ -39,15 +39,21 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     final pageNum = ref.watch(boardPageNumberProvider);
     final activeThread = ref.watch(selectedThreadSummaryProvider);
     final favorites = ref.watch(favoritesListProvider);
+    final starredBoards = ref.watch(starredBoardsProvider);
     final favoriteIds = {for (final f in favorites) f.id};
+    final showAllStarred = board == null && starredBoards.isNotEmpty;
 
-    if (board == null) {
+    if (board == null && !showAllStarred) {
       return const Center(child: Text('Select a board to browse its catalog.'));
     }
 
-    final AsyncValue<List<Thread>> threadsAsync = usePaged
-        ? ref.watch(boardPageProvider).whenData((p) => p?.threads ?? const [])
-        : ref.watch(catalogProvider);
+    final AsyncValue<List<Thread>> threadsAsync = showAllStarred
+        ? ref.watch(starredCatalogProvider)
+        : (usePaged
+              ? ref
+                    .watch(boardPageProvider)
+                    .whenData((p) => p?.threads ?? const [])
+              : ref.watch(catalogProvider));
 
     return Column(
       children: [
@@ -59,7 +65,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 child: TextField(
                   controller: _filterCtrl,
                   decoration: InputDecoration(
-                    hintText: 'Filter /${board.boardId}/...',
+                    hintText: showAllStarred
+                        ? 'Filter ${starredBoards.length} starred boards...'
+                        : 'Filter /${board!.boardId}/...',
                     prefixIcon: const Icon(Icons.search),
                     border: const OutlineInputBorder(),
                     isDense: true,
@@ -86,20 +94,25 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       : CatalogCardStyle.fullHeightMedia;
                 },
               ),
-              IconButton(
-                icon: Icon(
-                  usePaged ? Icons.view_list_rounded : Icons.grid_view_rounded,
+              if (!showAllStarred)
+                IconButton(
+                  icon: Icon(
+                    usePaged
+                        ? Icons.view_list_rounded
+                        : Icons.grid_view_rounded,
+                  ),
+                  tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
+                  onPressed: () =>
+                      ref.read(usePagedBoardViewProvider.notifier).state =
+                          !usePaged,
                 ),
-                tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
-                onPressed: () =>
-                    ref.read(usePagedBoardViewProvider.notifier).state =
-                        !usePaged,
-              ),
               IconButton(
                 icon: const Icon(Icons.refresh_rounded),
                 tooltip: 'Refresh',
                 onPressed: () {
-                  if (usePaged) {
+                  if (showAllStarred) {
+                    ref.invalidate(starredCatalogProvider);
+                  } else if (usePaged) {
                     ref.invalidate(boardPageProvider);
                   } else {
                     ref.invalidate(catalogProvider);
@@ -109,7 +122,53 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
             ],
           ),
         ),
-        if (usePaged)
+        if (starredBoards.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: Text('All Starred (${starredBoards.length})'),
+                    selected: showAllStarred,
+                    onSelected: (_) {
+                      ref.read(selectedBoardProvider.notifier).state = null;
+                    },
+                  ),
+                  for (final fav in starredBoards) ...[
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: Text('/${fav.boardId}/'),
+                      selected:
+                          board?.scopedId == '${fav.sourceId}:${fav.boardId}',
+                      onSelected: (_) {
+                        final loadedBoards =
+                            ref.read(boardsProvider).asData?.value ??
+                            const <Board>[];
+                        final match = loadedBoards.where(
+                          (b) =>
+                              b.sourceId == fav.sourceId &&
+                              b.boardId == fav.boardId,
+                        );
+                        final targetBoard = match.isNotEmpty
+                            ? match.first
+                            : Board(
+                                sourceId: fav.sourceId,
+                                boardId: fav.boardId,
+                                title: fav.title,
+                              );
+                        ref.read(selectedBoardProvider.notifier).state =
+                            targetBoard;
+                        ref.read(boardPageNumberProvider.notifier).state = 1;
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        if (!showAllStarred && usePaged && board != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Row(
@@ -214,6 +273,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       attachment: opAttachment,
                       selected: selected,
                       isFavorite: isFav,
+                      showBoardBadge: showAllStarred,
                       onTap: onSelect,
                       onToggleFavorite: onToggleFav,
                     );
@@ -281,7 +341,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'R: ${thread.replyCount} • I: ${thread.imageCount}',
+                                    '${showAllStarred ? '/${thread.boardId}/ • ' : ''}R: ${thread.replyCount} • I: ${thread.imageCount}',
                                     style: Theme.of(context)
                                         .textTheme
                                         .labelSmall
@@ -329,6 +389,7 @@ class _FullHeightThreadCard extends StatelessWidget {
     required this.attachment,
     required this.selected,
     required this.isFavorite,
+    required this.showBoardBadge,
     required this.onTap,
     required this.onToggleFavorite,
   });
@@ -337,6 +398,7 @@ class _FullHeightThreadCard extends StatelessWidget {
   final Attachment? attachment;
   final bool selected;
   final bool isFavorite;
+  final bool showBoardBadge;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
 
@@ -416,7 +478,7 @@ class _FullHeightThreadCard extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'R: ${thread.replyCount} • I: ${thread.imageCount}',
+                          '${showBoardBadge ? '/${thread.boardId}/ • ' : ''}R: ${thread.replyCount} • I: ${thread.imageCount}',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: Theme.of(context).colorScheme.primary,

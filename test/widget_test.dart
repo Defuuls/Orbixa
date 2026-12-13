@@ -228,6 +228,7 @@ void main() {
             onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
             catalogProvider.overrideWith((_) async => [sampleThread]),
+            starredCatalogProvider.overrideWith((_) async => [sampleThread]),
             activeThreadProvider.overrideWith((_) async => sampleThread),
           ],
           child: const OrbixaApp(),
@@ -457,5 +458,120 @@ void main() {
     expect(find.text('SPOILER / 18+'), findsNothing);
     expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
     expect(find.byType(OrbixaCachedImage), findsWidgets);
+  });
+
+  testWidgets('CatalogPane includes all starred and favorited boards', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    const boardG = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
+    const boardV = Board(
+      sourceId: 'fourchan',
+      boardId: 'v',
+      title: 'Video Games',
+    );
+    db.upsertFavorite(
+      Favorite(
+        id: boardG.scopedId,
+        kind: FavoriteKind.board,
+        sourceId: boardG.sourceId,
+        boardId: boardG.boardId,
+        title: '/g/ — Technology',
+        subtitle: 'Technology',
+        createdAt: DateTime(2026, 12, 13),
+      ),
+    );
+    db.upsertFavorite(
+      Favorite(
+        id: boardV.scopedId,
+        kind: FavoriteKind.board,
+        sourceId: boardV.sourceId,
+        boardId: boardV.boardId,
+        title: '/v/ — Video Games',
+        subtitle: 'Video Games',
+        createdAt: DateTime(2026, 12, 13),
+      ),
+    );
+
+    final threadG = Thread(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '9101',
+      subject: 'Starred Tech Thread',
+      replyCount: 4,
+      imageCount: 1,
+      lastModified: DateTime(2026, 12, 13, 12, 0),
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9101',
+        postId: '9101',
+        timestamp: DateTime(2026, 12, 13, 12, 0),
+        subject: 'Starred Tech Thread',
+        commentText: 'From /g/.',
+        isOp: true,
+      ),
+    );
+    final threadV = Thread(
+      sourceId: 'fourchan',
+      boardId: 'v',
+      threadId: '9102',
+      subject: 'Starred Games Thread',
+      replyCount: 8,
+      imageCount: 2,
+      lastModified: DateTime(2026, 12, 13, 11, 0),
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'v',
+        threadId: '9102',
+        postId: '9102',
+        timestamp: DateTime(2026, 12, 13, 11, 0),
+        subject: 'Starred Games Thread',
+        commentText: 'From /v/.',
+        isOp: true,
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const [boardG, boardV]),
+          starredCatalogProvider.overrideWith((_) async => [threadG, threadV]),
+          catalogProvider.overrideWith((_) async => [threadG]),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Even with no board tapped, CatalogPane shows all starred boards.
+    expect(find.text('All Starred (2)'), findsOneWidget);
+    expect(find.text('Starred Tech Thread'), findsOneWidget);
+    expect(find.text('Starred Games Thread'), findsOneWidget);
+    expect(find.text('/g/ • R: 4 • I: 1'), findsOneWidget);
+    expect(find.text('/v/ • R: 8 • I: 2'), findsOneWidget);
+
+    // Filter to a single starred board via ChoiceChip, then return to All Starred.
+    await tester.tap(find.widgetWithText(ChoiceChip, '/g/'));
+    await tester.pumpAndSettle();
+    expect(find.text('Starred Tech Thread'), findsOneWidget);
+    expect(find.text('Starred Games Thread'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All Starred (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Starred Tech Thread'), findsOneWidget);
+    expect(find.text('Starred Games Thread'), findsOneWidget);
   });
 }
