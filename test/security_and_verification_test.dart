@@ -1,12 +1,16 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:imageboard_testing/imageboard_testing.dart';
+import 'package:orbixa/core/networking/app_http_client.dart';
+import 'package:orbixa/services/download_service.dart';
 import 'package:orbixa/services/verification_service.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   const guard = PluginSecurityGuard();
@@ -214,5 +218,93 @@ void main() {
         expect(db.getHistory(), isEmpty);
       },
     );
+
+    test(
+      'DownloadService sanitizes sourceId/boardId and blocks path escape',
+      () async {
+        final tmp = await Directory.systemTemp.createTemp('orbixa_dl_sec_');
+        addTearDown(() async {
+          if (await tmp.exists()) await tmp.delete(recursive: true);
+        });
+
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+        final svc = DownloadService(
+          database: db,
+          downloadsDirectory: tmp.path,
+          resolveDns: false,
+        );
+
+        const traversalAtt = Attachment(
+          attachmentId: 't1',
+          sourceId: '../../etc',
+          boardId: '../shadow',
+          threadId: '1',
+          postId: '1',
+          filename: '../../passwd',
+          extension: 'png',
+          mimeType: 'image/png',
+          mediaUrl: 'https://cdn.example.org/ok.png',
+        );
+
+        final queued = svc.enqueue(traversalAtt);
+        expect(
+          p.isWithin(p.canonicalize(tmp.path), queued.destinationPath),
+          isTrue,
+        );
+
+        final escapedItem = Download(
+          id: 'escaped',
+          attachmentId: 't2',
+          sourceId: 's',
+          boardId: 'b',
+          threadId: '1',
+          postId: '1',
+          url: 'https://cdn.example.org/ok.png',
+          destinationPath: '/tmp/outside_sandbox/evil.png',
+          filename: 'evil.png',
+          status: DownloadStatus.queued,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+        final result = await svc.processDownload(escapedItem);
+        expect(result.status, DownloadStatus.failed);
+        expect(result.errorMessage, contains('outside downloads directory'));
+      },
+    );
+
+    test(
+      'AppPluginHttpClient blocks 302 redirect to loopback IP pre-flight',
+      () async {
+        final dio = Dio();
+        dio.httpClientAdapter = _RedirectMockAdapter();
+        final client = AppPluginHttpClient(dio: dio, resolveDns: false);
+
+        await expectLater(
+          () => client.get(Uri.parse('https://public.example.org/start')),
+          throwsA(isA<PluginSecurityException>()),
+        );
+      },
+    );
   });
+}
+
+class _RedirectMockAdapter implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      '',
+      302,
+      headers: {
+        'location': ['https://127.0.0.1/internal'],
+      },
+    );
+  }
 }

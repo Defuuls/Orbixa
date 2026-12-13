@@ -17,6 +17,7 @@ class DownloadService {
     MediaInspector mediaInspector = const MediaInspector(),
     this.maxConcurrentDownloads = 3,
     this.maxFileBytes = 250 * 1024 * 1024,
+    this.resolveDns = true,
   }) : _db = database,
        _downloadsDir = downloadsDirectory,
        _dio = dio ?? Dio(),
@@ -30,21 +31,42 @@ class DownloadService {
   final MediaInspector _media;
   final int maxConcurrentDownloads;
   final int maxFileBytes;
+  final bool resolveDns;
+  static const int _maxRedirects = 5;
 
   List<Download> getQueue() => _db.getDownloads();
 
+  /// Resolves a sanitized destination path strictly contained within [_downloadsDir].
+  String _safeDestinationPath(
+    String sourceId,
+    String boardId,
+    String filename,
+  ) {
+    final safeSource = _guard.sanitizeFilename(sourceId, fallback: 'source');
+    final safeBoard = _guard.sanitizeFilename(boardId, fallback: 'board');
+    final safeName = _guard.sanitizeFilename(filename, fallback: 'file');
+    final root = p.canonicalize(_downloadsDir);
+    final candidate = p.canonicalize(
+      p.join(root, safeSource, safeBoard, safeName),
+    );
+    if (!p.isWithin(root, candidate)) {
+      throw const PluginSecurityException(
+        'Download path escapes downloads directory.',
+      );
+    }
+    return candidate;
+  }
+
   /// Enqueues an attachment download persistently in SQLite.
   Download enqueue(Attachment attachment) {
-    final safeName = _guard.sanitizeFilename(
-      attachment.fullFilename,
-      fallback: '${attachment.attachmentId}.${attachment.extension}',
-    );
-    final destPath = p.join(
-      _downloadsDir,
+    final destPath = _safeDestinationPath(
       attachment.sourceId,
       attachment.boardId,
-      safeName,
+      attachment.fullFilename.isNotEmpty
+          ? attachment.fullFilename
+          : '${attachment.attachmentId}.${attachment.extension}',
     );
+    final safeName = p.basename(destPath);
     final now = DateTime.now();
     final item = Download(
       id: '${attachment.scopedId}:${now.microsecondsSinceEpoch}',
@@ -90,14 +112,51 @@ class DownloadService {
     );
   }
 
+  Future<Uri> _resolveSafeRedirectTarget(Uri initial) async {
+    var current = initial;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      _guard.validateRemoteUri(current);
+      if (resolveDns) {
+        await _guard.validateResolvedHost(current);
+      }
+      final head = await _dio.head<dynamic>(
+        current.toString(),
+        options: Options(
+          followRedirects: false,
+          validateStatus: (s) => s != null && s < 500,
+        ),
+      );
+      final status = head.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        final location = head.headers.value('location');
+        if (location == null || location.isEmpty) return current;
+        if (hop == _maxRedirects) {
+          throw const PluginSecurityException('Too many redirects.');
+        }
+        current = current.resolve(location);
+        continue;
+      }
+      return current;
+    }
+    return current;
+  }
+
   /// Executes or resumes a single download with HTTP Range validation and SHA-256 deduplication.
   Future<Download> processDownload(Download item) async {
     try {
-      final uri = _guard.validateRemoteUri(Uri.parse(item.url));
-      final destFile = File(item.destinationPath);
+      final root = p.canonicalize(_downloadsDir);
+      final canonicalDest = p.canonicalize(item.destinationPath);
+      if (!p.isWithin(root, canonicalDest)) {
+        throw const PluginSecurityException(
+          'Destination path is outside downloads directory.',
+        );
+      }
+
+      final uri = await _resolveSafeRedirectTarget(Uri.parse(item.url));
+      final destFile = File(canonicalDest);
       await destFile.parent.create(recursive: true);
 
-      final partialFile = File('${item.destinationPath}.part');
+      final partialFile = File('$canonicalDest.part');
       final existingBytes = await partialFile.exists()
           ? await partialFile.length()
           : 0;
@@ -105,7 +164,10 @@ class DownloadService {
       // Validate Range support before appending to partial file (Section 10).
       var useResume = false;
       if (existingBytes > 0) {
-        final headResp = await _dio.head<dynamic>(uri.toString());
+        final headResp = await _dio.head<dynamic>(
+          uri.toString(),
+          options: Options(followRedirects: false),
+        );
         final acceptRanges =
             headResp.headers.value('accept-ranges')?.toLowerCase() ?? '';
         useResume = acceptRanges.contains('bytes');
@@ -129,12 +191,16 @@ class DownloadService {
         options: Options(
           responseType: ResponseType.bytes,
           headers: headers,
+          followRedirects: false,
           validateStatus: (s) => s != null && (s == 200 || s == 206),
         ),
       );
 
       final bytes = response.data ?? const <int>[];
-      if (bytes.length > maxFileBytes) {
+      final projectedTotal =
+          (useResume && response.statusCode == 206 ? existingBytes : 0) +
+          bytes.length;
+      if (projectedTotal > maxFileBytes) {
         throw const PluginSecurityException(
           'Downloaded payload exceeds size limit.',
         );
@@ -166,12 +232,12 @@ class DownloadService {
 
       // Duplicate detection by SHA-256.
       final duplicate = _db.findMediaFileBySha256(hash);
-      String finalPath = item.destinationPath;
+      String finalPath = canonicalDest;
       if (duplicate != null && await File(duplicate.localPath).exists()) {
         await partialFile.delete();
         finalPath = duplicate.localPath;
       } else {
-        await partialFile.rename(item.destinationPath);
+        await partialFile.rename(canonicalDest);
         final sig = _media.detectFileSignature(Uint8List.fromList(finalBytes));
         _db.upsertMediaFile(
           MediaFile(

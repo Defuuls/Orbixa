@@ -54,21 +54,52 @@ class MainActivity : FlutterActivity() {
                     "scheduleBackgroundDownload" -> {
                         val url = call.argument<String>("url")
                         val dest = call.argument<String>("destinationPath")
-                        if (url == null || dest == null || !url.startsWith("https://")) {
+                        if (url == null || dest == null) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        val parsed = Uri.parse(url)
+                        val destFile = File(dest)
+                        if (!isSafeRemoteHttpsUri(parsed) || !isPathInsideAppSandbox(destFile)) {
                             result.success(false)
                             return@setMethodCallHandler
                         }
                         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                        val request = DownloadManager.Request(Uri.parse(url))
+                        val request = DownloadManager.Request(parsed)
                             .setAllowedOverMetered(true)
                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                            .setDestinationUri(Uri.fromFile(File(dest)))
+                            .setDestinationUri(Uri.fromFile(destFile))
                         dm.enqueue(request)
                         result.success(true)
                     }
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun isPathInsideAppSandbox(file: File): Boolean {
+        val canonical = file.canonicalPath
+        val filesRoot = filesDir.canonicalPath + File.separator
+        val cacheRoot = cacheDir.canonicalPath + File.separator
+        return canonical.startsWith(filesRoot) || canonical.startsWith(cacheRoot)
+    }
+
+    private fun isSafeRemoteHttpsUri(uri: Uri): Boolean {
+        if (!"https".equals(uri.scheme, ignoreCase = true)) return false
+        val host = uri.host?.lowercase() ?: return false
+        if (host.isEmpty() || host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+            return false
+        }
+        val ipv4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(host)
+        if (ipv4 != null) {
+            val a = ipv4.groupValues[1].toIntOrNull() ?: return false
+            val b = ipv4.groupValues[2].toIntOrNull() ?: return false
+            if (a == 10 || a == 127 || a == 0) return false
+            if (a == 169 && b == 254) return false
+            if (a == 172 && b in 16..31) return false
+            if (a == 192 && b == 168) return false
+        }
+        return true
     }
 
     private fun getOrCreateKeystoreKey(): SecretKey {
@@ -123,7 +154,7 @@ class MainActivity : FlutterActivity() {
 
     private fun exportMediaStore(localPath: String, mimeType: String): Boolean {
         val file = File(localPath)
-        if (!file.exists()) return false
+        if (!file.exists() || !isPathInsideAppSandbox(file)) return false
         return try {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)

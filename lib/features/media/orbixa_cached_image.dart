@@ -1,11 +1,14 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../../app/providers.dart';
 
-/// Image widget backed by [DiskMediaCache] with bounded LRU eviction and SSRF guard.
+/// Image widget backed by [DiskMediaCache] with bounded LRU eviction,
+/// pre-flight redirect/DNS SSRF validation, and payload safety checks.
 class OrbixaCachedImage extends ConsumerStatefulWidget {
   const OrbixaCachedImage({
     super.key,
@@ -28,9 +31,12 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
 
 class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
+  static const MediaInspector _media = MediaInspector();
+  static const int _maxRedirects = 5;
+
   File? _cachedFile;
   bool _checkedCache = false;
-  bool _blockedUnsafeUrl = false;
+  bool _blockedOrFailed = false;
 
   @override
   void initState() {
@@ -44,7 +50,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     if (oldWidget.url != widget.url) {
       _cachedFile = null;
       _checkedCache = false;
-      _blockedUnsafeUrl = false;
+      _blockedOrFailed = false;
       _resolveCache();
     }
   }
@@ -52,13 +58,13 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   Future<void> _resolveCache() async {
     final parsed = Uri.tryParse(widget.url);
     if (parsed == null) {
-      if (mounted) setState(() => _blockedUnsafeUrl = true);
+      if (mounted) setState(() => _blockedOrFailed = true);
       return;
     }
     try {
       _guard.validateRemoteUri(parsed);
     } on PluginSecurityException {
-      if (mounted) setState(() => _blockedUnsafeUrl = true);
+      if (mounted) setState(() => _blockedOrFailed = true);
       return;
     }
 
@@ -78,31 +84,59 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       setState(() => _checkedCache = true);
     }
 
-    // Background fetch & store into bounded disk cache for subsequent views.
     try {
-      final resp = await Dio().get<List<int>>(
-        widget.url,
-        options: Options(
-          responseType: ResponseType.bytes,
-          receiveTimeout: const Duration(seconds: 15),
-        ),
-      );
-      _guard.validateRemoteUri(resp.realUri);
-      final bytes = resp.data;
-      if (bytes != null && bytes.isNotEmpty) {
-        final stored = await cache.putBytes(widget.url, bytes);
-        if (mounted) {
-          setState(() => _cachedFile = stored);
+      var currentUri = parsed;
+      final dio = Dio();
+      late Response<List<int>> resp;
+
+      for (var hop = 0; hop <= _maxRedirects; hop++) {
+        _guard.validateRemoteUri(currentUri);
+        await _guard.validateResolvedHost(currentUri);
+
+        resp = await dio.get<List<int>>(
+          currentUri.toString(),
+          options: Options(
+            responseType: ResponseType.bytes,
+            receiveTimeout: const Duration(seconds: 15),
+            followRedirects: false,
+            validateStatus: (s) => s != null && s < 500,
+          ),
+        );
+        final status = resp.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          final location = resp.headers.value('location');
+          if (location == null || location.isEmpty) break;
+          if (hop == _maxRedirects) {
+            throw const PluginSecurityException('Too many redirects.');
+          }
+          currentUri = currentUri.resolve(location);
+          continue;
         }
+        break;
+      }
+
+      final bytes = resp.data;
+      if (bytes == null || bytes.isEmpty) {
+        if (mounted) setState(() => _blockedOrFailed = true);
+        return;
+      }
+      if (_media.isDangerousExecutableOrScript(Uint8List.fromList(bytes))) {
+        if (mounted) setState(() => _blockedOrFailed = true);
+        return;
+      }
+
+      final stored = await cache.putBytes(widget.url, bytes);
+      if (mounted) {
+        setState(() => _cachedFile = stored);
       }
     } catch (_) {
-      // Network fallback handled by Image.network errorBuilder.
+      if (mounted) setState(() => _blockedOrFailed = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_blockedUnsafeUrl) {
+    if (_blockedOrFailed) {
       return _fallback();
     }
     if (_cachedFile != null && _cachedFile!.existsSync()) {
@@ -129,13 +163,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       );
     }
 
-    return Image.network(
-      widget.url,
-      width: widget.width,
-      height: widget.height,
-      fit: widget.fit,
-      errorBuilder: (_, _, _) => _fallback(),
-    );
+    return _fallback();
   }
 
   Widget _fallback() {

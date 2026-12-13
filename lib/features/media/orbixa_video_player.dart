@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:video_player/video_player.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -22,6 +23,7 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
 }
 
 class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
+  static const PluginSecurityGuard _guard = PluginSecurityGuard();
   VideoPlayerController? _controller;
   bool _initialized = false;
   String? _error;
@@ -41,6 +43,8 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer> {
     }
 
     try {
+      _guard.validateRemoteUri(uri);
+      await _guard.validateResolvedHost(uri);
       final ctrl = VideoPlayerController.networkUrl(uri);
       _controller = ctrl;
       await ctrl.initialize();

@@ -5,22 +5,22 @@ import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 
 /// Application-managed HTTP client backed by Dio.
 ///
-/// Enforces HTTPS, SSRF/private-network blocking, redirect validation,
-/// and per-plugin domain isolation.
+/// Enforces HTTPS, DNS-rebinding/SSRF blocking, pre-flight redirect
+/// validation on every hop, and per-plugin domain isolation.
 class AppPluginHttpClient implements PluginHttpClient {
   AppPluginHttpClient({
     Dio? dio,
     PluginSecurityGuard securityGuard = const PluginSecurityGuard(),
     this.plugin,
     this.sourceBaseUrl,
+    this.resolveDns = true,
   }) : _dio =
            dio ??
            Dio(
              BaseOptions(
                connectTimeout: const Duration(seconds: 12),
                receiveTimeout: const Duration(seconds: 20),
-               followRedirects: true,
-               maxRedirects: 5,
+               followRedirects: false,
                validateStatus: (status) => status != null && status < 600,
                headers: const {
                  'User-Agent': 'Orbixa/1.0 (Read-Only Imageboard Browser)',
@@ -34,6 +34,8 @@ class AppPluginHttpClient implements PluginHttpClient {
   final PluginSecurityGuard _guard;
   final Plugin? plugin;
   final String? sourceBaseUrl;
+  final bool resolveDns;
+  static const int _maxRedirects = 5;
 
   @override
   Future<PluginHttpResponse> get(
@@ -52,27 +54,47 @@ class AppPluginHttpClient implements PluginHttpClient {
     Uri url, {
     Map<String, String> headers = const <String, String>{},
   }) async {
-    if (plugin != null) {
-      _guard.enforceDomainAccess(
-        plugin: plugin!,
-        targetUri: url,
-        sourceBaseUrl: sourceBaseUrl,
+    var currentUri = url;
+    late Response<dynamic> response;
+
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      if (hop == 0 && plugin != null) {
+        _guard.enforceDomainAccess(
+          plugin: plugin!,
+          targetUri: currentUri,
+          sourceBaseUrl: sourceBaseUrl,
+        );
+      } else {
+        _guard.validateRemoteUri(currentUri);
+      }
+
+      if (resolveDns) {
+        await _guard.validateResolvedHost(currentUri);
+      }
+
+      response = await _dio.request<dynamic>(
+        currentUri.toString(),
+        options: Options(
+          method: method,
+          headers: headers,
+          followRedirects: false,
+          validateStatus: (status) => status != null && status < 600,
+          responseType: ResponseType.plain,
+        ),
       );
-    } else {
-      _guard.validateRemoteUri(url);
+
+      final status = response.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        final location = response.headers.value('location');
+        if (location == null || location.isEmpty) break;
+        if (hop == _maxRedirects) {
+          throw const PluginSecurityException('Too many redirects.');
+        }
+        currentUri = currentUri.resolve(location);
+        continue;
+      }
+      break;
     }
-
-    final response = await _dio.request<dynamic>(
-      url.toString(),
-      options: Options(
-        method: method,
-        headers: headers,
-        responseType: ResponseType.plain,
-      ),
-    );
-
-    final finalUri = response.realUri;
-    _guard.validateRemoteUri(finalUri);
 
     final flatHeaders = <String, String>{};
     response.headers.forEach((key, values) {
@@ -88,7 +110,7 @@ class AppPluginHttpClient implements PluginHttpClient {
       statusCode: response.statusCode ?? 0,
       body: body,
       headers: flatHeaders,
-      finalUrl: finalUri.toString(),
+      finalUrl: currentUri.toString(),
     );
   }
 }
