@@ -11,12 +11,47 @@ on:
         description: 'Release version (e.g. 1.0, 1.01, 2.0)'
         required: true
         default: '1.01'
+      testflight:
+        description: 'Upload the iOS build to TestFlight (App Store builds only)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  # ---------------------------------------------------------------------------
+  # Resolve version / codename once and share it with every platform job.
+  # ---------------------------------------------------------------------------
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      VERSION: ${{ steps.meta.outputs.VERSION }}
+      BUILD_NAME: ${{ steps.meta.outputs.BUILD_NAME }}
+      BUILD_NUMBER: ${{ steps.meta.outputs.BUILD_NUMBER }}
+      CODENAME: ${{ steps.meta.outputs.CODENAME }}
+      HEX: ${{ steps.meta.outputs.HEX }}
+      SLUG: ${{ steps.meta.outputs.SLUG }}
+      TITLE: ${{ steps.meta.outputs.TITLE }}
+      APK_FILENAME: ${{ steps.meta.outputs.APK_FILENAME }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Resolve Release Version & Color Shade Codename
+        id: meta
+        run: |
+          RAW_VER="${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}"
+          dart run tool/release_metadata.dart "$RAW_VER" >> "$GITHUB_OUTPUT"
+
+  # ---------------------------------------------------------------------------
+  # Android — signed with the release keystore.
+  # ---------------------------------------------------------------------------
+  android:
+    needs: meta
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,12 +64,6 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-
-      - name: Resolve Release Version & Color Shade Codename
-        id: meta
-        run: |
-          RAW_VER="${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}"
-          dart run tool/release_metadata.dart "$RAW_VER" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: flutter pub get
@@ -58,17 +87,279 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release \
-            --build-name="${{ steps.meta.outputs.BUILD_NAME }}" \
-            --build-number="${{ steps.meta.outputs.BUILD_NUMBER }}"
-          cp build/app/outputs/flutter-apk/app-release.apk "${{ steps.meta.outputs.APK_FILENAME }}"
+            --build-name="${{ needs.meta.outputs.BUILD_NAME }}" \
+            --build-number="${{ needs.meta.outputs.BUILD_NUMBER }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "${{ needs.meta.outputs.APK_FILENAME }}"
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/orbixa-release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: ${{ needs.meta.outputs.APK_FILENAME }}
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # iOS — signed IPA (+ optional TestFlight upload).
+  #
+  # Signing modes (picked automatically from available secrets):
+  #   manual    : IOS_CERTIFICATE_P12_BASE64 + IOS_CERTIFICATE_P12_PASSWORD +
+  #               IOS_PROVISIONING_PROFILE_BASE64 are all set. The export
+  #               method is derived from the profile type
+  #               (development / ad-hoc / enterprise / app-store).
+  #   automatic : otherwise. Xcode cloud signing via the App Store Connect API
+  #               key (APP_STORE_CONNECT_API_KEY_BASE64 / _KEY_ID / _ISSUER_ID)
+  #               creates/fetches the certificate + App Store profile itself.
+  #               Requires an API key with the Admin role.
+  # ---------------------------------------------------------------------------
+  ios:
+    needs: meta
+    runs-on: macos-latest
+    env:
+      IOS_BUNDLE_ID: com.orbixa.orbixa
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      IPA_FILENAME: orbixa-${{ needs.meta.outputs.VERSION }}-${{ needs.meta.outputs.SLUG }}.ipa
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Install App Store Connect API key
+        env:
+          ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+        run: |
+          if [ -z "$ASC_KEY_BASE64" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
+            echo "::warning::App Store Connect API key secrets are incomplete; automatic signing and TestFlight upload are unavailable."
+            exit 0
+          fi
+          # altool looks for keys in ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          KEY_PATH="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "$ASC_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Install signing certificate & provisioning profile
+        env:
+          P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_CERTIFICATE_P12_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          PB=/usr/libexec/PlistBuddy
+
+          if [ -n "$P12_BASE64" ] && [ -n "$PROFILE_BASE64" ]; then
+            # --- Temporary keychain with the signing identity -------------------
+            KEYCHAIN="$RUNNER_TEMP/orbixa-signing.keychain-db"
+            KEYCHAIN_PASSWORD="$(openssl rand -base64 32)"
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+
+            echo "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+            security import "$RUNNER_TEMP/signing.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+            rm -f "$RUNNER_TEMP/signing.p12"
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+            security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
+            echo "SIGNING_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+            IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN" | awk 'NR==1 {print $2}')"
+            if [ -z "$IDENTITY" ]; then
+              echo "::error::No valid code signing identity found in IOS_CERTIFICATE_P12_BASE64."
+              exit 1
+            fi
+
+            # --- Provisioning profile -------------------------------------------
+            PROFILE="$RUNNER_TEMP/orbixa.mobileprovision"
+            echo "$PROFILE_BASE64" | base64 --decode > "$PROFILE"
+            security cms -D -i "$PROFILE" > "$RUNNER_TEMP/profile.plist"
+            PROFILE_UUID="$($PB -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")"
+            PROFILE_NAME="$($PB -c 'Print :Name' "$RUNNER_TEMP/profile.plist")"
+            PROFILE_TEAM="$($PB -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")"
+
+            if [ "$($PB -c 'Print :Entitlements:get-task-allow' "$RUNNER_TEMP/profile.plist" 2>/dev/null)" = "true" ]; then
+              EXPORT_METHOD=debugging            # development profile
+            elif $PB -c 'Print :ProvisionsAllDevices' "$RUNNER_TEMP/profile.plist" > /dev/null 2>&1; then
+              EXPORT_METHOD=enterprise
+            elif $PB -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/profile.plist" > /dev/null 2>&1; then
+              EXPORT_METHOD=release-testing      # ad-hoc profile
+            else
+              EXPORT_METHOD=app-store-connect
+            fi
+
+            for DIR in "$HOME/Library/MobileDevice/Provisioning Profiles" \
+                       "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+              mkdir -p "$DIR"
+              cp "$PROFILE" "$DIR/$PROFILE_UUID.mobileprovision"
+            done
+
+            TEAM="${APPLE_TEAM_ID:-$PROFILE_TEAM}"
+            echo "Manual signing: profile '$PROFILE_NAME' ($PROFILE_UUID), method=$EXPORT_METHOD"
+
+            # Runner-target-only overrides (Pods / SPM targets are untouched).
+            {
+              echo ""
+              echo "// --- CI signing overrides ---"
+              echo "CODE_SIGNING_ALLOWED=YES"
+              echo "CODE_SIGN_STYLE=Manual"
+              echo "DEVELOPMENT_TEAM=$TEAM"
+              echo "CODE_SIGN_IDENTITY=$IDENTITY"
+              echo "CODE_SIGN_IDENTITY[sdk=iphoneos*]=$IDENTITY"
+              echo "PROVISIONING_PROFILE_SPECIFIER=$PROFILE_UUID"
+            } >> ios/Flutter/Release.xcconfig
+
+            cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>$EXPORT_METHOD</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>$IDENTITY</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>$IOS_BUNDLE_ID</key><string>$PROFILE_UUID</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+            <key>destination</key><string>export</string>
+          </dict>
+          </plist>
+          PLIST
+
+            echo "SIGNING_MODE=manual" >> "$GITHUB_ENV"
+          else
+            if [ -z "${ASC_KEY_PATH:-}" ] || [ -z "$APPLE_TEAM_ID" ]; then
+              echo "::error::No .p12 + profile and no App Store Connect API key / APPLE_TEAM_ID — cannot sign the iOS build."
+              exit 1
+            fi
+            EXPORT_METHOD=app-store-connect
+            TEAM="$APPLE_TEAM_ID"
+            echo "Automatic (cloud) signing via App Store Connect API key $ASC_KEY_ID"
+
+            {
+              echo ""
+              echo "// --- CI signing overrides ---"
+              echo "CODE_SIGNING_ALLOWED=YES"
+              echo "CODE_SIGN_STYLE=Automatic"
+              echo "DEVELOPMENT_TEAM=$TEAM"
+            } >> ios/Flutter/Release.xcconfig
+
+            cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>$EXPORT_METHOD</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>destination</key><string>export</string>
+          </dict>
+          </plist>
+          PLIST
+
+            echo "SIGNING_MODE=automatic" >> "$GITHUB_ENV"
+          fi
+
+          echo "EXPORT_METHOD=$EXPORT_METHOD" >> "$GITHUB_ENV"
+
+      - name: Generate Flutter iOS build configuration
+        run: |
+          flutter build ios --release --config-only --no-codesign \
+            --build-name="${{ needs.meta.outputs.BUILD_NAME }}" \
+            --build-number="${{ needs.meta.outputs.BUILD_NUMBER }}"
+
+      - name: Archive & export signed IPA
+        run: |
+          set -euo pipefail
+          AUTH_ARGS=()
+          if [ "$SIGNING_MODE" = "automatic" ]; then
+            AUTH_ARGS=(
+              -allowProvisioningUpdates
+              -authenticationKeyPath "$ASC_KEY_PATH"
+              -authenticationKeyID "$ASC_KEY_ID"
+              -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            )
+          fi
+
+          xcodebuild archive \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"}
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath build/ios/ipa \
+            ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"}
+
+          IPA="$(find build/ios/ipa -maxdepth 1 -name '*.ipa' | head -1)"
+          cp "$IPA" "$IPA_FILENAME"
+          echo "Exported $IPA_FILENAME ($EXPORT_METHOD, $SIGNING_MODE signing)"
+
+      - name: Upload to TestFlight
+        if: env.EXPORT_METHOD == 'app-store-connect' && env.ASC_KEY_PATH != '' && (github.event_name != 'workflow_dispatch' || github.event.inputs.testflight == 'true')
+        run: |
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_FILENAME" \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-release
+          path: ${{ env.IPA_FILENAME }}
+          if-no-files-found: error
+
+      - name: Clean up signing material
+        if: always()
+        run: |
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then
+            security delete-keychain "$SIGNING_KEYCHAIN" || true
+          fi
+          rm -f "$HOME/.appstoreconnect/private_keys/"*.p8
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/"*.mobileprovision
+          rm -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/"*.mobileprovision
+          rm -f "$RUNNER_TEMP/orbixa.mobileprovision" "$RUNNER_TEMP/profile.plist"
+
+  # ---------------------------------------------------------------------------
+  # Publish — attach every successfully built artifact to the GitHub release.
+  # The release still goes out if only the iOS job fails.
+  # ---------------------------------------------------------------------------
+  publish:
+    needs: [meta, android, ios]
+    if: always() && needs.meta.result == 'success' && needs.android.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: "${{ steps.meta.outputs.VERSION }}"
-          name: "${{ steps.meta.outputs.TITLE }}"
-          files: "${{ steps.meta.outputs.APK_FILENAME }}"
+          tag_name: "${{ needs.meta.outputs.VERSION }}"
+          name: "${{ needs.meta.outputs.TITLE }}"
+          files: |
+            dist/*.apk
+            dist/*.ipa
+          fail_on_unmatched_files: false
           generate_release_notes: true
           body: |
-            **Release**: `${{ steps.meta.outputs.VERSION }}`
-            **Color Shade**: `${{ steps.meta.outputs.CODENAME }}` (`${{ steps.meta.outputs.HEX }}`)
+            **Release**: `${{ needs.meta.outputs.VERSION }}`
+            **Color Shade**: `${{ needs.meta.outputs.CODENAME }}` (`${{ needs.meta.outputs.HEX }}`)
