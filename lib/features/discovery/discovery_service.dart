@@ -112,6 +112,23 @@ class DiscoveryService {
       supportsArchives: false,
     ),
     const ImageboardSource(
+      id: 'bbwchan',
+      name: 'BBW-chan (Lynxchan)',
+      baseUrl: 'https://bbw-chan.link',
+      softwareType: SourceSoftwareType.lynxchan,
+      pluginId: 'builtin.lynxchan',
+      capabilities: {
+        PluginCapability.boardDiscovery,
+        PluginCapability.catalogRetrieval,
+        PluginCapability.threadRetrieval,
+        PluginCapability.postParsing,
+        PluginCapability.attachmentResolution,
+        PluginCapability.pagination,
+      },
+      healthState: SourceHealthState.unknown,
+      supportsArchives: false,
+    ),
+    const ImageboardSource(
       id: 'futaba_2chan',
       name: '2chan / Futaba',
       baseUrl: 'https://may.2chan.net',
