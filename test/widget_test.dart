@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
@@ -1269,6 +1270,76 @@ void main() {
       expect(find.byTooltip('Preserve Thread'), findsOneWidget);
     },
   );
+
+  testWidgets('Phone layout supports universal swipe-right back navigation', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
+    final opPost = Post(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '9601',
+      postId: '9601',
+      timestamp: DateTime(2026, 12, 13),
+      subject: 'Swipe Back Thread',
+      commentText: 'Testing universal swipe back.',
+      isOp: true,
+    );
+    final sampleThread = Thread(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '9601',
+      subject: 'Swipe Back Thread',
+      replyCount: 1,
+      opPost: opPost,
+      posts: [opPost],
+    );
+
+    tester.view.physicalSize = const Size(420, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const [board]),
+          catalogProvider.overrideWith((_) async => [sampleThread]),
+          activeThreadProvider.overrideWith((_) async => sampleThread),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Navigate Boards -> Catalog -> Thread.
+    await tester.tap(find.text('/g/ — Technology'));
+    await tester.pumpAndSettle();
+    expect(find.text('Swipe Back Thread'), findsOneWidget);
+
+    await tester.tap(find.text('Swipe Back Thread'));
+    await tester.pumpAndSettle();
+    expect(find.text('No.9601'), findsOneWidget);
+
+    // Swipe right goes back from Thread to Catalog.
+    await tester.fling(find.byType(OrbixaShell), const Offset(250, 0), 900);
+    await tester.pumpAndSettle();
+    expect(find.text('Swipe Back Thread'), findsOneWidget);
+    expect(find.text('No.9601'), findsNothing);
+
+    // Swipe right again goes back from Catalog to Boards.
+    await tester.fling(find.byType(OrbixaShell), const Offset(250, 0), 900);
+    await tester.pumpAndSettle();
+    expect(find.text('/g/ — Technology'), findsOneWidget);
+  });
 }
 
 class _FakePlatformBridge extends PlatformBridge {

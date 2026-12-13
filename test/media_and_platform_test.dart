@@ -324,4 +324,79 @@ void main() {
     const bridge = PlatformBridge();
     expect(await bridge.getAppVersion(), '12.0.0+1200');
   });
+
+  testWidgets(
+    'MediaViewerScreen scrolls vertically and supports swipe-right back',
+    (tester) async {
+      const att1 = Attachment(
+        attachmentId: 'm1',
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '1',
+        postId: '1',
+        filename: 'first',
+        extension: 'png',
+        mimeType: 'image/png',
+        mediaUrl: 'http://127.0.0.1/first.png',
+      );
+      const att2 = Attachment(
+        attachmentId: 'm2',
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '1',
+        postId: '2',
+        filename: 'second',
+        extension: 'png',
+        mimeType: 'image/png',
+        mediaUrl: 'http://127.0.0.1/second.png',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cacheDirectoryProvider.overrideWithValue('/tmp/orbixa_vert_test'),
+          ],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const MediaViewerScreen(
+                            attachments: [att1, att2],
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Open Viewer'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Viewer'));
+      await tester.pumpAndSettle();
+      expect(find.text('first.png (1/2)'), findsOneWidget);
+
+      // Vertical swipe up advances to second attachment.
+      await tester.fling(find.byType(PageView), const Offset(0, -300), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('second.png (2/2)'), findsOneWidget);
+
+      // Horizontal swipe right pops back without tapping the back arrow.
+      await tester.fling(
+        find.byType(MediaViewerScreen),
+        const Offset(300, 0),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MediaViewerScreen), findsNothing);
+      expect(find.text('Open Viewer'), findsOneWidget);
+    },
+  );
 }

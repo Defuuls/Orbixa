@@ -31,6 +31,15 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   int _tabletSection = 0;
   // Explicit user override for BoardsPane collapse state in < 1100px 2-pane mode.
   bool? _compactLeftOverride;
+  double _phoneSwipeBackDeltaX = 0;
+
+  void _handlePhoneBack() {
+    if (_phoneTabIndex != 0) {
+      _setSection(0);
+    } else if (_browseStep > 0) {
+      setState(() => _browseStep -= 1);
+    }
+  }
 
   @override
   void initState() {
@@ -239,10 +248,24 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
             ],
           ),
         ),
-        body: SafeArea(
-          top: false,
-          bottom: false,
-          child: IndexedStack(index: _phoneTabIndex, children: pages),
+        body: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) => _phoneSwipeBackDeltaX = 0,
+          onHorizontalDragUpdate: (details) {
+            _phoneSwipeBackDeltaX += details.delta.dx;
+          },
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity > 280 || _phoneSwipeBackDeltaX > 64) {
+              _handlePhoneBack();
+            }
+            _phoneSwipeBackDeltaX = 0;
+          },
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: IndexedStack(index: _phoneTabIndex, children: pages),
+          ),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _phoneTabIndex,

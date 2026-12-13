@@ -40,6 +40,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   late int _currentIndex;
   bool _showChrome = true;
   bool _isZoomed = false;
+  double _swipeBackDeltaX = 0;
   TapDownDetails? _doubleTapDetails;
   final Set<String> _prefetchingUrls = <String>{};
 
@@ -220,10 +221,31 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () {
+          if (_currentIndex > 0 && _pageController.hasClients) {
+            unawaited(
+              _pageController.previousPage(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+              ),
+            );
+          }
+        },
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
           if (_currentIndex > 0 && _pageController.hasClients) {
             unawaited(
               _pageController.previousPage(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+              ),
+            );
+          }
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () {
+          if (_currentIndex < widget.attachments.length - 1 &&
+              _pageController.hasClients) {
+            unawaited(
+              _pageController.nextPage(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
               ),
@@ -285,104 +307,122 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                   ],
                 )
               : null,
-          body: Stack(
-            children: [
-              PageView.builder(
-                controller: _pageController,
-                physics: _isZoomed
-                    ? const NeverScrollableScrollPhysics()
-                    : const PageScrollPhysics(),
-                itemCount: widget.attachments.length,
-                onPageChanged: (idx) {
-                  _transformationController.value = Matrix4.identity();
-                  setState(() {
-                    _currentIndex = idx;
-                    _isZoomed = false;
-                  });
-                  _preloadAdjacent(idx);
-                },
-                itemBuilder: (context, index) {
-                  final att = widget.attachments[index];
-                  if (att.mediaKind == MediaKind.video) {
-                    return OrbixaVideoPlayer(
-                      attachment: att,
-                      autoPlay: index == _currentIndex,
-                    );
-                  }
-                  final uri = Uri.tryParse(att.mediaUrl);
-                  final isLocalFile = uri != null && uri.scheme == 'file';
-                  return MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => setState(() => _showChrome = !_showChrome),
-                      onDoubleTapDown: (details) => _doubleTapDetails = details,
-                      onDoubleTap: _handleDoubleTap,
-                      child: InteractiveViewer(
-                        transformationController: index == _currentIndex
-                            ? _transformationController
-                            : null,
-                        minScale: 0.5,
-                        maxScale: 5.0,
-                        child: Center(
-                          child: isLocalFile
-                              ? Image.file(
-                                  File.fromUri(uri),
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, _, _) => const Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 64,
-                                    color: Colors.white54,
+          body: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: (_) => _swipeBackDeltaX = 0,
+            onHorizontalDragUpdate: (details) {
+              if (!_isZoomed) {
+                _swipeBackDeltaX += details.delta.dx;
+              }
+            },
+            onHorizontalDragEnd: (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              if (!_isZoomed && (velocity > 280 || _swipeBackDeltaX > 72)) {
+                unawaited(Navigator.of(context).maybePop());
+              }
+              _swipeBackDeltaX = 0;
+            },
+            child: Stack(
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  scrollDirection: Axis.vertical,
+                  physics: _isZoomed
+                      ? const NeverScrollableScrollPhysics()
+                      : const PageScrollPhysics(),
+                  itemCount: widget.attachments.length,
+                  onPageChanged: (idx) {
+                    _transformationController.value = Matrix4.identity();
+                    setState(() {
+                      _currentIndex = idx;
+                      _isZoomed = false;
+                    });
+                    _preloadAdjacent(idx);
+                  },
+                  itemBuilder: (context, index) {
+                    final att = widget.attachments[index];
+                    if (att.mediaKind == MediaKind.video) {
+                      return OrbixaVideoPlayer(
+                        attachment: att,
+                        autoPlay: index == _currentIndex,
+                      );
+                    }
+                    final uri = Uri.tryParse(att.mediaUrl);
+                    final isLocalFile = uri != null && uri.scheme == 'file';
+                    return MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _showChrome = !_showChrome),
+                        onDoubleTapDown: (details) =>
+                            _doubleTapDetails = details,
+                        onDoubleTap: _handleDoubleTap,
+                        child: InteractiveViewer(
+                          transformationController: index == _currentIndex
+                              ? _transformationController
+                              : null,
+                          minScale: 0.5,
+                          maxScale: 5.0,
+                          child: Center(
+                            child: isLocalFile
+                                ? Image.file(
+                                    File.fromUri(uri),
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 64,
+                                      color: Colors.white54,
+                                    ),
+                                  )
+                                : OrbixaCachedImage(
+                                    url: att.mediaUrl,
+                                    fallbackUrl: att.thumbnailUrl,
+                                    fit: BoxFit.contain,
+                                    errorWidget: const Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 64,
+                                      color: Colors.white54,
+                                    ),
                                   ),
-                                )
-                              : OrbixaCachedImage(
-                                  url: att.mediaUrl,
-                                  fallbackUrl: att.thumbnailUrl,
-                                  fit: BoxFit.contain,
-                                  errorWidget: const Icon(
-                                    Icons.broken_image_outlined,
-                                    size: 64,
-                                    color: Colors.white54,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              if (_showChrome && current.mediaKind != MediaKind.video)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 16,
-                  child: SafeArea(
-                    top: false,
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15),
                           ),
                         ),
-                        child: Text(
-                          '${_currentIndex + 1} / ${widget.attachments.length}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                      ),
+                    );
+                  },
+                ),
+                if (_showChrome && current.mediaKind != MediaKind.video)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 16,
+                    child: SafeArea(
+                      top: false,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.15),
+                            ),
+                          ),
+                          child: Text(
+                            '${_currentIndex + 1} / ${widget.attachments.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
