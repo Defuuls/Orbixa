@@ -139,10 +139,14 @@ def main() -> int:
 
     locs = asc_request(
         "GET",
-        f"/builds/{build_id}/betaBuildLocalizations?filter[locale]={urllib.parse.quote(locale)}",
+        f"/builds/{build_id}/betaBuildLocalizations?limit=50",
         token,
     )
-    existing = locs.get("data") or []
+    existing = [
+        item
+        for item in (locs.get("data") or [])
+        if (item.get("attributes") or {}).get("locale") == locale
+    ]
     if existing:
         loc_id = existing[0]["id"]
         asc_request(
