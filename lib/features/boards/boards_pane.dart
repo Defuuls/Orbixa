@@ -48,7 +48,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             builder: (context, constraints) {
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
-                  key: ValueKey(selectedSource?.id),
                   initialValue: selectedSource?.id,
                   isExpanded: true,
                   decoration: const InputDecoration(
@@ -246,7 +245,11 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                         style: const TextStyle(fontSize: 11),
                       ),
                     ),
-                    title: Text('/${board.boardId}/ — ${board.title}'),
+                    title: Text(
+                      '/${board.boardId}/ — ${board.title}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: board.description.isNotEmpty
                         ? Text(
                             board.description,
@@ -489,24 +492,25 @@ class _SourceHealthIndicator extends StatelessWidget {
       ),
     };
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: Tooltip(
-        message: label,
-        child: SizedBox(
-          width: 36,
-          height: 36,
-          child: Center(
-            child: Container(
-              width: 10,
-              height: 10,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.surface, width: 1.5),
-              ),
-            ),
-          ),
+    return IconButton(
+      tooltip: label,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      padding: EdgeInsets.zero,
+      onPressed: () {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(label)));
+      },
+      icon: Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: colors.surface, width: 1.5),
         ),
       ),
     );

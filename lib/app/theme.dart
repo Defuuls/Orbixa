@@ -28,6 +28,8 @@ class OrbixaTheme {
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: deepVoid,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      visualDensity: VisualDensity.standard,
       appBarTheme: const AppBarTheme(
         backgroundColor: plumSurface,
         foregroundColor: starlightText,
@@ -77,9 +79,29 @@ class OrbixaTheme {
         style: FilledButton.styleFrom(
           backgroundColor: celestialGold,
           foregroundColor: deepVoid,
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
@@ -88,6 +110,7 @@ class OrbixaTheme {
         behavior: SnackBarBehavior.floating,
       ),
       switchTheme: SwitchThemeData(
+        materialTapTargetSize: MaterialTapTargetSize.padded,
         thumbColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return celestialGold;

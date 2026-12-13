@@ -421,7 +421,6 @@ class _PrivacySafetyPage extends ConsumerWidget {
                     'Include adult boards in board lists and search.',
                     style: TextStyle(color: OrbixaTheme.lavenderMuted),
                   ),
-                  activeThumbColor: OrbixaTheme.celestialGold,
                   value: showNsfw,
                   onChanged: (value) {
                     ref.read(showNsfwBoardsProvider.notifier).state = value;
@@ -709,8 +708,8 @@ class _BottomNavigationBar extends StatelessWidget {
                   onTap: () => onDotTap(index),
                   behavior: HitTestBehavior.opaque,
                   child: SizedBox(
-                    width: 40,
-                    height: 40,
+                    width: 48,
+                    height: 48,
                     child: Center(
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),

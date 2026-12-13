@@ -217,19 +217,32 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   }
 
   Widget _fallback(BuildContext context) {
-    return GestureDetector(
-      onTap: _retry,
-      child:
-          widget.errorWidget ??
-          Tooltip(
-            message: 'Tap to retry',
-            child: Container(
-              width: widget.width,
-              height: widget.height,
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: const Icon(Icons.broken_image_outlined),
-            ),
+    return Semantics(
+      button: true,
+      label: 'Retry loading image',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _retry,
+            child:
+                widget.errorWidget ??
+                Tooltip(
+                  message: 'Tap to retry',
+                  child: Container(
+                    width: widget.width,
+                    height: widget.height,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
+                    child: const Icon(Icons.broken_image_outlined),
+                  ),
+                ),
           ),
+        ),
+      ),
     );
   }
 }

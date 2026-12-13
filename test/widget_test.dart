@@ -911,4 +911,99 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.text('Privacy & Safety'), findsOneWidget);
   });
+
+  testWidgets('Shell switches between Phone (599px) and Tablet (600px) cleanly', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    tester.view.physicalSize = const Size(599, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+
+    tester.view.physicalSize = const Size(600, 900);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+
+    // At 600px viewport (523px inner width), Archives and Downloads still use split-view.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Archives'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Downloads'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Queue (0)'), findsOneWidget);
+    expect(find.text('Local Media'), findsOneWidget);
+  });
+
+  testWidgets(
+    'iPad landscape (1024x768) renders NavigationRail and Settings 720px cap',
+    (tester) async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const []),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationRail), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final settingsBox = tester.getSize(find.byType(SettingsScreen));
+      expect(settingsBox.width, greaterThan(720));
+      final listViewBox = tester.getSize(
+        find.descendant(
+          of: find.byType(SettingsScreen),
+          matching: find.byType(ListView),
+        ),
+      );
+      expect(listViewBox.width, lessThanOrEqualTo(720));
+    },
+  );
 }

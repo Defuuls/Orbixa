@@ -387,7 +387,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 520),
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,

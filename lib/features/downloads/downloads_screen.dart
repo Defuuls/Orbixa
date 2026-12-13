@@ -61,7 +61,7 @@ class DownloadsScreen extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 720) {
+        if (constraints.maxWidth >= 480) {
           return Row(
             children: [
               Expanded(

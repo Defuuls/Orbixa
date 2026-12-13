@@ -274,13 +274,16 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                   ),
                                 ),
                                 if (isExporting)
-                                  const Padding(
-                                    padding: EdgeInsets.all(8),
-                                    child: SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                                  const SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: Center(
+                                      child: SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
                                       ),
                                     ),
                                   )
@@ -294,8 +297,8 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                     ),
                                     tooltip: 'Export to Device Gallery',
                                     constraints: const BoxConstraints(
-                                      minWidth: 40,
-                                      minHeight: 40,
+                                      minWidth: 44,
+                                      minHeight: 44,
                                     ),
                                     onPressed: () => _exportItem(item),
                                   ),
@@ -306,8 +309,8 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                   ),
                                   tooltip: 'Delete',
                                   constraints: const BoxConstraints(
-                                    minWidth: 40,
-                                    minHeight: 40,
+                                    minWidth: 44,
+                                    minHeight: 44,
                                   ),
                                   onPressed: () => _deleteItem(item),
                                 ),

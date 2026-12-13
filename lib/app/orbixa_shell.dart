@@ -78,14 +78,59 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isTablet = constraints.maxWidth >= 600;
-        if (isTablet) {
-          return _buildTabletScaffold(context, constraints.maxWidth);
-        }
-        return _buildPhoneScaffold(context);
+    final isCompactTablet = MediaQuery.sizeOf(context).width < 1100;
+    final persistedLeftCollapsed = ref.watch(tabletLeftCollapsedProvider);
+    final leftCollapsed = isCompactTablet
+        ? (_compactLeftOverride ?? true)
+        : persistedLeftCollapsed;
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
+            _toggleLeftPanel(isCompactTablet, leftCollapsed),
+        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
+            _toggleLeftPanel(isCompactTablet, leftCollapsed),
+        const SingleActivator(LogicalKeyboardKey.backslash, control: true):
+            _toggleCatalogPanel,
+        const SingleActivator(LogicalKeyboardKey.backslash, meta: true):
+            _toggleCatalogPanel,
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+            _setSection(0),
+        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
+            _setSection(0),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+            _setSection(1),
+        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
+            _setSection(1),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+            _setSection(2),
+        const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
+            _setSection(2),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+            _setSection(3),
+        const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
+            _setSection(3),
+        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
+            _setSection(4),
+        const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
+            _setSection(4),
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true):
+            _refreshActiveData,
+        const SingleActivator(LogicalKeyboardKey.keyR, meta: true):
+            _refreshActiveData,
       },
+      child: Focus(
+        autofocus: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isTablet = constraints.maxWidth >= 600;
+            if (isTablet) {
+              return _buildTabletScaffold(context, constraints.maxWidth);
+            }
+            return _buildPhoneScaffold(context);
+          },
+        ),
+      ),
     );
   }
 
@@ -340,7 +385,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                 effectiveLeftWidth -
                 minThreadWidth -
                 dividerWidth * activeDividers)
-            .clamp(minCenterWidth, 560.0);
+            .clamp(minCenterWidth, 680.0);
     final effectiveCenterWidth = catalogCollapsed
         ? 0.0
         : centerPanelWidth.clamp(minCenterWidth, centerMax);
@@ -354,206 +399,172 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       if (thread != null) '#${thread.threadId}',
     ];
 
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-            _toggleLeftPanel(isCompactTablet, leftCollapsed),
-        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
-            _toggleLeftPanel(isCompactTablet, leftCollapsed),
-        const SingleActivator(LogicalKeyboardKey.backslash, control: true):
-            _toggleCatalogPanel,
-        const SingleActivator(LogicalKeyboardKey.backslash, meta: true):
-            _toggleCatalogPanel,
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            _setSection(0),
-        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
-            _setSection(0),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-            _setSection(1),
-        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
-            _setSection(1),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            _setSection(2),
-        const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
-            _setSection(2),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            _setSection(3),
-        const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
-            _setSection(3),
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
-            _setSection(4),
-        const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
-            _setSection(4),
-        const SingleActivator(LogicalKeyboardKey.keyR, control: true):
-            _refreshActiveData,
-        const SingleActivator(LogicalKeyboardKey.keyR, meta: true):
-            _refreshActiveData,
-      },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          appBar: AppBar(
-            title: Row(
-              children: [
-                IconButton(
-                  icon: Icon(leftCollapsed ? Icons.menu_open : Icons.menu),
-                  tooltip: 'Toggle Boards Panel (Ctrl+B / Cmd+B)',
-                  onPressed: () =>
-                      _toggleLeftPanel(isCompactTablet, leftCollapsed),
-                ),
-                if (_tabletSection == 0)
-                  IconButton(
-                    icon: Icon(
-                      catalogCollapsed
-                          ? Icons.view_sidebar_outlined
-                          : Icons.view_sidebar_rounded,
-                    ),
-                    tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
-                    onPressed: _toggleCatalogPanel,
-                  ),
-                const SizedBox(width: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.asset(
-                    'assets/icons/orbixa_compass_icon.png',
-                    width: 28,
-                    height: 28,
-                    errorBuilder: (_, _, _) => const Icon(
-                      Icons.explore,
-                      color: OrbixaTheme.celestialGold,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Text('Orbixa'),
-                if (breadcrumbParts.isNotEmpty) ...[
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Text(
-                      '• ${breadcrumbParts.join(' • ')}',
-                      style: const TextStyle(
-                        color: OrbixaTheme.lavenderMuted,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          body: Row(
-            children: [
-              NavigationRail(
-                minWidth: navRailWidth,
-                selectedIndex: _tabletSection,
-                onDestinationSelected: _setSection,
-                labelType: NavigationRailLabelType.all,
-                destinations: const [
-                  NavigationRailDestination(
-                    icon: Icon(Icons.view_column_outlined),
-                    selectedIcon: Icon(Icons.view_column_rounded),
-                    label: Text('Browse'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.photo_library_outlined),
-                    selectedIcon: Icon(Icons.photo_library),
-                    label: Text('Media'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.inventory_2_outlined),
-                    selectedIcon: Icon(Icons.inventory_2),
-                    label: Text('Archives'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.download_outlined),
-                    selectedIcon: Icon(Icons.download),
-                    label: Text('Downloads'),
-                  ),
-                  NavigationRailDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings),
-                    label: Text('Settings'),
-                  ),
-                ],
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            if (_tabletSection == 0) ...[
+              IconButton(
+                icon: Icon(leftCollapsed ? Icons.menu_open : Icons.menu),
+                tooltip: 'Toggle Boards Panel (Ctrl+B / Cmd+B)',
+                onPressed: () =>
+                    _toggleLeftPanel(isCompactTablet, leftCollapsed),
               ),
-              const VerticalDivider(width: navDividerWidth, thickness: 1),
-              Expanded(
-                child: IndexedStack(
-                  index: _tabletSection,
-                  children: [
-                    Row(
-                      children: [
-                        if (!leftCollapsed) ...[
-                          SizedBox(
-                            width: effectiveLeftWidth,
-                            child: const BoardsPane(),
-                          ),
-                          _ResizeDivider(
-                            onDrag: (dx) {
-                              final current = ref
-                                  .read(tabletLeftPanelWidthProvider)
-                                  .clamp(minLeftWidth, leftMax);
-                              ref
-                                  .read(tabletLeftPanelWidthProvider.notifier)
-                                  .state = (current + dx).clamp(
-                                minLeftWidth,
-                                leftMax,
-                              );
-                            },
-                            onDoubleTap: () =>
-                                ref
-                                        .read(
-                                          tabletLeftPanelWidthProvider.notifier,
-                                        )
-                                        .state =
-                                    280.0,
-                          ),
-                        ],
-                        if (!catalogCollapsed) ...[
-                          SizedBox(
-                            width: effectiveCenterWidth,
-                            child: const CatalogPane(),
-                          ),
-                          _ResizeDivider(
-                            onDrag: (dx) {
-                              final current = ref
-                                  .read(tabletCenterPanelWidthProvider)
-                                  .clamp(minCenterWidth, centerMax);
-                              ref
-                                  .read(tabletCenterPanelWidthProvider.notifier)
-                                  .state = (current + dx).clamp(
-                                minCenterWidth,
-                                centerMax,
-                              );
-                            },
-                            onDoubleTap: () =>
-                                ref
-                                        .read(
-                                          tabletCenterPanelWidthProvider
-                                              .notifier,
-                                        )
-                                        .state =
-                                    360.0,
-                          ),
-                        ],
-                        const Expanded(child: ThreadPane()),
-                      ],
-                    ),
-                    const MediaLibraryPane(),
-                    const ArchivesScreen(),
-                    const DownloadsScreen(),
-                    SettingsScreen(
-                      onNavigateToCatalog: () => _setSection(0, browseStep: 1),
-                      onNavigateToThread: () => _setSection(0, browseStep: 2),
-                    ),
-                  ],
+              IconButton(
+                icon: Icon(
+                  catalogCollapsed
+                      ? Icons.view_sidebar_outlined
+                      : Icons.view_sidebar_rounded,
+                ),
+                tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
+                onPressed: _toggleCatalogPanel,
+              ),
+            ],
+            const SizedBox(width: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                'assets/icons/orbixa_compass_icon.png',
+                width: 28,
+                height: 28,
+                errorBuilder: (_, _, _) =>
+                    const Icon(Icons.explore, color: OrbixaTheme.celestialGold),
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('Orbixa'),
+            if (breadcrumbParts.isNotEmpty) ...[
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  '• ${breadcrumbParts.join(' • ')}',
+                  style: const TextStyle(
+                    color: OrbixaTheme.lavenderMuted,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w400,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
-          ),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            NavigationRail(
+              minWidth: navRailWidth,
+              selectedIndex: _tabletSection,
+              onDestinationSelected: _setSection,
+              labelType: NavigationRailLabelType.all,
+              destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.view_column_outlined),
+                  selectedIcon: Icon(Icons.view_column_rounded),
+                  label: Text('Browse'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.photo_library_outlined),
+                  selectedIcon: Icon(Icons.photo_library),
+                  label: Text('Media'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.inventory_2_outlined),
+                  selectedIcon: Icon(Icons.inventory_2),
+                  label: Text('Archives'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.download_outlined),
+                  selectedIcon: Icon(Icons.download),
+                  label: Text('Downloads'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  selectedIcon: Icon(Icons.settings),
+                  label: Text('Settings'),
+                ),
+              ],
+            ),
+            const VerticalDivider(width: navDividerWidth, thickness: 1),
+            Expanded(
+              child: IndexedStack(
+                index: _tabletSection,
+                children: [
+                  Row(
+                    children: [
+                      if (!leftCollapsed) ...[
+                        SizedBox(
+                          width: effectiveLeftWidth,
+                          child: const BoardsPane(),
+                        ),
+                        _ResizeDivider(
+                          onDrag: (dx) {
+                            final current = ref
+                                .read(tabletLeftPanelWidthProvider)
+                                .clamp(minLeftWidth, leftMax);
+                            ref
+                                .read(tabletLeftPanelWidthProvider.notifier)
+                                .state = (current + dx).clamp(
+                              minLeftWidth,
+                              leftMax,
+                            );
+                          },
+                          onDoubleTap: () =>
+                              ref
+                                      .read(
+                                        tabletLeftPanelWidthProvider.notifier,
+                                      )
+                                      .state =
+                                  280.0,
+                        ),
+                      ],
+                      if (!catalogCollapsed) ...[
+                        SizedBox(
+                          width: effectiveCenterWidth,
+                          child: const CatalogPane(),
+                        ),
+                        _ResizeDivider(
+                          onDrag: (dx) {
+                            final current = ref
+                                .read(tabletCenterPanelWidthProvider)
+                                .clamp(minCenterWidth, centerMax);
+                            ref
+                                .read(tabletCenterPanelWidthProvider.notifier)
+                                .state = (current + dx).clamp(
+                              minCenterWidth,
+                              centerMax,
+                            );
+                          },
+                          onDoubleTap: () =>
+                              ref
+                                      .read(
+                                        tabletCenterPanelWidthProvider.notifier,
+                                      )
+                                      .state =
+                                  360.0,
+                        ),
+                      ],
+                      const Expanded(child: ThreadPane()),
+                    ],
+                  ),
+                  const MediaLibraryPane(),
+                  const ArchivesScreen(),
+                  const DownloadsScreen(),
+                  SettingsScreen(
+                    onNavigateToCatalog: () {
+                      ref.read(tabletCatalogCollapsedProvider.notifier).state =
+                          false;
+                      _setSection(0, browseStep: 1);
+                    },
+                    onNavigateToThread: () => _setSection(0, browseStep: 2),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -571,29 +582,37 @@ class _ResizeDivider extends StatelessWidget {
     final dividerColor = Theme.of(context).dividerColor;
     return Semantics(
       label: 'Resize panel',
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
-        onDoubleTap: onDoubleTap,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.resizeColumn,
-          child: SizedBox(
-            width: 24,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(width: 1, color: dividerColor.withValues(alpha: 0.4)),
-                Container(
-                  width: 4,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: dividerColor,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ],
+      child: SizedBox(
+        width: 24,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            Container(width: 1, color: dividerColor.withValues(alpha: 0.4)),
+            Container(
+              width: 4,
+              height: 36,
+              decoration: BoxDecoration(
+                color: dividerColor,
+                borderRadius: BorderRadius.circular(999),
+              ),
             ),
-          ),
+            Positioned(
+              left: -10,
+              right: -10,
+              top: 0,
+              bottom: 0,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
+                onDoubleTap: onDoubleTap,
+                child: const MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  child: SizedBox.expand(),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

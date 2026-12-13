@@ -75,7 +75,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 720;
+        final isWide = constraints.maxWidth >= 480;
         final listPane = _buildSnapshotListPane(
           context,
           snapshots: snapshots,
@@ -88,9 +88,10 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
           return listPane;
         }
 
+        final listWidth = (constraints.maxWidth * 0.42).clamp(220.0, 340.0);
         return Row(
           children: [
-            SizedBox(width: 340, child: listPane),
+            SizedBox(width: listWidth, child: listPane),
             const VerticalDivider(width: 1),
             Expanded(child: _buildReaderPane(context, selectedSnapshot)),
           ],
@@ -110,10 +111,13 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: FilledButton.tonalIcon(
+          child: SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
                   icon: _isLookingUp
                       ? const SizedBox(
                           width: 18,
@@ -128,14 +132,13 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                       ? null
                       : () => _showExternalLookupDialog(context),
                 ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.file_upload_outlined),
-                label: const Text('Import JSON'),
-                onPressed: () => _showImportDialog(context),
-              ),
-            ],
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.file_upload_outlined),
+                  label: const Text('Import JSON'),
+                  onPressed: () => _showImportDialog(context),
+                ),
+              ],
+            ),
           ),
         ),
         if (_isLookingUp) const LinearProgressIndicator(minHeight: 2),

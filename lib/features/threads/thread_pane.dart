@@ -542,8 +542,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                           ),
                                           tooltip: 'Post options',
                                           constraints: const BoxConstraints(
-                                            minWidth: 44,
-                                            minHeight: 44,
+                                            minWidth: 48,
+                                            minHeight: 48,
                                           ),
                                           onSelected: (value) {
                                             if (value == 'mute_id') {
@@ -724,7 +724,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                     Positioned(
                       left: 0,
                       right: 0,
-                      bottom: 16,
+                      bottom: 16 + MediaQuery.paddingOf(context).bottom,
                       child: Center(
                         child: FilledButton.icon(
                           icon: const Icon(
@@ -825,7 +825,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('${post.author} • No.${post.postId}'),
+            Text(
+              '${post.author} • No.${post.postId}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: 2),
             Text(
               _formatTimestamp(post.timestamp),
@@ -958,7 +962,7 @@ class _QuotePill extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Center(
             widthFactor: 1,
             child: Material(

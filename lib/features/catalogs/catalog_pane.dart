@@ -306,7 +306,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               return LayoutBuilder(
                 builder: (context, constraints) {
                   final isWideCompact =
-                      constraints.maxWidth >= 480 &&
+                      constraints.maxWidth >= 560 &&
                       cardStyle == CatalogCardStyle.compact;
                   final constrainFullHeight =
                       constraints.maxWidth >= 640 &&
@@ -386,18 +386,19 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       return card;
                     }
 
-                    return MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: Card(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: selected
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(context).dividerColor,
-                            width: selected ? 1.5 : 1,
-                          ),
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: selected
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).dividerColor,
+                          width: selected ? 1.5 : 1,
                         ),
+                      ),
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
                           onTap: onSelect,
@@ -507,6 +508,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                         size: 20,
                                       ),
                                       tooltip: 'Thread options',
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                        minHeight: 44,
+                                      ),
                                       onSelected: (value) {
                                         if (value == 'hide') {
                                           onHideThread();
@@ -824,6 +829,10 @@ class _FullHeightThreadCard extends StatelessWidget {
                         PopupMenuButton<String>(
                           icon: const Icon(Icons.more_vert_rounded, size: 20),
                           tooltip: 'Thread options',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
                           onSelected: (value) {
                             if (value == 'hide') {
                               onHide();

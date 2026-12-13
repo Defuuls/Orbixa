@@ -184,7 +184,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 8),
               ...hits.map(
                 (h) => ListTile(
-                  dense: true,
                   title: Text('/${h.boardId}/ #${h.threadId} • ${h.author}'),
                   subtitle: Text(h.snippet),
                   onTap: () => _openThread(
@@ -305,7 +304,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             else
               ...history.map(
                 (h) => ListTile(
-                  dense: true,
                   leading: const Icon(Icons.history_rounded),
                   title: Text(h.title),
                   subtitle: Text('/${h.boardId}/ #${h.threadId}'),
