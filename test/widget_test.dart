@@ -287,4 +287,96 @@ void main() {
       expect(find.text('No.9001'), findsOneWidget);
     },
   );
+
+  testWidgets('CatalogPane toggles between compact and full-height card view', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
+    final sampleThread = Thread(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '9002',
+      subject: 'Orbixa Full Height',
+      replyCount: 7,
+      imageCount: 2,
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9002',
+        postId: '9002',
+        timestamp: DateTime(2026, 12, 13),
+        subject: 'Orbixa Full Height',
+        commentText: 'Testing full-height image card toggle.',
+        isOp: true,
+        attachments: const [
+          Attachment(
+            attachmentId: '1700000000000',
+            sourceId: 'fourchan',
+            boardId: 'g',
+            threadId: '9002',
+            postId: '9002',
+            filename: 'diagram',
+            extension: '.png',
+            mimeType: 'image/png',
+            mediaUrl: 'https://i.4cdn.org/g/1700000000000.png',
+            thumbnailUrl: 'https://i.4cdn.org/g/1700000000000s.jpg',
+            width: 1200,
+            height: 1600,
+            mediaKind: MediaKind.image,
+          ),
+        ],
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const [board]),
+          catalogProvider.overrideWith((_) async => [sampleThread]),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('/g/ — Technology'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Starts in compact card mode.
+    expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
+    expect(find.byType(AspectRatio), findsNothing);
+
+    // Toggle to full-height card view.
+    await tester.tap(find.byTooltip('Switch to Full-Height Card View'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byTooltip('Switch to Compact Card View'), findsOneWidget);
+    expect(find.byType(AspectRatio), findsOneWidget);
+    final aspectRatio = tester.widget<AspectRatio>(find.byType(AspectRatio));
+    expect(aspectRatio.aspectRatio, closeTo(1200 / 1600, 0.001));
+    expect(find.text('Orbixa Full Height'), findsOneWidget);
+
+    // Toggle back to compact card view.
+    await tester.tap(find.byTooltip('Switch to Compact Card View'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
+    expect(find.byType(AspectRatio), findsNothing);
+  });
 }

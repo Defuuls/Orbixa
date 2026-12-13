@@ -99,6 +99,12 @@ final showNsfwBoardsProvider = StateProvider<bool>((ref) => true);
 final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
 final boardPageNumberProvider = StateProvider<int>((ref) => 1);
 final mutedKeywordsProvider = StateProvider<List<String>>((ref) => const []);
+
+enum CatalogCardStyle { compact, fullHeightMedia }
+
+final catalogCardStyleProvider = StateProvider<CatalogCardStyle>(
+  (ref) => CatalogCardStyle.compact,
+);
 final maskSpoilersAndNsfwProvider = StateProvider<bool>((ref) => true);
 
 final boardsProvider = FutureProvider<List<Board>>((ref) async {

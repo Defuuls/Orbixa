@@ -35,6 +35,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     }
     final muted = ref.watch(mutedKeywordsProvider);
     final usePaged = ref.watch(usePagedBoardViewProvider);
+    final cardStyle = ref.watch(catalogCardStyleProvider);
     final pageNum = ref.watch(boardPageNumberProvider);
     final activeThread = ref.watch(selectedThreadSummaryProvider);
     final favorites = ref.watch(favoritesListProvider);
@@ -68,6 +69,23 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 ),
               ),
               const SizedBox(width: 6),
+              IconButton(
+                icon: Icon(
+                  cardStyle == CatalogCardStyle.fullHeightMedia
+                      ? Icons.view_agenda_rounded
+                      : Icons.view_day_outlined,
+                ),
+                tooltip: cardStyle == CatalogCardStyle.fullHeightMedia
+                    ? 'Switch to Compact Card View'
+                    : 'Switch to Full-Height Card View',
+                onPressed: () {
+                  ref
+                      .read(catalogCardStyleProvider.notifier)
+                      .state = cardStyle == CatalogCardStyle.fullHeightMedia
+                      ? CatalogCardStyle.compact
+                      : CatalogCardStyle.fullHeightMedia;
+                },
+              ),
               IconButton(
                 icon: Icon(
                   usePaged ? Icons.view_list_rounded : Icons.grid_view_rounded,
@@ -154,9 +172,52 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 itemBuilder: (context, index) {
                   final thread = filtered[index];
                   final selected = activeThread?.scopedId == thread.scopedId;
-                  final thumb = thread.opPost.attachments.isNotEmpty
-                      ? thread.opPost.attachments.first.thumbnailUrl
+                  final opAttachment = thread.opPost.attachments.isNotEmpty
+                      ? thread.opPost.attachments.first
                       : null;
+                  final thumb = opAttachment?.thumbnailUrl;
+                  final isFav = favoriteIds.contains(thread.scopedId);
+
+                  void onSelect() {
+                    ref.read(selectedThreadSummaryProvider.notifier).state =
+                        thread;
+                    widget.onThreadSelected?.call();
+                  }
+
+                  void onToggleFav() {
+                    final db = ref.read(databaseProvider);
+                    if (isFav) {
+                      db.removeFavorite(thread.scopedId);
+                    } else {
+                      db.upsertFavorite(
+                        Favorite(
+                          id: thread.scopedId,
+                          kind: FavoriteKind.thread,
+                          sourceId: thread.sourceId,
+                          boardId: thread.boardId,
+                          threadId: thread.threadId,
+                          title: thread.displayTitle,
+                          subtitle:
+                              '/${thread.boardId}/ • ${thread.replyCount} replies',
+                          thumbnailUrl: thumb,
+                          createdAt: DateTime.now(),
+                        ),
+                      );
+                    }
+                    ref.read(favoritesListProvider.notifier).state = db
+                        .getFavorites();
+                  }
+
+                  if (cardStyle == CatalogCardStyle.fullHeightMedia) {
+                    return _FullHeightThreadCard(
+                      thread: thread,
+                      attachment: opAttachment,
+                      selected: selected,
+                      isFavorite: isFav,
+                      onTap: onSelect,
+                      onToggleFavorite: onToggleFav,
+                    );
+                  }
 
                   return Card(
                     shape: RoundedRectangleBorder(
@@ -170,11 +231,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        ref.read(selectedThreadSummaryProvider.notifier).state =
-                            thread;
-                        widget.onThreadSelected?.call();
-                      },
+                      onTap: onSelect,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Row(
@@ -239,39 +296,17 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             ),
                             IconButton(
                               icon: Icon(
-                                favoriteIds.contains(thread.scopedId)
+                                isFav
                                     ? Icons.bookmark_rounded
                                     : Icons.bookmark_border_rounded,
-                                color: favoriteIds.contains(thread.scopedId)
+                                color: isFav
                                     ? Theme.of(context).colorScheme.primary
                                     : null,
                               ),
-                              tooltip: favoriteIds.contains(thread.scopedId)
+                              tooltip: isFav
                                   ? 'Remove from Favorites'
                                   : 'Save to Favorites',
-                              onPressed: () {
-                                final db = ref.read(databaseProvider);
-                                if (favoriteIds.contains(thread.scopedId)) {
-                                  db.removeFavorite(thread.scopedId);
-                                } else {
-                                  db.upsertFavorite(
-                                    Favorite(
-                                      id: thread.scopedId,
-                                      kind: FavoriteKind.thread,
-                                      sourceId: thread.sourceId,
-                                      boardId: thread.boardId,
-                                      threadId: thread.threadId,
-                                      title: thread.displayTitle,
-                                      subtitle:
-                                          '/${thread.boardId}/ • ${thread.replyCount} replies',
-                                      thumbnailUrl: thumb,
-                                      createdAt: DateTime.now(),
-                                    ),
-                                  );
-                                }
-                                ref.read(favoritesListProvider.notifier).state =
-                                    db.getFavorites();
-                              },
+                              onPressed: onToggleFav,
                             ),
                           ],
                         ),
@@ -284,6 +319,132 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _FullHeightThreadCard extends StatelessWidget {
+  const _FullHeightThreadCard({
+    required this.thread,
+    required this.attachment,
+    required this.selected,
+    required this.isFavorite,
+    required this.onTap,
+    required this.onToggleFavorite,
+  });
+
+  final Thread thread;
+  final Attachment? attachment;
+  final bool selected;
+  final bool isFavorite;
+  final VoidCallback onTap;
+  final VoidCallback onToggleFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaUrl = attachment?.mediaUrl;
+    final thumbnailUrl = attachment?.thumbnailUrl;
+    final imageUrl = (mediaUrl != null && mediaUrl.isNotEmpty)
+        ? mediaUrl
+        : thumbnailUrl;
+    final width = attachment?.width;
+    final height = attachment?.height;
+    final hasDimensions =
+        width != null && height != null && width > 0 && height > 0;
+
+    Widget? mediaSection;
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      final image = OrbixaCachedImage(
+        url: imageUrl,
+        width: double.infinity,
+        fit: BoxFit.fitWidth,
+        errorWidget: Container(
+          width: double.infinity,
+          height: 180,
+          color: Colors.black26,
+          alignment: Alignment.center,
+          child: const Icon(Icons.image_not_supported),
+        ),
+      );
+      mediaSection = hasDimensions
+          ? AspectRatio(aspectRatio: width / height, child: image)
+          : image;
+    }
+
+    return Card(
+      elevation: selected ? 4 : 1,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: selected
+            ? BorderSide(
+                color: Theme.of(context).colorScheme.primary,
+                width: 1.5,
+              )
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?mediaSection,
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    thread.displayTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (thread.opPost.commentText.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      thread.opPost.commentText,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'R: ${thread.replyCount} • I: ${thread.imageCount}',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          isFavorite
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          color: isFavorite
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
+                        ),
+                        tooltip: isFavorite
+                            ? 'Remove from Favorites'
+                            : 'Add to Favorites',
+                        onPressed: onToggleFavorite,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
