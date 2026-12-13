@@ -77,8 +77,10 @@ class MediaLibraryPane extends ConsumerWidget {
                       ),
                       tooltip: 'Export to Device Gallery',
                       onPressed: () async {
-                        final ok = await const PlatformBridge()
-                            .exportToGallery(item.localPath, item.mimeType);
+                        final ok = await const PlatformBridge().exportToGallery(
+                          item.localPath,
+                          item.mimeType,
+                        );
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(

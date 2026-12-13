@@ -132,10 +132,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              att.fullFilename,
-              style: Theme.of(ctx).textTheme.titleMedium,
-            ),
+            Text(att.fullFilename, style: Theme.of(ctx).textTheme.titleMedium),
             const SizedBox(height: 12),
             Text('MIME Type: ${att.mimeType}'),
             if (att.width != null && att.height != null)

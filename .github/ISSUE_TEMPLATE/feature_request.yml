@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a read-only browsing, archiving, or plugin enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the feature or adapter you would like added.
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Use Case
+      description: How does this improve read-only browsing, media viewing, or archiving?

@@ -21,9 +21,7 @@ class CatalogPane extends ConsumerWidget {
     final activeThread = ref.watch(selectedThreadSummaryProvider);
 
     if (board == null) {
-      return const Center(
-        child: Text('Select a board to browse its catalog.'),
-      );
+      return const Center(child: Text('Select a board to browse its catalog.'));
     }
 
     final AsyncValue<List<Thread>> threadsAsync = usePaged
@@ -54,9 +52,9 @@ class CatalogPane extends ConsumerWidget {
                   usePaged ? Icons.view_list_rounded : Icons.grid_view_rounded,
                 ),
                 tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
-                onPressed: () => ref
-                    .read(usePagedBoardViewProvider.notifier)
-                    .state = !usePaged,
+                onPressed: () =>
+                    ref.read(usePagedBoardViewProvider.notifier).state =
+                        !usePaged,
               ),
               IconButton(
                 icon: const Icon(Icons.amp_stories_rounded),
@@ -96,9 +94,8 @@ class CatalogPane extends ConsumerWidget {
               children: [
                 OutlinedButton.icon(
                   onPressed: pageNum > 1
-                      ? () => ref
-                          .read(boardPageNumberProvider.notifier)
-                          .state = pageNum - 1
+                      ? () => ref.read(boardPageNumberProvider.notifier).state =
+                            pageNum - 1
                       : null,
                   icon: const Icon(Icons.chevron_left),
                   label: const Text('Prev'),
@@ -106,9 +103,8 @@ class CatalogPane extends ConsumerWidget {
                 Text('Page $pageNum / ${board.pages}'),
                 OutlinedButton.icon(
                   onPressed: pageNum < board.pages
-                      ? () => ref
-                          .read(boardPageNumberProvider.notifier)
-                          .state = pageNum + 1
+                      ? () => ref.read(boardPageNumberProvider.notifier).state =
+                            pageNum + 1
                       : null,
                   icon: const Icon(Icons.chevron_right),
                   label: const Text('Next'),
@@ -130,10 +126,12 @@ class CatalogPane extends ConsumerWidget {
               final filtered = threads.where((t) {
                 final title = t.displayTitle.toLowerCase();
                 final body = t.opPost.commentText.toLowerCase();
-                if (muted.any((kw) =>
-                    kw.isNotEmpty &&
-                    (title.contains(kw.toLowerCase()) ||
-                        body.contains(kw.toLowerCase())))) {
+                if (muted.any(
+                  (kw) =>
+                      kw.isNotEmpty &&
+                      (title.contains(kw.toLowerCase()) ||
+                          body.contains(kw.toLowerCase())),
+                )) {
                   return false;
                 }
                 if (q.isEmpty) return true;
@@ -150,8 +148,7 @@ class CatalogPane extends ConsumerWidget {
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final thread = filtered[index];
-                  final selected =
-                      activeThread?.scopedId == thread.scopedId;
+                  final selected = activeThread?.scopedId == thread.scopedId;
                   final thumb = thread.opPost.attachments.isNotEmpty
                       ? thread.opPost.attachments.first.thumbnailUrl
                       : null;
@@ -190,7 +187,9 @@ class CatalogPane extends ConsumerWidget {
                                     width: 68,
                                     height: 68,
                                     color: Colors.black26,
-                                    child: const Icon(Icons.image_not_supported),
+                                    child: const Icon(
+                                      Icons.image_not_supported,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -214,8 +213,9 @@ class CatalogPane extends ConsumerWidget {
                                     thread.opPost.commentText,
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
@@ -224,9 +224,9 @@ class CatalogPane extends ConsumerWidget {
                                         .textTheme
                                         .labelSmall
                                         ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
                                         ),
                                   ),
                                 ],

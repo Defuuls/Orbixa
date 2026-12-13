@@ -10,12 +10,17 @@ import 'package:orbixa/main.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('End-to-end Orbixa browsing, filtering, and Reels flow',
-      (tester) async {
+  testWidgets('End-to-end Orbixa browsing, filtering, and Reels flow', (
+    tester,
+  ) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
-    const board = Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology');
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
     final sampleThread = Thread(
       sourceId: 'fourchan',
       boardId: 'g',

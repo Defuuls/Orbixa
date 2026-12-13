@@ -35,10 +35,7 @@ class BoardsPane extends ConsumerWidget {
                       .map(
                         (s) => DropdownMenuItem(
                           value: s.id,
-                          child: Text(
-                            s.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          child: Text(s.name, overflow: TextOverflow.ellipsis),
                         ),
                       )
                       .toList(),
@@ -47,7 +44,8 @@ class BoardsPane extends ConsumerWidget {
                     final next = sources.firstWhere((s) => s.id == id);
                     ref.read(selectedSourceProvider.notifier).state = next;
                     ref.read(selectedBoardProvider.notifier).state = null;
-                    ref.read(selectedThreadSummaryProvider.notifier).state = null;
+                    ref.read(selectedThreadSummaryProvider.notifier).state =
+                        null;
                   },
                 ),
               ),
@@ -184,7 +182,9 @@ class BoardsPane extends ConsumerWidget {
     );
     if (confirmed != true) return;
     try {
-      final source = await ref.read(discoveryServiceProvider).registerManualSource(
+      final source = await ref
+          .read(discoveryServiceProvider)
+          .registerManualSource(
             urlController.text,
             customName: nameController.text,
           );

@@ -36,10 +36,7 @@ Future<void> main() async {
 
 final GoRouter _router = GoRouter(
   routes: [
-    GoRoute(
-      path: '/',
-      builder: (context, state) => const OrbixaShell(),
-    ),
+    GoRoute(path: '/', builder: (context, state) => const OrbixaShell()),
   ],
 );
 

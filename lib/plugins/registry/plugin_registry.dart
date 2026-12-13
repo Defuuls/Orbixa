@@ -44,31 +44,31 @@ class PluginRegistry {
       _archiveAdapters.values.where((a) => isEnabled(a.metadata.id)).toList();
 
   List<Plugin> get allPluginMetadata => [
-        ..._adapters.values.map(
-          (a) => Plugin(
-            id: a.metadata.id,
-            name: a.metadata.name,
-            version: a.metadata.version,
-            description: a.metadata.description,
-            softwareType: a.metadata.softwareType,
-            supportedDomains: a.metadata.supportedDomains,
-            capabilities: a.metadata.capabilities,
-            isBuiltIn: a.metadata.isBuiltIn,
-            isEnabled: isEnabled(a.metadata.id),
-          ),
-        ),
-        ..._archiveAdapters.values.map(
-          (a) => Plugin(
-            id: a.metadata.id,
-            name: a.metadata.name,
-            version: a.metadata.version,
-            description: a.metadata.description,
-            softwareType: a.metadata.softwareType,
-            supportedDomains: a.metadata.supportedDomains,
-            capabilities: a.metadata.capabilities,
-            isBuiltIn: a.metadata.isBuiltIn,
-            isEnabled: isEnabled(a.metadata.id),
-          ),
-        ),
-      ];
+    ..._adapters.values.map(
+      (a) => Plugin(
+        id: a.metadata.id,
+        name: a.metadata.name,
+        version: a.metadata.version,
+        description: a.metadata.description,
+        softwareType: a.metadata.softwareType,
+        supportedDomains: a.metadata.supportedDomains,
+        capabilities: a.metadata.capabilities,
+        isBuiltIn: a.metadata.isBuiltIn,
+        isEnabled: isEnabled(a.metadata.id),
+      ),
+    ),
+    ..._archiveAdapters.values.map(
+      (a) => Plugin(
+        id: a.metadata.id,
+        name: a.metadata.name,
+        version: a.metadata.version,
+        description: a.metadata.description,
+        softwareType: a.metadata.softwareType,
+        supportedDomains: a.metadata.supportedDomains,
+        capabilities: a.metadata.capabilities,
+        isBuiltIn: a.metadata.isBuiltIn,
+        isEnabled: isEnabled(a.metadata.id),
+      ),
+    ),
+  ];
 }

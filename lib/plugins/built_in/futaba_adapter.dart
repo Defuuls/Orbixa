@@ -7,9 +7,8 @@ import 'html_utils.dart';
 ///
 /// Supports Futaba's `futaba.php?mode=json` / HTML catalog & thread structures.
 class FutabaAdapter extends ImageboardAdapter {
-  FutabaAdapter({
-    MediaInspector mediaInspector = const MediaInspector(),
-  }) : _media = mediaInspector;
+  FutabaAdapter({MediaInspector mediaInspector = const MediaInspector()})
+    : _media = mediaInspector;
 
   final MediaInspector _media;
 
@@ -55,7 +54,8 @@ class FutabaAdapter extends ImageboardAdapter {
   ) async {
     try {
       final resp = await client.get(sourceBaseUrl.replace(path: '/futaba.htm'));
-      final isFutaba = resp.statusCode == 200 &&
+      final isFutaba =
+          resp.statusCode == 200 &&
           (resp.body.contains('futaba') || resp.body.contains('res/'));
       return SourceProbeResult(
         isCompatible: isFutaba,
@@ -83,13 +83,7 @@ class FutabaAdapter extends ImageboardAdapter {
       Uri.parse(source.baseUrl).replace(path: '/bbsmenu.html'),
     );
     if (resp.statusCode != 200) {
-      return [
-        Board(
-          sourceId: source.id,
-          boardId: 'b',
-          title: source.name,
-        ),
-      ];
+      return [Board(sourceId: source.id, boardId: 'b', title: source.name)];
     }
     final linkRegex = RegExp(r'href="https?://[^/]+/([^/"]+)/"[^>]*>([^<]+)<');
     final boards = <Board>[];
@@ -136,8 +130,9 @@ class FutabaAdapter extends ImageboardAdapter {
 
       final attachments = <Attachment>[];
       if (thumbPath != null && thumbPath.isNotEmpty) {
-        final fullThumb =
-            thumbPath.startsWith('http') ? thumbPath : '$base/${board.boardId}/$thumbPath';
+        final fullThumb = thumbPath.startsWith('http')
+            ? thumbPath
+            : '$base/${board.boardId}/$thumbPath';
         attachments.add(
           Attachment(
             attachmentId: '${source.id}:${board.boardId}:$threadId:thumb',
@@ -187,11 +182,7 @@ class FutabaAdapter extends ImageboardAdapter {
     PluginHttpClient client,
   ) async {
     final threads = await getCatalog(source, board, client);
-    return BoardPage(
-      pageNumber: page,
-      threads: threads,
-      hasNextPage: false,
-    );
+    return BoardPage(pageNumber: page, threads: threads, hasNextPage: false);
   }
 
   @override
@@ -201,9 +192,9 @@ class FutabaAdapter extends ImageboardAdapter {
     String threadId,
     PluginHttpClient client,
   ) async {
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/${board.boardId}/res/$threadId.htm',
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/${board.boardId}/res/$threadId.htm');
     final resp = await client.get(uri);
     if (resp.statusCode != 200) {
       throw PluginException(
@@ -224,7 +215,9 @@ class FutabaAdapter extends ImageboardAdapter {
       if (imgMatch != null) {
         final src = imgMatch.group(1)!;
         final ext = src.contains('.') ? src.split('.').last : 'jpg';
-        final fullUrl = src.startsWith('http') ? src : '$base/${board.boardId}/$src';
+        final fullUrl = src.startsWith('http')
+            ? src
+            : '$base/${board.boardId}/$src';
         atts.add(
           Attachment(
             attachmentId: '${source.id}:${board.boardId}:$postId',

@@ -66,7 +66,9 @@ class FoolFuukaArchiveAdapter extends ArchiveAdapter {
     final posts = <Post>[];
     final opMap = threadData['op'] as Map<String, dynamic>?;
     if (opMap != null) {
-      posts.add(_parseArchivePost(sourceId, boardId, threadId, opMap, isOp: true));
+      posts.add(
+        _parseArchivePost(sourceId, boardId, threadId, opMap, isOp: true),
+      );
     }
     final repliesMap = threadData['posts'] as Map<String, dynamic>?;
     if (repliesMap != null) {
@@ -108,9 +110,8 @@ class FoolFuukaArchiveAdapter extends ArchiveAdapter {
     required bool isOp,
   }) {
     final postId = (m['num'] ?? '').toString();
-    final rawComment = (m['comment_processed'] as String?) ??
-        (m['comment'] as String?) ??
-        '';
+    final rawComment =
+        (m['comment_processed'] as String?) ?? (m['comment'] as String?) ?? '';
     final plainComment = PostHtmlUtils.htmlToPlainText(rawComment);
     final attachments = <Attachment>[];
 

@@ -7,15 +7,31 @@ class MediaInspector {
   const MediaInspector();
 
   static const Set<String> imageExtensions = {
-    'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'avif',
+    'jpg',
+    'jpeg',
+    'png',
+    'gif',
+    'webp',
+    'bmp',
+    'avif',
   };
 
   static const Set<String> videoExtensions = {
-    'mp4', 'webm', 'm4v', 'mov', 'mkv', 'm3u8',
+    'mp4',
+    'webm',
+    'm4v',
+    'mov',
+    'mkv',
+    'm3u8',
   };
 
   static const Set<String> audioExtensions = {
-    'mp3', 'ogg', 'opus', 'flac', 'wav', 'aac',
+    'mp3',
+    'ogg',
+    'opus',
+    'flac',
+    'wav',
+    'aac',
   };
 
   MediaKind classifyExtension(String extension) {
@@ -105,7 +121,10 @@ class MediaInspector {
       // Mach-O: FE ED FA CE / FE ED FA CF / CF FA ED FE / CA FE BA BE
       if ((bytes[0] == 0xFE && bytes[1] == 0xED && bytes[2] == 0xFA) ||
           (bytes[0] == 0xCF && bytes[1] == 0xFA && bytes[2] == 0xED) ||
-          (bytes[0] == 0xCA && bytes[1] == 0xFE && bytes[2] == 0xBA && bytes[3] == 0xBE)) {
+          (bytes[0] == 0xCA &&
+              bytes[1] == 0xFE &&
+              bytes[2] == 0xBA &&
+              bytes[3] == 0xBE)) {
         return true;
       }
     }
@@ -119,7 +138,9 @@ class MediaInspector {
     }
     // HTML masquerading as media
     final prefixLen = bytes.length < 64 ? bytes.length : 64;
-    final head = String.fromCharCodes(bytes.sublist(0, prefixLen)).trimLeft().toLowerCase();
+    final head = String.fromCharCodes(
+      bytes.sublist(0, prefixLen),
+    ).trimLeft().toLowerCase();
     if (head.startsWith('<!doctype html') ||
         head.startsWith('<html') ||
         head.startsWith('<script')) {

@@ -24,7 +24,9 @@ final databaseProvider = Provider<OrbixaDatabase>((ref) {
   return db;
 });
 
-final downloadsDirectoryProvider = Provider<String>((ref) => '/tmp/orbixa_downloads');
+final downloadsDirectoryProvider = Provider<String>(
+  (ref) => '/tmp/orbixa_downloads',
+);
 final cacheDirectoryProvider = Provider<String>((ref) => '/tmp/orbixa_cache');
 
 final diskMediaCacheProvider = Provider<DiskMediaCache>((ref) {
@@ -113,7 +115,9 @@ final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
   final board = ref.watch(selectedBoardProvider);
   final page = ref.watch(boardPageNumberProvider);
   if (source == null || board == null) return null;
-  return ref.read(boardThreadServiceProvider).loadBoardPage(source, board, page);
+  return ref
+      .read(boardThreadServiceProvider)
+      .loadBoardPage(source, board, page);
 });
 
 final activeThreadProvider = FutureProvider<Thread?>((ref) async {
@@ -122,12 +126,9 @@ final activeThreadProvider = FutureProvider<Thread?>((ref) async {
   final summary = ref.watch(selectedThreadSummaryProvider);
   final incognito = ref.watch(incognitoModeProvider);
   if (source == null || board == null || summary == null) return null;
-  return ref.read(boardThreadServiceProvider).loadThread(
-        source,
-        board,
-        summary.threadId,
-        incognito: incognito,
-      );
+  return ref
+      .read(boardThreadServiceProvider)
+      .loadThread(source, board, summary.threadId, incognito: incognito);
 });
 
 final downloadsListProvider = StateProvider<List<Download>>((ref) {

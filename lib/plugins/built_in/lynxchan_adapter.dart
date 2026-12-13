@@ -6,9 +6,8 @@ import 'html_utils.dart';
 
 /// Read-only adapter for Lynxchan JSON APIs.
 class LynxchanAdapter extends ImageboardAdapter {
-  LynxchanAdapter({
-    MediaInspector mediaInspector = const MediaInspector(),
-  }) : _media = mediaInspector;
+  LynxchanAdapter({MediaInspector mediaInspector = const MediaInspector()})
+    : _media = mediaInspector;
 
   final MediaInspector _media;
 
@@ -75,10 +74,9 @@ class LynxchanAdapter extends ImageboardAdapter {
     ImageboardSource source,
     PluginHttpClient client,
   ) async {
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/boards.js',
-      queryParameters: {'json': '1'},
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/boards.js', queryParameters: {'json': '1'});
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -106,9 +104,9 @@ class LynxchanAdapter extends ImageboardAdapter {
     Board board,
     PluginHttpClient client,
   ) async {
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/${board.boardId}/catalog.json',
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/${board.boardId}/catalog.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -142,9 +140,9 @@ class LynxchanAdapter extends ImageboardAdapter {
     int page,
     PluginHttpClient client,
   ) async {
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/${board.boardId}/$page.json',
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/${board.boardId}/$page.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -182,9 +180,9 @@ class LynxchanAdapter extends ImageboardAdapter {
     String threadId,
     PluginHttpClient client,
   ) async {
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/${board.boardId}/res/$threadId.json',
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/${board.boardId}/res/$threadId.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(

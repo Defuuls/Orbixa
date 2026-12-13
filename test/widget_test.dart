@@ -61,15 +61,23 @@ void main() {
 
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
-    expect(find.text('Select a thread from the catalog to read.'), findsOneWidget);
+    expect(
+      find.text('Select a thread from the catalog to read.'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('ThreadReelsScreen swipes vertically between threads per board',
-      (tester) async {
+  testWidgets('ThreadReelsScreen swipes vertically between threads per board', (
+    tester,
+  ) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
-    const board = Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology');
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
     final t1 = Thread(
       sourceId: 'fourchan',
       boardId: 'g',
@@ -127,12 +135,17 @@ void main() {
     expect(find.text('Second Reel Thread'), findsOneWidget);
   });
 
-  testWidgets('End-to-end board -> catalog -> Reels launch flow',
-      (tester) async {
+  testWidgets('End-to-end board -> catalog -> Reels launch flow', (
+    tester,
+  ) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
-    const board = Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology');
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
     final sampleThread = Thread(
       sourceId: 'fourchan',
       boardId: 'g',

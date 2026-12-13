@@ -9,9 +9,9 @@ class VerificationService {
     required PluginHttpClient httpClient,
     PluginSecurityGuard securityGuard = const PluginSecurityGuard(),
     this.maxAllowedBytes = 250 * 1024 * 1024, // 250 MB safety cap
-  })  : _db = database,
-        _client = httpClient,
-        _guard = securityGuard;
+  }) : _db = database,
+       _client = httpClient,
+       _guard = securityGuard;
 
   final OrbixaDatabase _db;
   final PluginHttpClient _client;
@@ -39,7 +39,8 @@ class VerificationService {
           contentType: contentType,
           contentLength: length,
           isSafe: false,
-          errorMessage: 'File exceeds maximum allowed size ($maxAllowedBytes bytes).',
+          errorMessage:
+              'File exceeds maximum allowed size ($maxAllowedBytes bytes).',
         );
         _db.upsertVerificationResult(blocked);
         return blocked;
@@ -47,7 +48,8 @@ class VerificationService {
 
       final VerificationState state;
       if (status >= 200 && status < 300) {
-        state = (response.finalUrl != null &&
+        state =
+            (response.finalUrl != null &&
                 response.finalUrl != attachment.mediaUrl)
             ? VerificationState.redirected
             : VerificationState.available;

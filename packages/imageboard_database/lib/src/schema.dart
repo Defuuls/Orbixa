@@ -60,7 +60,9 @@ class OrbixaSchema {
         supports_archive INTEGER NOT NULL DEFAULT 0
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_boards_source ON boards(source_id);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_boards_source ON boards(source_id);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS threads (
@@ -77,7 +79,9 @@ class OrbixaSchema {
         last_modified INTEGER
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_threads_board ON threads(source_id, board_id);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_threads_board ON threads(source_id, board_id);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS posts (
@@ -98,7 +102,9 @@ class OrbixaSchema {
         poster_id TEXT
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_posts_thread ON posts(source_id, board_id, thread_id);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_posts_thread ON posts(source_id, board_id, thread_id);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS attachments (
@@ -123,8 +129,12 @@ class OrbixaSchema {
         is_spoiler INTEGER NOT NULL DEFAULT 0
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_attachments_post ON attachments(source_id, board_id, thread_id, post_id);');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_attachments_hash ON attachments(sha256_hash);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_attachments_post ON attachments(source_id, board_id, thread_id, post_id);',
+    );
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_attachments_hash ON attachments(sha256_hash);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS media_files (
@@ -141,7 +151,9 @@ class OrbixaSchema {
         exported_to_gallery INTEGER NOT NULL DEFAULT 0
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_media_files_sha256 ON media_files(sha256_hash);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_media_files_sha256 ON media_files(sha256_hash);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS archives (
@@ -172,7 +184,9 @@ class OrbixaSchema {
         posts_json TEXT NOT NULL DEFAULT '[]'
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_snapshots_thread ON archive_snapshots(source_id, board_id, thread_id, captured_at);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_snapshots_thread ON archive_snapshots(source_id, board_id, thread_id, captured_at);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS downloads (
@@ -197,7 +211,9 @@ class OrbixaSchema {
         error_message TEXT
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_downloads_status ON downloads(status, created_at);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_downloads_status ON downloads(status, created_at);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS favorites (
@@ -225,7 +241,9 @@ class OrbixaSchema {
         last_read_post_id TEXT
       );
     ''');
-    db.execute('CREATE INDEX IF NOT EXISTS idx_history_visited ON browsing_history(visited_at DESC);');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_history_visited ON browsing_history(visited_at DESC);',
+    );
 
     db.execute('''
       CREATE TABLE IF NOT EXISTS verification_results (

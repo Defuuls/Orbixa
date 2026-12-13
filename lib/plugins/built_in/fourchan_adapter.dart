@@ -6,9 +6,8 @@ import 'html_utils.dart';
 
 /// Read-only adapter for 4chan-compatible JSON APIs (e.g. a.4cdn.org / i.4cdn.org).
 class FourChanAdapter extends ImageboardAdapter {
-  FourChanAdapter({
-    MediaInspector mediaInspector = const MediaInspector(),
-  }) : _media = mediaInspector;
+  FourChanAdapter({MediaInspector mediaInspector = const MediaInspector()})
+    : _media = mediaInspector;
 
   final MediaInspector _media;
 
@@ -88,9 +87,9 @@ class FourChanAdapter extends ImageboardAdapter {
     ImageboardSource source,
     PluginHttpClient client,
   ) async {
-    final uri = _apiRoot(Uri.parse(source.baseUrl)).replace(
-      path: '/boards.json',
-    );
+    final uri = _apiRoot(
+      Uri.parse(source.baseUrl),
+    ).replace(path: '/boards.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -124,9 +123,9 @@ class FourChanAdapter extends ImageboardAdapter {
     Board board,
     PluginHttpClient client,
   ) async {
-    final uri = _apiRoot(Uri.parse(source.baseUrl)).replace(
-      path: '/${board.boardId}/catalog.json',
-    );
+    final uri = _apiRoot(
+      Uri.parse(source.baseUrl),
+    ).replace(path: '/${board.boardId}/catalog.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -141,7 +140,13 @@ class FourChanAdapter extends ImageboardAdapter {
       final rawThreads = (pageMap['threads'] as List?) ?? const [];
       for (final rawThread in rawThreads) {
         final tm = rawThread as Map<String, dynamic>;
-        final op = _parsePost(source, board, tm['no'].toString(), tm, isOp: true);
+        final op = _parsePost(
+          source,
+          board,
+          tm['no'].toString(),
+          tm,
+          isOp: true,
+        );
         threads.add(
           Thread(
             sourceId: source.id,
@@ -174,9 +179,9 @@ class FourChanAdapter extends ImageboardAdapter {
     PluginHttpClient client,
   ) async {
     final safePage = page < 1 ? 1 : page;
-    final uri = _apiRoot(Uri.parse(source.baseUrl)).replace(
-      path: '/${board.boardId}/$safePage.json',
-    );
+    final uri = _apiRoot(
+      Uri.parse(source.baseUrl),
+    ).replace(path: '/${board.boardId}/$safePage.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -236,9 +241,9 @@ class FourChanAdapter extends ImageboardAdapter {
     String threadId,
     PluginHttpClient client,
   ) async {
-    final uri = _apiRoot(Uri.parse(source.baseUrl)).replace(
-      path: '/${board.boardId}/thread/$threadId.json',
-    );
+    final uri = _apiRoot(
+      Uri.parse(source.baseUrl),
+    ).replace(path: '/${board.boardId}/thread/$threadId.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(

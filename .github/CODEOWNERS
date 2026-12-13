@@ -1,0 +1,10 @@
+# Default owner
+* @Defuuls
+
+# Security, networking, and plugin contracts
+/SECURITY.md @Defuuls
+/PRIVACY.md @Defuuls
+/packages/imageboard_plugin_api/ @Defuuls
+/lib/core/networking/ @Defuuls
+/android/app/src/main/ @Defuuls
+/ios/Runner/ @Defuuls

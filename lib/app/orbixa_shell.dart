@@ -19,7 +19,8 @@ class OrbixaShell extends ConsumerStatefulWidget {
 
 class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   int _phoneTabIndex = 0;
-  int _tabletSection = 0; // 0 = Browse, 1 = Media, 2 = Archives, 3 = Downloads, 4 = Settings
+  int _tabletSection =
+      0; // 0 = Browse, 1 = Media, 2 = Archives, 3 = Downloads, 4 = Settings
   double _leftPanelWidth = 280;
   double _centerPanelWidth = 360;
   bool _leftCollapsed = false;
@@ -126,9 +127,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
             title: Row(
               children: [
                 IconButton(
-                  icon: Icon(
-                    _leftCollapsed ? Icons.menu_open : Icons.menu,
-                  ),
+                  icon: Icon(_leftCollapsed ? Icons.menu_open : Icons.menu),
                   tooltip: 'Toggle Boards Panel (Ctrl+B)',
                   onPressed: () =>
                       setState(() => _leftCollapsed = !_leftCollapsed),
@@ -193,8 +192,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                       ),
                       _ResizeDivider(
                         onDrag: (dx) => setState(() {
-                          _leftPanelWidth =
-                              (_leftPanelWidth + dx).clamp(220.0, 420.0);
+                          _leftPanelWidth = (_leftPanelWidth + dx).clamp(
+                            220.0,
+                            420.0,
+                          );
                         }),
                       ),
                     ],
@@ -204,8 +205,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                     ),
                     _ResizeDivider(
                       onDrag: (dx) => setState(() {
-                        _centerPanelWidth =
-                            (_centerPanelWidth + dx).clamp(280.0, 560.0);
+                        _centerPanelWidth = (_centerPanelWidth + dx).clamp(
+                          280.0,
+                          560.0,
+                        );
                       }),
                     ),
                     const Expanded(child: ThreadPane()),

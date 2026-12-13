@@ -27,8 +27,9 @@ class ThreadPane extends ConsumerWidget {
         if (thread == null) {
           return const Center(child: Text('Thread not found.'));
         }
-        final allAttachments =
-            thread.posts.expand((p) => p.attachments).toList();
+        final allAttachments = thread.posts
+            .expand((p) => p.attachments)
+            .toList();
         final postById = {for (final p in thread.posts) p.postId: p};
         final backlinks = <String, List<String>>{};
         for (final p in thread.posts) {
@@ -74,8 +75,8 @@ class ThreadPane extends ConsumerWidget {
                           createdAt: DateTime.now(),
                         ),
                       );
-                      ref.read(favoritesListProvider.notifier).state =
-                          db.getFavorites();
+                      ref.read(favoritesListProvider.notifier).state = db
+                          .getFavorites();
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Saved to Favorites')),
                       );
@@ -87,13 +88,15 @@ class ThreadPane extends ConsumerWidget {
                     onSelected: (mode) async {
                       final svc = ref.read(archiveServiceProvider);
                       await svc.preserveThread(thread, mode: mode);
-                      ref.read(archiveSnapshotsProvider.notifier).state =
-                          svc.getLocalSnapshots();
+                      ref.read(archiveSnapshotsProvider.notifier).state = svc
+                          .getLocalSnapshots();
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              mode == ArchivePreservationMode.completeLocalArchive
+                              mode ==
+                                      ArchivePreservationMode
+                                          .completeLocalArchive
                                   ? 'Complete local archive saved'
                                   : 'Thread snapshot saved locally',
                             ),
@@ -120,8 +123,8 @@ class ThreadPane extends ConsumerWidget {
                         : () {
                             final svc = ref.read(downloadServiceProvider);
                             final queued = svc.enqueueThreadBatch(thread);
-                            ref.read(downloadsListProvider.notifier).state =
-                                svc.getQueue();
+                            ref.read(downloadsListProvider.notifier).state = svc
+                                .getQueue();
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
@@ -194,9 +197,12 @@ class ThreadPane extends ConsumerWidget {
                               runSpacing: 8,
                               children: post.attachments.map((att) {
                                 final globalIdx = allAttachments.indexOf(att);
-                                final mask = ref.watch(maskSpoilersAndNsfwProvider) &&
+                                final mask =
+                                    ref.watch(maskSpoilersAndNsfwProvider) &&
                                     (att.isSpoiler ||
-                                        (ref.watch(selectedBoardProvider)?.isNsfw ??
+                                        (ref
+                                                .watch(selectedBoardProvider)
+                                                ?.isNsfw ??
                                             false));
                                 return GestureDetector(
                                   onTap: () {
@@ -204,8 +210,9 @@ class ThreadPane extends ConsumerWidget {
                                       MaterialPageRoute<void>(
                                         builder: (_) => MediaViewerScreen(
                                           attachments: allAttachments,
-                                          initialIndex:
-                                              globalIdx < 0 ? 0 : globalIdx,
+                                          initialIndex: globalIdx < 0
+                                              ? 0
+                                              : globalIdx,
                                         ),
                                       ),
                                     );
@@ -228,13 +235,17 @@ class ThreadPane extends ConsumerWidget {
                                                 SizedBox(height: 4),
                                                 Text(
                                                   'SPOILER / 18+',
-                                                  style: TextStyle(fontSize: 10),
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                  ),
                                                 ),
                                               ],
                                             ),
                                           )
                                         : OrbixaCachedImage(
-                                            url: att.thumbnailUrl ?? att.mediaUrl,
+                                            url:
+                                                att.thumbnailUrl ??
+                                                att.mediaUrl,
                                             width: 110,
                                             height: 110,
                                             fit: BoxFit.cover,
@@ -272,7 +283,8 @@ class ThreadPane extends ConsumerWidget {
                                     visualDensity: VisualDensity.compact,
                                     onPressed: target == null
                                         ? null
-                                        : () => _showPostPreview(context, target),
+                                        : () =>
+                                              _showPostPreview(context, target),
                                   );
                                 }),
                               ],

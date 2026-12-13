@@ -9,7 +9,8 @@ class TextboardAdapter extends ImageboardAdapter {
     id: 'builtin.textboard',
     name: 'Textboard Adapter',
     version: '1.0.0',
-    description: 'Read-only adapter for text-centric boards and discussion threads.',
+    description:
+        'Read-only adapter for text-centric boards and discussion threads.',
     softwareType: SourceSoftwareType.textboard,
     supportedDomains: ['*'],
     capabilities: {
@@ -30,7 +31,9 @@ class TextboardAdapter extends ImageboardAdapter {
     PluginHttpClient client,
   ) async {
     try {
-      final resp = await client.get(sourceBaseUrl.replace(path: '/boards.json'));
+      final resp = await client.get(
+        sourceBaseUrl.replace(path: '/boards.json'),
+      );
       if (resp.statusCode == 200) {
         final decoded = jsonDecode(resp.body);
         if (decoded is Map<String, dynamic> && decoded['textboards'] is List) {
@@ -145,9 +148,9 @@ class TextboardAdapter extends ImageboardAdapter {
     PluginHttpClient client,
   ) async {
     final resp = await client.get(
-      Uri.parse(source.baseUrl).replace(
-        path: '/${board.boardId}/thread/$threadId.json',
-      ),
+      Uri.parse(
+        source.baseUrl,
+      ).replace(path: '/${board.boardId}/thread/$threadId.json'),
     );
     if (resp.statusCode != 200) {
       throw PluginException(

@@ -37,13 +37,7 @@ enum PluginCapability {
 }
 
 /// Classification of attachment media.
-enum MediaKind {
-  image,
-  video,
-  audio,
-  document,
-  unknown,
-}
+enum MediaKind { image, video, audio, document, unknown }
 
 /// Verification lifecycle states for attachments and remote links.
 enum VerificationState {
@@ -58,25 +52,10 @@ enum VerificationState {
 }
 
 /// Preservation modes for local thread archives.
-enum ArchivePreservationMode {
-  threadSnapshot,
-  completeLocalArchive,
-}
+enum ArchivePreservationMode { threadSnapshot, completeLocalArchive }
 
 /// Persistent download queue item status.
-enum DownloadStatus {
-  queued,
-  downloading,
-  paused,
-  completed,
-  failed,
-  canceled,
-}
+enum DownloadStatus { queued, downloading, paused, completed, failed, canceled }
 
 /// Kind of favorite entry.
-enum FavoriteKind {
-  board,
-  thread,
-  post,
-  attachment,
-}
+enum FavoriteKind { board, thread, post, attachment }

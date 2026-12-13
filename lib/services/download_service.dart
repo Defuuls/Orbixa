@@ -17,11 +17,11 @@ class DownloadService {
     MediaInspector mediaInspector = const MediaInspector(),
     this.maxConcurrentDownloads = 3,
     this.maxFileBytes = 250 * 1024 * 1024,
-  })  : _db = database,
-        _downloadsDir = downloadsDirectory,
-        _dio = dio ?? Dio(),
-        _guard = securityGuard,
-        _media = mediaInspector;
+  }) : _db = database,
+       _downloadsDir = downloadsDirectory,
+       _dio = dio ?? Dio(),
+       _guard = securityGuard,
+       _media = mediaInspector;
 
   final OrbixaDatabase _db;
   final String _downloadsDir;
@@ -59,7 +59,9 @@ class DownloadService {
       status: DownloadStatus.queued,
       createdAt: now,
       updatedAt: now,
-      totalBytes: attachment.fileSizeBytes > 0 ? attachment.fileSizeBytes : null,
+      totalBytes: attachment.fileSizeBytes > 0
+          ? attachment.fileSizeBytes
+          : null,
     );
     _db.upsertDownload(item);
     return item;
@@ -96,8 +98,9 @@ class DownloadService {
       await destFile.parent.create(recursive: true);
 
       final partialFile = File('${item.destinationPath}.part');
-      final existingBytes =
-          await partialFile.exists() ? await partialFile.length() : 0;
+      final existingBytes = await partialFile.exists()
+          ? await partialFile.length()
+          : 0;
 
       // Validate Range support before appending to partial file (Section 10).
       var useResume = false;
@@ -132,10 +135,14 @@ class DownloadService {
 
       final bytes = response.data ?? const <int>[];
       if (bytes.length > maxFileBytes) {
-        throw const PluginSecurityException('Downloaded payload exceeds size limit.');
+        throw const PluginSecurityException(
+          'Downloaded payload exceeds size limit.',
+        );
       }
 
-      if (useResume && response.statusCode == 206 && await partialFile.exists()) {
+      if (useResume &&
+          response.statusCode == 206 &&
+          await partialFile.exists()) {
         final raf = partialFile.openSync(mode: FileMode.append);
         try {
           raf.writeFromSync(bytes);
@@ -147,7 +154,9 @@ class DownloadService {
       }
 
       final finalBytes = await partialFile.readAsBytes();
-      if (_media.isDangerousExecutableOrScript(Uint8List.fromList(finalBytes))) {
+      if (_media.isDangerousExecutableOrScript(
+        Uint8List.fromList(finalBytes),
+      )) {
         await partialFile.delete();
         throw const PluginSecurityException(
           'Blocked unsafe executable or script payload.',

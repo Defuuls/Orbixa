@@ -73,7 +73,9 @@ class ArchivesScreen extends ConsumerWidget {
                             Clipboard.setData(ClipboardData(text: json));
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Snapshot JSON copied to clipboard'),
+                                content: Text(
+                                  'Snapshot JSON copied to clipboard',
+                                ),
                               ),
                             );
                           },
@@ -181,7 +183,8 @@ class ArchivesScreen extends ConsumerWidget {
         boardId: boardCtrl.text.trim(),
         threadId: threadCtrl.text.trim(),
       );
-      ref.read(archiveSnapshotsProvider.notifier).state = svc.getLocalSnapshots();
+      ref.read(archiveSnapshotsProvider.notifier).state = svc
+          .getLocalSnapshots();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -195,9 +198,9 @@ class ArchivesScreen extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Archive lookup failed: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Archive lookup failed: $e')));
       }
     }
   }
@@ -232,12 +235,13 @@ class ArchivesScreen extends ConsumerWidget {
     try {
       final svc = ref.read(archiveServiceProvider);
       svc.importSnapshotJson(jsonCtrl.text);
-      ref.read(archiveSnapshotsProvider.notifier).state = svc.getLocalSnapshots();
+      ref.read(archiveSnapshotsProvider.notifier).state = svc
+          .getLocalSnapshots();
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Invalid snapshot JSON: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Invalid snapshot JSON: $e')));
       }
     }
   }

@@ -29,8 +29,7 @@ class MockPluginHttpClient implements PluginHttpClient {
   Future<PluginHttpResponse> head(
     Uri url, {
     Map<String, String> headers = const <String, String>{},
-  }) =>
-      get(url, headers: headers);
+  }) => get(url, headers: headers);
 }
 
 /// Runs the universal compatibility contract suite against any [ImageboardAdapter].
@@ -68,7 +67,10 @@ void runImageboardAdapterContractTests({
         client,
       );
       expect(result.isCompatible, isTrue);
-      expect(result.healthState, isNot(SourceHealthState.permanentlyUnavailable));
+      expect(
+        result.healthState,
+        isNot(SourceHealthState.permanentlyUnavailable),
+      );
     });
 
     test('discovers boards scoped to source', () async {

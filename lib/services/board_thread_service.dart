@@ -10,13 +10,12 @@ class BoardThreadService {
     required OrbixaDatabase database,
     required PluginRegistry registry,
     PluginHttpClient Function(Plugin plugin, String baseUrl)? clientFactory,
-  })  : _db = database,
-        _registry = registry,
-        _clientFactory = clientFactory ??
-            ((plugin, baseUrl) => AppPluginHttpClient(
-                  plugin: plugin,
-                  sourceBaseUrl: baseUrl,
-                ));
+  }) : _db = database,
+       _registry = registry,
+       _clientFactory =
+           clientFactory ??
+           ((plugin, baseUrl) =>
+               AppPluginHttpClient(plugin: plugin, sourceBaseUrl: baseUrl));
 
   final OrbixaDatabase _db;
   final PluginRegistry _registry;
@@ -41,13 +40,12 @@ class BoardThreadService {
     }
   }
 
-  Future<List<Thread>> loadCatalog(
-    ImageboardSource source,
-    Board board,
-  ) async {
+  Future<List<Thread>> loadCatalog(ImageboardSource source, Board board) async {
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
-      throw PluginException('Plugin ${source.pluginId} is disabled or missing.');
+      throw PluginException(
+        'Plugin ${source.pluginId} is disabled or missing.',
+      );
     }
     final threads = await adapter.getCatalog(
       source,
@@ -65,7 +63,9 @@ class BoardThreadService {
   ) async {
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
-      throw PluginException('Plugin ${source.pluginId} is disabled or missing.');
+      throw PluginException(
+        'Plugin ${source.pluginId} is disabled or missing.',
+      );
     }
     final boardPage = await adapter.getBoardPage(
       source,
@@ -85,7 +85,9 @@ class BoardThreadService {
   }) async {
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
-      throw PluginException('Plugin ${source.pluginId} is disabled or missing.');
+      throw PluginException(
+        'Plugin ${source.pluginId} is disabled or missing.',
+      );
     }
     final thread = await adapter.getThread(
       source,
@@ -103,8 +105,9 @@ class BoardThreadService {
           threadId: threadId,
           title: thread.displayTitle,
           visitedAt: DateTime.now(),
-          lastReadPostId:
-              thread.posts.isNotEmpty ? thread.posts.last.postId : null,
+          lastReadPostId: thread.posts.isNotEmpty
+              ? thread.posts.last.postId
+              : null,
         ),
       );
     }

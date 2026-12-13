@@ -89,121 +89,130 @@ void main() {
       );
     });
 
-    test('VerificationService records available, expired, and oversized states',
-        () async {
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
+    test(
+      'VerificationService records available, expired, and oversized states',
+      () async {
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
 
-      final client = MockPluginHttpClient({
-        'https://cdn.example.org/ok.png': const PluginHttpResponse(
-          statusCode: 200,
-          body: '',
-          headers: {'content-type': 'image/png', 'content-length': '2048'},
-        ),
-        'https://cdn.example.org/gone.png': const PluginHttpResponse(
-          statusCode: 404,
-          body: '',
-        ),
-      });
+        final client = MockPluginHttpClient({
+          'https://cdn.example.org/ok.png': const PluginHttpResponse(
+            statusCode: 200,
+            body: '',
+            headers: {'content-type': 'image/png', 'content-length': '2048'},
+          ),
+          'https://cdn.example.org/gone.png': const PluginHttpResponse(
+            statusCode: 404,
+            body: '',
+          ),
+        });
 
-      final svc = VerificationService(database: db, httpClient: client);
+        final svc = VerificationService(database: db, httpClient: client);
 
-      const attOk = Attachment(
-        attachmentId: 'a1',
-        sourceId: 's1',
-        boardId: 'g',
-        threadId: '1',
-        postId: '1',
-        filename: 'ok',
-        extension: 'png',
-        mimeType: 'image/png',
-        mediaUrl: 'https://cdn.example.org/ok.png',
-      );
-      const attGone = Attachment(
-        attachmentId: 'a2',
-        sourceId: 's1',
-        boardId: 'g',
-        threadId: '1',
-        postId: '1',
-        filename: 'gone',
-        extension: 'png',
-        mimeType: 'image/png',
-        mediaUrl: 'https://cdn.example.org/gone.png',
-      );
-
-      final r1 = await svc.verifyAttachment(attOk);
-      final r2 = await svc.verifyAttachment(attGone);
-
-      expect(r1.state, VerificationState.available);
-      expect(r1.isSafe, isTrue);
-      expect(r2.state, VerificationState.expired);
-      expect(db.getVerificationResult('a1')?.state, VerificationState.available);
-    });
-
-    test('blocks DNS rebinding to private IPs and dangerous executable payloads',
-        () async {
-      await expectLater(
-        () => guard.validateResolvedHost(
-          Uri.parse('https://rebind.example.org/data.json'),
-          lookup: (_) async => [InternetAddress('192.168.1.50')],
-        ),
-        throwsA(isA<PluginSecurityException>()),
-      );
-
-      expect(
-        media.isDangerousExecutableOrScript(
-          Uint8List.fromList([0x7F, 0x45, 0x4C, 0x46]),
-        ),
-        isTrue,
-      );
-      expect(
-        media.isDangerousExecutableOrScript(
-          Uint8List.fromList('<!DOCTYPE html><html>'.codeUnits),
-        ),
-        isTrue,
-      );
-      expect(
-        media.isDangerousExecutableOrScript(
-          Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]),
-        ),
-        isFalse,
-      );
-    });
-
-    test('OrbixaDatabase.clearHistoryAndSearch wipes history and FTS5 index',
-        () {
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
-
-      db.indexPosts([
-        Post(
-          sourceId: 'fourchan',
+        const attOk = Attachment(
+          attachmentId: 'a1',
+          sourceId: 's1',
           boardId: 'g',
           threadId: '1',
           postId: '1',
-          timestamp: DateTime(2026, 12, 12),
-          commentText: 'Sensitive query term',
-          isOp: true,
-        ),
-      ]);
-      db.recordHistory(
-        BrowsingHistory(
-          id: 'h1',
-          sourceId: 'fourchan',
+          filename: 'ok',
+          extension: 'png',
+          mimeType: 'image/png',
+          mediaUrl: 'https://cdn.example.org/ok.png',
+        );
+        const attGone = Attachment(
+          attachmentId: 'a2',
+          sourceId: 's1',
           boardId: 'g',
           threadId: '1',
-          title: 'Thread 1',
-          visitedAt: DateTime(2026, 12, 12),
-        ),
-      );
+          postId: '1',
+          filename: 'gone',
+          extension: 'png',
+          mimeType: 'image/png',
+          mediaUrl: 'https://cdn.example.org/gone.png',
+        );
 
-      expect(db.searchPosts('Sensitive'), hasLength(1));
-      expect(db.getHistory(), hasLength(1));
+        final r1 = await svc.verifyAttachment(attOk);
+        final r2 = await svc.verifyAttachment(attGone);
 
-      db.clearHistoryAndSearch();
+        expect(r1.state, VerificationState.available);
+        expect(r1.isSafe, isTrue);
+        expect(r2.state, VerificationState.expired);
+        expect(
+          db.getVerificationResult('a1')?.state,
+          VerificationState.available,
+        );
+      },
+    );
 
-      expect(db.searchPosts('Sensitive'), isEmpty);
-      expect(db.getHistory(), isEmpty);
-    });
+    test(
+      'blocks DNS rebinding to private IPs and dangerous executable payloads',
+      () async {
+        await expectLater(
+          () => guard.validateResolvedHost(
+            Uri.parse('https://rebind.example.org/data.json'),
+            lookup: (_) async => [InternetAddress('192.168.1.50')],
+          ),
+          throwsA(isA<PluginSecurityException>()),
+        );
+
+        expect(
+          media.isDangerousExecutableOrScript(
+            Uint8List.fromList([0x7F, 0x45, 0x4C, 0x46]),
+          ),
+          isTrue,
+        );
+        expect(
+          media.isDangerousExecutableOrScript(
+            Uint8List.fromList('<!DOCTYPE html><html>'.codeUnits),
+          ),
+          isTrue,
+        );
+        expect(
+          media.isDangerousExecutableOrScript(
+            Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]),
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'OrbixaDatabase.clearHistoryAndSearch wipes history and FTS5 index',
+      () {
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+
+        db.indexPosts([
+          Post(
+            sourceId: 'fourchan',
+            boardId: 'g',
+            threadId: '1',
+            postId: '1',
+            timestamp: DateTime(2026, 12, 12),
+            commentText: 'Sensitive query term',
+            isOp: true,
+          ),
+        ]);
+        db.recordHistory(
+          BrowsingHistory(
+            id: 'h1',
+            sourceId: 'fourchan',
+            boardId: 'g',
+            threadId: '1',
+            title: 'Thread 1',
+            visitedAt: DateTime(2026, 12, 12),
+          ),
+        );
+
+        expect(db.searchPosts('Sensitive'), hasLength(1));
+        expect(db.getHistory(), hasLength(1));
+
+        db.clearHistoryAndSearch();
+
+        expect(db.searchPosts('Sensitive'), isEmpty);
+        expect(db.getHistory(), isEmpty);
+      },
+    );
   });
 }

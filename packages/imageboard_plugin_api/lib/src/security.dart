@@ -6,7 +6,9 @@ import 'http_client.dart';
 class PluginSecurityGuard {
   const PluginSecurityGuard();
 
-  static final RegExp _ipv4Regex = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$');
+  static final RegExp _ipv4Regex = RegExp(
+    r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$',
+  );
 
   /// Validates that [uri] is safe for external read-only requests:
   /// - Requires HTTPS by default (or HTTP only when explicitly allowed).

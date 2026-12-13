@@ -19,7 +19,10 @@ class DownloadsScreen extends ConsumerWidget {
           const TabBar(
             tabs: [
               Tab(icon: Icon(Icons.downloading_rounded), text: 'Queue'),
-              Tab(icon: Icon(Icons.photo_library_outlined), text: 'Local Media'),
+              Tab(
+                icon: Icon(Icons.photo_library_outlined),
+                text: 'Local Media',
+              ),
             ],
           ),
           Expanded(
@@ -57,7 +60,9 @@ class DownloadsScreen extends ConsumerWidget {
                                       item.status == DownloadStatus.paused ||
                                       item.status == DownloadStatus.failed)
                                     IconButton(
-                                      icon: const Icon(Icons.play_arrow_rounded),
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                      ),
                                       tooltip: 'Start / Resume',
                                       onPressed: () async {
                                         final svc = ref.read(
@@ -65,8 +70,11 @@ class DownloadsScreen extends ConsumerWidget {
                                         );
                                         await svc.processDownload(item);
                                         ref
-                                            .read(downloadsListProvider.notifier)
-                                            .state = svc.getQueue();
+                                            .read(
+                                              downloadsListProvider.notifier,
+                                            )
+                                            .state = svc
+                                            .getQueue();
                                       },
                                     ),
                                   if (item.status == DownloadStatus.downloading)
@@ -78,8 +86,11 @@ class DownloadsScreen extends ConsumerWidget {
                                         );
                                         svc.pause(item);
                                         ref
-                                            .read(downloadsListProvider.notifier)
-                                            .state = svc.getQueue();
+                                            .read(
+                                              downloadsListProvider.notifier,
+                                            )
+                                            .state = svc
+                                            .getQueue();
                                       },
                                     ),
                                   IconButton(
@@ -91,7 +102,8 @@ class DownloadsScreen extends ConsumerWidget {
                                       svc.cancel(item);
                                       ref
                                           .read(downloadsListProvider.notifier)
-                                          .state = svc.getQueue();
+                                          .state = svc
+                                          .getQueue();
                                     },
                                   ),
                                 ],
@@ -101,7 +113,9 @@ class DownloadsScreen extends ConsumerWidget {
                         },
                       ),
                 mediaFiles.isEmpty
-                    ? const Center(child: Text('No downloaded media files yet.'))
+                    ? const Center(
+                        child: Text('No downloaded media files yet.'),
+                      )
                     : ListView.builder(
                         padding: const EdgeInsets.all(12),
                         itemCount: mediaFiles.length,
@@ -109,7 +123,9 @@ class DownloadsScreen extends ConsumerWidget {
                           final m = mediaFiles[index];
                           return Card(
                             child: ListTile(
-                              leading: const Icon(Icons.insert_drive_file_outlined),
+                              leading: const Icon(
+                                Icons.insert_drive_file_outlined,
+                              ),
                               title: Text(m.localPath.split('/').last),
                               subtitle: Text(
                                 '${m.mimeType} • ${(m.fileSizeBytes / 1024).toStringAsFixed(1)} KB',

@@ -13,21 +13,22 @@ class AppPluginHttpClient implements PluginHttpClient {
     PluginSecurityGuard securityGuard = const PluginSecurityGuard(),
     this.plugin,
     this.sourceBaseUrl,
-  })  : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 20),
-                followRedirects: true,
-                maxRedirects: 5,
-                validateStatus: (status) => status != null && status < 600,
-                headers: const {
-                  'User-Agent': 'Orbixa/1.0 (Read-Only Imageboard Browser)',
-                  'Accept': 'application/json, text/plain, */*',
-                },
-              ),
-            ),
-        _guard = securityGuard;
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               connectTimeout: const Duration(seconds: 12),
+               receiveTimeout: const Duration(seconds: 20),
+               followRedirects: true,
+               maxRedirects: 5,
+               validateStatus: (status) => status != null && status < 600,
+               headers: const {
+                 'User-Agent': 'Orbixa/1.0 (Read-Only Imageboard Browser)',
+                 'Accept': 'application/json, text/plain, */*',
+               },
+             ),
+           ),
+       _guard = securityGuard;
 
   final Dio _dio;
   final PluginSecurityGuard _guard;
@@ -38,15 +39,13 @@ class AppPluginHttpClient implements PluginHttpClient {
   Future<PluginHttpResponse> get(
     Uri url, {
     Map<String, String> headers = const <String, String>{},
-  }) =>
-      _request('GET', url, headers: headers);
+  }) => _request('GET', url, headers: headers);
 
   @override
   Future<PluginHttpResponse> head(
     Uri url, {
     Map<String, String> headers = const <String, String>{},
-  }) =>
-      _request('HEAD', url, headers: headers);
+  }) => _request('HEAD', url, headers: headers);
 
   Future<PluginHttpResponse> _request(
     String method,

@@ -66,7 +66,12 @@ void main() {
           'threads': [
             {
               'posts': [
-                {'no': 1001, 'sub': 'Flutter & Dart', 'com': 'OP', 'time': 1700000000},
+                {
+                  'no': 1001,
+                  'sub': 'Flutter & Dart',
+                  'com': 'OP',
+                  'time': 1700000000,
+                },
               ],
             },
           ],
@@ -85,11 +90,7 @@ void main() {
               'ext': '.png',
               'filename': 'compass',
             },
-            {
-              'no': 1002,
-              'com': '&gt;&gt;1001 Nice!',
-              'time': 1700000060,
-            },
+            {'no': 1002, 'com': '&gt;&gt;1001 Nice!', 'time': 1700000060},
           ],
         }),
       ),
@@ -126,7 +127,12 @@ void main() {
           {
             'page': 0,
             'threads': [
-              {'no': 2001, 'sub': 'Vichan OP', 'com': 'Test', 'time': 1700000000},
+              {
+                'no': 2001,
+                'sub': 'Vichan OP',
+                'com': 'Test',
+                'time': 1700000000,
+              },
             ],
           },
         ]),
@@ -224,25 +230,25 @@ void main() {
     final client = MockPluginHttpClient({
       'https://archive.example.org/_/api/chan/thread/?board=g&num=555':
           PluginHttpResponse(
-        statusCode: 200,
-        body: jsonEncode({
-          '555': {
-            'op': {
-              'num': '555',
-              'title': 'Archived Thread',
-              'comment': 'Preserved OP',
-              'timestamp': 1700000000,
-            },
-            'posts': {
-              '556': {
-                'num': '556',
-                'comment': 'Preserved reply',
-                'timestamp': 1700000010,
+            statusCode: 200,
+            body: jsonEncode({
+              '555': {
+                'op': {
+                  'num': '555',
+                  'title': 'Archived Thread',
+                  'comment': 'Preserved OP',
+                  'timestamp': 1700000000,
+                },
+                'posts': {
+                  '556': {
+                    'num': '556',
+                    'comment': 'Preserved reply',
+                    'timestamp': 1700000010,
+                  },
+                },
               },
-            },
-          },
-        }),
-      ),
+            }),
+          ),
     });
 
     final snap = await adapter.lookupThread(
@@ -302,12 +308,14 @@ void main() {
       ),
       'https://example-futaba.org/b/futaba.php?mode=cat':
           const PluginHttpResponse(
-        statusCode: 200,
-        body: '<a href="res/4001.htm"><img src="thumb/4001s.jpg">Futaba OP</a>',
-      ),
+            statusCode: 200,
+            body:
+                '<a href="res/4001.htm"><img src="thumb/4001s.jpg">Futaba OP</a>',
+          ),
       'https://example-futaba.org/b/res/4001.htm': const PluginHttpResponse(
         statusCode: 200,
-        body: 'No.4001<blockquote>OP</blockquote> No.4002<blockquote>&gt;&gt;4001 Reply</blockquote>',
+        body:
+            'No.4001<blockquote>OP</blockquote> No.4002<blockquote>&gt;&gt;4001 Reply</blockquote>',
       ),
     }),
   );
@@ -341,7 +349,12 @@ void main() {
       'https://example-text.org/prog/threads.json': PluginHttpResponse(
         statusCode: 200,
         body: jsonEncode([
-          {'id': '5001', 'subject': 'Compilers', 'body': 'Hello', 'replyCount': 1},
+          {
+            'id': '5001',
+            'subject': 'Compilers',
+            'body': 'Hello',
+            'replyCount': 1,
+          },
         ]),
       ),
       'https://example-text.org/prog/thread/5001.json': PluginHttpResponse(

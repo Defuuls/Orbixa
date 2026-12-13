@@ -193,8 +193,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   (kw) => InputChip(
                     label: Text(kw),
                     onDeleted: () {
-                      ref.read(mutedKeywordsProvider.notifier).state =
-                          muted.where((k) => k != kw).toList();
+                      ref.read(mutedKeywordsProvider.notifier).state = muted
+                          .where((k) => k != kw)
+                          .toList();
                     },
                   ),
                 )
@@ -241,8 +242,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () {
                   db.removeFavorite(f.id);
-                  ref.read(favoritesListProvider.notifier).state =
-                      db.getFavorites();
+                  ref.read(favoritesListProvider.notifier).state = db
+                      .getFavorites();
                 },
               ),
             ),

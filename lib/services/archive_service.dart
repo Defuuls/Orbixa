@@ -14,10 +14,10 @@ class ArchiveService {
     required PluginRegistry registry,
     DownloadService? downloadService,
     MediaInspector mediaInspector = const MediaInspector(),
-  })  : _db = database,
-        _registry = registry,
-        _downloads = downloadService,
-        _media = mediaInspector;
+  }) : _db = database,
+       _registry = registry,
+       _downloads = downloadService,
+       _media = mediaInspector;
 
   final OrbixaDatabase _db;
   final PluginRegistry _registry;
@@ -93,7 +93,8 @@ class ArchiveService {
   }) async {
     final adapter = _registry.getArchiveAdapter(pluginId);
     if (adapter == null) return null;
-    final httpClient = client ??
+    final httpClient =
+        client ??
         AppPluginHttpClient(
           plugin: adapter.metadata,
           sourceBaseUrl: archive.baseUrl,
@@ -151,7 +152,8 @@ class ArchiveService {
         boardId: boardId,
         threadId: threadId,
         postId: postId,
-        timestamp: DateTime.tryParse(pm['timestamp'] as String? ?? '') ??
+        timestamp:
+            DateTime.tryParse(pm['timestamp'] as String? ?? '') ??
             DateTime.now(),
         author: (pm['author'] as String?) ?? 'Anonymous',
         subject: pm['subject'] as String?,

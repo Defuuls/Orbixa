@@ -11,14 +11,13 @@ class DiscoveryService {
     required PluginRegistry registry,
     PluginSecurityGuard securityGuard = const PluginSecurityGuard(),
     PluginHttpClient Function(Plugin plugin, String baseUrl)? clientFactory,
-  })  : _db = database,
-        _registry = registry,
-        _guard = securityGuard,
-        _clientFactory = clientFactory ??
-            ((plugin, baseUrl) => AppPluginHttpClient(
-                  plugin: plugin,
-                  sourceBaseUrl: baseUrl,
-                ));
+  }) : _db = database,
+       _registry = registry,
+       _guard = securityGuard,
+       _clientFactory =
+           clientFactory ??
+           ((plugin, baseUrl) =>
+               AppPluginHttpClient(plugin: plugin, sourceBaseUrl: baseUrl));
 
   final OrbixaDatabase _db;
   final PluginRegistry _registry;
@@ -113,7 +112,10 @@ class DiscoveryService {
     }
 
     final adapter = matchedAdapter ?? _registry.allAdapters.first;
-    final id = normalized.host.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '_');
+    final id = normalized.host.toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '_',
+    );
     final source = ImageboardSource(
       id: id,
       name: (customName != null && customName.trim().isNotEmpty)
@@ -144,7 +146,9 @@ class DiscoveryService {
     return parsed.replace(
       scheme: parsed.scheme.toLowerCase(),
       host: parsed.host.toLowerCase(),
-      path: parsed.path == '/' ? '' : parsed.path.replaceAll(RegExp(r'/+$'), ''),
+      path: parsed.path == '/'
+          ? ''
+          : parsed.path.replaceAll(RegExp(r'/+$'), ''),
       query: null,
       fragment: null,
     );

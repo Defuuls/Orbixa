@@ -33,7 +33,8 @@ class ConfigurationAdapterConfig {
       catalogPathTemplate:
           (json['catalogPathTemplate'] as String?) ?? '/{board}/catalog.json',
       threadPathTemplate:
-          (json['threadPathTemplate'] as String?) ?? '/{board}/thread/{thread}.json',
+          (json['threadPathTemplate'] as String?) ??
+          '/{board}/thread/{thread}.json',
     );
   }
 }
@@ -46,21 +47,21 @@ class ConfigDrivenAdapter extends ImageboardAdapter {
 
   @override
   Plugin get metadata => Plugin(
-        id: config.pluginId,
-        name: config.name,
-        version: '1.0.0',
-        description: 'Configuration-driven adapter for ${config.domain}.',
-        softwareType: SourceSoftwareType.customApi,
-        supportedDomains: [config.domain],
-        capabilities: const {
-          PluginCapability.boardDiscovery,
-          PluginCapability.catalogRetrieval,
-          PluginCapability.threadRetrieval,
-          PluginCapability.postParsing,
-          PluginCapability.pagination,
-        },
-        isBuiltIn: false,
-      );
+    id: config.pluginId,
+    name: config.name,
+    version: '1.0.0',
+    description: 'Configuration-driven adapter for ${config.domain}.',
+    softwareType: SourceSoftwareType.customApi,
+    supportedDomains: [config.domain],
+    capabilities: const {
+      PluginCapability.boardDiscovery,
+      PluginCapability.catalogRetrieval,
+      PluginCapability.threadRetrieval,
+      PluginCapability.postParsing,
+      PluginCapability.pagination,
+    },
+    isBuiltIn: false,
+  );
 
   @override
   Future<SourceProbeResult> probeSource(
@@ -88,12 +89,17 @@ class ConfigDrivenAdapter extends ImageboardAdapter {
     final uri = Uri.parse(source.baseUrl).replace(path: config.boardsPath);
     final response = await client.get(uri);
     if (response.statusCode != 200) {
-      throw PluginException('Failed to load boards', statusCode: response.statusCode);
+      throw PluginException(
+        'Failed to load boards',
+        statusCode: response.statusCode,
+      );
     }
     final decoded = jsonDecode(response.body);
     final items = decoded is List
         ? decoded
-        : (decoded is Map<String, dynamic> ? (decoded['boards'] as List? ?? const []) : const []);
+        : (decoded is Map<String, dynamic>
+              ? (decoded['boards'] as List? ?? const [])
+              : const []);
     return items.map((e) {
       final m = e as Map<String, dynamic>;
       final id = (m['board'] ?? m['id'] ?? '').toString();
@@ -112,17 +118,25 @@ class ConfigDrivenAdapter extends ImageboardAdapter {
     Board board,
     PluginHttpClient client,
   ) async {
-    final path = config.catalogPathTemplate.replaceAll('{board}', board.boardId);
+    final path = config.catalogPathTemplate.replaceAll(
+      '{board}',
+      board.boardId,
+    );
     final uri = Uri.parse(source.baseUrl).replace(path: path);
     final response = await client.get(uri);
     if (response.statusCode != 200) {
-      throw PluginException('Failed to load catalog', statusCode: response.statusCode);
+      throw PluginException(
+        'Failed to load catalog',
+        statusCode: response.statusCode,
+      );
     }
     final decoded = jsonDecode(response.body) as List;
     return decoded.map((e) {
       final m = e as Map<String, dynamic>;
       final threadId = (m['no'] ?? m['id'] ?? '').toString();
-      final comment = PostHtmlUtils.htmlToPlainText((m['com'] as String?) ?? '');
+      final comment = PostHtmlUtils.htmlToPlainText(
+        (m['com'] as String?) ?? '',
+      );
       final op = Post(
         sourceId: source.id,
         boardId: board.boardId,
@@ -168,7 +182,10 @@ class ConfigDrivenAdapter extends ImageboardAdapter {
     final uri = Uri.parse(source.baseUrl).replace(path: path);
     final response = await client.get(uri);
     if (response.statusCode != 200) {
-      throw PluginException('Failed to load thread', statusCode: response.statusCode);
+      throw PluginException(
+        'Failed to load thread',
+        statusCode: response.statusCode,
+      );
     }
     final decoded = jsonDecode(response.body) as Map<String, dynamic>;
     final rawPosts = (decoded['posts'] as List?) ?? const [];
@@ -176,7 +193,9 @@ class ConfigDrivenAdapter extends ImageboardAdapter {
     for (var i = 0; i < rawPosts.length; i++) {
       final m = rawPosts[i] as Map<String, dynamic>;
       final postId = (m['no'] ?? m['id'] ?? '$i').toString();
-      final comment = PostHtmlUtils.htmlToPlainText((m['com'] as String?) ?? '');
+      final comment = PostHtmlUtils.htmlToPlainText(
+        (m['com'] as String?) ?? '',
+      );
       posts.add(
         Post(
           sourceId: source.id,

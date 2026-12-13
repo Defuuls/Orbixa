@@ -6,9 +6,8 @@ import 'html_utils.dart';
 
 /// Read-only adapter for Vichan / Tinyboard-compatible JSON imageboards.
 class VichanAdapter extends ImageboardAdapter {
-  VichanAdapter({
-    MediaInspector mediaInspector = const MediaInspector(),
-  }) : _media = mediaInspector;
+  VichanAdapter({MediaInspector mediaInspector = const MediaInspector()})
+    : _media = mediaInspector;
 
   final MediaInspector _media;
 
@@ -84,8 +83,8 @@ class VichanAdapter extends ImageboardAdapter {
     final rawList = decoded is List
         ? decoded
         : (decoded is Map<String, dynamic> && decoded['boards'] is List)
-            ? decoded['boards'] as List
-            : const [];
+        ? decoded['boards'] as List
+        : const [];
 
     return rawList.map((item) {
       final m = item as Map<String, dynamic>;
@@ -107,9 +106,9 @@ class VichanAdapter extends ImageboardAdapter {
     Board board,
     PluginHttpClient client,
   ) async {
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/${board.boardId}/catalog.json',
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/${board.boardId}/catalog.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -124,7 +123,13 @@ class VichanAdapter extends ImageboardAdapter {
       final rawThreads = (pageMap['threads'] as List?) ?? const [];
       for (final rawThread in rawThreads) {
         final tm = rawThread as Map<String, dynamic>;
-        final op = _parsePost(source, board, tm['no'].toString(), tm, isOp: true);
+        final op = _parsePost(
+          source,
+          board,
+          tm['no'].toString(),
+          tm,
+          isOp: true,
+        );
         threads.add(
           Thread(
             sourceId: source.id,
@@ -151,9 +156,9 @@ class VichanAdapter extends ImageboardAdapter {
     PluginHttpClient client,
   ) async {
     final zeroIndexed = (page - 1).clamp(0, 999);
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/${board.boardId}/$zeroIndexed.json',
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/${board.boardId}/$zeroIndexed.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(
@@ -209,9 +214,9 @@ class VichanAdapter extends ImageboardAdapter {
     String threadId,
     PluginHttpClient client,
   ) async {
-    final uri = Uri.parse(source.baseUrl).replace(
-      path: '/${board.boardId}/res/$threadId.json',
-    );
+    final uri = Uri.parse(
+      source.baseUrl,
+    ).replace(path: '/${board.boardId}/res/$threadId.json');
     final response = await client.get(uri);
     if (response.statusCode != 200) {
       throw PluginException(

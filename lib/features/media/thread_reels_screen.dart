@@ -112,10 +112,7 @@ class _ThreadReelsScreenState extends ConsumerState<ThreadReelsScreen> {
 }
 
 class _ReelThreadPage extends ConsumerStatefulWidget {
-  const _ReelThreadPage({
-    required this.thread,
-    this.onOpenThread,
-  });
+  const _ReelThreadPage({required this.thread, this.onOpenThread});
 
   final Thread thread;
   final VoidCallback? onOpenThread;
@@ -193,9 +190,9 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: OrbixaTheme.starlightText,
-                      height: 1.45,
-                    ),
+                  color: OrbixaTheme.starlightText,
+                  height: 1.45,
+                ),
               ),
             ),
           )
@@ -271,8 +268,10 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: OrbixaTheme.celestialGold.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(6),
@@ -306,10 +305,7 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
                     widget.thread.opPost.commentText,
                     maxLines: _expandedCaption ? 8 : 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                 ],
               ],
@@ -351,8 +347,8 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
                       createdAt: DateTime.now(),
                     ),
                   );
-                  ref.read(favoritesListProvider.notifier).state =
-                      db.getFavorites();
+                  ref.read(favoritesListProvider.notifier).state = db
+                      .getFavorites();
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Saved to Favorites')),
                   );
@@ -365,8 +361,8 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
                 onTap: () async {
                   final svc = ref.read(archiveServiceProvider);
                   await svc.preserveThread(widget.thread);
-                  ref.read(archiveSnapshotsProvider.notifier).state =
-                      svc.getLocalSnapshots();
+                  ref.read(archiveSnapshotsProvider.notifier).state = svc
+                      .getLocalSnapshots();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Thread snapshot saved')),
@@ -382,16 +378,16 @@ class _ReelThreadPageState extends ConsumerState<_ReelThreadPage> {
                   onTap: () async {
                     final svc = ref.read(downloadServiceProvider);
                     final item = svc.enqueue(currentAttachment);
-                    ref.read(downloadsListProvider.notifier).state =
-                        svc.getQueue();
+                    ref.read(downloadsListProvider.notifier).state = svc
+                        .getQueue();
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text('Queued ${item.filename}')),
                       );
                     }
                     await svc.processDownload(item);
-                    ref.read(downloadsListProvider.notifier).state =
-                        svc.getQueue();
+                    ref.read(downloadsListProvider.notifier).state = svc
+                        .getQueue();
                   },
                 ),
                 const SizedBox(height: 16),

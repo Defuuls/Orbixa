@@ -92,10 +92,7 @@ abstract class ImageboardAdapter {
 abstract class ArchiveAdapter {
   Plugin get metadata;
 
-  Future<bool> checkAvailability(
-    Archive archive,
-    PluginHttpClient client,
-  );
+  Future<bool> checkAvailability(Archive archive, PluginHttpClient client);
 
   Future<ArchiveSnapshot?> lookupThread(
     Archive archive,
