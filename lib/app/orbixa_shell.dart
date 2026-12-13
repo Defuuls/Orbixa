@@ -32,6 +32,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   double _leftPanelWidth = 280;
   double _centerPanelWidth = 360;
   bool _leftCollapsed = false;
+  bool _catalogCollapsed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -250,20 +251,43 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   }
 
   Widget _buildTabletScaffold(BuildContext context, double viewportWidth) {
+    const navRailWidth = 76.0;
+    const navDividerWidth = 1.0;
     const minThreadWidth = 260.0;
     const dividerWidth = 12.0;
-    final leftMax = (viewportWidth - minThreadWidth - 280.0 - dividerWidth * 2)
-        .clamp(220.0, 420.0);
+
+    final panelAreaWidth = viewportWidth - navRailWidth - navDividerWidth;
+    final activeDividers =
+        (_leftCollapsed ? 0 : 1) + (_catalogCollapsed ? 0 : 1);
+    final reservedCenterMin = _catalogCollapsed ? 0.0 : 260.0;
+
+    final leftMax =
+        (panelAreaWidth -
+                minThreadWidth -
+                reservedCenterMin -
+                dividerWidth * activeDividers)
+            .clamp(220.0, 420.0);
     final effectiveLeftWidth = _leftCollapsed
         ? 0.0
         : _leftPanelWidth.clamp(220.0, leftMax);
     final centerMax =
-        (viewportWidth -
+        (panelAreaWidth -
                 effectiveLeftWidth -
                 minThreadWidth -
-                (_leftCollapsed ? dividerWidth : dividerWidth * 2))
+                dividerWidth * activeDividers)
             .clamp(260.0, 560.0);
-    final effectiveCenterWidth = _centerPanelWidth.clamp(260.0, centerMax);
+    final effectiveCenterWidth = _catalogCollapsed
+        ? 0.0
+        : _centerPanelWidth.clamp(260.0, centerMax);
+
+    final source = ref.watch(selectedSourceProvider);
+    final board = ref.watch(selectedBoardProvider);
+    final thread = ref.watch(selectedThreadSummaryProvider);
+    final breadcrumbParts = <String>[
+      if (source != null) source.name,
+      if (board != null) '/${board.boardId}/',
+      if (thread != null) '#${thread.threadId}',
+    ];
 
     return CallbackShortcuts(
       bindings: {
@@ -271,6 +295,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
             setState(() => _leftCollapsed = !_leftCollapsed),
         const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
             setState(() => _leftCollapsed = !_leftCollapsed),
+        const SingleActivator(
+          LogicalKeyboardKey.backslash,
+          control: true,
+        ): () =>
+            setState(() => _catalogCollapsed = !_catalogCollapsed),
+        const SingleActivator(LogicalKeyboardKey.backslash, meta: true): () =>
+            setState(() => _catalogCollapsed = !_catalogCollapsed),
       },
       child: Focus(
         autofocus: true,
@@ -284,6 +315,17 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   onPressed: () =>
                       setState(() => _leftCollapsed = !_leftCollapsed),
                 ),
+                if (_tabletSection == 0)
+                  IconButton(
+                    icon: Icon(
+                      _catalogCollapsed
+                          ? Icons.view_sidebar_outlined
+                          : Icons.view_sidebar_rounded,
+                    ),
+                    tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
+                    onPressed: () =>
+                        setState(() => _catalogCollapsed = !_catalogCollapsed),
+                  ),
                 const SizedBox(width: 4),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
@@ -299,90 +341,111 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                 ),
                 const SizedBox(width: 10),
                 const Text('Orbixa'),
+                if (breadcrumbParts.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      '• ${breadcrumbParts.join(' • ')}',
+                      style: const TextStyle(
+                        color: OrbixaTheme.lavenderMuted,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w400,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ],
             ),
-            actions: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: viewportWidth * 0.65),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(
-                        value: 0,
-                        icon: Icon(Icons.view_column_rounded),
-                        label: Text('Browse'),
-                      ),
-                      ButtonSegment(
-                        value: 1,
-                        icon: Icon(Icons.photo_library_outlined),
-                        label: Text('Media'),
-                      ),
-                      ButtonSegment(
-                        value: 2,
-                        icon: Icon(Icons.inventory_2_outlined),
-                        label: Text('Archives'),
-                      ),
-                      ButtonSegment(
-                        value: 3,
-                        icon: Icon(Icons.download_outlined),
-                        label: Text('Downloads'),
-                      ),
-                      ButtonSegment(
-                        value: 4,
-                        icon: Icon(Icons.settings_outlined),
-                        label: Text('Settings'),
-                      ),
-                    ],
-                    selected: {_tabletSection},
-                    onSelectionChanged: (s) =>
-                        setState(() => _tabletSection = s.first),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-            ],
           ),
-          body: IndexedStack(
-            index: _tabletSection,
+          body: Row(
             children: [
-              Row(
-                children: [
-                  if (!_leftCollapsed) ...[
-                    SizedBox(
-                      width: effectiveLeftWidth,
-                      child: const BoardsPane(),
-                    ),
-                    _ResizeDivider(
-                      onDrag: (dx) => setState(() {
-                        _leftPanelWidth = (_leftPanelWidth + dx).clamp(
-                          220.0,
-                          leftMax,
-                        );
-                      }),
-                    ),
-                  ],
-                  SizedBox(
-                    width: effectiveCenterWidth,
-                    child: const CatalogPane(),
+              NavigationRail(
+                minWidth: navRailWidth,
+                selectedIndex: _tabletSection,
+                onDestinationSelected: (idx) =>
+                    setState(() => _tabletSection = idx),
+                labelType: NavigationRailLabelType.all,
+                destinations: const [
+                  NavigationRailDestination(
+                    icon: Icon(Icons.view_column_outlined),
+                    selectedIcon: Icon(Icons.view_column_rounded),
+                    label: Text('Browse'),
                   ),
-                  _ResizeDivider(
-                    onDrag: (dx) => setState(() {
-                      _centerPanelWidth = (_centerPanelWidth + dx).clamp(
-                        260.0,
-                        centerMax,
-                      );
-                    }),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.photo_library_outlined),
+                    selectedIcon: Icon(Icons.photo_library),
+                    label: Text('Media'),
                   ),
-                  const Expanded(child: ThreadPane()),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.inventory_2_outlined),
+                    selectedIcon: Icon(Icons.inventory_2),
+                    label: Text('Archives'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.download_outlined),
+                    selectedIcon: Icon(Icons.download),
+                    label: Text('Downloads'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings),
+                    label: Text('Settings'),
+                  ),
                 ],
               ),
-              const MediaLibraryPane(),
-              const ArchivesScreen(),
-              const DownloadsScreen(),
-              SettingsScreen(
-                onNavigateToCatalog: () => setState(() => _tabletSection = 0),
-                onNavigateToThread: () => setState(() => _tabletSection = 0),
+              const VerticalDivider(width: navDividerWidth, thickness: 1),
+              Expanded(
+                child: IndexedStack(
+                  index: _tabletSection,
+                  children: [
+                    Row(
+                      children: [
+                        if (!_leftCollapsed) ...[
+                          SizedBox(
+                            width: effectiveLeftWidth,
+                            child: const BoardsPane(),
+                          ),
+                          _ResizeDivider(
+                            onDrag: (dx) => setState(() {
+                              _leftPanelWidth = (_leftPanelWidth + dx).clamp(
+                                220.0,
+                                leftMax,
+                              );
+                            }),
+                            onDoubleTap: () =>
+                                setState(() => _leftPanelWidth = 280.0),
+                          ),
+                        ],
+                        if (!_catalogCollapsed) ...[
+                          SizedBox(
+                            width: effectiveCenterWidth,
+                            child: const CatalogPane(),
+                          ),
+                          _ResizeDivider(
+                            onDrag: (dx) => setState(() {
+                              _centerPanelWidth = (_centerPanelWidth + dx)
+                                  .clamp(260.0, centerMax);
+                            }),
+                            onDoubleTap: () =>
+                                setState(() => _centerPanelWidth = 360.0),
+                          ),
+                        ],
+                        const Expanded(child: ThreadPane()),
+                      ],
+                    ),
+                    const MediaLibraryPane(),
+                    const ArchivesScreen(),
+                    const DownloadsScreen(),
+                    SettingsScreen(
+                      onNavigateToCatalog: () =>
+                          setState(() => _tabletSection = 0),
+                      onNavigateToThread: () =>
+                          setState(() => _tabletSection = 0),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -393,9 +456,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
 }
 
 class _ResizeDivider extends StatelessWidget {
-  const _ResizeDivider({required this.onDrag});
+  const _ResizeDivider({required this.onDrag, this.onDoubleTap});
 
   final void Function(double deltaX) onDrag;
+  final VoidCallback? onDoubleTap;
 
   @override
   Widget build(BuildContext context) {
@@ -405,6 +469,7 @@ class _ResizeDivider extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
+        onDoubleTap: onDoubleTap,
         child: MouseRegion(
           cursor: SystemMouseCursors.resizeColumn,
           child: SizedBox(

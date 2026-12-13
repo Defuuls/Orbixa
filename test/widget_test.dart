@@ -729,4 +729,71 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Tablet GUI renders NavigationRail, panel toggles, and split views',
+    (tester) async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const []),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(
+        find.text('Select a board to browse its catalog.'),
+        findsOneWidget,
+      );
+
+      // Collapse and expand Catalog panel.
+      await tester.tap(
+        find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Select a board to browse its catalog.'), findsNothing);
+
+      await tester.tap(
+        find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Select a board to browse its catalog.'),
+        findsOneWidget,
+      );
+
+      // Switch to Archives split view.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Archives'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
+
+      // Switch to Downloads split view (Queue + Local Media side-by-side).
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Downloads'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Queue (0)'), findsOneWidget);
+      expect(find.text('Local Media'), findsOneWidget);
+    },
+  );
 }

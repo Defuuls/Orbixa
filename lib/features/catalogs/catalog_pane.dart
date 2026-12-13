@@ -303,17 +303,16 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 );
               }
 
-              return RefreshIndicator(
-                onRefresh: () => _refreshCatalog(
-                  showAllStarred: showAllStarred,
-                  usePaged: usePaged,
-                ),
-                child: ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final isWideCompact =
+                      constraints.maxWidth >= 560 &&
+                      cardStyle == CatalogCardStyle.compact;
+                  final constrainFullHeight =
+                      constraints.maxWidth >= 640 &&
+                      cardStyle == CatalogCardStyle.fullHeightMedia;
+
+                  Widget buildThreadItem(BuildContext context, int index) {
                     final thread = filtered[index];
                     final selected = activeThread?.scopedId == thread.scopedId;
                     final opAttachment = thread.opPost.attachments.isNotEmpty
@@ -363,7 +362,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     }
 
                     if (cardStyle == CatalogCardStyle.fullHeightMedia) {
-                      return _FullHeightThreadCard(
+                      final card = _FullHeightThreadCard(
                         thread: thread,
                         attachment: opAttachment,
                         selected: selected,
@@ -373,6 +372,18 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         onToggleFavorite: onToggleFav,
                         onHide: onHideThread,
                       );
+                      if (constrainFullHeight) {
+                        return Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 640),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: card,
+                            ),
+                          ),
+                        );
+                      }
+                      return card;
                     }
 
                     return Card(
@@ -416,6 +427,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
                                       thread.displayTitle,
@@ -429,13 +441,16 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                           ),
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(
-                                      thread.opPost.commentText,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
+                                    Flexible(
+                                      fit: FlexFit.loose,
+                                      child: Text(
+                                        thread.opPost.commentText,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
+                                      ),
                                     ),
                                     const SizedBox(height: 6),
                                     Wrap(
@@ -516,8 +531,37 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         ),
                       ),
                     );
-                  },
-                ),
+                  }
+
+                  return RefreshIndicator(
+                    onRefresh: () => _refreshCatalog(
+                      showAllStarred: showAllStarred,
+                      usePaged: usePaged,
+                    ),
+                    child: isWideCompact
+                        ? GridView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisExtent: 148,
+                                  crossAxisSpacing: 10,
+                                  mainAxisSpacing: 10,
+                                ),
+                            itemCount: filtered.length,
+                            itemBuilder: buildThreadItem,
+                          )
+                        : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: buildThreadItem,
+                          ),
+                  );
+                },
               );
             },
           ),

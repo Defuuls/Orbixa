@@ -19,6 +19,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
   bool _isLookingUp = false;
+  String? _selectedSnapshotId;
 
   @override
   void dispose() {
@@ -36,11 +37,23 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
     return '$y-$m-$d $hh:$mm';
   }
 
+  ArchiveSnapshot? _findSelectedSnapshot(List<ArchiveSnapshot> snapshots) {
+    final id = _selectedSnapshotId;
+    if (id == null) return null;
+    for (final s in snapshots) {
+      if (s.snapshotId == id) return s;
+    }
+    return null;
+  }
+
   void _deleteSnapshot(ArchiveSnapshot snap) {
     final current = ref.read(archiveSnapshotsProvider);
     ref.read(archiveSnapshotsProvider.notifier).state = current
         .where((s) => s.snapshotId != snap.snapshotId)
         .toList();
+    if (_selectedSnapshotId == snap.snapshotId) {
+      setState(() => _selectedSnapshotId = null);
+    }
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Snapshot removed')));
@@ -58,7 +71,41 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                 s.threadId.toLowerCase().contains(query) ||
                 s.sourceId.toLowerCase().contains(query);
           }).toList();
+    final selectedSnapshot = _findSelectedSnapshot(snapshots);
 
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 820;
+        final listPane = _buildSnapshotListPane(
+          context,
+          snapshots: snapshots,
+          filtered: filtered,
+          isWide: isWide,
+          selectedSnapshotId: selectedSnapshot?.snapshotId,
+        );
+
+        if (!isWide) {
+          return listPane;
+        }
+
+        return Row(
+          children: [
+            SizedBox(width: 340, child: listPane),
+            const VerticalDivider(width: 1),
+            Expanded(child: _buildReaderPane(context, selectedSnapshot)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSnapshotListPane(
+    BuildContext context, {
+    required List<ArchiveSnapshot> snapshots,
+    required List<ArchiveSnapshot> filtered,
+    required bool isWide,
+    required String? selectedSnapshotId,
+  }) {
     return Column(
       children: [
         Padding(
@@ -135,8 +182,15 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final snap = filtered[index];
+                    final isSelected =
+                        isWide && selectedSnapshotId == snap.snapshotId;
                     return Card(
+                      color: isSelected
+                          ? Theme.of(context).colorScheme.secondaryContainer
+                                .withValues(alpha: 0.45)
+                          : null,
                       child: ListTile(
+                        selected: isSelected,
                         leading: const Icon(Icons.inventory_2_outlined),
                         title: Text(
                           snap.title.isNotEmpty
@@ -174,7 +228,15 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                             ),
                           ],
                         ),
-                        onTap: () => _openOfflineSnapshot(context, snap),
+                        onTap: () {
+                          if (isWide) {
+                            setState(
+                              () => _selectedSnapshotId = snap.snapshotId,
+                            );
+                          } else {
+                            _openOfflineSnapshot(context, snap);
+                          }
+                        },
                       ),
                     );
                   },
@@ -184,102 +246,171 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
     );
   }
 
+  Widget _buildReaderPane(BuildContext context, ArchiveSnapshot? snap) {
+    if (snap == null) {
+      return const OrbixaStatusView(
+        icon: Icons.menu_book_outlined,
+        title: 'Offline Snapshot Reader',
+        message: 'Select a snapshot to read offline.',
+      );
+    }
+
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = snap.title.isNotEmpty
+        ? snap.title
+        : 'Thread #${snap.threadId}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          color: colors.surface,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media • Captured ${_formatTimestamp(snap.capturedAt)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy_all_outlined),
+                tooltip: 'Export JSON Snapshot',
+                onPressed: () {
+                  final json = ref
+                      .read(archiveServiceProvider)
+                      .exportSnapshotJson(snap);
+                  Clipboard.setData(ClipboardData(text: json));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Snapshot JSON copied to clipboard'),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(child: _buildSnapshotPostsList(context, snap)),
+      ],
+    );
+  }
+
+  Widget _buildSnapshotPostsList(BuildContext context, ArchiveSnapshot snap) {
+    if (snap.posts.isEmpty) {
+      return const OrbixaStatusView(
+        icon: Icons.article_outlined,
+        title: 'Empty Snapshot',
+        message: 'This snapshot contains no captured posts.',
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(12),
+      itemCount: snap.posts.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (ctx, i) {
+        final post = snap.posts[i];
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${post.author} • No.${post.postId}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(
+                      _formatTimestamp(post.timestamp),
+                      style: Theme.of(ctx).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+                if (post.subject != null && post.subject!.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    post.subject!,
+                    style: Theme.of(ctx).textTheme.titleSmall,
+                  ),
+                ],
+                if (post.attachments.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: List.generate(post.attachments.length, (attIdx) {
+                      final att = post.attachments[attIdx];
+                      return InkWell(
+                        onTap: () {
+                          Navigator.of(ctx).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => MediaViewerScreen(
+                                attachments: post.attachments,
+                                initialIndex: attIdx,
+                              ),
+                            ),
+                          );
+                        },
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: OrbixaCachedImage(
+                            url: att.thumbnailUrl ?? att.mediaUrl,
+                            fallbackUrl: att.mediaUrl,
+                            width: 88,
+                            height: 88,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+                if (post.commentText.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(post.commentText),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _openOfflineSnapshot(BuildContext context, ArchiveSnapshot snap) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
+        builder: (ctx) => Scaffold(
           appBar: AppBar(
             title: Text(
               'Offline: ${snap.title.isNotEmpty ? snap.title : 'Thread #${snap.threadId}'}',
             ),
           ),
-          body: snap.posts.isEmpty
-              ? const OrbixaStatusView(
-                  icon: Icons.article_outlined,
-                  title: 'Empty Snapshot',
-                  message: 'This snapshot contains no captured posts.',
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: snap.posts.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (ctx, i) {
-                    final post = snap.posts[i];
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '${post.author} • No.${post.postId}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  _formatTimestamp(post.timestamp),
-                                  style: Theme.of(ctx).textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
-                            if (post.subject != null &&
-                                post.subject!.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                post.subject!,
-                                style: Theme.of(ctx).textTheme.titleSmall,
-                              ),
-                            ],
-                            if (post.attachments.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: List.generate(
-                                  post.attachments.length,
-                                  (attIdx) {
-                                    final att = post.attachments[attIdx];
-                                    return InkWell(
-                                      onTap: () {
-                                        Navigator.of(ctx).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) => MediaViewerScreen(
-                                              attachments: post.attachments,
-                                              initialIndex: attIdx,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: OrbixaCachedImage(
-                                          url: att.thumbnailUrl ?? att.mediaUrl,
-                                          fallbackUrl: att.mediaUrl,
-                                          width: 88,
-                                          height: 88,
-                                          fit: BoxFit.cover,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                            if (post.commentText.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(post.commentText),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+          body: _buildSnapshotPostsList(ctx, snap),
         ),
       ),
     );

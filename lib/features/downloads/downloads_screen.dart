@@ -58,212 +58,243 @@ class DownloadsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final downloads = ref.watch(downloadsListProvider);
-    final colors = Theme.of(context).colorScheme;
 
-    return DefaultTabController(
-      length: 2,
-      child: Column(
-        children: [
-          TabBar(
-            tabs: [
-              Tab(
-                icon: Badge.count(
-                  count: downloads.length,
-                  isLabelVisible: downloads.isNotEmpty,
-                  child: const Icon(Icons.downloading_rounded),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 900) {
+          return Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildPaneHeader(
+                      context,
+                      icon: Icons.downloading_rounded,
+                      title: 'Queue (${downloads.length})',
+                    ),
+                    const Divider(height: 1),
+                    Expanded(child: _buildQueuePane(context, ref, downloads)),
+                  ],
                 ),
-                text: 'Queue',
               ),
-              const Tab(
-                icon: Icon(Icons.photo_library_outlined),
-                text: 'Local Media',
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildPaneHeader(
+                      context,
+                      icon: Icons.photo_library_outlined,
+                      title: 'Local Media',
+                    ),
+                    const Divider(height: 1),
+                    const Expanded(child: MediaLibraryPane()),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }
+
+        return DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              TabBar(
+                tabs: [
+                  Tab(
+                    icon: Badge.count(
+                      count: downloads.length,
+                      isLabelVisible: downloads.isNotEmpty,
+                      child: const Icon(Icons.downloading_rounded),
+                    ),
+                    text: 'Queue',
+                  ),
+                  const Tab(
+                    icon: Icon(Icons.photo_library_outlined),
+                    text: 'Local Media',
+                  ),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _buildQueuePane(context, ref, downloads),
+                    const MediaLibraryPane(),
+                  ],
+                ),
               ),
             ],
           ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                Column(
-                  children: [
-                    if (downloads.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          border: Border(
-                            bottom: BorderSide(color: colors.outline),
-                          ),
-                        ),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: () => _resumeAll(ref, downloads),
-                                icon: const Icon(
-                                  Icons.play_arrow_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Resume All'),
-                              ),
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                onPressed: () => _pauseAll(ref, downloads),
-                                icon: const Icon(Icons.pause_rounded, size: 18),
-                                label: const Text('Pause All'),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton.icon(
-                                onPressed: () =>
-                                    _clearCompleted(ref, downloads),
-                                icon: const Icon(
-                                  Icons.clear_all_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Clear Completed'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    Expanded(
-                      child: downloads.isEmpty
-                          ? const OrbixaStatusView(
-                              icon: Icons.downloading_rounded,
-                              title: 'Download Queue Empty',
-                              message:
-                                  'Queued, active, and completed downloads will appear here.',
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: downloads.length,
-                              itemBuilder: (context, index) {
-                                final item = downloads[index];
-                                final isIndeterminate =
-                                    item.status == DownloadStatus.downloading &&
-                                    item.progress == null;
-                                return Card(
-                                  child: ListTile(
-                                    title: Text(item.filename),
-                                    subtitle: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${item.status.name.toUpperCase()} • /${item.boardId}/',
-                                        ),
-                                        if (item.status ==
-                                                DownloadStatus.failed &&
-                                            item.errorMessage != null &&
-                                            item.errorMessage!.isNotEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 4,
-                                            ),
-                                            child: Text(
-                                              item.errorMessage!,
-                                              style: TextStyle(
-                                                color: colors.error,
-                                                fontSize: 12,
-                                              ),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        if (isIndeterminate)
-                                          const Padding(
-                                            padding: EdgeInsets.only(top: 6),
-                                            child: LinearProgressIndicator(),
-                                          )
-                                        else if (item.progress != null)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 6,
-                                            ),
-                                            child: LinearProgressIndicator(
-                                              value: item.progress,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (item.status ==
-                                                DownloadStatus.queued ||
-                                            item.status ==
-                                                DownloadStatus.paused ||
-                                            item.status ==
-                                                DownloadStatus.failed)
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.play_arrow_rounded,
-                                            ),
-                                            tooltip: 'Start / Resume',
-                                            onPressed: () async {
-                                              final svc = ref.read(
-                                                downloadServiceProvider,
-                                              );
-                                              await svc.processDownload(item);
-                                              _refreshProviders(ref);
-                                            },
-                                          ),
-                                        if (item.status ==
-                                            DownloadStatus.downloading)
-                                          IconButton(
-                                            icon: const Icon(
-                                              Icons.pause_rounded,
-                                            ),
-                                            tooltip: 'Pause',
-                                            onPressed: () {
-                                              final svc = ref.read(
-                                                downloadServiceProvider,
-                                              );
-                                              svc.pause(item);
-                                              ref
-                                                  .read(
-                                                    downloadsListProvider
-                                                        .notifier,
-                                                  )
-                                                  .state = svc
-                                                  .getQueue();
-                                            },
-                                          ),
-                                        IconButton(
-                                          icon: const Icon(Icons.close_rounded),
-                                          tooltip: 'Cancel',
-                                          onPressed: () {
-                                            final svc = ref.read(
-                                              downloadServiceProvider,
-                                            );
-                                            svc.cancel(item);
-                                            ref
-                                                .read(
-                                                  downloadsListProvider
-                                                      .notifier,
-                                                )
-                                                .state = svc
-                                                .getQueue();
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
-                const MediaLibraryPane(),
-              ],
+        );
+      },
+    );
+  }
+
+  Widget _buildPaneHeader(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildQueuePane(
+    BuildContext context,
+    WidgetRef ref,
+    List<Download> downloads,
+  ) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        if (downloads.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              border: Border(bottom: BorderSide(color: colors.outline)),
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () => _resumeAll(ref, downloads),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: const Text('Resume All'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _pauseAll(ref, downloads),
+                    icon: const Icon(Icons.pause_rounded, size: 18),
+                    label: const Text('Pause All'),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: () => _clearCompleted(ref, downloads),
+                    icon: const Icon(Icons.clear_all_rounded, size: 18),
+                    label: const Text('Clear Completed'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        Expanded(
+          child: downloads.isEmpty
+              ? const OrbixaStatusView(
+                  icon: Icons.downloading_rounded,
+                  title: 'Download Queue Empty',
+                  message:
+                      'Queued, active, and completed downloads will appear here.',
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: downloads.length,
+                  itemBuilder: (context, index) {
+                    final item = downloads[index];
+                    final isIndeterminate =
+                        item.status == DownloadStatus.downloading &&
+                        item.progress == null;
+                    return Card(
+                      child: ListTile(
+                        title: Text(item.filename),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${item.status.name.toUpperCase()} • /${item.boardId}/',
+                            ),
+                            if (item.status == DownloadStatus.failed &&
+                                item.errorMessage != null &&
+                                item.errorMessage!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  item.errorMessage!,
+                                  style: TextStyle(
+                                    color: colors.error,
+                                    fontSize: 12,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            if (isIndeterminate)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 6),
+                                child: LinearProgressIndicator(),
+                              )
+                            else if (item.progress != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: LinearProgressIndicator(
+                                  value: item.progress,
+                                ),
+                              ),
+                          ],
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (item.status == DownloadStatus.queued ||
+                                item.status == DownloadStatus.paused ||
+                                item.status == DownloadStatus.failed)
+                              IconButton(
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                tooltip: 'Start / Resume',
+                                onPressed: () async {
+                                  final svc = ref.read(downloadServiceProvider);
+                                  await svc.processDownload(item);
+                                  _refreshProviders(ref);
+                                },
+                              ),
+                            if (item.status == DownloadStatus.downloading)
+                              IconButton(
+                                icon: const Icon(Icons.pause_rounded),
+                                tooltip: 'Pause',
+                                onPressed: () {
+                                  final svc = ref.read(downloadServiceProvider);
+                                  svc.pause(item);
+                                  ref
+                                      .read(downloadsListProvider.notifier)
+                                      .state = svc
+                                      .getQueue();
+                                },
+                              ),
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              tooltip: 'Cancel',
+                              onPressed: () {
+                                final svc = ref.read(downloadServiceProvider);
+                                svc.cancel(item);
+                                ref.read(downloadsListProvider.notifier).state =
+                                    svc.getQueue();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

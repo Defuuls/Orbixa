@@ -127,6 +127,18 @@ class OrbixaTheme {
           return const TextStyle(color: lavenderMuted, fontSize: 11);
         }),
       ),
+      navigationRailTheme: const NavigationRailThemeData(
+        backgroundColor: plumSurface,
+        indicatorColor: celestialGold,
+        selectedIconTheme: IconThemeData(color: deepVoid),
+        unselectedIconTheme: IconThemeData(color: lavenderMuted),
+        selectedLabelTextStyle: TextStyle(
+          color: celestialGold,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelTextStyle: TextStyle(color: lavenderMuted, fontSize: 11),
+      ),
       chipTheme: ChipThemeData(
         backgroundColor: plumCard,
         selectedColor: celestialGold.withValues(alpha: 0.25),
