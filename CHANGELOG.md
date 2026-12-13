@@ -5,6 +5,13 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [11.0] — Cobalt Eclipse (`#223B7A`) - 2026-12-13
+
+### Added
+- Native **Download Location Selector** for both Android (`ACTION_OPEN_DOCUMENT_TREE` SAF picker with persistable URI permissions) and iOS (`UIDocumentPickerViewController` folder picker with security-scoped `UserDefaults` bookmarks).
+- Persisted `downloadLocationProvider` in `SharedPreferences` with automatic export of completed downloads via `DownloadService` (`onFileCompleted`), plus **Download Location** controls (`Choose` / `Change` and `Reset to Default`) in `SettingsScreen` and `DownloadsScreen`.
+- New **Icon & Controls Guide** page in `OnboardingScreen` documenting navigation, board/catalog, thread/post, and media/storage toolbar icons across the app.
+
 ## [10.0] — Starlight Silver (`#C9CED6`) - 2026-12-13
 
 ### Added
