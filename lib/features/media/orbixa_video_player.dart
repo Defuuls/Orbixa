@@ -430,36 +430,43 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           Container(color: Colors.black.withValues(alpha: 0.6)),
           Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.error_outline_rounded,
-                    size: 52,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.attachment.fullFilename,
-                    style: const TextStyle(color: Colors.white),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _error!,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton.tonalIcon(
-                    onPressed: _triggerManualPlay,
-                    icon: const Icon(Icons.refresh_rounded),
-                    label: const Text('Retry'),
-                  ),
-                ],
+              padding: const EdgeInsets.all(16),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 52,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.attachment.fullFilename,
+                      style: const TextStyle(color: Colors.white),
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                      ),
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.tonalIcon(
+                      onPressed: _triggerManualPlay,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -481,39 +488,48 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                   errorWidget: const SizedBox.shrink(),
                 ),
               Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isLoading)
-                      const SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: CircularProgressIndicator(
-                          color: OrbixaTheme.celestialGold,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isLoading)
+                          const SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: CircularProgressIndicator(
+                              color: OrbixaTheme.celestialGold,
+                            ),
+                          )
+                        else
+                          const Icon(
+                            Icons.play_circle_outline,
+                            size: 68,
+                            color: OrbixaTheme.celestialGold,
+                          ),
+                        const SizedBox(height: 10),
+                        Text(
+                          widget.attachment.fullFilename,
+                          style: const TextStyle(color: Colors.white),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      )
-                    else
-                      const Icon(
-                        Icons.play_circle_outline,
-                        size: 68,
-                        color: OrbixaTheme.celestialGold,
-                      ),
-                    const SizedBox(height: 10),
-                    Text(
-                      widget.attachment.fullFilename,
-                      style: const TextStyle(color: Colors.white),
+                        const SizedBox(height: 4),
+                        Text(
+                          isLoading
+                              ? 'Loading ${registry.nativeBackendName}...'
+                              : 'Tap to play (${registry.nativeBackendName})',
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isLoading
-                          ? 'Loading ${registry.nativeBackendName}...'
-                          : 'Tap to play (${registry.nativeBackendName})',
-                      style: const TextStyle(
-                        color: Colors.white54,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -586,6 +602,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
                               Expanded(
@@ -629,6 +646,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                 style: const TextStyle(
                                   color: Colors.white70,
                                   fontSize: 12,
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ],

@@ -32,6 +32,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   // Explicit user override for BoardsPane collapse state in < 1100px 2-pane mode.
   bool? _compactLeftOverride;
 
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(selectedThreadSummaryProvider) != null) {
+      _browseStep = 2;
+    } else if (ref.read(selectedBoardProvider) != null) {
+      _browseStep = 1;
+    }
+  }
+
   void _setSection(int tabletSection, {int? browseStep}) {
     setState(() {
       _tabletSection = tabletSection;
@@ -162,6 +172,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       ),
     ];
 
+    final board = ref.watch(selectedBoardProvider);
+    final thread = ref.watch(selectedThreadSummaryProvider);
+    final phoneContextLabel = _phoneTabIndex == 0
+        ? switch (_browseStep) {
+            1 when board != null => '/${board.boardId}/',
+            2 when thread != null => '#${thread.threadId}',
+            _ => null,
+          }
+        : null;
+
     return PopScope(
       canPop: _phoneTabIndex == 0 && _browseStep == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -174,6 +194,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
       },
       child: Scaffold(
         appBar: AppBar(
+          leading: _phoneTabIndex == 0 && _browseStep > 0
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  tooltip: 'Back',
+                  onPressed: () => setState(() => _browseStep -= 1),
+                )
+              : null,
           title: Row(
             children: [
               ClipRRect(
@@ -190,10 +217,29 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               ),
               const SizedBox(width: 10),
               const Text('Orbixa'),
+              if (phoneContextLabel != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    '• $phoneContextLabel',
+                    style: const TextStyle(
+                      color: OrbixaTheme.lavenderMuted,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-        body: IndexedStack(index: _phoneTabIndex, children: pages),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: IndexedStack(index: _phoneTabIndex, children: pages),
+        ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _phoneTabIndex,
           onDestinationSelected: (idx) {

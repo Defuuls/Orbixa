@@ -253,8 +253,17 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           appBar: _showChrome
               ? AppBar(
                   backgroundColor: Colors.black.withValues(alpha: 0.75),
-                  title: Text(
-                    '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
+                  title: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: current.fullFilename),
+                        TextSpan(
+                          text:
+                              ' (${_currentIndex + 1}/${widget.attachments.length})',
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   actions: [
@@ -341,7 +350,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                   );
                 },
               ),
-              if (_showChrome)
+              if (_showChrome && current.mediaKind != MediaKind.video)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -383,6 +392,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   void _showMetadata(BuildContext context, Attachment att) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
       constraints: const BoxConstraints(maxWidth: 520),

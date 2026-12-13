@@ -395,7 +395,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             12,
                             12,
                             12,
-                            12 + MediaQuery.paddingOf(context).bottom,
+                            12 +
+                                MediaQuery.paddingOf(context).bottom +
+                                (_newRepliesCount > 0 ? 64.0 : 0.0),
                           ),
                           itemCount: thread.posts.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 8),
@@ -437,6 +439,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                             children: [
                                               Text(
                                                 post.author,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
                                                   fontWeight: FontWeight.w600,
                                                   color: colors.primary,
@@ -446,6 +450,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                   post.tripcode!.isNotEmpty)
                                                 Text(
                                                   post.tripcode!,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                   style: Theme.of(context)
                                                       .textTheme
                                                       .labelSmall

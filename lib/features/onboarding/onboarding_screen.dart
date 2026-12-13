@@ -188,12 +188,15 @@ class _WelcomePage extends StatelessWidget {
                     color: OrbixaTheme.celestialGold,
                   ),
                   SizedBox(width: 8),
-                  Text(
-                    'Read-Only Universal Browser',
-                    style: TextStyle(
-                      color: OrbixaTheme.celestialGold,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'Read-Only Universal Browser',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: OrbixaTheme.celestialGold,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -685,13 +688,16 @@ class _BottomNavigationBar extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: onBack != null
-                  ? TextButton.icon(
-                      onPressed: onBack,
-                      style: TextButton.styleFrom(
-                        foregroundColor: OrbixaTheme.lavenderMuted,
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: TextButton.icon(
+                        onPressed: onBack,
+                        style: TextButton.styleFrom(
+                          foregroundColor: OrbixaTheme.lavenderMuted,
+                        ),
+                        icon: const Icon(Icons.arrow_back, size: 18),
+                        label: const Text('Back'),
                       ),
-                      icon: const Icon(Icons.arrow_back, size: 18),
-                      label: const Text('Back'),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -708,7 +714,7 @@ class _BottomNavigationBar extends StatelessWidget {
                   onTap: () => onDotTap(index),
                   behavior: HitTestBehavior.opaque,
                   child: SizedBox(
-                    width: 48,
+                    width: 34,
                     height: 48,
                     child: Center(
                       child: AnimatedContainer(
@@ -734,22 +740,27 @@ class _BottomNavigationBar extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerRight,
               child: currentPage > 0
-                  ? TextButton(
-                      onPressed: onNext,
-                      style: TextButton.styleFrom(
-                        foregroundColor: OrbixaTheme.celestialGold,
-                        textStyle: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(isLastPage ? 'Done' : 'Next'),
-                          const SizedBox(width: 4),
-                          Icon(
-                            isLastPage ? Icons.check : Icons.arrow_forward,
-                            size: 18,
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: TextButton(
+                        onPressed: onNext,
+                        style: TextButton.styleFrom(
+                          foregroundColor: OrbixaTheme.celestialGold,
+                          textStyle: const TextStyle(
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(isLastPage ? 'Done' : 'Next'),
+                            const SizedBox(width: 4),
+                            Icon(
+                              isLastPage ? Icons.check : Icons.arrow_forward,
+                              size: 18,
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   : const SizedBox.shrink(),

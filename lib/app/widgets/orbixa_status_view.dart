@@ -22,7 +22,7 @@ class OrbixaStatusView extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),

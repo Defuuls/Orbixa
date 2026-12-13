@@ -170,22 +170,22 @@ class DownloadsScreen extends ConsumerWidget {
               color: colors.surface,
               border: Border(bottom: BorderSide(color: colors.outline)),
             ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   FilledButton.tonalIcon(
                     onPressed: () => _resumeAll(ref, downloads),
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
                     label: const Text('Resume All'),
                   ),
-                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: () => _pauseAll(ref, downloads),
                     icon: const Icon(Icons.pause_rounded, size: 18),
                     label: const Text('Pause All'),
                   ),
-                  const SizedBox(width: 8),
                   TextButton.icon(
                     onPressed: () => _clearCompleted(ref, downloads),
                     icon: const Icon(Icons.clear_all_rounded, size: 18),
@@ -204,7 +204,12 @@ class DownloadsScreen extends ConsumerWidget {
                       'Queued, active, and completed downloads will appear here.',
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    12,
+                    12,
+                    12 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   itemCount: downloads.length,
                   itemBuilder: (context, index) {
                     final item = downloads[index];
@@ -213,12 +218,18 @@ class DownloadsScreen extends ConsumerWidget {
                         item.progress == null;
                     return Card(
                       child: ListTile(
-                        title: Text(item.filename),
+                        title: Text(
+                          item.filename,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               '${item.status.name.toUpperCase()} • /${item.boardId}/',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             if (item.status == DownloadStatus.failed &&
                                 item.errorMessage != null &&

@@ -204,9 +204,13 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                           snap.title.isNotEmpty
                               ? snap.title
                               : 'Thread #${snap.threadId}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         subtitle: Text(
                           '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media\nCaptured ${_formatTimestamp(snap.capturedAt)}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
                         isThreeLine: true,
                         trailing: Row(
@@ -440,44 +444,46 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('External Archive Lookup'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: urlCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Archive Base URL',
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: urlCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Archive Base URL',
+                    ),
+                    validator: (value) {
+                      final parsed = Uri.tryParse((value ?? '').trim());
+                      if (parsed == null ||
+                          !(parsed.scheme == 'http' ||
+                              parsed.scheme == 'https') ||
+                          parsed.host.isEmpty) {
+                        return 'Enter a valid http/https URL';
+                      }
+                      return null;
+                    },
                   ),
-                  validator: (value) {
-                    final parsed = Uri.tryParse((value ?? '').trim());
-                    if (parsed == null ||
-                        !(parsed.scheme == 'http' ||
-                            parsed.scheme == 'https') ||
-                        parsed.host.isEmpty) {
-                      return 'Enter a valid http/https URL';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: boardCtrl,
-                  decoration: const InputDecoration(labelText: 'Board ID'),
-                  validator: (value) => (value ?? '').trim().isEmpty
-                      ? 'Board ID is required'
-                      : null,
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: threadCtrl,
-                  decoration: const InputDecoration(labelText: 'Thread ID'),
-                  validator: (value) => (value ?? '').trim().isEmpty
-                      ? 'Thread ID is required'
-                      : null,
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: boardCtrl,
+                    decoration: const InputDecoration(labelText: 'Board ID'),
+                    validator: (value) => (value ?? '').trim().isEmpty
+                        ? 'Board ID is required'
+                        : null,
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: threadCtrl,
+                    decoration: const InputDecoration(labelText: 'Thread ID'),
+                    validator: (value) => (value ?? '').trim().isEmpty
+                        ? 'Thread ID is required'
+                        : null,
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -556,33 +562,37 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Import Snapshot JSON'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: jsonCtrl,
-                maxLines: 6,
-                decoration: const InputDecoration(
-                  hintText: 'Paste exported Orbixa snapshot JSON...',
-                  border: OutlineInputBorder(),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: jsonCtrl,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    hintText: 'Paste exported Orbixa snapshot JSON...',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  icon: const Icon(Icons.content_paste_rounded, size: 18),
-                  label: const Text('Paste from Clipboard'),
-                  onPressed: () async {
-                    final data = await Clipboard.getData(Clipboard.kTextPlain);
-                    if (data?.text != null) {
-                      jsonCtrl.text = data!.text!;
-                    }
-                  },
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.content_paste_rounded, size: 18),
+                    label: const Text('Paste from Clipboard'),
+                    onPressed: () async {
+                      final data = await Clipboard.getData(
+                        Clipboard.kTextPlain,
+                      );
+                      if (data?.text != null) {
+                        jsonCtrl.text = data!.text!;
+                      }
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(

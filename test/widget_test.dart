@@ -1006,4 +1006,125 @@ void main() {
       expect(listViewBox.width, lessThanOrEqualTo(720));
     },
   );
+
+  testWidgets(
+    'Small phone (320x568) renders Onboarding, Browse, Media, and Settings cleanly',
+    (tester) async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      const board = Board(
+        sourceId: 'fourchan',
+        boardId: 'b',
+        title: 'Random Discussion',
+        isNsfw: true,
+      );
+      final opPost = Post(
+        sourceId: 'fourchan',
+        boardId: 'b',
+        threadId: '9301',
+        postId: '9301',
+        timestamp: DateTime(2026, 12, 13),
+        subject: 'Small Phone Thread',
+        commentText: 'Testing 320x568 phone layout.',
+        isOp: true,
+      );
+      final thread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'b',
+        threadId: '9301',
+        subject: 'Small Phone Thread',
+        replyCount: 3,
+        imageCount: 1,
+        opPost: opPost,
+        posts: [opPost],
+      );
+
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            boardsProvider.overrideWith((_) async => const [board]),
+            catalogProvider.overrideWith((_) async => [thread]),
+            activeThreadProvider.overrideWith((_) async => thread),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Onboarding fits 320x568 without overflow.
+      expect(find.text('Get Started'), findsOneWidget);
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      // Boards -> Catalog -> Thread with AppBar Back button.
+      expect(find.text('/b/ — Random Discussion'), findsOneWidget);
+      await tester.tap(find.text('/b/ — Random Discussion'));
+      await tester.pumpAndSettle();
+      expect(find.text('Small Phone Thread'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsOneWidget);
+
+      await tester.tap(find.text('Small Phone Thread'));
+      await tester.pumpAndSettle();
+      expect(find.text('No.9301'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Small Phone Thread'), findsOneWidget);
+
+      // Media (Downloads + Archives) and Settings at 320x568.
+      final navBar = find.byType(NavigationBar);
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Media')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Downloads'));
+      await tester.pumpAndSettle();
+      expect(find.text('Download Queue Empty'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Settings')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Privacy & Safety'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Phone landscape (844x390) renders cleanly without overflow', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Settings'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Privacy & Safety'), findsOneWidget);
+  });
 }

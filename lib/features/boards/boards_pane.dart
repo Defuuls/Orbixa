@@ -261,11 +261,35 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (board.isNsfw)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 4),
-                            child: Chip(
-                              label: Text('18+'),
-                              visualDensity: VisualDensity.compact,
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.error.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.error.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                '18+',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.error,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
                             ),
                           ),
                         IconButton(
@@ -364,32 +388,35 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setDialogState) => AlertDialog(
+            scrollable: true,
             title: const Text('Register Imageboard Source'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: urlController,
-                  keyboardType: TextInputType.url,
-                  decoration: InputDecoration(
-                    labelText: 'Base URL (HTTPS)',
-                    hintText: 'https://example-board.org',
-                    errorText: urlError,
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: urlController,
+                    keyboardType: TextInputType.url,
+                    decoration: InputDecoration(
+                      labelText: 'Base URL (HTTPS)',
+                      hintText: 'https://example-board.org',
+                      errorText: urlError,
+                    ),
+                    onChanged: (_) {
+                      if (urlError != null) {
+                        setDialogState(() => urlError = null);
+                      }
+                    },
                   ),
-                  onChanged: (_) {
-                    if (urlError != null) {
-                      setDialogState(() => urlError = null);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Display Name (optional)',
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Display Name (optional)',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
