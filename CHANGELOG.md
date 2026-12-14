@@ -5,6 +5,12 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [15.0] — Twilight Slate (`#3F4A5C`) - 2026-12-14
+
+### Fixed
+- **Multi-Site Connectivity & IPv6 Fallback**: Updated `AppPluginHttpClient._connectPinned` to await `Socket.connect` with a 6-second timeout per resolved address so unreachable IPv6 addresses cleanly fall back to IPv4 on mobile networks.
+- **Vichan & Directory Sync Compatibility**: Updated `VichanAdapter.probeSource` to accept `{"boards": [...]}` responses, filtered out archive-only entries without an `ImageboardAdapter` during `imageboards.net` sync, and added `ValueKey` + `Retry` state to `BoardsPane`.
+
 ## [14.0] — Burnished Copper (`#B5633A`) - 2026-12-14
 
 ### Added

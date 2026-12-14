@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String onboardingCompletedKey = 'orbixa_onboarding_completed';
 const String onboardingCompletedVersionKey =
     'orbixa_onboarding_completed_version';
-const String kDefaultAppVersion = '14.0.0+1400';
+const String kDefaultAppVersion = '15.0.0+1500';
 
 /// Provides the [SharedPreferences] instance when initialized by `main.dart`,
 /// or `null` when running in-memory (such as in tests without an override).
