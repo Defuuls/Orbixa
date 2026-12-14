@@ -111,4 +111,23 @@ class PlatformBridge {
       return null;
     }
   }
+
+  /// Opens an external HTTP/HTTPS [url] in the system browser.
+  Future<bool> openExternalUrl(String url) async {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null ||
+        uri.host.isEmpty ||
+        (uri.scheme.toLowerCase() != 'https' &&
+            uri.scheme.toLowerCase() != 'http')) {
+      return false;
+    }
+    try {
+      final opened = await _channel.invokeMethod<bool>('openExternalUrl', {
+        'url': uri.toString(),
+      });
+      return opened ?? false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 }

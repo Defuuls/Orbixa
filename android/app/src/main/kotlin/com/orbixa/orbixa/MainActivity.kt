@@ -87,6 +87,10 @@ class MainActivity : FlutterActivity() {
                     "getAppVersion" -> {
                         result.success(readAppVersion())
                     }
+                    "openExternalUrl" -> {
+                        val rawUrl = call.argument<String>("url") ?: ""
+                        result.success(openExternalUrl(rawUrl))
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -104,6 +108,21 @@ class MainActivity : FlutterActivity() {
             "${info.versionName}+$versionCode"
         } catch (_: Exception) {
             null
+        }
+    }
+
+    private fun openExternalUrl(rawUrl: String): Boolean {
+        return try {
+            val uri = Uri.parse(rawUrl)
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme != "https" && scheme != "http") return false
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

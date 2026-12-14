@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../media/media_viewer_screen.dart';
 import '../media/orbixa_cached_image.dart';
@@ -408,7 +409,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                 ],
                 if (post.commentText.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(post.commentText),
+                  LinkifiedText(post.commentText, selectable: true),
                 ],
               ],
             ),

@@ -91,6 +91,20 @@ import UniformTypeIdentifiers
         } else {
           result("\(shortVersion)+\(buildNumber)")
         }
+      case "openExternalUrl":
+        guard let args = call.arguments as? [String: Any],
+              let rawUrl = args["url"] as? String,
+              let url = URL(string: rawUrl),
+              let scheme = url.scheme?.lowercased(),
+              (scheme == "https" || scheme == "http") else {
+          result(false)
+          return
+        }
+        DispatchQueue.main.async {
+          UIApplication.shared.open(url, options: [:]) { success in
+            result(success)
+          }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }

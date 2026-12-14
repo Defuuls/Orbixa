@@ -399,4 +399,33 @@ void main() {
       expect(find.text('Open Viewer'), findsOneWidget);
     },
   );
+
+  test(
+    'PlatformBridge openExternalUrl validates HTTP/HTTPS and invokes channel',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('com.orbixa/platform');
+      final recorded = <MethodCall>[];
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            recorded.add(call);
+            if (call.method == 'openExternalUrl') {
+              return true;
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      const bridge = PlatformBridge();
+      expect(await bridge.openExternalUrl('https://orbixa.app/docs'), isTrue);
+      expect(await bridge.openExternalUrl('javascript:alert(1)'), isFalse);
+      expect(await bridge.openExternalUrl('file:///etc/passwd'), isFalse);
+      expect(recorded.length, 1);
+      expect(recorded.single.arguments, {'url': 'https://orbixa.app/docs'});
+    },
+  );
 }

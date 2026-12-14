@@ -7,6 +7,7 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/app/widgets/linkified_text.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
@@ -1555,6 +1556,44 @@ void main() {
       expect(find.text('No.9817'), findsOneWidget);
     },
   );
+
+  testWidgets('LinkifiedText detects URLs and strips trailing punctuation', (
+    tester,
+  ) async {
+    final tapped = <String>[];
+    const sample =
+        'Check (https://example.com/wiki_(test)). and http://foo.bar/baz!';
+    final spans = buildLinkifiedSpans(
+      sample,
+      linkColor: Colors.blue,
+      onLinkTap: tapped.add,
+    );
+    final linkSpans = spans
+        .whereType<TextSpan>()
+        .where((s) => s.recognizer != null)
+        .toList();
+    expect(linkSpans.map((s) => s.text), [
+      'https://example.com/wiki_(test)',
+      'http://foo.bar/baz',
+    ]);
+    for (final span in linkSpans) {
+      (span.recognizer! as dynamic).onTap();
+    }
+    expect(tapped, ['https://example.com/wiki_(test)', 'http://foo.bar/baz']);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: LinkifiedText(sample, onLinkTap: tapped.add)),
+      ),
+    );
+    expect(
+      find.textContaining(
+        'https://example.com/wiki_(test)',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+  });
 }
 
 class _FakePlatformBridge extends PlatformBridge {

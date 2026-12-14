@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../media/orbixa_cached_image.dart';
 
@@ -505,7 +506,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                           const SizedBox(height: 4),
                                           Flexible(
                                             fit: FlexFit.loose,
-                                            child: Text(
+                                            child: LinkifiedText(
                                               thread.opPost.commentText,
                                               maxLines: 3,
                                               overflow: TextOverflow.ellipsis,
@@ -800,7 +801,7 @@ class _FullHeightThreadCard extends StatelessWidget {
                     ),
                     if (thread.opPost.commentText.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Text(
+                      LinkifiedText(
                         thread.opPost.commentText,
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,

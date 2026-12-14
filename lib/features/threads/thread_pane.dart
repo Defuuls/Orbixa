@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../media/media_viewer_screen.dart';
 import '../media/orbixa_cached_image.dart';
@@ -846,10 +847,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       var cursor = 0;
       for (final match in quoteRegex.allMatches(line)) {
         if (match.start > cursor) {
-          spans.add(
-            TextSpan(
-              text: line.substring(cursor, match.start),
-              style: lineStyle,
+          spans.addAll(
+            buildLinkifiedSpans(
+              line.substring(cursor, match.start),
+              baseStyle: lineStyle,
+              linkColor: quoteColor,
+              onLinkTap: (url) => unawaited(openOrbixaHyperlink(context, url)),
             ),
           );
         }
@@ -872,7 +875,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       }
 
       if (cursor < line.length) {
-        spans.add(TextSpan(text: line.substring(cursor), style: lineStyle));
+        spans.addAll(
+          buildLinkifiedSpans(
+            line.substring(cursor),
+            baseStyle: lineStyle,
+            linkColor: quoteColor,
+            onLinkTap: (url) => unawaited(openOrbixaHyperlink(context, url)),
+          ),
+        );
       }
       if (i < lines.length - 1) {
         spans.add(const TextSpan(text: '\n'));
@@ -943,7 +953,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   const SizedBox(height: 10),
                 ],
                 if (post.commentText.isNotEmpty)
-                  SelectableText(post.commentText)
+                  LinkifiedText(post.commentText, selectable: true)
                 else
                   Text(
                     '(No comment text)',
