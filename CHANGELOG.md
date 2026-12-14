@@ -5,6 +5,14 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [16.0] — Orchid Dusk (`#8A4E7D`) - 2026-12-14
+
+### Fixed
+- **Image Caching & Format Inspection**: Switched `DiskMediaCache` keys to UTF-8, added atomic temp-file writes and re-entrant eviction, distinguished `ftypavif`/`ftypavis` and `heic` brands from MP4 in `MediaInspector`, added `file://` support and corrupt cache cleanup in `OrbixaCachedImage`, and added `gifv` support across `MediaInspector` and `VideoPlaybackRegistry`.
+- **Video Player Lifecycle & Gestures**: Paused instead of tearing down `Player` when overlays or `AppLifecycleState.inactive` appear, saved positions under `oldWidget.attachment.attachmentId` on media changes, cleaned up `Player` and stream subscriptions on errors/retries, reset near-EOF positions, and absorbed bottom HUD horizontal drags so `Slider` scrubbing never triggers swipe-back.
+- **Media Viewer, Thread Sync & Library**: Added `mounted` guards, local `file://` gallery export support, `InteractiveViewer(minScale: 1.0, panEnabled: _isZoomed)`, serialized `_jumpToPost` thread syncing, and SQLite `deleteMediaFile` + `markMediaFileExportedByPath` persistence.
+- **Downloads & Native Gallery Exports**: Added active `CancelToken` abort on pause/cancel, SSRF-validated `HEAD` redirects, filename collision uniquification, updated `destinationPath` on SHA-256 deduplication, Android `Movies/Orbixa` + `IS_PENDING` video exports, and iOS stale bookmark refresh + `.addOnly` Photos permission requests.
+
 ## [15.0] — Twilight Slate (`#3F4A5C`) - 2026-12-14
 
 ### Fixed
