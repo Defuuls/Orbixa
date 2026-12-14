@@ -250,25 +250,48 @@ class MainActivity : FlutterActivity() {
     private fun exportMediaStore(localPath: String, mimeType: String): Boolean {
         val file = File(localPath)
         if (!file.exists() || !isPathInsideAppSandbox(file)) return false
+        val isVideo = mimeType.lowercase().startsWith("video/")
+        var insertedUri: android.net.Uri? = null
         return try {
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Orbixa")
+                    put(
+                        MediaStore.MediaColumns.RELATIVE_PATH,
+                        if (isVideo) "Movies/Orbixa" else "Pictures/Orbixa"
+                    )
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
             }
-            val collection = if (mimeType.startsWith("video/")) {
+            val collection = if (isVideo) {
                 MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             } else {
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             }
             val uri = contentResolver.insert(collection, values) ?: return false
-            contentResolver.openOutputStream(uri)?.use { out ->
+            insertedUri = uri
+            val outStream = contentResolver.openOutputStream(uri)
+            if (outStream == null) {
+                contentResolver.delete(uri, null, null)
+                return false
+            }
+            outStream.use { out ->
                 file.inputStream().use { input -> input.copyTo(out) }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val clearPending = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                contentResolver.update(uri, clearPending, null, null)
             }
             true
         } catch (_: Exception) {
+            insertedUri?.let { uri ->
+                try {
+                    contentResolver.delete(uri, null, null)
+                } catch (_: Exception) {}
+            }
             false
         }
     }

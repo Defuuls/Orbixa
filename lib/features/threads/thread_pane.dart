@@ -67,7 +67,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     return _postKeys.putIfAbsent(post.scopedId, GlobalKey.new);
   }
 
+  int _jumpEpoch = 0;
+
   Future<void> _jumpToPost(Thread thread, String postId) async {
+    final epoch = ++_jumpEpoch;
     final targetIndex = thread.posts.indexWhere((p) => p.postId == postId);
     if (targetIndex < 0) return;
 
@@ -79,7 +82,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
       );
-      _saveCurrentScrollOffset(thread.scopedId);
+      if (mounted && epoch == _jumpEpoch) {
+        _saveCurrentScrollOffset(thread.scopedId);
+      }
       return;
     }
 
@@ -90,14 +95,17 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     final estimatedOffset = (maxExtent * fraction).clamp(0.0, maxExtent);
     _scrollController.jumpTo(estimatedOffset);
     await WidgetsBinding.instance.endOfFrame;
-    if (mounted && key.currentContext != null) {
+    if (!mounted || epoch != _jumpEpoch) return;
+    if (key.currentContext != null) {
       await Scrollable.ensureVisible(
         key.currentContext!,
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
       );
     }
-    _saveCurrentScrollOffset(thread.scopedId);
+    if (mounted && epoch == _jumpEpoch) {
+      _saveCurrentScrollOffset(thread.scopedId);
+    }
   }
 
   Future<void> _openMediaViewer(
@@ -115,7 +123,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           onAttachmentChanged: (att) {
             lastViewed = att;
             if (mounted) {
-              unawaited(_jumpToPost(thread, att.postId));
+              final currentThread =
+                  ref.read(activeThreadProvider).value ?? thread;
+              unawaited(_jumpToPost(currentThread, att.postId));
             }
           },
         ),
@@ -124,7 +134,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     if (mounted && lastViewed != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          unawaited(_jumpToPost(thread, lastViewed!.postId));
+          final currentThread = ref.read(activeThreadProvider).value ?? thread;
+          unawaited(_jumpToPost(currentThread, lastViewed!.postId));
         }
       });
     }
@@ -708,7 +719,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                           runSpacing: 8,
                                           children: post.attachments.map((att) {
                                             final globalIdx = allAttachments
-                                                .indexOf(att);
+                                                .indexWhere(
+                                                  (a) =>
+                                                      a.attachmentId ==
+                                                          att.attachmentId &&
+                                                      a.postId == att.postId,
+                                                );
                                             return _PostAttachmentTile(
                                               attachment: att,
                                               onTap: () => unawaited(
@@ -932,7 +948,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                     spacing: 8,
                     runSpacing: 8,
                     children: post.attachments.map((att) {
-                      final globalIdx = allAttachments.indexOf(att);
+                      final globalIdx = allAttachments.indexWhere(
+                        (a) =>
+                            a.attachmentId == att.attachmentId &&
+                            a.postId == att.postId,
+                      );
                       return _PostAttachmentTile(
                         attachment: att,
                         size: 88,
@@ -1106,6 +1126,9 @@ class _PostAttachmentTile extends StatelessWidget {
                   children: [
                     OrbixaCachedImage(
                       url: attachment.thumbnailUrl ?? attachment.mediaUrl,
+                      fallbackUrl: attachment.mediaKind == MediaKind.video
+                          ? null
+                          : attachment.mediaUrl,
                       width: size,
                       height: size,
                       fit: BoxFit.cover,

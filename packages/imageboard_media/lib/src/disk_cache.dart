@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
@@ -14,8 +15,10 @@ class DiskMediaCache {
   final int maxBytes;
   int? _trackedBytes;
   bool _evicting = false;
+  bool _evictAgain = false;
+  int _tempCounter = 0;
 
-  String _keyForUrl(String url) => sha256.convert(url.codeUnits).toString();
+  String _keyForUrl(String url) => sha256.convert(utf8.encode(url)).toString();
 
   Future<File?> getFile(String url) async {
     final file = File('$cacheDirectory/${_keyForUrl(url)}');
@@ -50,8 +53,25 @@ class DiskMediaCache {
       await dir.create(recursive: true);
     }
     final file = File('$cacheDirectory/${_keyForUrl(url)}');
-    await file.writeAsBytes(bytes);
-    _trackedBytes = (_trackedBytes ?? maxBytes) + bytes.length;
+    final existingSize = await file.exists() ? await file.length() : 0;
+    final tmp = File('${file.path}.tmp.${_tempCounter++}');
+    try {
+      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.rename(file.path);
+    } catch (_) {
+      if (await tmp.exists()) {
+        await tmp.delete();
+      }
+      rethrow;
+    }
+    if (_trackedBytes == null) {
+      _trackedBytes = await currentSizeBytes();
+    } else {
+      _trackedBytes = (_trackedBytes! - existingSize + bytes.length).clamp(
+        0,
+        1 << 62,
+      );
+    }
     if (_trackedBytes! > maxBytes) {
       await _evictIfNeeded();
     }
@@ -63,7 +83,7 @@ class DiskMediaCache {
     if (!await dir.exists()) return 0;
     var total = 0;
     await for (final entity in dir.list(followLinks: false)) {
-      if (entity is File) {
+      if (entity is File && !entity.path.contains('.tmp.')) {
         total += await entity.length();
       }
     }
@@ -79,38 +99,50 @@ class DiskMediaCache {
   }
 
   Future<void> _evictIfNeeded() async {
-    if (_evicting) return;
+    if (_evicting) {
+      _evictAgain = true;
+      return;
+    }
     _evicting = true;
     try {
-      final dir = Directory(cacheDirectory);
-      if (!await dir.exists()) {
-        _trackedBytes = 0;
-        return;
-      }
-
-      final entries = <({File file, int size, DateTime modified})>[];
-      var total = 0;
-
-      await for (final entity in dir.list(followLinks: false)) {
-        if (entity is File) {
-          final stat = await entity.stat();
-          total += stat.size;
-          entries.add((file: entity, size: stat.size, modified: stat.modified));
+      do {
+        _evictAgain = false;
+        final dir = Directory(cacheDirectory);
+        if (!await dir.exists()) {
+          _trackedBytes = 0;
+          return;
         }
-      }
 
-      if (total <= maxBytes) {
+        final entries = <({File file, int size, DateTime modified})>[];
+        var total = 0;
+
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is File && !entity.path.contains('.tmp.')) {
+            final stat = await entity.stat();
+            total += stat.size;
+            entries.add((
+              file: entity,
+              size: stat.size,
+              modified: stat.modified,
+            ));
+          }
+        }
+
+        if (total <= maxBytes) {
+          _trackedBytes = total;
+          continue;
+        }
+
+        entries.sort((a, b) => a.modified.compareTo(b.modified));
+        for (final entry in entries) {
+          if (total <= maxBytes) break;
+          if (await entry.file.exists()) {
+            await entry.file.delete();
+            total -= entry.size;
+          }
+        }
         _trackedBytes = total;
-        return;
-      }
-
-      entries.sort((a, b) => a.modified.compareTo(b.modified));
-      for (final entry in entries) {
-        if (total <= maxBytes) break;
-        await entry.file.delete();
-        total -= entry.size;
-      }
-      _trackedBytes = total;
+      } while (_evictAgain);
     } finally {
       _evicting = false;
     }

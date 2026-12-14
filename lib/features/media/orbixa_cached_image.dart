@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -91,6 +92,25 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       _handleFailure();
       return;
     }
+
+    if (parsed.scheme == 'file') {
+      try {
+        final localFile = File.fromUri(parsed);
+        final exists = await localFile.exists();
+        if (!mounted || epoch != _resolveEpoch) return;
+        if (exists) {
+          setState(() => _cachedFile = localFile);
+        } else {
+          _handleFailure();
+        }
+      } catch (_) {
+        if (mounted && epoch == _resolveEpoch) {
+          _handleFailure();
+        }
+      }
+      return;
+    }
+
     try {
       _guard.validateRemoteUri(parsed);
     } on PluginSecurityException {
@@ -131,8 +151,16 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     }
   }
 
+  void _deleteCachedIfRemote(File? file, String url) {
+    if (file == null) return;
+    final parsed = Uri.tryParse(url);
+    if (parsed?.scheme == 'file') return;
+    unawaited(file.delete().catchError((_) => file));
+  }
+
   void _retry() {
     if (!mounted) return;
+    _deleteCachedIfRemote(_cachedFile, _activeUrl);
     setState(() {
       _cachedFile = null;
       _triedFallback = false;
@@ -159,14 +187,20 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
               : (constraints.maxWidth.isFinite && constraints.maxWidth > 0
                     ? constraints.maxWidth
                     : null);
-          final cacheWidth = effectiveWidth != null
+          final rawCacheWidth = effectiveWidth != null
               ? (effectiveWidth * dpr).round()
               : null;
-          final cacheHeight =
+          final cacheWidth = (rawCacheWidth != null && rawCacheWidth > 0)
+              ? rawCacheWidth
+              : null;
+          final rawCacheHeight =
               (widget.height != null &&
                   widget.height!.isFinite &&
                   widget.height! > 0)
               ? (widget.height! * dpr).round()
+              : null;
+          final cacheHeight = (rawCacheHeight != null && rawCacheHeight > 0)
+              ? rawCacheHeight
               : null;
           return Image.file(
             _cachedFile!,
@@ -176,13 +210,19 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
             cacheHeight: cacheHeight,
             fit: widget.fit,
             errorBuilder: (_, _, _) {
+              final failedFile = _cachedFile;
+              final failedUrl = _activeUrl;
+              final failedEpoch = _resolveEpoch;
+              _deleteCachedIfRemote(failedFile, failedUrl);
               final fallback = widget.fallbackUrl;
               if (!_triedFallback &&
                   fallback != null &&
                   fallback.isNotEmpty &&
                   fallback != _activeUrl) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _handleFailure();
+                  if (mounted && failedEpoch == _resolveEpoch) {
+                    _handleFailure();
+                  }
                 });
                 return SizedBox(
                   width: widget.width,

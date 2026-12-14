@@ -145,6 +145,15 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   }
 
   Future<void> _downloadCurrent(Attachment current) async {
+    final parsed = Uri.tryParse(current.mediaUrl);
+    if (parsed != null && parsed.scheme == 'file') {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File is already saved locally')),
+        );
+      }
+      return;
+    }
     final svc = ref.read(downloadServiceProvider);
     final item = svc.enqueue(current);
     ref.read(downloadsListProvider.notifier).state = svc.getQueue();
@@ -154,6 +163,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       ).showSnackBar(SnackBar(content: Text('Queued ${item.filename}')));
     }
     await svc.processDownload(item);
+    if (!mounted) return;
     ref.read(downloadsListProvider.notifier).state = svc.getQueue();
     ref.read(mediaFilesProvider.notifier).state = ref
         .read(databaseProvider)
@@ -161,22 +171,30 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   }
 
   Future<void> _exportCurrentToGallery(Attachment current) async {
-    final svc = ref.read(downloadServiceProvider);
-    final item = svc.enqueue(current);
-    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Queued ${item.filename} for export...')),
-      );
-    }
-    final result = await svc.processDownload(item);
-    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
-    ref.read(mediaFilesProvider.notifier).state = ref
-        .read(databaseProvider)
-        .getMediaFiles();
+    final parsed = Uri.tryParse(current.mediaUrl);
+    String exportPath;
+    String displayFilename = current.filename;
 
-    if (result.status != DownloadStatus.completed) {
+    if (parsed != null && parsed.scheme == 'file') {
+      exportPath = File.fromUri(parsed).path;
+    } else {
+      final svc = ref.read(downloadServiceProvider);
+      final item = svc.enqueue(current);
+      displayFilename = item.filename;
+      ref.read(downloadsListProvider.notifier).state = svc.getQueue();
       if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Queued ${item.filename} for export...')),
+        );
+      }
+      final result = await svc.processDownload(item);
+      if (!mounted) return;
+      ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+      ref.read(mediaFilesProvider.notifier).state = ref
+          .read(databaseProvider)
+          .getMediaFiles();
+
+      if (result.status != DownloadStatus.completed) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -184,25 +202,31 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
             ),
           ),
         );
+        return;
       }
-      return;
+      exportPath = result.destinationPath;
     }
 
     final ok = await const PlatformBridge().exportToGallery(
-      result.destinationPath,
+      exportPath,
       current.mimeType,
     );
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            ok
-                ? 'Exported ${item.filename} to device gallery'
-                : 'Gallery export unavailable on this platform',
-          ),
-        ),
-      );
+    if (!mounted) return;
+    if (ok) {
+      ref.read(databaseProvider).markMediaFileExportedByPath(exportPath);
+      ref.read(mediaFilesProvider.notifier).state = ref
+          .read(databaseProvider)
+          .getMediaFiles();
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Exported $displayFilename to device gallery'
+              : 'Gallery export unavailable on this platform',
+        ),
+      ),
+    );
   }
 
   @override
@@ -365,8 +389,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                           transformationController: index == _currentIndex
                               ? _transformationController
                               : null,
-                          minScale: 0.5,
+                          minScale: 1.0,
                           maxScale: 5.0,
+                          panEnabled: _isZoomed,
                           child: Center(
                             child: isLocalFile
                                 ? Image.file(

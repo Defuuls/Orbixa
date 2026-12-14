@@ -23,6 +23,7 @@ class MediaInspector {
     'mov',
     'mkv',
     'm3u8',
+    'gifv',
   };
 
   static const Set<String> audioExtensions = {
@@ -93,6 +94,15 @@ class MediaInspector {
         bytes[5] == 0x74 &&
         bytes[6] == 0x79 &&
         bytes[7] == 0x70) {
+      if (bytes.length >= 12) {
+        final brand = String.fromCharCodes(bytes.sublist(8, 12));
+        if (brand == 'avif' || brand == 'avis') {
+          return 'image/avif';
+        }
+        if (brand == 'heic' || brand == 'heix' || brand == 'mif1') {
+          return 'image/heic';
+        }
+      }
       return 'video/mp4';
     }
     return null;

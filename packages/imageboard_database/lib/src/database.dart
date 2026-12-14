@@ -384,6 +384,17 @@ class OrbixaDatabase {
         .toList();
   }
 
+  void deleteMediaFile(String id) {
+    _db.execute('DELETE FROM media_files WHERE id = ?;', [id]);
+  }
+
+  void markMediaFileExportedByPath(String localPath) {
+    _db.execute(
+      'UPDATE media_files SET exported_to_gallery = 1 WHERE local_path = ?;',
+      [localPath],
+    );
+  }
+
   // --- Archive Snapshots (immutable, never silently overwritten) ---
 
   void insertArchiveSnapshot(ArchiveSnapshot snapshot) {

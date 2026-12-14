@@ -52,6 +52,7 @@ class DownloadService {
   onFileCompleted;
   static const int _maxRedirects = 5;
   static const int _maxRateLimitRetries = 3;
+  final Map<String, CancelToken> _activeTokens = <String, CancelToken>{};
 
   List<Download> getQueue() => _db.getDownloads();
 
@@ -119,13 +120,34 @@ class DownloadService {
     return created;
   }
 
+  Future<void> _deletePartialBestEffort(String destinationPath) async {
+    try {
+      final root = p.canonicalize(_downloadsDir);
+      final canonicalDest = p.canonicalize(destinationPath);
+      if (!p.isWithin(root, canonicalDest)) return;
+      final part = File('$canonicalDest.part');
+      if (await part.exists()) {
+        await part.delete();
+      }
+    } catch (_) {}
+  }
+
   void pause(Download item) {
+    final token = _activeTokens[item.id];
+    if (token != null && !token.isCancelled) {
+      token.cancel('paused');
+    }
     _db.upsertDownload(
       item.copyWith(status: DownloadStatus.paused, updatedAt: DateTime.now()),
     );
   }
 
   void cancel(Download item) {
+    final token = _activeTokens[item.id];
+    if (token != null && !token.isCancelled) {
+      token.cancel('canceled');
+    }
+    _deletePartialBestEffort(item.destinationPath);
     _db.upsertDownload(
       item.copyWith(status: DownloadStatus.canceled, updatedAt: DateTime.now()),
     );
@@ -140,9 +162,44 @@ class DownloadService {
     return Duration(seconds: 2 * (attempt + 1));
   }
 
+  Future<bool> _headAcceptRangesWithRedirects(
+    Uri initial,
+    CancelToken cancelToken,
+  ) async {
+    var current = initial;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      _guard.validateRemoteUri(current);
+      if (resolveDns) {
+        await _guard.validateResolvedHost(current);
+      }
+      final resp = await _dio.head<dynamic>(
+        current.toString(),
+        cancelToken: cancelToken,
+        options: Options(
+          followRedirects: false,
+          validateStatus: (s) => s != null && s < 500,
+        ),
+      );
+      final status = resp.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        final location = resp.headers.value('location');
+        if (location == null || location.isEmpty || hop == _maxRedirects) {
+          return false;
+        }
+        current = current.resolve(location);
+        continue;
+      }
+      final acceptRanges =
+          resp.headers.value('accept-ranges')?.toLowerCase() ?? '';
+      return acceptRanges.contains('bytes');
+    }
+    return false;
+  }
+
   Future<Response<ResponseBody>> _getStreamWithRedirectsAndBackoff(
     Uri initial, {
     required Map<String, String> headers,
+    CancelToken? cancelToken,
   }) async {
     for (var attempt = 0; attempt <= _maxRateLimitRetries; attempt++) {
       var current = initial;
@@ -154,6 +211,7 @@ class DownloadService {
 
         final resp = await _dio.get<ResponseBody>(
           current.toString(),
+          cancelToken: cancelToken,
           options: Options(
             responseType: ResponseType.stream,
             headers: headers,
@@ -208,8 +266,29 @@ class DownloadService {
     );
   }
 
+  Future<String> _uniqueDestinationPath(
+    String canonicalDest,
+    String root,
+  ) async {
+    if (!await File(canonicalDest).exists()) {
+      return canonicalDest;
+    }
+    final dir = p.dirname(canonicalDest);
+    final stem = p.basenameWithoutExtension(canonicalDest);
+    final ext = p.extension(canonicalDest);
+    for (var i = 1; i < 1000; i++) {
+      final candidate = p.canonicalize(p.join(dir, '$stem ($i)$ext'));
+      if (p.isWithin(root, candidate) && !await File(candidate).exists()) {
+        return candidate;
+      }
+    }
+    return canonicalDest;
+  }
+
   /// Executes or resumes a single download with HTTP Range validation and SHA-256 deduplication.
   Future<Download> processDownload(Download item) async {
+    final cancelToken = CancelToken();
+    _activeTokens[item.id] = cancelToken;
     try {
       final root = p.canonicalize(_downloadsDir);
       final canonicalDest = p.canonicalize(item.destinationPath);
@@ -236,16 +315,7 @@ class DownloadService {
       // Validate Range support before appending to partial file (Section 10).
       var useResume = false;
       if (existingBytes > 0) {
-        final headResp = await _dio.head<dynamic>(
-          uri.toString(),
-          options: Options(
-            followRedirects: false,
-            validateStatus: (s) => s != null && s < 500,
-          ),
-        );
-        final acceptRanges =
-            headResp.headers.value('accept-ranges')?.toLowerCase() ?? '';
-        useResume = acceptRanges.contains('bytes');
+        useResume = await _headAcceptRangesWithRedirects(uri, cancelToken);
       }
 
       var current = item.copyWith(
@@ -264,6 +334,7 @@ class DownloadService {
       final response = await _getStreamWithRedirectsAndBackoff(
         uri,
         headers: headers,
+        cancelToken: cancelToken,
       );
 
       final contentLength = int.tryParse(
@@ -300,7 +371,7 @@ class DownloadService {
         }
       } catch (e) {
         await raf.close();
-        if (!appendMode && await partialFile.exists()) {
+        if (e is PluginSecurityException && await partialFile.exists()) {
           await partialFile.delete();
         }
         rethrow;
@@ -339,7 +410,8 @@ class DownloadService {
         finalPath = duplicate.localPath;
         resolvedMimeType = duplicate.mimeType;
       } else {
-        await partialFile.rename(canonicalDest);
+        finalPath = await _uniqueDestinationPath(canonicalDest, root);
+        await partialFile.rename(finalPath);
         resolvedMimeType =
             _media.detectFileSignature(headerPrefix) ??
             'application/octet-stream';
@@ -358,6 +430,7 @@ class DownloadService {
       }
 
       current = current.copyWith(
+        destinationPath: finalPath,
         status: DownloadStatus.completed,
         updatedAt: DateTime.now(),
         bytesReceived: totalLength,
@@ -373,6 +446,33 @@ class DownloadService {
         }
       }
       return current;
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) {
+        final reason = e.error?.toString();
+        if (reason == 'canceled') {
+          await _deletePartialBestEffort(item.destinationPath);
+          final canceled = item.copyWith(
+            status: DownloadStatus.canceled,
+            updatedAt: DateTime.now(),
+          );
+          _db.upsertDownload(canceled);
+          return canceled;
+        }
+        final paused = item.copyWith(
+          status: DownloadStatus.paused,
+          updatedAt: DateTime.now(),
+        );
+        _db.upsertDownload(paused);
+        return paused;
+      }
+      final failed = item.copyWith(
+        status: DownloadStatus.failed,
+        updatedAt: DateTime.now(),
+        retryCount: item.retryCount + 1,
+        errorMessage: e.toString(),
+      );
+      _db.upsertDownload(failed);
+      return failed;
     } catch (e) {
       final failed = item.copyWith(
         status: DownloadStatus.failed,
@@ -382,6 +482,10 @@ class DownloadService {
       );
       _db.upsertDownload(failed);
       return failed;
+    } finally {
+      if (identical(_activeTokens[item.id], cancelToken)) {
+        _activeTokens.remove(item.id);
+      }
     }
   }
 }

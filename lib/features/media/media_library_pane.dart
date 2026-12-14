@@ -107,6 +107,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
         await file.delete();
       } catch (_) {}
     }
+    ref.read(databaseProvider).deleteMediaFile(item.id);
     final current = ref.read(mediaFilesProvider);
     ref.read(mediaFilesProvider.notifier).state = current
         .where((m) => m.id != item.id)

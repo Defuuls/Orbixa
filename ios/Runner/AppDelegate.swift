@@ -190,6 +190,14 @@ import UniformTypeIdentifiers
         bookmarkDataIsStale: &isStale
       ) {
         folderURL = resolved
+        if isStale,
+           let refreshed = try? resolved.bookmarkData(
+             options: .minimalBookmark,
+             includingResourceValuesForKeys: nil,
+             relativeTo: nil
+           ) {
+          UserDefaults.standard.set(refreshed, forKey: downloadBookmarkKey)
+        }
       }
     }
 
@@ -240,17 +248,50 @@ import UniformTypeIdentifiers
       result(false)
       return
     }
-    let isVideo = mimeType.lowercased().hasPrefix("video/")
-    PHPhotoLibrary.shared().performChanges({
-      if isVideo {
-        PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+    let performExport = {
+      let isVideo = mimeType.lowercased().hasPrefix("video/")
+      PHPhotoLibrary.shared().performChanges({
+        if isVideo {
+          PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+        } else {
+          PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url)
+        }
+      }) { success, _ in
+        DispatchQueue.main.async {
+          result(success)
+        }
+      }
+    }
+
+    let status: PHAuthorizationStatus
+    if #available(iOS 14, *) {
+      status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+    } else {
+      status = PHPhotoLibrary.authorizationStatus()
+    }
+
+    if status == .authorized || status == .limited {
+      performExport()
+    } else if status == .notDetermined {
+      if #available(iOS 14, *) {
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { newStatus in
+          if newStatus == .authorized || newStatus == .limited {
+            performExport()
+          } else {
+            DispatchQueue.main.async { result(false) }
+          }
+        }
       } else {
-        PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: url)
+        PHPhotoLibrary.requestAuthorization { newStatus in
+          if newStatus == .authorized {
+            performExport()
+          } else {
+            DispatchQueue.main.async { result(false) }
+          }
+        }
       }
-    }) { success, _ in
-      DispatchQueue.main.async {
-        result(success)
-      }
+    } else {
+      result(false)
     }
   }
 

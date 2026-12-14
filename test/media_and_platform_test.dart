@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
@@ -428,4 +429,77 @@ void main() {
       expect(recorded.single.arguments, {'url': 'https://orbixa.app/docs'});
     },
   );
+
+  test('MediaInspector distinguishes AVIF ftyp from MP4 and supports gifv', () {
+    const inspector = MediaInspector();
+    final avifHeader = Uint8List.fromList([
+      0x00, 0x00, 0x00, 0x1C, // size
+      0x66, 0x74, 0x79, 0x70, // ftyp
+      0x61, 0x76, 0x69, 0x66, // avif
+    ]);
+    final mp4Header = Uint8List.fromList([
+      0x00, 0x00, 0x00, 0x18, // size
+      0x66, 0x74, 0x79, 0x70, // ftyp
+      0x6D, 0x70, 0x34, 0x32, // mp42
+    ]);
+    expect(inspector.detectFileSignature(avifHeader), 'image/avif');
+    expect(inspector.detectFileSignature(mp4Header), 'video/mp4');
+    expect(inspector.classifyExtension('gifv'), MediaKind.video);
+  });
+
+  test('VideoPlaybackRegistry normalizes leading dots and supports gifv', () {
+    final registry = VideoPlaybackRegistry();
+    Attachment makeAtt(String ext) => Attachment(
+      attachmentId: 'a1',
+      postId: 'p1',
+      threadId: 't1',
+      boardId: 'b',
+      sourceId: 's',
+      filename: 'clip',
+      extension: ext,
+      mimeType: 'video/mp4',
+      mediaUrl: 'https://example.com/clip.$ext',
+      fileSizeBytes: 100,
+    );
+    expect(registry.isFormatSupported(makeAtt('.mp4')), isTrue);
+    expect(registry.isFormatSupported(makeAtt('gifv')), isTrue);
+    expect(registry.isFormatSupported(makeAtt('png')), isFalse);
+  });
+
+  test('DiskMediaCache handles UTF-8 URLs and bounded eviction', () async {
+    final dir = await Directory.systemTemp.createTemp('orbixa_cache_test_');
+    addTearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+    final cache = DiskMediaCache(cacheDirectory: dir.path, maxBytes: 10);
+    await cache.putBytes('https://example.com/café_1.png', [1, 2, 3, 4, 5, 6]);
+    expect(await cache.currentSizeBytes(), 6);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await cache.putBytes('https://example.com/café_2.png', [1, 2, 3, 4, 5, 6]);
+    expect(await cache.currentSizeBytes(), lessThanOrEqualTo(10));
+  });
+
+  test('OrbixaDatabase deletes and marks media files exported', () {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+    final file = MediaFile(
+      id: 'm1',
+      attachmentId: 'a1',
+      sourceId: '4chan',
+      localPath: '/tmp/orbixa/test.png',
+      mimeType: 'image/png',
+      fileSizeBytes: 123,
+      sha256Hash: 'abc123',
+      createdAt: DateTime.now(),
+    );
+    db.upsertMediaFile(file);
+    expect(db.getMediaFiles().length, 1);
+    expect(db.getMediaFiles().first.exportedToGallery, isFalse);
+
+    db.markMediaFileExportedByPath('/tmp/orbixa/test.png');
+    expect(db.getMediaFiles().first.exportedToGallery, isTrue);
+
+    db.deleteMediaFile('m1');
+    expect(db.getMediaFiles(), isEmpty);
+  });
 }

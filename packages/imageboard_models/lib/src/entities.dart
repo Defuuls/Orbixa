@@ -349,6 +349,7 @@ class Download {
   }
 
   Download copyWith({
+    String? destinationPath,
     DownloadStatus? status,
     DateTime? updatedAt,
     int? bytesReceived,
@@ -367,7 +368,7 @@ class Download {
       threadId: threadId,
       postId: postId,
       url: url,
-      destinationPath: destinationPath,
+      destinationPath: destinationPath ?? this.destinationPath,
       filename: filename,
       status: status ?? this.status,
       createdAt: createdAt,
