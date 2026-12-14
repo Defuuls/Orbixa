@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 
-/// Initial 5-page welcome and onboarding experience for Orbixa.
+/// Initial 6-page welcome and onboarding experience for Orbixa.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.onCompleted});
 
@@ -15,7 +16,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  static const int _pageCount = 5;
+  static const int _pageCount = 6;
 
   late final PageController _pageController;
   int _currentPage = 0;
@@ -80,6 +81,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const _UniversalSourcesPage(),
                       const _PrivacySafetyPage(),
+                      const _BrowserSetupPage(),
                       const _IconGuidePage(),
                       _OfflineArchivingPage(
                         onStartBrowsing: () => widget.onCompleted?.call(),
@@ -460,6 +462,191 @@ class _PrivacySafetyPage extends ConsumerWidget {
   }
 }
 
+class _BrowserSetupPage extends ConsumerStatefulWidget {
+  const _BrowserSetupPage();
+
+  @override
+  ConsumerState<_BrowserSetupPage> createState() => _BrowserSetupPageState();
+}
+
+class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
+  static const PluginSecurityGuard _guard = PluginSecurityGuard();
+  static const List<({String label, String url})> _presets = [
+    (label: 'DuckDuckGo', url: 'https://duckduckgo.com'),
+    (label: 'Wikipedia', url: 'https://en.wikipedia.org'),
+    (label: '4chan', url: 'https://www.4chan.org'),
+    (label: 'GitHub', url: 'https://github.com'),
+  ];
+
+  late final TextEditingController _urlController;
+  String? _urlError;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController(
+      text: ref.read(browserLastUrlProvider) ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  void _selectStartUrl(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      ref.read(browserLastUrlProvider.notifier).state = null;
+      setState(() => _urlError = null);
+      return;
+    }
+    final normalized =
+        trimmed.startsWith('http://') || trimmed.startsWith('https://')
+        ? trimmed
+        : 'https://$trimmed';
+    final uri = Uri.tryParse(normalized);
+    if (uri == null) {
+      setState(() => _urlError = 'Enter a valid HTTP or HTTPS URL.');
+      return;
+    }
+    try {
+      _guard.validateRemoteUri(uri, allowHttp: true);
+    } on PluginSecurityException {
+      setState(() => _urlError = 'Only public HTTP/HTTPS URLs are allowed.');
+      return;
+    }
+    ref.read(browserLastUrlProvider.notifier).state = uri.toString();
+    _urlController.text = uri.toString();
+    setState(() => _urlError = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final adblockEnabled = ref.watch(browserAdblockEnabledProvider);
+    final currentStartUrl = ref.watch(browserLastUrlProvider);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _PageHeader(
+            icon: Icons.public_outlined,
+            title: 'Internal Browser',
+            subtitle:
+                'Configure Orbixa’s built-in browser with adblocking and persistent memory.',
+          ),
+          const SizedBox(height: 18),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: SwitchListTile(
+              title: const Text(
+                'Ad & Tracker Blocker',
+                style: TextStyle(
+                  color: OrbixaTheme.starlightText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: const Text(
+                'Block ad, tracker, and telemetry requests in the in-app browser.',
+                style: TextStyle(color: OrbixaTheme.lavenderMuted),
+              ),
+              value: adblockEnabled,
+              onChanged: (value) {
+                ref.read(browserAdblockEnabledProvider.notifier).state = value;
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Default Start Page',
+                    style: TextStyle(
+                      color: OrbixaTheme.starlightText,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    currentStartUrl == null || currentStartUrl.isEmpty
+                        ? 'Current: https://example.com (default)'
+                        : 'Current: $currentStartUrl',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: OrbixaTheme.lavenderMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _presets.map((preset) {
+                      final selected = currentStartUrl == preset.url;
+                      return ChoiceChip(
+                        label: Text(preset.label),
+                        selected: selected,
+                        onSelected: (_) => _selectStartUrl(preset.url),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _urlController,
+                          keyboardType: TextInputType.url,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'https://duckduckgo.com',
+                            errorText: _urlError,
+                            border: const OutlineInputBorder(),
+                          ),
+                          onSubmitted: _selectStartUrl,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () => _selectStartUrl(_urlController.text),
+                        child: const Text('Set'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const _FeatureTile(
+            icon: Icons.history_rounded,
+            title: 'Persistent Browser Memory',
+            description:
+                'Restores your last URL, scroll position, bookmarks, and history across restarts.',
+          ),
+          const SizedBox(height: 10),
+          const _FeatureTile(
+            icon: Icons.swipe_right_rounded,
+            title: 'Universal Swipe-Back',
+            description:
+                'Swipe right from the edge or use the bottom bar to navigate back seamlessly.',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _IconGuidePage extends StatelessWidget {
   const _IconGuidePage();
 
@@ -489,6 +676,12 @@ class _IconGuidePage extends StatelessWidget {
                 icon: Icons.photo_library_outlined,
                 label: 'Media & Library',
                 description: 'Access Local Media, Archives, and Downloads.',
+              ),
+              _IconGuideItem(
+                icon: Icons.public_outlined,
+                label: 'Internal Browser',
+                description:
+                    'Open detected links in-app with adblocking and memory.',
               ),
               _IconGuideItem(
                 icon: Icons.inventory_2_outlined,

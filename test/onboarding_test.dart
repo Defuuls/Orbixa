@@ -41,7 +41,7 @@ void main() {
       findsOneWidget,
     );
 
-    // Step through all 5 onboarding pages
+    // Step through all 6 onboarding pages
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     expect(find.text('Universal Sources'), findsOneWidget);
@@ -49,6 +49,23 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Privacy & Safety'), findsOneWidget);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Internal Browser'), findsOneWidget);
+    expect(find.text('Ad & Tracker Blocker'), findsOneWidget);
+    await tester.tap(find.text('DuckDuckGo'));
+    await tester.pumpAndSettle();
+    expect(
+      prefs.getString('orbixa_browser_last_url'),
+      'https://duckduckgo.com',
+    );
+    await tester.tap(find.text('Ad & Tracker Blocker'));
+    await tester.pumpAndSettle();
+    expect(prefs.getBool('orbixa_browser_adblock_enabled'), isFalse);
+    await tester.tap(find.text('Ad & Tracker Blocker'));
+    await tester.pumpAndSettle();
+    expect(prefs.getBool('orbixa_browser_adblock_enabled'), isTrue);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
