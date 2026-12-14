@@ -70,13 +70,53 @@ Future<void> openOrbixaHyperlink(
   return (url: raw.substring(0, end), trailing: raw.substring(end));
 }
 
-/// Splits [text] into plain and clickable hyperlink [TextSpan]s for any
-/// detected `http://` or `https://` URLs.
+List<InlineSpan> _buildHighlightedTextSpans(
+  String text, {
+  TextStyle? baseStyle,
+  required List<String> highlightKeywords,
+  required TextStyle highlightStyle,
+}) {
+  if (text.isEmpty) return const <InlineSpan>[];
+  final cleaned =
+      highlightKeywords
+          .map((k) => k.trim())
+          .where((k) => k.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+  if (cleaned.isEmpty) {
+    return <InlineSpan>[TextSpan(text: text, style: baseStyle)];
+  }
+  final pattern = RegExp(
+    cleaned.map(RegExp.escape).join('|'),
+    caseSensitive: false,
+  );
+  final spans = <InlineSpan>[];
+  var cursor = 0;
+  for (final match in pattern.allMatches(text)) {
+    if (match.start > cursor) {
+      spans.add(
+        TextSpan(text: text.substring(cursor, match.start), style: baseStyle),
+      );
+    }
+    spans.add(TextSpan(text: match.group(0), style: highlightStyle));
+    cursor = match.end;
+  }
+  if (cursor < text.length) {
+    spans.add(TextSpan(text: text.substring(cursor), style: baseStyle));
+  }
+  return spans;
+}
+
+/// Splits [text] into plain, keyword-highlighted, and clickable hyperlink
+/// [TextSpan]s for any detected `http://` or `https://` URLs.
 List<InlineSpan> buildLinkifiedSpans(
   String text, {
   TextStyle? baseStyle,
   required Color linkColor,
   required void Function(String url) onLinkTap,
+  List<String> highlightKeywords = const <String>[],
+  TextStyle? highlightStyle,
 }) {
   if (text.isEmpty) return const <InlineSpan>[];
 
@@ -88,11 +128,23 @@ List<InlineSpan> buildLinkifiedSpans(
     decorationColor: linkColor,
     fontWeight: FontWeight.w500,
   );
+  final effectiveHighlightStyle =
+      highlightStyle ??
+      (baseStyle ?? const TextStyle()).copyWith(
+        backgroundColor: const Color(0x55F2C57C),
+        color: const Color(0xFFF2C57C),
+        fontWeight: FontWeight.w700,
+      );
 
   for (final match in orbixaUrlRegex.allMatches(text)) {
     if (match.start > cursor) {
-      spans.add(
-        TextSpan(text: text.substring(cursor, match.start), style: baseStyle),
+      spans.addAll(
+        _buildHighlightedTextSpans(
+          text.substring(cursor, match.start),
+          baseStyle: baseStyle,
+          highlightKeywords: highlightKeywords,
+          highlightStyle: effectiveHighlightStyle,
+        ),
       );
     }
     final raw = match.group(0)!;
@@ -108,19 +160,33 @@ List<InlineSpan> buildLinkifiedSpans(
       );
     }
     if (split.trailing.isNotEmpty) {
-      spans.add(TextSpan(text: split.trailing, style: baseStyle));
+      spans.addAll(
+        _buildHighlightedTextSpans(
+          split.trailing,
+          baseStyle: baseStyle,
+          highlightKeywords: highlightKeywords,
+          highlightStyle: effectiveHighlightStyle,
+        ),
+      );
     }
     cursor = match.end;
   }
 
   if (cursor < text.length) {
-    spans.add(TextSpan(text: text.substring(cursor), style: baseStyle));
+    spans.addAll(
+      _buildHighlightedTextSpans(
+        text.substring(cursor),
+        baseStyle: baseStyle,
+        highlightKeywords: highlightKeywords,
+        highlightStyle: effectiveHighlightStyle,
+      ),
+    );
   }
   return spans;
 }
 
 /// Renders plain text with any detected HTTP/HTTPS URLs automatically
-/// turned into clickable hyperlinks.
+/// turned into clickable hyperlinks and optional keyword highlights.
 class LinkifiedText extends StatelessWidget {
   const LinkifiedText(
     this.text, {
@@ -130,6 +196,8 @@ class LinkifiedText extends StatelessWidget {
     this.maxLines,
     this.overflow,
     this.onLinkTap,
+    this.highlightKeywords = const <String>[],
+    this.highlightStyle,
   });
 
   final String text;
@@ -138,6 +206,8 @@ class LinkifiedText extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
   final void Function(String url)? onLinkTap;
+  final List<String> highlightKeywords;
+  final TextStyle? highlightStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -149,6 +219,8 @@ class LinkifiedText extends StatelessWidget {
         text,
         baseStyle: effectiveStyle,
         linkColor: linkColor,
+        highlightKeywords: highlightKeywords,
+        highlightStyle: highlightStyle,
         onLinkTap: (url) {
           if (onLinkTap != null) {
             onLinkTap!(url);

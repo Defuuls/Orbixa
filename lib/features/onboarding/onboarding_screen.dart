@@ -392,12 +392,50 @@ class _SourceOptionTile extends StatelessWidget {
   }
 }
 
-class _PrivacySafetyPage extends ConsumerWidget {
+class _PrivacySafetyPage extends ConsumerStatefulWidget {
   const _PrivacySafetyPage();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PrivacySafetyPage> createState() => _PrivacySafetyPageState();
+}
+
+class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
+  static const List<String> _suggestedKeywords = [
+    'release',
+    'update',
+    'guide',
+    'source',
+  ];
+
+  late final TextEditingController _keywordCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _keywordCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _keywordCtrl.dispose();
+    super.dispose();
+  }
+
+  void _addKeyword(String raw) {
+    final kw = raw.trim();
+    if (kw.isEmpty) return;
+    final current = ref.read(highlightedKeywordsProvider);
+    final exists = current.any((k) => k.toLowerCase() == kw.toLowerCase());
+    if (!exists) {
+      ref.read(highlightedKeywordsProvider.notifier).add(kw);
+    }
+    _keywordCtrl.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final showNsfw = ref.watch(showNsfwBoardsProvider);
+    final highlighted = ref.watch(highlightedKeywordsProvider);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
@@ -408,7 +446,7 @@ class _PrivacySafetyPage extends ConsumerWidget {
             icon: Icons.shield_outlined,
             title: 'Privacy & Safety',
             subtitle:
-                'Configure board visibility and review Orbixa’s built-in privacy protections.',
+                'Configure board visibility, highlighted keywords, and built-in privacy protections.',
           ),
           const SizedBox(height: 18),
           Card(
@@ -433,6 +471,103 @@ class _PrivacySafetyPage extends ConsumerWidget {
                   },
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Highlighted Keywords',
+                    style: TextStyle(
+                      color: OrbixaTheme.starlightText,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Highlight matching words in threads and catalog previews.',
+                    style: TextStyle(
+                      color: OrbixaTheme.lavenderMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _keywordCtrl,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: 'Add keyword to highlight...',
+                            border: OutlineInputBorder(),
+                          ),
+                          onSubmitted: _addKeyword,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.tonal(
+                        onPressed: () => _addKeyword(_keywordCtrl.text),
+                        child: const Text('Add'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _suggestedKeywords.map((kw) {
+                      final active = highlighted.any(
+                        (k) => k.toLowerCase() == kw.toLowerCase(),
+                      );
+                      return FilterChip(
+                        label: Text(kw),
+                        selected: active,
+                        onSelected: (selected) {
+                          if (selected) {
+                            _addKeyword(kw);
+                          } else {
+                            final match = highlighted
+                                .where(
+                                  (k) => k.toLowerCase() == kw.toLowerCase(),
+                                )
+                                .toList();
+                            for (final item in match) {
+                              ref
+                                  .read(highlightedKeywordsProvider.notifier)
+                                  .remove(item);
+                            }
+                          }
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  if (highlighted.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: highlighted
+                          .map(
+                            (kw) => InputChip(
+                              label: Text(kw),
+                              onDeleted: () {
+                                ref
+                                    .read(highlightedKeywordsProvider.notifier)
+                                    .remove(kw);
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 18),

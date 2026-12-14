@@ -146,6 +146,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     final threadAsync = ref.watch(activeThreadProvider);
     final summary = ref.watch(selectedThreadSummaryProvider);
     final favorites = ref.watch(favoritesListProvider);
+    final highlightedKeywords = ref.watch(highlightedKeywordsProvider);
     final autoRefresh = ref.watch(threadAutoRefreshProvider);
     ref.listen<bool>(threadAutoRefreshProvider, (_, next) {
       _syncAutoRefreshTimer(next);
@@ -750,6 +751,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                               thread,
                                               target.postId,
                                             ),
+                                            highlightKeywords:
+                                                highlightedKeywords,
                                           ),
                                         ),
                                       ],
@@ -844,8 +847,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     BuildContext context,
     String text,
     Map<String, Post> postById,
-    void Function(Post target) onQuoteTap,
-  ) {
+    void Function(Post target) onQuoteTap, {
+    List<String> highlightKeywords = const <String>[],
+  }) {
     final baseStyle = Theme.of(context).textTheme.bodyMedium;
     final quoteColor = Theme.of(context).colorScheme.primary;
     const greentextStyle = TextStyle(color: Color(0xFF8FD175));
@@ -868,6 +872,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               line.substring(cursor, match.start),
               baseStyle: lineStyle,
               linkColor: quoteColor,
+              highlightKeywords: highlightKeywords,
               onLinkTap: (url) => unawaited(openOrbixaHyperlink(context, url)),
             ),
           );
@@ -896,6 +901,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             line.substring(cursor),
             baseStyle: lineStyle,
             linkColor: quoteColor,
+            highlightKeywords: highlightKeywords,
             onLinkTap: (url) => unawaited(openOrbixaHyperlink(context, url)),
           ),
         );
@@ -973,7 +979,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   const SizedBox(height: 10),
                 ],
                 if (post.commentText.isNotEmpty)
-                  LinkifiedText(post.commentText, selectable: true)
+                  LinkifiedText(
+                    post.commentText,
+                    selectable: true,
+                    highlightKeywords: ref.read(highlightedKeywordsProvider),
+                  )
                 else
                   Text(
                     '(No comment text)',

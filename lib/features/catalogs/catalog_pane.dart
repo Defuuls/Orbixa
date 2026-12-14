@@ -62,6 +62,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       );
     }
     final muted = ref.watch(mutedKeywordsProvider);
+    final highlightedKeywords = ref.watch(highlightedKeywordsProvider);
     final hiddenThreadIds = ref.watch(hiddenThreadIdsProvider);
     final hiddenSet = hiddenThreadIds.toSet();
     final usePaged = ref.watch(usePagedBoardViewProvider);
@@ -376,6 +377,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         selected: selected,
                         isFavorite: isFav,
                         showBoardBadge: showAllStarred,
+                        highlightKeywords: highlightedKeywords,
                         onTap: onSelect,
                         onToggleFavorite: onToggleFav,
                         onHide: onHideThread,
@@ -510,6 +512,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                               thread.opPost.commentText,
                                               maxLines: 3,
                                               overflow: TextOverflow.ellipsis,
+                                              highlightKeywords:
+                                                  highlightedKeywords,
                                               style: Theme.of(
                                                 context,
                                               ).textTheme.bodySmall,
@@ -677,6 +681,7 @@ class _FullHeightThreadCard extends StatelessWidget {
     required this.selected,
     required this.isFavorite,
     required this.showBoardBadge,
+    this.highlightKeywords = const <String>[],
     required this.onTap,
     required this.onToggleFavorite,
     required this.onHide,
@@ -687,6 +692,7 @@ class _FullHeightThreadCard extends StatelessWidget {
   final bool selected;
   final bool isFavorite;
   final bool showBoardBadge;
+  final List<String> highlightKeywords;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
   final VoidCallback onHide;
@@ -805,6 +811,7 @@ class _FullHeightThreadCard extends StatelessWidget {
                         thread.opPost.commentText,
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,
+                        highlightKeywords: highlightKeywords,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],

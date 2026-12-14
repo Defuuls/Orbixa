@@ -152,6 +152,7 @@ const String _prefSelectedSourceKey = 'orbixa_selected_source_id';
 const String _prefShowNsfwKey = 'orbixa_show_nsfw_boards';
 const String _prefArchivesEnabledKey = 'orbixa_archives_enabled';
 const String _prefMutedKeywordsKey = 'orbixa_muted_keywords';
+const String _prefHighlightedKeywordsKey = 'orbixa_highlighted_keywords';
 const String _prefCatalogCardStyleKey = 'orbixa_catalog_card_style';
 const String _prefHiddenThreadsKey = 'orbixa_hidden_threads';
 
@@ -580,6 +581,11 @@ class _PersistedStringListNotifier extends Notifier<List<String>> {
 final mutedKeywordsProvider =
     NotifierProvider<_PersistedStringListNotifier, List<String>>(
       () => _PersistedStringListNotifier(_prefMutedKeywordsKey),
+    );
+
+final highlightedKeywordsProvider =
+    NotifierProvider<_PersistedStringListNotifier, List<String>>(
+      () => _PersistedStringListNotifier(_prefHighlightedKeywordsKey),
     );
 
 final hiddenThreadIdsProvider =

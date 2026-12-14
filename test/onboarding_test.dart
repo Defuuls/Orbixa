@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
@@ -49,6 +50,19 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Privacy & Safety'), findsOneWidget);
+    expect(find.text('Highlighted Keywords'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add keyword to highlight...'),
+      'flutter',
+    );
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('release'));
+    await tester.pumpAndSettle();
+    expect(
+      prefs.getStringList('orbixa_highlighted_keywords'),
+      containsAll(['flutter', 'release']),
+    );
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();

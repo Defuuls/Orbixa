@@ -26,11 +26,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isClearingCache = false;
   final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _muteCtrl = TextEditingController();
+  final TextEditingController _highlightCtrl = TextEditingController();
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     _muteCtrl.dispose();
+    _highlightCtrl.dispose();
     super.dispose();
   }
 
@@ -41,6 +43,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final db = ref.watch(databaseProvider);
     final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
+    final highlighted = ref.watch(highlightedKeywordsProvider);
     final showNsfw = ref.watch(showNsfwBoardsProvider);
     final archivesEnabled = ref.watch(archivesEnabledProvider);
     final downloadLocation = ref.watch(downloadLocationProvider);
@@ -347,6 +350,50 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
               const SizedBox(height: 20),
               Text(
+                'Highlighted Keywords (${highlighted.length})',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _highlightCtrl,
+                      decoration: const InputDecoration(
+                        hintText: 'Add keyword to highlight in posts...',
+                        isDense: true,
+                      ),
+                      onSubmitted: (_) => _addHighlightedKeyword(highlighted),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.tonal(
+                    onPressed: () => _addHighlightedKeyword(highlighted),
+                    child: const Text('Highlight'),
+                  ),
+                ],
+              ),
+              if (highlighted.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: highlighted
+                      .map(
+                        (kw) => InputChip(
+                          label: Text(kw),
+                          onDeleted: () {
+                            ref
+                                .read(highlightedKeywordsProvider.notifier)
+                                .remove(kw);
+                          },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+              const SizedBox(height: 20),
+              Text(
                 'Installed Plugins (${plugins.length})',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
@@ -448,6 +495,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (kw.isEmpty) return;
     ref.read(mutedKeywordsProvider.notifier).state = {...muted, kw}.toList();
     _muteCtrl.clear();
+  }
+
+  void _addHighlightedKeyword(List<String> highlighted) {
+    final kw = _highlightCtrl.text.trim();
+    if (kw.isEmpty) return;
+    final exists = highlighted.any((k) => k.toLowerCase() == kw.toLowerCase());
+    if (!exists) {
+      ref.read(highlightedKeywordsProvider.notifier).add(kw);
+    }
+    _highlightCtrl.clear();
   }
 
   Future<void> _confirmAndClearHistory(dynamic db) async {
