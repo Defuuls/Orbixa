@@ -5,6 +5,12 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.0] — Midnight Teal (`#134F5C`) - 2026-12-14
+
+### Added
+- **Internal Browser Onboarding**: Added an **Internal Browser** setup page (`_BrowserSetupPage`) to `OnboardingScreen` for toggling the built-in ad & tracker blocker (`browserAdblockEnabledProvider`), choosing a default start page (`DuckDuckGo`, `Wikipedia`, `4chan`, `GitHub`, or custom HTTPS URL), and reviewing persistent browser memory & swipe-back gestures.
+- **Keyword Highlighting**: Added `highlightedKeywordsProvider` (`SharedPreferences`-backed) with onboarding setup on **Privacy & Safety**, Settings management (`SettingsScreen`), and case-insensitive gold text highlighting across `LinkifiedText`, `ThreadPane`, and `CatalogPane`.
+
 ## [16.0] — Orchid Dusk (`#8A4E7D`) - 2026-12-14
 
 ### Fixed
