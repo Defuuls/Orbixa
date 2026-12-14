@@ -19,10 +19,12 @@ class MediaViewerScreen extends ConsumerStatefulWidget {
     super.key,
     required this.attachments,
     this.initialIndex = 0,
+    this.onAttachmentChanged,
   });
 
   final List<Attachment> attachments;
   final int initialIndex;
+  final ValueChanged<Attachment>? onAttachmentChanged;
 
   @override
   ConsumerState<MediaViewerScreen> createState() => _MediaViewerScreenState();
@@ -338,6 +340,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                       _isZoomed = false;
                     });
                     _preloadAdjacent(idx);
+                    if (idx >= 0 && idx < widget.attachments.length) {
+                      widget.onAttachmentChanged?.call(widget.attachments[idx]);
+                    }
                   },
                   itemBuilder: (context, index) {
                     final att = widget.attachments[index];

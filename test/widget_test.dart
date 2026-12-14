@@ -1,13 +1,16 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
+import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:orbixa/main.dart';
 import 'package:orbixa/platform/platform_bridge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1219,7 +1222,9 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
-            selectedThreadSummaryProvider.overrideWith((_) => sampleThread),
+            selectedThreadSummaryProvider.overrideWithBuild(
+              (_, _) => sampleThread,
+            ),
             activeThreadProvider.overrideWith((_) async => sampleThread),
           ],
           child: const OrbixaApp(),
@@ -1340,6 +1345,216 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
+
+  testWidgets(
+    'Thread persistence memory restores active thread and scroll offset across restarts',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      const board = Board(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        title: 'Technology',
+      );
+      final posts = List.generate(
+        25,
+        (i) => Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '9700',
+          postId: '${9700 + i}',
+          timestamp: DateTime(2026, 12, 14),
+          subject: i == 0 ? 'Persistent Thread' : null,
+          commentText: 'Post number $i with enough text to scroll.\nLine 2.',
+          isOp: i == 0,
+        ),
+      );
+      final sampleThread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9700',
+        subject: 'Persistent Thread',
+        replyCount: 24,
+        opPost: posts.first,
+        posts: posts,
+      );
+
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      // Session 1: open board & thread, scroll down.
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const [board]),
+            catalogProvider.overrideWith((_) async => [sampleThread]),
+            activeThreadProvider.overrideWith((_) async => sampleThread),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('/g/ — Technology'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Persistent Thread'));
+      await tester.pumpAndSettle();
+
+      await tester.fling(
+        find.byType(ListView).last,
+        const Offset(0, -600),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No.9700'), findsNothing);
+
+      // Session 2: cold restart with same SharedPreferences -> restores thread & scroll offset.
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const [board]),
+            catalogProvider.overrideWith((_) async => [sampleThread]),
+            activeThreadProvider.overrideWith((_) async => sampleThread),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No.9700'), findsNothing);
+      expect(prefs.getString('orbixa_thread_scroll_offsets'), isNotNull);
+    },
+  );
+
+  testWidgets(
+    'Scrolling media in MediaViewerScreen syncs ThreadPane to that post',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      late Directory cacheDir;
+      late DiskMediaCache cache;
+      await tester.runAsync(() async {
+        cacheDir = await Directory.systemTemp.createTemp('orbixa_sync_test_');
+        cache = DiskMediaCache(cacheDirectory: cacheDir.path);
+        const pngBytes = <int>[
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
+          0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+          0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+          0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+          0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+          0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+          0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+          0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+          0x42, 0x60, 0x82,
+        ];
+        await cache.putBytes('https://i.4cdn.org/g/pic_0.png', pngBytes);
+        await cache.putBytes('https://i.4cdn.org/g/pic_17.png', pngBytes);
+      });
+      addTearDown(() async {
+        if (cacheDir.existsSync()) cacheDir.deleteSync(recursive: true);
+      });
+
+      final posts = List.generate(
+        18,
+        (i) => Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '9800',
+          postId: '${9800 + i}',
+          timestamp: DateTime(2026, 12, 14),
+          subject: i == 0 ? 'Media Sync Thread' : null,
+          commentText: 'Post body $i',
+          isOp: i == 0,
+          attachments: (i == 0 || i == 17)
+              ? [
+                  Attachment(
+                    attachmentId: 'att_$i',
+                    sourceId: 'fourchan',
+                    boardId: 'g',
+                    threadId: '9800',
+                    postId: '${9800 + i}',
+                    filename: 'pic_$i',
+                    extension: 'png',
+                    mimeType: 'image/png',
+                    mediaUrl: 'https://i.4cdn.org/g/pic_$i.png',
+                  ),
+                ]
+              : const [],
+        ),
+      );
+      final sampleThread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9800',
+        subject: 'Media Sync Thread',
+        replyCount: 17,
+        opPost: posts.first,
+        posts: posts,
+      );
+
+      tester.view.physicalSize = const Size(420, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            cacheDirectoryProvider.overrideWithValue(cacheDir.path),
+            diskMediaCacheProvider.overrideWithValue(cache),
+            selectedThreadSummaryProvider.overrideWithBuild(
+              (_, _) => sampleThread,
+            ),
+            activeThreadProvider.overrideWith((_) async => sampleThread),
+          ],
+          child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+        ),
+      );
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('No.9800'), findsOneWidget);
+      await tester.tap(find.byType(OrbixaCachedImage).first);
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.fling(find.byType(PageView), const Offset(0, -300), 1000);
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('pic_17.png (2/2)'), findsOneWidget);
+
+      await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('No.9817'), findsOneWidget);
+    },
+  );
 }
 
 class _FakePlatformBridge extends PlatformBridge {

@@ -122,7 +122,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          selectedBoardProvider.overrideWith((_) => board),
+          selectedBoardProvider.overrideWithBuild((_, _) => board),
           catalogProvider.overrideWith((_) async => threads),
         ],
         child: const MaterialApp(home: Scaffold(body: CatalogPane())),

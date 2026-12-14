@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:imageboard_database/imageboard_database.dart';
@@ -187,8 +188,167 @@ final selectedSourceProvider =
       _PersistedSourceNotifier.new,
     );
 
-final selectedBoardProvider = StateProvider<Board?>((ref) => null);
-final selectedThreadSummaryProvider = StateProvider<Thread?>((ref) => null);
+const String _prefSelectedBoardKey = 'orbixa_selected_board';
+const String _prefSelectedThreadKey = 'orbixa_selected_thread';
+const String _prefThreadScrollOffsetsKey = 'orbixa_thread_scroll_offsets';
+
+class _PersistedBoardNotifier extends Notifier<Board?> {
+  @override
+  Board? build() {
+    final raw = ref
+        .watch(sharedPreferencesProvider)
+        ?.getString(_prefSelectedBoardKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      return Board(
+        sourceId: map['sourceId'] as String,
+        boardId: map['boardId'] as String,
+        title: map['title'] as String? ?? map['boardId'] as String,
+        isNsfw: map['isNsfw'] as bool? ?? false,
+        supportsCatalog: map['supportsCatalog'] as bool? ?? true,
+        supportsArchive: map['supportsArchive'] as bool? ?? false,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  set state(Board? value) {
+    super.state = value;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs == null) return;
+    if (value == null) {
+      prefs.remove(_prefSelectedBoardKey);
+    } else {
+      prefs.setString(
+        _prefSelectedBoardKey,
+        jsonEncode({
+          'sourceId': value.sourceId,
+          'boardId': value.boardId,
+          'title': value.title,
+          'isNsfw': value.isNsfw,
+          'supportsCatalog': value.supportsCatalog,
+          'supportsArchive': value.supportsArchive,
+        }),
+      );
+    }
+  }
+}
+
+final selectedBoardProvider = NotifierProvider<_PersistedBoardNotifier, Board?>(
+  _PersistedBoardNotifier.new,
+);
+
+class _PersistedThreadNotifier extends Notifier<Thread?> {
+  @override
+  Thread? build() {
+    final raw = ref
+        .watch(sharedPreferencesProvider)
+        ?.getString(_prefSelectedThreadKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final sourceId = map['sourceId'] as String;
+      final boardId = map['boardId'] as String;
+      final threadId = map['threadId'] as String;
+      return Thread(
+        sourceId: sourceId,
+        boardId: boardId,
+        threadId: threadId,
+        subject: map['subject'] as String?,
+        replyCount: map['replyCount'] as int? ?? 0,
+        imageCount: map['imageCount'] as int? ?? 0,
+        opPost: Post(
+          sourceId: sourceId,
+          boardId: boardId,
+          threadId: threadId,
+          postId: threadId,
+          timestamp: DateTime.fromMillisecondsSinceEpoch(
+            map['opTimestamp'] as int? ?? 0,
+          ),
+          subject: map['subject'] as String?,
+          commentText: map['opComment'] as String? ?? '',
+          isOp: true,
+        ),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  set state(Thread? value) {
+    super.state = value;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs == null) return;
+    if (value == null) {
+      prefs.remove(_prefSelectedThreadKey);
+    } else {
+      prefs.setString(
+        _prefSelectedThreadKey,
+        jsonEncode({
+          'sourceId': value.sourceId,
+          'boardId': value.boardId,
+          'threadId': value.threadId,
+          'subject': value.subject,
+          'replyCount': value.replyCount,
+          'imageCount': value.imageCount,
+          'opComment': value.opPost.commentText,
+          'opTimestamp': value.opPost.timestamp.millisecondsSinceEpoch,
+        }),
+      );
+    }
+  }
+}
+
+final selectedThreadSummaryProvider =
+    NotifierProvider<_PersistedThreadNotifier, Thread?>(
+      _PersistedThreadNotifier.new,
+    );
+
+class ThreadScrollPositionsNotifier extends Notifier<Map<String, double>> {
+  static const int _maxEntries = 200;
+
+  @override
+  Map<String, double> build() {
+    final raw = ref
+        .watch(sharedPreferencesProvider)
+        ?.getString(_prefThreadScrollOffsetsKey);
+    if (raw == null || raw.isEmpty) return const <String, double>{};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map(
+        (key, value) => MapEntry(key, (value as num).toDouble()),
+      );
+    } catch (_) {
+      return const <String, double>{};
+    }
+  }
+
+  double getOffset(String scopedId) => state[scopedId] ?? 0.0;
+
+  void saveOffset(String scopedId, double offset) {
+    final clamped = offset < 0 ? 0.0 : offset;
+    final updated = Map<String, double>.from(state);
+    updated.remove(scopedId);
+    updated[scopedId] = clamped;
+    while (updated.length > _maxEntries) {
+      updated.remove(updated.keys.first);
+    }
+    state = Map.unmodifiable(updated);
+    ref
+        .read(sharedPreferencesProvider)
+        ?.setString(_prefThreadScrollOffsetsKey, jsonEncode(updated));
+  }
+}
+
+final threadScrollPositionsProvider =
+    NotifierProvider<ThreadScrollPositionsNotifier, Map<String, double>>(
+      ThreadScrollPositionsNotifier.new,
+    );
+
 final catalogFilterProvider = StateProvider<String>((ref) => '');
 
 class _PersistedBoolNotifier extends Notifier<bool> {
