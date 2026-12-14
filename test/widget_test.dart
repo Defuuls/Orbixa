@@ -285,6 +285,8 @@ void main() {
         matching: find.text('Orbixa Fav Test'),
       );
       await tester.scrollUntilVisible(favItem, 200, scrollable: settingsList);
+      await tester.drag(settingsList, const Offset(0, -140));
+      await tester.pumpAndSettle();
       await tester.tap(favItem);
       await tester.pumpAndSettle();
 
@@ -723,6 +725,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Clear History & Search Index'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Clear History & Search Index'));
     await tester.pumpAndSettle();
 
@@ -1169,6 +1173,8 @@ void main() {
       expect(find.text('Download Location'), findsOneWidget);
       expect(find.text('App Storage (Default)'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Choose'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Choose'));
       await tester.pumpAndSettle();
 

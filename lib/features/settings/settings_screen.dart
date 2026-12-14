@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../browser/orbixa_browser_screen.dart';
 import '../onboarding/onboarding_controller.dart';
 
 /// Settings, Plugin Ecosystem Manager, FTS5 Search, Content Filtering, Favorites, and History.
@@ -121,6 +122,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       value: archivesEnabled,
                       onChanged: (val) {
                         ref.read(archivesEnabledProvider.notifier).state = val;
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.shield_outlined),
+                      title: const Text('Internal Browser Adblocker'),
+                      subtitle: const Text(
+                        'Block ads, trackers, and pop-unders when opening links inside Orbixa.',
+                      ),
+                      value: ref.watch(browserAdblockEnabledProvider),
+                      onChanged: (val) {
+                        ref.read(browserAdblockEnabledProvider.notifier).state =
+                            val;
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.public_rounded),
+                      title: const Text('Open Internal Browser'),
+                      subtitle: Text(
+                        ref.watch(browserLastUrlProvider) ??
+                            'Resume last page, bookmarks, and history',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const OrbixaBrowserScreen(),
+                          ),
+                        );
                       },
                     ),
                     const Divider(height: 1),
@@ -443,6 +475,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _isClearingHistory = true);
     try {
       db.clearHistoryAndSearch();
+      ref.read(browserHistoryProvider.notifier).clear();
+      ref.read(browserScrollPositionsProvider.notifier).clear();
+      ref.read(browserLastUrlProvider.notifier).state = null;
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/browser/orbixa_browser_screen.dart';
 import '../../platform/platform_bridge.dart';
 
 /// Matches HTTP/HTTPS URLs in plain text.
@@ -12,13 +13,24 @@ final RegExp orbixaUrlRegex = RegExp(
   caseSensitive: false,
 );
 
-/// Opens [url] via [PlatformBridge.openExternalUrl], falling back to copying
-/// the URL to the clipboard with a snackbar if no external browser handler is available.
+/// Opens [url] in Orbixa's internal adblocking browser ([OrbixaBrowserScreen]),
+/// or falls back to [PlatformBridge.openExternalUrl] / clipboard when no
+/// [Navigator] is available.
 Future<void> openOrbixaHyperlink(
   BuildContext context,
   String url, {
   PlatformBridge bridge = const PlatformBridge(),
+  bool useInternalBrowser = true,
 }) async {
+  final nav = useInternalBrowser ? Navigator.maybeOf(context) : null;
+  if (nav != null) {
+    await nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrbixaBrowserScreen(initialUrl: url),
+      ),
+    );
+    return;
+  }
   final opened = await bridge.openExternalUrl(url);
   if (opened || !context.mounted) return;
   await Clipboard.setData(ClipboardData(text: url));

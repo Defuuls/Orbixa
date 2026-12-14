@@ -376,6 +376,177 @@ final archivesEnabledProvider = NotifierProvider<_PersistedBoolNotifier, bool>(
   () => _PersistedBoolNotifier(_prefArchivesEnabledKey, false),
 );
 
+const String _prefBrowserAdblockKey = 'orbixa_browser_adblock_enabled';
+const String _prefBrowserLastUrlKey = 'orbixa_browser_last_url';
+const String _prefBrowserScrollOffsetsKey = 'orbixa_browser_scroll_offsets';
+const String _prefBrowserBookmarksKey = 'orbixa_browser_bookmarks';
+const String _prefBrowserHistoryKey = 'orbixa_browser_history';
+
+final browserAdblockEnabledProvider =
+    NotifierProvider<_PersistedBoolNotifier, bool>(
+      () => _PersistedBoolNotifier(_prefBrowserAdblockKey, true),
+    );
+
+class _PersistedNullableStringNotifier extends Notifier<String?> {
+  _PersistedNullableStringNotifier(this._key);
+
+  final String _key;
+
+  @override
+  String? build() => ref.watch(sharedPreferencesProvider)?.getString(_key);
+
+  @override
+  set state(String? value) {
+    super.state = value;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs == null) return;
+    if (value == null || value.isEmpty) {
+      prefs.remove(_key);
+    } else {
+      prefs.setString(_key, value);
+    }
+  }
+}
+
+final browserLastUrlProvider =
+    NotifierProvider<_PersistedNullableStringNotifier, String?>(
+      () => _PersistedNullableStringNotifier(_prefBrowserLastUrlKey),
+    );
+
+class BrowserScrollPositionsNotifier extends Notifier<Map<String, int>> {
+  static const int _maxEntries = 200;
+
+  @override
+  Map<String, int> build() {
+    final raw = ref
+        .watch(sharedPreferencesProvider)
+        ?.getString(_prefBrowserScrollOffsetsKey);
+    if (raw == null || raw.isEmpty) return const <String, int>{};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((key, value) => MapEntry(key, (value as num).toInt()));
+    } catch (_) {
+      return const <String, int>{};
+    }
+  }
+
+  int getScrollY(String url) => state[url] ?? 0;
+
+  void saveScrollY(String url, int scrollY) {
+    final clamped = scrollY < 0 ? 0 : scrollY;
+    final updated = Map<String, int>.from(state);
+    updated.remove(url);
+    updated[url] = clamped;
+    while (updated.length > _maxEntries) {
+      updated.remove(updated.keys.first);
+    }
+    state = Map.unmodifiable(updated);
+    ref
+        .read(sharedPreferencesProvider)
+        ?.setString(_prefBrowserScrollOffsetsKey, jsonEncode(updated));
+  }
+
+  void clear() {
+    state = const <String, int>{};
+    ref.read(sharedPreferencesProvider)?.remove(_prefBrowserScrollOffsetsKey);
+  }
+}
+
+final browserScrollPositionsProvider =
+    NotifierProvider<BrowserScrollPositionsNotifier, Map<String, int>>(
+      BrowserScrollPositionsNotifier.new,
+    );
+
+class BrowserHistoryEntry {
+  const BrowserHistoryEntry({
+    required this.url,
+    required this.title,
+    required this.visitedAtMs,
+  });
+
+  final String url;
+  final String title;
+  final int visitedAtMs;
+}
+
+class BrowserHistoryNotifier extends Notifier<List<BrowserHistoryEntry>> {
+  static const int _maxEntries = 100;
+
+  @override
+  List<BrowserHistoryEntry> build() {
+    final raw = ref
+        .watch(sharedPreferencesProvider)
+        ?.getString(_prefBrowserHistoryKey);
+    if (raw == null || raw.isEmpty) return const <BrowserHistoryEntry>[];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(
+            (m) => BrowserHistoryEntry(
+              url: m['url'] as String,
+              title: (m['title'] as String?) ?? (m['url'] as String),
+              visitedAtMs: (m['visitedAtMs'] as num?)?.toInt() ?? 0,
+            ),
+          )
+          .toList(growable: false);
+    } catch (_) {
+      return const <BrowserHistoryEntry>[];
+    }
+  }
+
+  void recordVisit(String url, {String? title}) {
+    final trimmedUrl = url.trim();
+    if (trimmedUrl.isEmpty) return;
+    final displayTitle = (title != null && title.trim().isNotEmpty)
+        ? title.trim()
+        : trimmedUrl;
+    final updated = [
+      BrowserHistoryEntry(
+        url: trimmedUrl,
+        title: displayTitle,
+        visitedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+      ...state.where((e) => e.url != trimmedUrl),
+    ];
+    final bounded = updated.length > _maxEntries
+        ? updated.sublist(0, _maxEntries)
+        : updated;
+    state = List.unmodifiable(bounded);
+    ref
+        .read(sharedPreferencesProvider)
+        ?.setString(
+          _prefBrowserHistoryKey,
+          jsonEncode(
+            bounded
+                .map(
+                  (e) => {
+                    'url': e.url,
+                    'title': e.title,
+                    'visitedAtMs': e.visitedAtMs,
+                  },
+                )
+                .toList(),
+          ),
+        );
+  }
+
+  void clear() {
+    state = const <BrowserHistoryEntry>[];
+    ref.read(sharedPreferencesProvider)?.remove(_prefBrowserHistoryKey);
+  }
+}
+
+final browserHistoryProvider =
+    NotifierProvider<BrowserHistoryNotifier, List<BrowserHistoryEntry>>(
+      BrowserHistoryNotifier.new,
+    );
+
+final browserBookmarksProvider =
+    NotifierProvider<_PersistedStringListNotifier, List<String>>(
+      () => _PersistedStringListNotifier(_prefBrowserBookmarksKey),
+    );
+
 final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
 final boardPageNumberProvider = StateProvider<int>((ref) => 1);
 
@@ -393,6 +564,16 @@ class _PersistedStringListNotifier extends Notifier<List<String>> {
   set state(List<String> value) {
     super.state = value;
     ref.read(sharedPreferencesProvider)?.setStringList(_key, value);
+  }
+
+  void add(String value) {
+    if (state.contains(value)) return;
+    state = [...state, value];
+  }
+
+  void remove(String value) {
+    if (!state.contains(value)) return;
+    state = state.where((item) => item != value).toList();
   }
 }
 
