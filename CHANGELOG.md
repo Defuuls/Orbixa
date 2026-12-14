@@ -5,6 +5,12 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [14.0] — Burnished Copper (`#B5633A`) - 2026-12-14
+
+### Added
+- **Thread Persistence Memory**: Persisted `selectedBoardProvider`, `selectedThreadSummaryProvider`, and per-thread scroll offsets (`threadScrollPositionsProvider`) in `SharedPreferences` so reopened threads and app restarts resume at the exact scroll position where you stopped.
+- **Media-to-Thread Position Sync**: Added `onAttachmentChanged` syncing between `MediaViewerScreen` and `ThreadPane` so scrolling vertically through media automatically tracks and scrolls the thread to the corresponding post.
+
 ## [13.0] — Jade Horizon (`#287A62`) - 2026-12-14
 
 ### Added
