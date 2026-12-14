@@ -48,6 +48,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             builder: (context, constraints) {
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
+                  key: ValueKey(selectedSource?.id),
                   initialValue: selectedSource?.id,
                   isExpanded: true,
                   decoration: const InputDecoration(
@@ -188,6 +189,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   message: boards.isEmpty
                       ? 'No boards available.'
                       : 'No SFW boards available.',
+                  actionLabel: 'Retry',
+                  onAction: () => ref.invalidate(boardsProvider),
                 );
               }
 

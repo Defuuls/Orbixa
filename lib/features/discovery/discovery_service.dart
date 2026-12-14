@@ -215,13 +215,15 @@ class DiscoveryService {
       if (mapped == null) continue;
 
       final adapter = _registry.getAdapter(mapped.pluginId);
+      if (adapter == null) continue;
+      final cleanPath = uri.path == '/' || uri.path.endsWith('/index.html')
+          ? ''
+          : uri.path.replaceAll(RegExp(r'/+$'), '');
       final normalizedUrl = uri
           .replace(
             scheme: 'https',
             host: uri.host.toLowerCase(),
-            path: uri.path == '/'
-                ? ''
-                : uri.path.replaceAll(RegExp(r'/+$'), ''),
+            path: cleanPath,
             query: null,
             fragment: null,
           )
@@ -236,15 +238,7 @@ class DiscoveryService {
           baseUrl: normalizedUrl,
           softwareType: mapped.softwareType,
           pluginId: mapped.pluginId,
-          capabilities:
-              adapter?.metadata.capabilities ??
-              const {
-                PluginCapability.boardDiscovery,
-                PluginCapability.catalogRetrieval,
-                PluginCapability.threadRetrieval,
-                PluginCapability.postParsing,
-                PluginCapability.attachmentResolution,
-              },
+          capabilities: adapter.metadata.capabilities,
           healthState: SourceHealthState.unknown,
           supportsArchives: mapped.softwareType == SourceSoftwareType.archive,
         ),

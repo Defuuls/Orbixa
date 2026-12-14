@@ -42,7 +42,10 @@ class VichanAdapter extends ImageboardAdapter {
       final response = await client.get(boardsUri);
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body);
-        if (decoded is List) {
+        final isVichan =
+            decoded is List ||
+            (decoded is Map<String, dynamic> && decoded['boards'] is List);
+        if (isVichan) {
           return const SourceProbeResult(
             isCompatible: true,
             healthState: SourceHealthState.operational,

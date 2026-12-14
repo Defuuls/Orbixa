@@ -226,7 +226,15 @@ class AppPluginHttpClient implements PluginHttpClient {
     Object? lastError;
     for (final addr in addresses) {
       try {
-        return await Socket.startConnect(addr, port);
+        final socket = await Socket.connect(
+          addr,
+          port,
+          timeout: const Duration(seconds: 6),
+        );
+        return ConnectionTask.fromSocket(
+          Future<Socket>.value(socket),
+          () => socket.destroy(),
+        );
       } catch (e) {
         lastError = e;
       }
