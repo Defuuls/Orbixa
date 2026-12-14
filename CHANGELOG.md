@@ -5,6 +5,14 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [13.0] — Jade Horizon (`#287A62`) - 2026-12-14
+
+### Added
+- **Universal Swipe-Back Navigation**: Added horizontal swipe-right back gestures across Phone navigation (`OrbixaShell`: `Thread -> Catalog -> Boards`, `Media`/`Settings -> Browse`) and `MediaViewerScreen` so users can navigate back without tapping the back arrow.
+
+### Changed
+- **Vertical Media Scrolling**: Switched `MediaViewerScreen` `PageView` to `Axis.vertical` for vertical scrolling through pictures and videos, and added `ArrowUp` / `ArrowDown` keyboard shortcuts.
+
 ## [12.0] — Velvet Carmine (`#7E1E3A`) - 2026-12-13
 
 ### Added
