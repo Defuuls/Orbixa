@@ -8,6 +8,7 @@ import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../features/discovery/discovery_service.dart';
 import '../features/media/video_playback_controller.dart';
 import '../features/onboarding/onboarding_controller.dart';
+import '../core/errors/orbixa_error.dart';
 import '../platform/platform_bridge.dart';
 import '../plugins/built_in/foolfuuka_archive_adapter.dart';
 import '../plugins/built_in/fourchan_adapter.dart';
@@ -659,10 +660,56 @@ final catalogCardStyleProvider =
       _PersistedCatalogCardStyleNotifier.new,
     );
 
+/// Metadata indicating that a view is currently displaying SQLite cached data
+/// because the live network fetch failed.
+class CacheNotice {
+  const CacheNotice({required this.cachedAt, required this.liveError});
+
+  final DateTime cachedAt;
+  final OrbixaUserError liveError;
+}
+
+String boardsCacheKey(String sourceId) => 'boards:$sourceId';
+String catalogCacheKey(String sourceId, String boardId) =>
+    'catalog:$sourceId:$boardId';
+String threadCacheKey(String sourceId, String boardId, String threadId) =>
+    'thread:$sourceId:$boardId:$threadId';
+
+/// Tracks active offline/stale-cache notices keyed by resource identifier.
+final cacheNoticesProvider = StateProvider<Map<String, CacheNotice>>(
+  (ref) => const <String, CacheNotice>{},
+);
+
+void _updateCacheNotice(
+  Ref ref,
+  String key,
+  CachedFetchResult<Object?> result,
+  String resource,
+) {
+  final current = ref.read(cacheNoticesProvider);
+  if (result.isFromCache) {
+    final notice = CacheNotice(
+      cachedAt: result.fetchedAt,
+      liveError: describeOrbixaError(
+        result.liveError ?? StateError('Offline'),
+        resource: resource,
+      ),
+    );
+    ref.read(cacheNoticesProvider.notifier).state = {...current, key: notice};
+  } else if (current.containsKey(key)) {
+    final updated = Map<String, CacheNotice>.from(current)..remove(key);
+    ref.read(cacheNoticesProvider.notifier).state = updated;
+  }
+}
+
 final boardsProvider = FutureProvider<List<Board>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   if (source == null) return const <Board>[];
-  return ref.read(boardThreadServiceProvider).loadBoards(source);
+  final result = await ref
+      .read(boardThreadServiceProvider)
+      .loadBoardsWithMeta(source);
+  _updateCacheNotice(ref, boardsCacheKey(source.id), result, 'boards');
+  return result.data;
 });
 
 final starredBoardsProvider = Provider<List<Favorite>>((ref) {
@@ -674,12 +721,57 @@ final catalogProvider = FutureProvider<List<Thread>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final board = ref.watch(selectedBoardProvider);
   if (source == null || board == null) return const <Thread>[];
-  return ref.read(boardThreadServiceProvider).loadCatalog(source, board);
+  final result = await ref
+      .read(boardThreadServiceProvider)
+      .loadCatalogWithMeta(source, board);
+  _updateCacheNotice(
+    ref,
+    catalogCacheKey(source.id, board.boardId),
+    result,
+    'catalog',
+  );
+  return result.data;
 });
 
-final starredCatalogProvider = FutureProvider<List<Thread>>((ref) async {
+/// Describes a single starred board that failed to load in the combined feed.
+class StarredBoardFailure {
+  const StarredBoardFailure({
+    required this.sourceId,
+    required this.boardId,
+    required this.title,
+    required this.error,
+  });
+
+  final String sourceId;
+  final String boardId;
+  final String title;
+  final Object error;
+}
+
+/// Combined catalog result for all starred boards, preserving any per-board
+/// failures so the UI can report incomplete loads honestly.
+class StarredCatalogResult {
+  const StarredCatalogResult({
+    required this.threads,
+    this.failures = const <StarredBoardFailure>[],
+    this.totalBoards = 0,
+  });
+
+  final List<Thread> threads;
+  final List<StarredBoardFailure> failures;
+  final int totalBoards;
+
+  bool get hasFailures => failures.isNotEmpty;
+  bool get allFailed => totalBoards > 0 && failures.length >= totalBoards;
+}
+
+final starredCatalogProvider = FutureProvider<StarredCatalogResult>((
+  ref,
+) async {
   final starred = ref.watch(starredBoardsProvider);
-  if (starred.isEmpty) return const <Thread>[];
+  if (starred.isEmpty) {
+    return const StarredCatalogResult(threads: <Thread>[]);
+  }
 
   final sourcesById = {for (final s in ref.watch(sourcesProvider)) s.id: s};
   final service = ref.read(boardThreadServiceProvider);
@@ -687,24 +779,48 @@ final starredCatalogProvider = FutureProvider<List<Thread>>((ref) async {
   final results = await Future.wait(
     starred.map((fav) async {
       final source = sourcesById[fav.sourceId];
-      if (source == null) return const <Thread>[];
+      if (source == null) {
+        return (
+          threads: const <Thread>[],
+          failure: StarredBoardFailure(
+            sourceId: fav.sourceId,
+            boardId: fav.boardId,
+            title: fav.title,
+            error: StateError('Source "${fav.sourceId}" is not configured.'),
+          ),
+        );
+      }
       final board = Board(
         sourceId: fav.sourceId,
         boardId: fav.boardId,
         title: fav.title,
       );
       try {
-        return await service.loadCatalog(source, board);
-      } catch (_) {
-        return const <Thread>[];
+        final threads = await service.loadCatalog(source, board);
+        return (threads: threads, failure: null);
+      } catch (e) {
+        return (
+          threads: const <Thread>[],
+          failure: StarredBoardFailure(
+            sourceId: fav.sourceId,
+            boardId: fav.boardId,
+            title: fav.title,
+            error: e,
+          ),
+        );
       }
     }),
   );
 
   final merged = <Thread>[];
+  final failures = <StarredBoardFailure>[];
   final seen = <String>{};
-  for (final list in results) {
-    for (final thread in list) {
+  for (final entry in results) {
+    final failure = entry.failure;
+    if (failure != null) {
+      failures.add(failure);
+    }
+    for (final thread in entry.threads) {
       if (seen.add(thread.scopedId)) {
         merged.add(thread);
       }
@@ -715,7 +831,11 @@ final starredCatalogProvider = FutureProvider<List<Thread>>((ref) async {
     final bTime = b.lastModified ?? b.opPost.timestamp;
     return bTime.compareTo(aTime);
   });
-  return merged;
+  return StarredCatalogResult(
+    threads: merged,
+    failures: failures,
+    totalBoards: starred.length,
+  );
 });
 
 final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
@@ -746,9 +866,16 @@ final activeThreadProvider = FutureProvider<Thread?>((ref) async {
           boardId: summary.boardId,
           title: summary.boardId,
         );
-  return ref
+  final result = await ref
       .read(boardThreadServiceProvider)
-      .loadThread(source, board, summary.threadId);
+      .loadThreadWithMeta(source, board, summary.threadId);
+  _updateCacheNotice(
+    ref,
+    threadCacheKey(source.id, board.boardId, summary.threadId),
+    result,
+    'thread',
+  );
+  return result.data;
 });
 
 final downloadsListProvider = StateProvider<List<Download>>((ref) {

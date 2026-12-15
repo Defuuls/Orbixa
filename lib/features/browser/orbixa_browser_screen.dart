@@ -25,6 +25,7 @@ class OrbixaBrowserScreen extends ConsumerStatefulWidget {
 class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
   static const AdblockerEngine _adblocker = AdblockerEngine();
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
+  static const Duration _scrollSaveDebounce = Duration(milliseconds: 350);
 
   late final TextEditingController _urlCtrl;
   InAppWebViewController? _webViewController;
@@ -37,6 +38,9 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
   int _blockedCount = 0;
   String? _restoredScrollForUrl;
   double _swipeBackDeltaX = 0;
+  Timer? _scrollSaveTimer;
+  String? _pendingScrollUrl;
+  int? _pendingScrollY;
 
   @override
   void initState() {
@@ -46,8 +50,27 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
     _urlCtrl = TextEditingController(text: _currentUrl);
   }
 
+  void _scheduleScrollSave(String url, int y) {
+    _pendingScrollUrl = url;
+    _pendingScrollY = y;
+    _scrollSaveTimer?.cancel();
+    _scrollSaveTimer = Timer(_scrollSaveDebounce, _flushPendingScrollSave);
+  }
+
+  void _flushPendingScrollSave() {
+    _scrollSaveTimer?.cancel();
+    _scrollSaveTimer = null;
+    final url = _pendingScrollUrl;
+    final y = _pendingScrollY;
+    _pendingScrollUrl = null;
+    _pendingScrollY = null;
+    if (url == null || y == null) return;
+    ref.read(browserScrollPositionsProvider.notifier).saveScrollY(url, y);
+  }
+
   @override
   void dispose() {
+    _flushPendingScrollSave();
     _urlCtrl.dispose();
     super.dispose();
   }
@@ -87,6 +110,7 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
       );
       return;
     }
+    _flushPendingScrollSave();
     setState(() {
       _currentUrl = uri.toString();
       _urlCtrl.text = _currentUrl;
@@ -387,6 +411,9 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                   },
                   onLoadStart: (ctrl, url) {
                     final next = url?.toString() ?? _currentUrl;
+                    if (next != _currentUrl) {
+                      _flushPendingScrollSave();
+                    }
                     if (mounted) {
                       setState(() {
                         _currentUrl = next;
@@ -430,9 +457,7 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                     }
                   },
                   onScrollChanged: (_, _, y) {
-                    ref
-                        .read(browserScrollPositionsProvider.notifier)
-                        .saveScrollY(_currentUrl, y);
+                    _scheduleScrollSave(_currentUrl, y);
                   },
                   shouldOverrideUrlLoading: (_, navigationAction) async {
                     final uri = navigationAction.request.url;

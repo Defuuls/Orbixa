@@ -34,6 +34,8 @@ class OrbixaDatabase {
 
   factory OrbixaDatabase.openFile(String path) {
     final db = sqlite3.open(path);
+    db.execute('PRAGMA journal_mode = WAL;');
+    db.execute('PRAGMA synchronous = NORMAL;');
     OrbixaSchema.migrate(db);
     return OrbixaDatabase._(db);
   }
@@ -42,6 +44,25 @@ class OrbixaDatabase {
     final db = sqlite3.openInMemory();
     OrbixaSchema.migrate(db);
     return OrbixaDatabase._(db);
+  }
+
+  /// Current SQLite journal mode (e.g. `wal` for file-backed DBs, `memory` in-memory).
+  String get journalMode {
+    final rows = _db.select('PRAGMA journal_mode;');
+    if (rows.isEmpty) return '';
+    return (rows.first.values.first?.toString() ?? '').toLowerCase();
+  }
+
+  T _inTransaction<T>(T Function() action) {
+    _db.execute('BEGIN IMMEDIATE;');
+    try {
+      final result = action();
+      _db.execute('COMMIT;');
+      return result;
+    } catch (_) {
+      _db.execute('ROLLBACK;');
+      rethrow;
+    }
   }
 
   void close() => _db.dispose();
@@ -95,6 +116,7 @@ class OrbixaDatabase {
   // --- Boards ---
 
   void upsertBoards(List<Board> boards) {
+    if (boards.isEmpty) return;
     final stmt = _db.prepare('''
       INSERT INTO boards (
         scoped_id, source_id, board_id, title, description, is_nsfw,
@@ -110,20 +132,22 @@ class OrbixaDatabase {
         supports_archive = excluded.supports_archive;
     ''');
     try {
-      for (final b in boards) {
-        stmt.execute([
-          b.scopedId,
-          b.sourceId,
-          b.boardId,
-          b.title,
-          b.description,
-          b.isNsfw ? 1 : 0,
-          b.pages,
-          b.threadsPerPage,
-          b.supportsCatalog ? 1 : 0,
-          b.supportsArchive ? 1 : 0,
-        ]);
-      }
+      _inTransaction(() {
+        for (final b in boards) {
+          stmt.execute([
+            b.scopedId,
+            b.sourceId,
+            b.boardId,
+            b.title,
+            b.description,
+            b.isNsfw ? 1 : 0,
+            b.pages,
+            b.threadsPerPage,
+            b.supportsCatalog ? 1 : 0,
+            b.supportsArchive ? 1 : 0,
+          ]);
+        }
+      });
     } finally {
       stmt.dispose();
     }
@@ -153,7 +177,19 @@ class OrbixaDatabase {
 
   // --- Posts & FTS5 Search ---
 
-  void indexPosts(List<Post> posts) {
+  /// Upserts [posts] and updates FTS5 `search_index` inside a single SQLite
+  /// transaction, skipping rows whose indexed fields have not changed.
+  ///
+  /// Returns the number of posts actually written/re-indexed.
+  int indexPosts(List<Post> posts) {
+    if (posts.isEmpty) return 0;
+    return _inTransaction(() => _indexPostsInCurrentTx(posts));
+  }
+
+  int _indexPostsInCurrentTx(List<Post> posts) {
+    final existingStmt = _db.prepare(
+      'SELECT author, subject, comment_raw, comment_text FROM posts WHERE scoped_id = ?;',
+    );
     final postStmt = _db.prepare('''
       INSERT INTO posts (
         scoped_id, source_id, board_id, thread_id, post_id, timestamp,
@@ -162,9 +198,13 @@ class OrbixaDatabase {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(scoped_id) DO UPDATE SET
         author = excluded.author,
+        tripcode = excluded.tripcode,
         subject = excluded.subject,
         comment_raw = excluded.comment_raw,
-        comment_text = excluded.comment_text;
+        comment_text = excluded.comment_text,
+        reply_to_ids = excluded.reply_to_ids,
+        country_code = excluded.country_code,
+        poster_id = excluded.poster_id;
     ''');
     final deleteFtsStmt = _db.prepare(
       'DELETE FROM search_index WHERE scoped_id = ?;',
@@ -176,7 +216,21 @@ class OrbixaDatabase {
     ''');
 
     try {
+      var written = 0;
       for (final p in posts) {
+        final existing = existingStmt.select([p.scopedId]);
+        if (existing.isNotEmpty) {
+          final row = existing.first;
+          final unchanged =
+              row['author'] == p.author &&
+              row['subject'] == p.subject &&
+              row['comment_raw'] == p.commentRaw &&
+              row['comment_text'] == p.commentText;
+          if (unchanged) {
+            continue;
+          }
+        }
+
         postStmt.execute([
           p.scopedId,
           p.sourceId,
@@ -194,7 +248,9 @@ class OrbixaDatabase {
           p.countryCode,
           p.posterId,
         ]);
-        deleteFtsStmt.execute([p.scopedId]);
+        if (existing.isNotEmpty) {
+          deleteFtsStmt.execute([p.scopedId]);
+        }
         insertFtsStmt.execute([
           p.scopedId,
           p.sourceId,
@@ -205,12 +261,320 @@ class OrbixaDatabase {
           p.author,
           p.commentText,
         ]);
+        written++;
       }
+      return written;
     } finally {
+      existingStmt.dispose();
       postStmt.dispose();
       deleteFtsStmt.dispose();
       insertFtsStmt.dispose();
     }
+  }
+
+  void _upsertThreadsInCurrentTx(List<Thread> threads) {
+    final stmt = _db.prepare('''
+      INSERT INTO threads (
+        scoped_id, source_id, board_id, thread_id, subject,
+        reply_count, image_count, is_sticky, is_locked, is_archived, last_modified
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(scoped_id) DO UPDATE SET
+        subject = excluded.subject,
+        reply_count = excluded.reply_count,
+        image_count = excluded.image_count,
+        is_sticky = excluded.is_sticky,
+        is_locked = excluded.is_locked,
+        is_archived = excluded.is_archived,
+        last_modified = excluded.last_modified;
+    ''');
+    try {
+      for (final t in threads) {
+        stmt.execute([
+          t.scopedId,
+          t.sourceId,
+          t.boardId,
+          t.threadId,
+          t.subject,
+          t.replyCount,
+          t.imageCount,
+          t.isSticky ? 1 : 0,
+          t.isLocked ? 1 : 0,
+          t.isArchived ? 1 : 0,
+          t.lastModified?.millisecondsSinceEpoch,
+        ]);
+      }
+    } finally {
+      stmt.dispose();
+    }
+  }
+
+  void _upsertAttachmentsInCurrentTx(Iterable<Attachment> attachments) {
+    final stmt = _db.prepare('''
+      INSERT INTO attachments (
+        scoped_id, attachment_id, source_id, board_id, thread_id, post_id,
+        filename, extension, mime_type, media_url, thumbnail_url,
+        file_size_bytes, width, height, duration_seconds,
+        md5_hash, sha256_hash, media_kind, is_spoiler
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(scoped_id) DO UPDATE SET
+        filename = excluded.filename,
+        extension = excluded.extension,
+        mime_type = excluded.mime_type,
+        media_url = excluded.media_url,
+        thumbnail_url = excluded.thumbnail_url,
+        file_size_bytes = excluded.file_size_bytes,
+        width = excluded.width,
+        height = excluded.height,
+        duration_seconds = excluded.duration_seconds,
+        md5_hash = excluded.md5_hash,
+        sha256_hash = excluded.sha256_hash,
+        media_kind = excluded.media_kind,
+        is_spoiler = excluded.is_spoiler;
+    ''');
+    try {
+      for (final a in attachments) {
+        stmt.execute([
+          a.scopedId,
+          a.attachmentId,
+          a.sourceId,
+          a.boardId,
+          a.threadId,
+          a.postId,
+          a.filename,
+          a.extension,
+          a.mimeType,
+          a.mediaUrl,
+          a.thumbnailUrl,
+          a.fileSizeBytes,
+          a.width,
+          a.height,
+          a.durationSeconds,
+          a.md5Hash,
+          a.sha256Hash,
+          a.mediaKind.name,
+          a.isSpoiler ? 1 : 0,
+        ]);
+      }
+    } finally {
+      stmt.dispose();
+    }
+  }
+
+  /// Persists catalog thread summaries, OP posts (with FTS5), and OP
+  /// attachments in a single transaction so catalogs can render offline.
+  void cacheCatalog(List<Thread> threads) {
+    if (threads.isEmpty) return;
+    _inTransaction(() {
+      _upsertThreadsInCurrentTx(threads);
+      final opPosts = threads.map((t) => t.opPost).toList();
+      _indexPostsInCurrentTx(opPosts);
+      _upsertAttachmentsInCurrentTx(opPosts.expand((p) => p.attachments));
+    });
+  }
+
+  /// Persists a full hydrated thread, all posts (with FTS5), and all
+  /// attachments in a single transaction for offline fallback.
+  void cacheThread(Thread thread) {
+    final allPosts = thread.posts.isNotEmpty ? thread.posts : [thread.opPost];
+    _inTransaction(() {
+      _upsertThreadsInCurrentTx([thread]);
+      _indexPostsInCurrentTx(allPosts);
+      _upsertAttachmentsInCurrentTx(allPosts.expand((p) => p.attachments));
+    });
+  }
+
+  /// Reconstructs cached catalog threads for [sourceId]/[boardId], including
+  /// OP posts, OP attachments, and thread metadata.
+  List<Thread> getCachedCatalog(String sourceId, String boardId) {
+    final threadRows = _db.select(
+      '''
+      SELECT * FROM threads
+      WHERE source_id = ? AND board_id = ?
+      ORDER BY is_sticky DESC, COALESCE(last_modified, 0) DESC, thread_id DESC;
+      ''',
+      [sourceId, boardId],
+    );
+    if (threadRows.isEmpty) return const <Thread>[];
+
+    final opRows = _db.select(
+      '''
+      SELECT * FROM posts
+      WHERE source_id = ? AND board_id = ? AND is_op = 1;
+      ''',
+      [sourceId, boardId],
+    );
+    final attRows = _db.select(
+      '''
+      SELECT * FROM attachments
+      WHERE source_id = ? AND board_id = ?;
+      ''',
+      [sourceId, boardId],
+    );
+
+    final attByPostKey = <String, List<Attachment>>{};
+    for (final r in attRows) {
+      final att = _rowToAttachment(r);
+      final key = '${att.threadId}:${att.postId}';
+      attByPostKey.putIfAbsent(key, () => <Attachment>[]).add(att);
+    }
+
+    final opByThreadId = <String, Post>{};
+    for (final r in opRows) {
+      final threadId = r['thread_id'] as String;
+      final postId = r['post_id'] as String;
+      opByThreadId[threadId] = _rowToPost(
+        r,
+        attachments: attByPostKey['$threadId:$postId'] ?? const <Attachment>[],
+      );
+    }
+
+    final threads = <Thread>[];
+    for (final r in threadRows) {
+      final threadId = r['thread_id'] as String;
+      final op = opByThreadId[threadId];
+      if (op == null) continue;
+      final lastModMs = r['last_modified'] as int?;
+      threads.add(
+        Thread(
+          sourceId: sourceId,
+          boardId: boardId,
+          threadId: threadId,
+          opPost: op,
+          subject: r['subject'] as String?,
+          replyCount: r['reply_count'] as int? ?? 0,
+          imageCount: r['image_count'] as int? ?? 0,
+          isSticky: (r['is_sticky'] as int? ?? 0) == 1,
+          isLocked: (r['is_locked'] as int? ?? 0) == 1,
+          isArchived: (r['is_archived'] as int? ?? 0) == 1,
+          lastModified: lastModMs != null
+              ? DateTime.fromMillisecondsSinceEpoch(lastModMs)
+              : null,
+        ),
+      );
+    }
+    return threads;
+  }
+
+  /// Reconstructs a cached thread and all stored posts/attachments from SQLite,
+  /// or returns `null` if no posts have been cached for that thread.
+  Thread? getCachedThread(String sourceId, String boardId, String threadId) {
+    final postRows = _db.select(
+      '''
+      SELECT * FROM posts
+      WHERE source_id = ? AND board_id = ? AND thread_id = ?
+      ORDER BY is_op DESC, timestamp ASC, post_id ASC;
+      ''',
+      [sourceId, boardId, threadId],
+    );
+    if (postRows.isEmpty) return null;
+
+    final attRows = _db.select(
+      '''
+      SELECT * FROM attachments
+      WHERE source_id = ? AND board_id = ? AND thread_id = ?;
+      ''',
+      [sourceId, boardId, threadId],
+    );
+    final attByPostId = <String, List<Attachment>>{};
+    for (final r in attRows) {
+      final att = _rowToAttachment(r);
+      attByPostId.putIfAbsent(att.postId, () => <Attachment>[]).add(att);
+    }
+
+    final posts = postRows
+        .map(
+          (r) => _rowToPost(
+            r,
+            attachments:
+                attByPostId[r['post_id'] as String] ?? const <Attachment>[],
+          ),
+        )
+        .toList();
+    final opPost = posts.firstWhere((p) => p.isOp, orElse: () => posts.first);
+
+    final threadRows = _db.select(
+      'SELECT * FROM threads WHERE scoped_id = ?;',
+      ['$sourceId:$boardId:$threadId'],
+    );
+    final meta = threadRows.isNotEmpty ? threadRows.first : null;
+    final lastModMs = meta?['last_modified'] as int?;
+    final totalImages = posts.fold<int>(
+      0,
+      (sum, p) => sum + p.attachments.length,
+    );
+
+    return Thread(
+      sourceId: sourceId,
+      boardId: boardId,
+      threadId: threadId,
+      opPost: opPost,
+      subject: (meta?['subject'] as String?) ?? opPost.subject,
+      replyCount:
+          (meta?['reply_count'] as int?) ??
+          (posts.length > 1 ? posts.length - 1 : 0),
+      imageCount: (meta?['image_count'] as int?) ?? totalImages,
+      isSticky: (meta?['is_sticky'] as int? ?? 0) == 1,
+      isLocked: (meta?['is_locked'] as int? ?? 0) == 1,
+      isArchived: (meta?['is_archived'] as int? ?? 0) == 1,
+      lastModified: lastModMs != null
+          ? DateTime.fromMillisecondsSinceEpoch(lastModMs)
+          : posts.last.timestamp,
+      posts: posts,
+    );
+  }
+
+  Post _rowToPost(
+    Row r, {
+    List<Attachment> attachments = const <Attachment>[],
+  }) {
+    final replyRaw = (r['reply_to_ids'] as String?) ?? '';
+    return Post(
+      sourceId: r['source_id'] as String,
+      boardId: r['board_id'] as String,
+      threadId: r['thread_id'] as String,
+      postId: r['post_id'] as String,
+      timestamp: DateTime.fromMillisecondsSinceEpoch(r['timestamp'] as int),
+      author: (r['author'] as String?) ?? 'Anonymous',
+      tripcode: r['tripcode'] as String?,
+      subject: r['subject'] as String?,
+      commentRaw: (r['comment_raw'] as String?) ?? '',
+      commentText: (r['comment_text'] as String?) ?? '',
+      attachments: attachments,
+      replyToIds: replyRaw.isEmpty
+          ? const <String>[]
+          : replyRaw.split(',').where((e) => e.isNotEmpty).toList(),
+      isOp: (r['is_op'] as int? ?? 0) == 1,
+      countryCode: r['country_code'] as String?,
+      posterId: r['poster_id'] as String?,
+    );
+  }
+
+  Attachment _rowToAttachment(Row r) {
+    final kindRaw = (r['media_kind'] as String?) ?? 'unknown';
+    final mediaKind = MediaKind.values.firstWhere(
+      (k) => k.name == kindRaw,
+      orElse: () => MediaKind.unknown,
+    );
+    return Attachment(
+      attachmentId: r['attachment_id'] as String,
+      sourceId: r['source_id'] as String,
+      boardId: r['board_id'] as String,
+      threadId: r['thread_id'] as String,
+      postId: r['post_id'] as String,
+      filename: r['filename'] as String,
+      extension: r['extension'] as String,
+      mimeType: r['mime_type'] as String,
+      mediaUrl: r['media_url'] as String,
+      thumbnailUrl: r['thumbnail_url'] as String?,
+      fileSizeBytes: r['file_size_bytes'] as int? ?? 0,
+      width: r['width'] as int?,
+      height: r['height'] as int?,
+      durationSeconds: (r['duration_seconds'] as num?)?.toDouble(),
+      md5Hash: r['md5_hash'] as String?,
+      sha256Hash: r['sha256_hash'] as String?,
+      mediaKind: mediaKind,
+      isSpoiler: (r['is_spoiler'] as int? ?? 0) == 1,
+    );
   }
 
   List<SearchHit> searchPosts(String query, {int limit = 50}) {
@@ -467,6 +831,12 @@ class OrbixaDatabase {
     return rows.map(_rowToSnapshot).toList();
   }
 
+  void deleteArchiveSnapshot(String snapshotId) {
+    _db.execute('DELETE FROM archive_snapshots WHERE snapshot_id = ?;', [
+      snapshotId,
+    ]);
+  }
+
   // --- Favorites & History ---
 
   void upsertFavorite(Favorite favorite) {
@@ -570,12 +940,16 @@ class OrbixaDatabase {
         .toList();
   }
 
-  /// Clears browsing history, FTS5 search index, and cached posts, then
-  /// vacuums the SQLite file to reclaim freed pages.
+  /// Clears browsing history, FTS5 search index, and cached threads/posts/attachments,
+  /// then vacuums the SQLite file to reclaim freed pages.
   void clearHistoryAndSearch() {
-    _db.execute('DELETE FROM browsing_history;');
-    _db.execute('DELETE FROM search_index;');
-    _db.execute('DELETE FROM posts;');
+    _inTransaction(() {
+      _db.execute('DELETE FROM browsing_history;');
+      _db.execute('DELETE FROM search_index;');
+      _db.execute('DELETE FROM attachments;');
+      _db.execute('DELETE FROM posts;');
+      _db.execute('DELETE FROM threads;');
+    });
     _db.execute('VACUUM;');
   }
 

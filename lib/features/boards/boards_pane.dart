@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../core/errors/orbixa_error.dart';
 
 /// Source & Board discovery panel (left column on tablet, tab on phone).
 class BoardsPane extends ConsumerStatefulWidget {
@@ -169,16 +171,35 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
           ),
         ),
         const Divider(height: 1),
+        if (selectedSource != null)
+          Builder(
+            builder: (context) {
+              final notice = ref.watch(
+                cacheNoticesProvider,
+              )[boardsCacheKey(selectedSource.id)];
+              if (notice == null) return const SizedBox.shrink();
+              return CacheStatusBanner.fromNotice(
+                notice: notice,
+                resourceLabel: 'boards',
+                onRetry: () => ref.invalidate(boardsProvider),
+              );
+            },
+          ),
         Expanded(
           child: boardsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => OrbixaStatusView(
-              icon: Icons.cloud_off_rounded,
-              title: 'Could not load boards',
-              message: '$err',
-              actionLabel: 'Retry',
-              onAction: () => ref.invalidate(boardsProvider),
-            ),
+            error: (err, _) {
+              final userError = describeOrbixaError(err, resource: 'boards');
+              return OrbixaStatusView(
+                icon: Icons.cloud_off_rounded,
+                title: userError.title,
+                message: userError.message,
+                actionLabel: userError.canRetry ? 'Retry' : null,
+                onAction: userError.canRetry
+                    ? () => ref.invalidate(boardsProvider)
+                    : null,
+              );
+            },
             data: (boards) {
               final nsfwFiltered = showNsfw
                   ? boards
@@ -368,11 +389,13 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      logOrbixaError('BoardsPane.syncDirectory', e, st);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Sync failed: $e')));
+        final userError = describeOrbixaError(e, resource: 'directory');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Sync failed: ${userError.message}')),
+        );
       }
     } finally {
       if (mounted) {
@@ -465,10 +488,14 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             SnackBar(content: Text('Added source: ${source.name}')),
           );
         }
-      } catch (e) {
+      } catch (e, st) {
+        logOrbixaError('BoardsPane.registerManualSource', e, st);
         if (mounted) {
+          final userError = describeOrbixaError(e, resource: 'source');
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Registration blocked/failed: $e')),
+            SnackBar(
+              content: Text('Could not add source: ${userError.message}'),
+            ),
           );
         }
       } finally {

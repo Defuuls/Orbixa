@@ -8,6 +8,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../core/errors/orbixa_error.dart';
 import 'orbixa_cached_image.dart';
 import 'video_playback_controller.dart';
 
@@ -332,12 +333,14 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           _resetHudTimer();
         }
       });
-    } catch (e) {
+    } catch (e, st) {
+      logOrbixaError('OrbixaVideoPlayer.init', e, st);
       if (epoch == _initEpoch) {
         _teardownPlayer(preserveError: true);
       }
       if (mounted && !_disposed && epoch == _initEpoch) {
-        setState(() => _error = e.toString());
+        final userError = describeOrbixaError(e, resource: 'video');
+        setState(() => _error = userError.message);
       }
     }
   }

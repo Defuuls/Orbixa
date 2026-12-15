@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../core/errors/orbixa_error.dart';
 import '../browser/orbixa_browser_screen.dart';
 import '../onboarding/onboarding_controller.dart';
 
@@ -542,11 +543,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      logOrbixaError('SettingsScreen.clearHistory', e, st);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to clear history: $e')));
+        final userError = describeOrbixaError(e, resource: 'history');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to clear history: ${userError.message}'),
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -585,10 +590,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SnackBar(content: Text('Cleared disk media cache')),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      logOrbixaError('SettingsScreen.clearCache', e, st);
       if (mounted) {
+        final userError = describeOrbixaError(e, resource: 'media cache');
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to clear disk media cache: $e')),
+          SnackBar(
+            content: Text(
+              'Failed to clear disk media cache: ${userError.message}',
+            ),
+          ),
         );
       }
     } finally {

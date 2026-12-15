@@ -26,6 +26,9 @@ class ArchiveService {
 
   List<ArchiveSnapshot> getLocalSnapshots() => _db.getArchiveSnapshots();
 
+  void deleteSnapshot(String snapshotId) =>
+      _db.deleteArchiveSnapshot(snapshotId);
+
   /// Preserves a new immutable snapshot of [thread].
   ///
   /// Previous snapshots are never overwritten (Section 8).

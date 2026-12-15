@@ -9,6 +9,7 @@ class OrbixaStatusView extends StatelessWidget {
     this.title,
     this.actionLabel,
     this.onAction,
+    this.extraActions = const <Widget>[],
   });
 
   final IconData icon;
@@ -16,16 +17,18 @@ class OrbixaStatusView extends StatelessWidget {
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final List<Widget> extraActions;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final hasPrimary = actionLabel != null && onAction != null;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+          constraints: const BoxConstraints(maxWidth: 380),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -52,11 +55,20 @@ class OrbixaStatusView extends StatelessWidget {
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              if (actionLabel != null && onAction != null) ...[
+              if (hasPrimary || extraActions.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                FilledButton.tonal(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (hasPrimary)
+                      FilledButton.tonal(
+                        onPressed: onAction,
+                        child: Text(actionLabel!),
+                      ),
+                    ...extraActions,
+                  ],
                 ),
               ],
             ],

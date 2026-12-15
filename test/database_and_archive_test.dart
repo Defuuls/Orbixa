@@ -127,4 +127,117 @@ void main() {
     expect(await cache.currentSizeBytes(), lessThanOrEqualTo(10));
     expect(await cache.getFile('https://example.com/2.png'), isNotNull);
   });
+
+  test(
+    'OrbixaDatabase.openFile enables WAL mode and skips unchanged posts on re-index',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('orbixa_db_wal_test_');
+      addTearDown(() async {
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+
+      final dbPath = '${tmp.path}/orbixa.sqlite';
+      final db = OrbixaDatabase.openFile(dbPath);
+      addTearDown(db.close);
+
+      expect(db.journalMode, 'wal');
+
+      final posts = List.generate(
+        100,
+        (i) => Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '500',
+          postId: '${500 + i}',
+          timestamp: DateTime(2026, 12, 14).add(Duration(seconds: i)),
+          author: 'Anonymous',
+          subject: i == 0 ? 'WAL Thread' : null,
+          commentText: 'Post number $i about SQLite transactions',
+          isOp: i == 0,
+        ),
+      );
+
+      expect(db.indexPosts(posts), 100);
+      expect(db.searchPosts('transactions'), hasLength(50)); // default limit 50
+
+      // Re-indexing identical posts should skip all writes.
+      expect(db.indexPosts(posts), 0);
+
+      // Updating one post and adding one new post writes exactly 2 posts.
+      final updated = [
+        ...posts.take(99),
+        Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '500',
+          postId: '599',
+          timestamp: DateTime(2026, 12, 14).add(const Duration(seconds: 99)),
+          author: 'Anonymous',
+          commentText: 'Updated nebula comment',
+          isOp: false,
+        ),
+        Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '500',
+          postId: '600',
+          timestamp: DateTime(2026, 12, 14).add(const Duration(seconds: 100)),
+          author: 'Anonymous',
+          commentText: 'Brand new comet reply',
+          isOp: false,
+        ),
+      ];
+      expect(db.indexPosts(updated), 2);
+      expect(db.searchPosts('nebula'), hasLength(1));
+      expect(db.searchPosts('comet'), hasLength(1));
+    },
+  );
+
+  test(
+    'ArchiveService.deleteSnapshot persists deletion in SQLite across reloads',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('orbixa_snap_del_');
+      addTearDown(() async {
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
+
+      final dbPath = '${tmp.path}/orbixa.sqlite';
+      final db = OrbixaDatabase.openFile(dbPath);
+      final archiveSvc = ArchiveService(
+        database: db,
+        registry: PluginRegistry(),
+      );
+
+      final op = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '77',
+        postId: '77',
+        timestamp: DateTime(2026, 12, 14),
+        subject: 'Deletable Snapshot',
+        commentText: 'Will be deleted',
+        isOp: true,
+      );
+      final thread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '77',
+        opPost: op,
+        subject: 'Deletable Snapshot',
+        posts: [op],
+      );
+
+      final snap = await archiveSvc.preserveThread(thread);
+      expect(archiveSvc.getLocalSnapshots(), hasLength(1));
+
+      archiveSvc.deleteSnapshot(snap.snapshotId);
+      expect(archiveSvc.getLocalSnapshots(), isEmpty);
+      db.close();
+
+      // Reopen SQLite file to verify deletion persisted.
+      final reopened = OrbixaDatabase.openFile(dbPath);
+      addTearDown(reopened.close);
+      expect(reopened.getArchiveSnapshots(), isEmpty);
+    },
+  );
 }

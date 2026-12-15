@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../core/errors/orbixa_error.dart';
 import '../media/orbixa_cached_image.dart';
 
 /// Catalog & paginated board browser with keyword content filtering.
@@ -36,6 +38,18 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     } else {
       return ref.refresh(catalogProvider.future);
     }
+  }
+
+  String _formatStarredFailureSummary(
+    List<StarredBoardFailure> failures,
+    int totalBoards,
+  ) {
+    final boards = failures.map((f) => '/${f.boardId}/').join(', ');
+    final noun = totalBoards == 1 ? 'board' : 'boards';
+    if (totalBoards > 0 && failures.length >= totalBoards) {
+      return 'All $totalBoards starred $noun failed to load ($boards).';
+    }
+    return '${failures.length} of $totalBoards starred $noun didn\'t load ($boards).';
   }
 
   void _invalidateCatalog({
@@ -81,8 +95,24 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       );
     }
 
-    final AsyncValue<List<Thread>> threadsAsync = showAllStarred
+    final AsyncValue<StarredCatalogResult>? starredAsync = showAllStarred
         ? ref.watch(starredCatalogProvider)
+        : null;
+    final StarredCatalogResult? starredResult = starredAsync?.asData?.value;
+    final List<StarredBoardFailure> starredFailures =
+        starredResult?.failures ?? const <StarredBoardFailure>[];
+    final int starredTotalBoards = starredResult?.totalBoards ?? 0;
+
+    final CacheNotice? catalogCacheNotice =
+        (!showAllStarred && !usePaged && board != null)
+        ? ref.watch(cacheNoticesProvider)[catalogCacheKey(
+            board.sourceId,
+            board.boardId,
+          )]
+        : null;
+
+    final AsyncValue<List<Thread>> threadsAsync = showAllStarred
+        ? starredAsync!.whenData((r) => r.threads)
         : (usePaged
               ? ref
                     .watch(boardPageProvider)
@@ -257,31 +287,95 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               ],
             ),
           ),
+        if (showAllStarred &&
+            starredFailures.isNotEmpty &&
+            !(starredResult?.allFailed ?? false))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Material(
+              color: Theme.of(
+                context,
+              ).colorScheme.errorContainer.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _formatStarredFailureSummary(
+                          starredFailures,
+                          starredTotalBoards,
+                        ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _invalidateCatalog(
+                        showAllStarred: showAllStarred,
+                        usePaged: usePaged,
+                      ),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (catalogCacheNotice != null)
+          CacheStatusBanner.fromNotice(
+            notice: catalogCacheNotice,
+            resourceLabel: 'catalog',
+            onRetry: () => _invalidateCatalog(
+              showAllStarred: showAllStarred,
+              usePaged: usePaged,
+            ),
+          ),
         Expanded(
           child: threadsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => OrbixaStatusView(
-              icon: Icons.cloud_off_rounded,
-              title: 'Failed to load threads',
-              message: '$err',
-              actionLabel: 'Retry',
-              onAction: () => _invalidateCatalog(
-                showAllStarred: showAllStarred,
-                usePaged: usePaged,
-              ),
-            ),
+            error: (err, _) {
+              final userError = describeOrbixaError(err, resource: 'catalog');
+              return OrbixaStatusView(
+                icon: Icons.cloud_off_rounded,
+                title: userError.title,
+                message: userError.message,
+                actionLabel: userError.canRetry ? 'Retry' : null,
+                onAction: userError.canRetry
+                    ? () => _invalidateCatalog(
+                        showAllStarred: showAllStarred,
+                        usePaged: usePaged,
+                      )
+                    : null,
+              );
+            },
             data: (threads) {
               final q = filter.trim().toLowerCase();
               final filtered = threads.where((t) {
                 if (hiddenSet.contains(t.scopedId)) return false;
                 final title = t.displayTitle.toLowerCase();
                 final body = t.opPost.commentText.toLowerCase();
-                if (muted.any(
-                  (kw) =>
-                      kw.isNotEmpty &&
-                      (title.contains(kw.toLowerCase()) ||
-                          body.contains(kw.toLowerCase())),
-                )) {
+                final posterId = t.opPost.posterId?.toLowerCase() ?? '';
+                final author = t.opPost.author.toLowerCase();
+                final tripcode = t.opPost.tripcode?.toLowerCase() ?? '';
+                if (muted.any((raw) {
+                  final kw = raw.trim().toLowerCase();
+                  if (kw.isEmpty) return false;
+                  return posterId == kw ||
+                      title.contains(kw) ||
+                      body.contains(kw) ||
+                      author.contains(kw) ||
+                      tripcode.contains(kw);
+                })) {
                   return false;
                 }
                 if (q.isEmpty) return true;
@@ -289,6 +383,21 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               }).toList();
 
               if (filtered.isEmpty) {
+                if (showAllStarred && (starredResult?.allFailed ?? false)) {
+                  return OrbixaStatusView(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Failed to load starred boards',
+                    message: _formatStarredFailureSummary(
+                      starredFailures,
+                      starredTotalBoards,
+                    ),
+                    actionLabel: 'Retry',
+                    onAction: () => _invalidateCatalog(
+                      showAllStarred: showAllStarred,
+                      usePaged: usePaged,
+                    ),
+                  );
+                }
                 final hasFilter = q.isNotEmpty;
                 return OrbixaStatusView(
                   icon: hasFilter

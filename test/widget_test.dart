@@ -14,6 +14,8 @@ import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:orbixa/main.dart';
 import 'package:orbixa/platform/platform_bridge.dart';
+import 'package:orbixa/plugins/registry/plugin_registry.dart';
+import 'package:orbixa/services/board_thread_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _CompletedOnboarding extends OnboardingController {
@@ -232,7 +234,10 @@ void main() {
             onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
             catalogProvider.overrideWith((_) async => [sampleThread]),
-            starredCatalogProvider.overrideWith((_) async => [sampleThread]),
+            starredCatalogProvider.overrideWith(
+              (_) async =>
+                  StarredCatalogResult(threads: [sampleThread], totalBoards: 1),
+            ),
             activeThreadProvider.overrideWith((_) async => sampleThread),
           ],
           child: const OrbixaApp(),
@@ -554,7 +559,12 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [boardG, boardV]),
-          starredCatalogProvider.overrideWith((_) async => [threadG, threadV]),
+          starredCatalogProvider.overrideWith(
+            (_) async => StarredCatalogResult(
+              threads: [threadG, threadV],
+              totalBoards: 2,
+            ),
+          ),
           catalogProvider.overrideWith((_) async => [threadG]),
         ],
         child: const OrbixaApp(),
@@ -1600,6 +1610,292 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'CatalogPane shows partial and full failure banners for starred boards',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      db.upsertFavorite(
+        Favorite(
+          id: 'fourchan:g',
+          kind: FavoriteKind.board,
+          sourceId: 'fourchan',
+          boardId: 'g',
+          title: 'Technology',
+          createdAt: DateTime(2026, 12, 14),
+        ),
+      );
+      db.upsertFavorite(
+        Favorite(
+          id: 'fourchan:v',
+          kind: FavoriteKind.board,
+          sourceId: 'fourchan',
+          boardId: 'v',
+          title: 'Video Games',
+          createdAt: DateTime(2026, 12, 14),
+        ),
+      );
+
+      final threadG = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '101',
+        subject: 'Healthy Board Thread',
+        opPost: Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '101',
+          postId: '101',
+          timestamp: DateTime(2026, 12, 14, 10, 0),
+          subject: 'Healthy Board Thread',
+          commentText: 'Loaded fine.',
+          isOp: true,
+        ),
+      );
+
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      // Partial failure: 1 of 2 starred boards failed.
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('starred-partial'),
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const <Board>[]),
+            starredCatalogProvider.overrideWith(
+              (_) async => StarredCatalogResult(
+                threads: [threadG],
+                totalBoards: 2,
+                failures: [
+                  StarredBoardFailure(
+                    sourceId: 'fourchan',
+                    boardId: 'v',
+                    title: 'Video Games',
+                    error: Exception('timeout'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Healthy Board Thread'), findsOneWidget);
+      expect(
+        find.text("1 of 2 starred boards didn't load (/v/)."),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
+
+      // Full failure: all starred boards failed.
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('starred-full'),
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const <Board>[]),
+            starredCatalogProvider.overrideWith(
+              (_) async => StarredCatalogResult(
+                threads: const <Thread>[],
+                totalBoards: 2,
+                failures: [
+                  StarredBoardFailure(
+                    sourceId: 'fourchan',
+                    boardId: 'g',
+                    title: 'Technology',
+                    error: Exception('offline'),
+                  ),
+                  StarredBoardFailure(
+                    sourceId: 'fourchan',
+                    boardId: 'v',
+                    title: 'Video Games',
+                    error: Exception('offline'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Failed to load starred boards'), findsOneWidget);
+      expect(
+        find.text('All 2 starred boards failed to load (/g/, /v/).'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  test(
+    'starredCatalogProvider preserves partial failures alongside loaded threads',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      db.upsertFavorite(
+        Favorite(
+          id: 'fourchan:g',
+          kind: FavoriteKind.board,
+          sourceId: 'fourchan',
+          boardId: 'g',
+          title: 'Technology',
+          createdAt: DateTime(2026, 12, 14),
+        ),
+      );
+      db.upsertFavorite(
+        Favorite(
+          id: 'fourchan:v',
+          kind: FavoriteKind.board,
+          sourceId: 'fourchan',
+          boardId: 'v',
+          title: 'Video Games',
+          createdAt: DateTime(2026, 12, 14),
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          boardThreadServiceProvider.overrideWithValue(
+            _PartialFailBoardThreadService(database: db),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final result = await container.read(starredCatalogProvider.future);
+      expect(result.totalBoards, 2);
+      expect(result.threads, hasLength(1));
+      expect(result.threads.first.boardId, 'g');
+      expect(result.failures, hasLength(1));
+      expect(result.failures.first.boardId, 'v');
+      expect(result.hasFailures, isTrue);
+      expect(result.allFailed, isFalse);
+    },
+  );
+
+  testWidgets(
+    'ThreadPane hides muted poster IDs and keywords with a Show toggle',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      final opPost = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '888',
+        postId: '888',
+        timestamp: DateTime(2026, 12, 14, 10, 0),
+        subject: 'Filter Test Thread',
+        commentText: 'Opening post content.',
+        posterId: 'OP111',
+        isOp: true,
+      );
+      final mutedById = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '888',
+        postId: '889',
+        timestamp: DateTime(2026, 12, 14, 10, 1),
+        commentText: 'Noisy troll reply.',
+        posterId: 'BAD999',
+      );
+      final mutedByKeyword = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '888',
+        postId: '890',
+        timestamp: DateTime(2026, 12, 14, 10, 2),
+        commentText: 'Buy spamcoin now!',
+      );
+      final thread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '888',
+        subject: 'Filter Test Thread',
+        opPost: opPost,
+        posts: [opPost, mutedById, mutedByKeyword],
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          activeThreadProvider.overrideWith((_) async => thread),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(selectedThreadSummaryProvider.notifier).state = thread;
+      container.read(mutedKeywordsProvider.notifier).state = [
+        'BAD999',
+        'spamcoin',
+      ];
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Opening post content.'), findsOneWidget);
+      expect(find.text('Noisy troll reply.'), findsNothing);
+      expect(find.text('Buy spamcoin now!'), findsNothing);
+      expect(find.text('2 muted posts hidden'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(TextButton, 'Show'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Noisy troll reply.'), findsOneWidget);
+      expect(find.text('Buy spamcoin now!'), findsOneWidget);
+      expect(find.text('Showing 2 muted posts'), findsOneWidget);
+    },
+  );
+}
+
+class _PartialFailBoardThreadService extends BoardThreadService {
+  _PartialFailBoardThreadService({required super.database})
+    : super(registry: PluginRegistry());
+
+  @override
+  Future<List<Thread>> loadCatalog(ImageboardSource source, Board board) async {
+    if (board.boardId == 'v') {
+      throw Exception('503 Service Unavailable');
+    }
+    final op = Post(
+      sourceId: source.id,
+      boardId: board.boardId,
+      threadId: '1',
+      postId: '1',
+      timestamp: DateTime(2026, 12, 14),
+      subject: 'Loaded /${board.boardId}/',
+      commentText: 'OK',
+      isOp: true,
+    );
+    return [
+      Thread(
+        sourceId: source.id,
+        boardId: board.boardId,
+        threadId: '1',
+        subject: op.subject,
+        opPost: op,
+        posts: [op],
+      ),
+    ];
+  }
 }
 
 class _FakePlatformBridge extends PlatformBridge {

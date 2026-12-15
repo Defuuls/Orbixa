@@ -5,6 +5,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../core/errors/orbixa_error.dart';
 import '../media/media_viewer_screen.dart';
 import '../media/orbixa_cached_image.dart';
 
@@ -48,6 +49,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   }
 
   void _deleteSnapshot(ArchiveSnapshot snap) {
+    ref.read(archiveServiceProvider).deleteSnapshot(snap.snapshotId);
     final current = ref.read(archiveSnapshotsProvider);
     ref.read(archiveSnapshotsProvider.notifier).state = current
         .where((s) => s.snapshotId != snap.snapshotId)
@@ -538,11 +540,15 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
             ),
           );
         }
-      } catch (e) {
+      } catch (e, st) {
+        logOrbixaError('ArchivesScreen.lookupExternal', e, st);
         if (mounted) {
-          ScaffoldMessenger.of(
-            this.context,
-          ).showSnackBar(SnackBar(content: Text('Archive lookup failed: $e')));
+          final userError = describeOrbixaError(e, resource: 'archive');
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            SnackBar(
+              content: Text('Archive lookup failed: ${userError.message}'),
+            ),
+          );
         }
       } finally {
         if (mounted) {
@@ -618,11 +624,15 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
             SnackBar(content: Text('Imported snapshot "${imported.title}"')),
           );
         }
-      } catch (e) {
+      } catch (e, st) {
+        logOrbixaError('ArchivesScreen.importSnapshot', e, st);
         if (mounted) {
-          ScaffoldMessenger.of(
-            this.context,
-          ).showSnackBar(SnackBar(content: Text('Invalid snapshot JSON: $e')));
+          final userError = describeOrbixaError(e, resource: 'snapshot JSON');
+          ScaffoldMessenger.of(this.context).showSnackBar(
+            SnackBar(
+              content: Text('Invalid snapshot JSON: ${userError.message}'),
+            ),
+          );
         }
       }
     } finally {
