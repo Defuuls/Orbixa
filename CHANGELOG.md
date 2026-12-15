@@ -5,6 +5,13 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.0] — Saffron Glow (`#E0A43B`) - 2026-12-14
+
+### Added
+- **HTTP Coordinator & Resilient Networking**: Added `HttpCoordinator` with per-host concurrency caps, rate-limit backoff, circuit breaking, and `OrbixaError` typed error mapping across `AppHttpClient` and `BoardThreadService`.
+- **SQLite WAL & Offline Cache Fallback**: Enabled SQLite WAL mode with offline cache fallback, `CacheStatusBanner`, and configurable cache retention & source scoping in `OrbixaDatabase`.
+- **Point Releases & Accessibility**: Added point-release (`x.y`) support in `tool/release_metadata.dart` and `.github/workflows/release.yml`, plus semantics/accessibility improvements and expanded resilience, HTTP, database, and accessibility test suites.
+
 ## [17.0] — Midnight Teal (`#134F5C`) - 2026-12-14
 
 ### Added
