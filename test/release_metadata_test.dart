@@ -31,10 +31,22 @@ void main() {
     expect(resolveReleaseShade('v2.0.0').version, '2.0');
   });
 
-  test('rejects point releases', () {
-    expect(() => resolveReleaseShade('1.01'), throwsFormatException);
-    expect(() => resolveReleaseShade('2.1'), throwsFormatException);
-    expect(() => resolveReleaseShade('v2.01'), throwsFormatException);
+  test('supports point releases while preserving major color shade', () {
+    final p1 = resolveReleaseShade('17.1');
+    expect(p1.major, 17);
+    expect(p1.minor, 1);
+    expect(p1.version, '17.1');
+    expect(p1.buildName, '17.1.0');
+    expect(p1.buildNumber, 1701);
+    expect(p1.name, resolveReleaseShade('17.0').name);
+    expect(p1.apkFilename, 'orbixa-17.1-midnight-teal.apk');
+
+    final p2 = resolveReleaseShade('v2.12');
+    expect(p2.version, '2.12');
+    expect(p2.buildNumber, 212);
+    expect(p2.name, 'Celestial Amber');
+
+    expect(() => resolveReleaseShade('2.100'), throwsFormatException);
   });
 
   test('all 99 curated color shade names and hex codes are unique', () {

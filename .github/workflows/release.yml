@@ -3,14 +3,14 @@ name: Orbixa Release
 on:
   push:
     tags:
-      - '[0-9]*.0'
-      - 'v[0-9]*.0'
+      - '[0-9]*.[0-9]*'
+      - 'v[0-9]*.[0-9]*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Major release version (e.g. 2.0, 3.0) — point releases are not allowed'
+        description: 'Release version (e.g. 17.0, 17.1, 18.0)'
         required: true
-        default: '2.0'
+        default: '17.1'
       testflight:
         description: 'Upload the iOS build to TestFlight (App Store builds only)'
         type: boolean
@@ -120,6 +120,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           flutter build apk --release \
+            --dart-define=ORBIXA_APP_VERSION="${{ needs.meta.outputs.BUILD_NAME }}+${{ needs.meta.outputs.BUILD_NUMBER }}" \
             --build-name="${{ needs.meta.outputs.BUILD_NAME }}" \
             --build-number="${{ needs.meta.outputs.BUILD_NUMBER }}"
           cp build/app/outputs/flutter-apk/app-release.apk "${{ needs.meta.outputs.APK_FILENAME }}"

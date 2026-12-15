@@ -240,4 +240,97 @@ void main() {
       expect(reopened.getArchiveSnapshots(), isEmpty);
     },
   );
+
+  test(
+    'OrbixaDatabase.pruneOldCachedData removes expired posts but preserves favorites and snapshots',
+    () async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      final now = DateTime(2026, 12, 14);
+      final oldTime = now.subtract(const Duration(days: 45));
+      final recentTime = now.subtract(const Duration(days: 5));
+
+      final expiredPost = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '1',
+        postId: '1',
+        timestamp: oldTime,
+        commentText: 'Old unfavored post',
+        isOp: true,
+      );
+      final favoritedOldPost = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '2',
+        postId: '2',
+        timestamp: oldTime,
+        commentText: 'Old favorited post',
+        isOp: true,
+      );
+      final recentPost = Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '3',
+        postId: '3',
+        timestamp: recentTime,
+        commentText: 'Recent post',
+        isOp: true,
+      );
+
+      db.cacheThread(
+        Thread(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '1',
+          opPost: expiredPost,
+          lastModified: oldTime,
+          posts: [expiredPost],
+        ),
+      );
+      db.cacheThread(
+        Thread(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '2',
+          opPost: favoritedOldPost,
+          lastModified: oldTime,
+          posts: [favoritedOldPost],
+        ),
+      );
+      db.cacheThread(
+        Thread(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '3',
+          opPost: recentPost,
+          lastModified: recentTime,
+          posts: [recentPost],
+        ),
+      );
+      db.upsertFavorite(
+        Favorite(
+          id: 'fourchan:g:2',
+          kind: FavoriteKind.thread,
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '2',
+          title: 'Fav Thread',
+          createdAt: oldTime,
+        ),
+      );
+
+      final pruned = db.pruneOldCachedData(
+        retention: const Duration(days: 30),
+        now: now,
+      );
+      expect(pruned, 1);
+      expect(db.getCachedThread('fourchan', 'g', '1'), isNull);
+      expect(db.getCachedThread('fourchan', 'g', '2'), isNotNull);
+      expect(db.getCachedThread('fourchan', 'g', '3'), isNotNull);
+      expect(db.searchPosts('unfavored'), isEmpty);
+      expect(db.searchPosts('favorited'), hasLength(1));
+    },
+  );
 }

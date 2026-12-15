@@ -5,6 +5,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../features/discovery/discovery_service.dart';
 import '../features/media/video_playback_controller.dart';
 import '../features/onboarding/onboarding_controller.dart';
@@ -310,40 +311,87 @@ final selectedThreadSummaryProvider =
       _PersistedThreadNotifier.new,
     );
 
-class ThreadScrollPositionsNotifier extends Notifier<Map<String, double>> {
-  static const int _maxEntries = 200;
+/// Generic SharedPreferences-backed notifier replacing repeated typed boilerplate.
+class _PersistedValueNotifier<T> extends Notifier<T> {
+  _PersistedValueNotifier({
+    required this.key,
+    required this.defaultValue,
+    required this.read,
+    required this.write,
+  });
+
+  final String key;
+  final T defaultValue;
+  final T? Function(SharedPreferences prefs, String key) read;
+  final void Function(SharedPreferences prefs, String key, T value) write;
 
   @override
-  Map<String, double> build() {
-    final raw = ref
-        .watch(sharedPreferencesProvider)
-        ?.getString(_prefThreadScrollOffsetsKey);
-    if (raw == null || raw.isEmpty) return const <String, double>{};
+  T build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    if (prefs == null) return defaultValue;
+    return read(prefs, key) ?? defaultValue;
+  }
+
+  @override
+  set state(T value) {
+    super.state = value;
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (prefs == null) return;
+    write(prefs, key, value);
+  }
+}
+
+/// Shared bounded JSON-encoded map persisted in SharedPreferences (LRU order).
+abstract class _BoundedPrefsMapNotifier<V> extends Notifier<Map<String, V>> {
+  _BoundedPrefsMapNotifier(this._key, {this.maxEntries = 200});
+
+  final String _key;
+  final int maxEntries;
+
+  V decodeValue(dynamic raw);
+
+  @override
+  Map<String, V> build() {
+    final raw = ref.watch(sharedPreferencesProvider)?.getString(_key);
+    if (raw == null || raw.isEmpty) return Map<String, V>.unmodifiable({});
     try {
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map(
-        (key, value) => MapEntry(key, (value as num).toDouble()),
+      return Map<String, V>.unmodifiable(
+        decoded.map((key, value) => MapEntry(key, decodeValue(value))),
       );
-    } catch (_) {
-      return const <String, double>{};
+    } catch (e, st) {
+      logOrbixaError('BoundedPrefsMap($_key)', e, st);
+      return Map<String, V>.unmodifiable({});
     }
   }
+
+  void putEntry(String entryKey, V value) {
+    final updated = Map<String, V>.from(state);
+    updated.remove(entryKey);
+    updated[entryKey] = value;
+    while (updated.length > maxEntries) {
+      updated.remove(updated.keys.first);
+    }
+    state = Map<String, V>.unmodifiable(updated);
+    ref.read(sharedPreferencesProvider)?.setString(_key, jsonEncode(updated));
+  }
+
+  void clear() {
+    state = Map<String, V>.unmodifiable({});
+    ref.read(sharedPreferencesProvider)?.remove(_key);
+  }
+}
+
+class ThreadScrollPositionsNotifier extends _BoundedPrefsMapNotifier<double> {
+  ThreadScrollPositionsNotifier() : super(_prefThreadScrollOffsetsKey);
+
+  @override
+  double decodeValue(dynamic raw) => (raw as num).toDouble();
 
   double getOffset(String scopedId) => state[scopedId] ?? 0.0;
 
-  void saveOffset(String scopedId, double offset) {
-    final clamped = offset < 0 ? 0.0 : offset;
-    final updated = Map<String, double>.from(state);
-    updated.remove(scopedId);
-    updated[scopedId] = clamped;
-    while (updated.length > _maxEntries) {
-      updated.remove(updated.keys.first);
-    }
-    state = Map.unmodifiable(updated);
-    ref
-        .read(sharedPreferencesProvider)
-        ?.setString(_prefThreadScrollOffsetsKey, jsonEncode(updated));
-  }
+  void saveOffset(String scopedId, double offset) =>
+      putEntry(scopedId, offset < 0 ? 0.0 : offset);
 }
 
 final threadScrollPositionsProvider =
@@ -353,29 +401,53 @@ final threadScrollPositionsProvider =
 
 final catalogFilterProvider = StateProvider<String>((ref) => '');
 
-class _PersistedBoolNotifier extends Notifier<bool> {
-  _PersistedBoolNotifier(this._key, this._defaultValue);
-
-  final String _key;
-  final bool _defaultValue;
-
-  @override
-  bool build() =>
-      ref.watch(sharedPreferencesProvider)?.getBool(_key) ?? _defaultValue;
-
-  @override
-  set state(bool value) {
-    super.state = value;
-    ref.read(sharedPreferencesProvider)?.setBool(_key, value);
-  }
-}
-
-final showNsfwBoardsProvider = NotifierProvider<_PersistedBoolNotifier, bool>(
-  () => _PersistedBoolNotifier(_prefShowNsfwKey, true),
+NotifierProvider<_PersistedValueNotifier<bool>, bool> _persistedBoolProvider(
+  String key,
+  bool defaultValue,
+) => NotifierProvider<_PersistedValueNotifier<bool>, bool>(
+  () => _PersistedValueNotifier<bool>(
+    key: key,
+    defaultValue: defaultValue,
+    read: (prefs, k) => prefs.getBool(k),
+    write: (prefs, k, v) => prefs.setBool(k, v),
+  ),
 );
 
-final archivesEnabledProvider = NotifierProvider<_PersistedBoolNotifier, bool>(
-  () => _PersistedBoolNotifier(_prefArchivesEnabledKey, false),
+NotifierProvider<_PersistedValueNotifier<double>, double>
+_persistedDoubleProvider(String key, double defaultValue) =>
+    NotifierProvider<_PersistedValueNotifier<double>, double>(
+      () => _PersistedValueNotifier<double>(
+        key: key,
+        defaultValue: defaultValue,
+        read: (prefs, k) => prefs.getDouble(k),
+        write: (prefs, k, v) => prefs.setDouble(k, v),
+      ),
+    );
+
+NotifierProvider<_PersistedValueNotifier<int>, int> _persistedIntProvider(
+  String key,
+  int defaultValue,
+) => NotifierProvider<_PersistedValueNotifier<int>, int>(
+  () => _PersistedValueNotifier<int>(
+    key: key,
+    defaultValue: defaultValue,
+    read: (prefs, k) => prefs.getInt(k),
+    write: (prefs, k, v) => prefs.setInt(k, v),
+  ),
+);
+
+const String kCacheRetentionDaysPrefKey = 'orbixa_cache_retention_days';
+
+final cacheRetentionDaysProvider = _persistedIntProvider(
+  kCacheRetentionDaysPrefKey,
+  30,
+);
+
+final showNsfwBoardsProvider = _persistedBoolProvider(_prefShowNsfwKey, true);
+
+final archivesEnabledProvider = _persistedBoolProvider(
+  _prefArchivesEnabledKey,
+  false,
 );
 
 const String _prefBrowserAdblockKey = 'orbixa_browser_adblock_enabled';
@@ -384,74 +456,37 @@ const String _prefBrowserScrollOffsetsKey = 'orbixa_browser_scroll_offsets';
 const String _prefBrowserBookmarksKey = 'orbixa_browser_bookmarks';
 const String _prefBrowserHistoryKey = 'orbixa_browser_history';
 
-final browserAdblockEnabledProvider =
-    NotifierProvider<_PersistedBoolNotifier, bool>(
-      () => _PersistedBoolNotifier(_prefBrowserAdblockKey, true),
-    );
-
-class _PersistedNullableStringNotifier extends Notifier<String?> {
-  _PersistedNullableStringNotifier(this._key);
-
-  final String _key;
-
-  @override
-  String? build() => ref.watch(sharedPreferencesProvider)?.getString(_key);
-
-  @override
-  set state(String? value) {
-    super.state = value;
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (prefs == null) return;
-    if (value == null || value.isEmpty) {
-      prefs.remove(_key);
-    } else {
-      prefs.setString(_key, value);
-    }
-  }
-}
+final browserAdblockEnabledProvider = _persistedBoolProvider(
+  _prefBrowserAdblockKey,
+  true,
+);
 
 final browserLastUrlProvider =
-    NotifierProvider<_PersistedNullableStringNotifier, String?>(
-      () => _PersistedNullableStringNotifier(_prefBrowserLastUrlKey),
+    NotifierProvider<_PersistedValueNotifier<String?>, String?>(
+      () => _PersistedValueNotifier<String?>(
+        key: _prefBrowserLastUrlKey,
+        defaultValue: null,
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) {
+          if (v == null || v.isEmpty) {
+            prefs.remove(k);
+          } else {
+            prefs.setString(k, v);
+          }
+        },
+      ),
     );
 
-class BrowserScrollPositionsNotifier extends Notifier<Map<String, int>> {
-  static const int _maxEntries = 200;
+class BrowserScrollPositionsNotifier extends _BoundedPrefsMapNotifier<int> {
+  BrowserScrollPositionsNotifier() : super(_prefBrowserScrollOffsetsKey);
 
   @override
-  Map<String, int> build() {
-    final raw = ref
-        .watch(sharedPreferencesProvider)
-        ?.getString(_prefBrowserScrollOffsetsKey);
-    if (raw == null || raw.isEmpty) return const <String, int>{};
-    try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      return decoded.map((key, value) => MapEntry(key, (value as num).toInt()));
-    } catch (_) {
-      return const <String, int>{};
-    }
-  }
+  int decodeValue(dynamic raw) => (raw as num).toInt();
 
   int getScrollY(String url) => state[url] ?? 0;
 
-  void saveScrollY(String url, int scrollY) {
-    final clamped = scrollY < 0 ? 0 : scrollY;
-    final updated = Map<String, int>.from(state);
-    updated.remove(url);
-    updated[url] = clamped;
-    while (updated.length > _maxEntries) {
-      updated.remove(updated.keys.first);
-    }
-    state = Map.unmodifiable(updated);
-    ref
-        .read(sharedPreferencesProvider)
-        ?.setString(_prefBrowserScrollOffsetsKey, jsonEncode(updated));
-  }
-
-  void clear() {
-    state = const <String, int>{};
-    ref.read(sharedPreferencesProvider)?.remove(_prefBrowserScrollOffsetsKey);
-  }
+  void saveScrollY(String url, int scrollY) =>
+      putEntry(url, scrollY < 0 ? 0 : scrollY);
 }
 
 final browserScrollPositionsProvider =
@@ -596,68 +631,42 @@ final hiddenThreadIdsProvider =
 
 final threadAutoRefreshProvider = StateProvider<bool>((ref) => false);
 
-class _PersistedDoubleNotifier extends Notifier<double> {
-  _PersistedDoubleNotifier(this._key, this._defaultValue);
+final tabletLeftPanelWidthProvider = _persistedDoubleProvider(
+  'orbixa_tablet_left_width',
+  280.0,
+);
 
-  final String _key;
-  final double _defaultValue;
+final tabletCenterPanelWidthProvider = _persistedDoubleProvider(
+  'orbixa_tablet_center_width',
+  360.0,
+);
 
-  @override
-  double build() =>
-      ref.watch(sharedPreferencesProvider)?.getDouble(_key) ?? _defaultValue;
+final tabletLeftCollapsedProvider = _persistedBoolProvider(
+  'orbixa_tablet_left_collapsed',
+  false,
+);
 
-  @override
-  set state(double value) {
-    super.state = value;
-    ref.read(sharedPreferencesProvider)?.setDouble(_key, value);
-  }
-}
-
-final tabletLeftPanelWidthProvider =
-    NotifierProvider<_PersistedDoubleNotifier, double>(
-      () => _PersistedDoubleNotifier('orbixa_tablet_left_width', 280.0),
-    );
-
-final tabletCenterPanelWidthProvider =
-    NotifierProvider<_PersistedDoubleNotifier, double>(
-      () => _PersistedDoubleNotifier('orbixa_tablet_center_width', 360.0),
-    );
-
-final tabletLeftCollapsedProvider =
-    NotifierProvider<_PersistedBoolNotifier, bool>(
-      () => _PersistedBoolNotifier('orbixa_tablet_left_collapsed', false),
-    );
-
-final tabletCatalogCollapsedProvider =
-    NotifierProvider<_PersistedBoolNotifier, bool>(
-      () => _PersistedBoolNotifier('orbixa_tablet_catalog_collapsed', false),
-    );
+final tabletCatalogCollapsedProvider = _persistedBoolProvider(
+  'orbixa_tablet_catalog_collapsed',
+  false,
+);
 
 enum CatalogCardStyle { compact, fullHeightMedia }
 
-class _PersistedCatalogCardStyleNotifier extends Notifier<CatalogCardStyle> {
-  @override
-  CatalogCardStyle build() {
-    final saved = ref
-        .watch(sharedPreferencesProvider)
-        ?.getString(_prefCatalogCardStyleKey);
-    return saved == CatalogCardStyle.fullHeightMedia.name
-        ? CatalogCardStyle.fullHeightMedia
-        : CatalogCardStyle.compact;
-  }
-
-  @override
-  set state(CatalogCardStyle value) {
-    super.state = value;
-    ref
-        .read(sharedPreferencesProvider)
-        ?.setString(_prefCatalogCardStyleKey, value.name);
-  }
-}
-
 final catalogCardStyleProvider =
-    NotifierProvider<_PersistedCatalogCardStyleNotifier, CatalogCardStyle>(
-      _PersistedCatalogCardStyleNotifier.new,
+    NotifierProvider<
+      _PersistedValueNotifier<CatalogCardStyle>,
+      CatalogCardStyle
+    >(
+      () => _PersistedValueNotifier<CatalogCardStyle>(
+        key: _prefCatalogCardStyleKey,
+        defaultValue: CatalogCardStyle.compact,
+        read: (prefs, k) =>
+            prefs.getString(k) == CatalogCardStyle.fullHeightMedia.name
+            ? CatalogCardStyle.fullHeightMedia
+            : CatalogCardStyle.compact,
+        write: (prefs, k, v) => prefs.setString(k, v.name),
+      ),
     );
 
 /// Metadata indicating that a view is currently displaying SQLite cached data

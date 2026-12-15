@@ -315,6 +315,44 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   actions: [
+                    if (widget.attachments.length > 1) ...[
+                      IconButton(
+                        icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                        tooltip: 'Previous Media',
+                        onPressed: _currentIndex > 0
+                            ? () {
+                                if (_pageController.hasClients) {
+                                  unawaited(
+                                    _pageController.previousPage(
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                    ),
+                                  );
+                                }
+                              }
+                            : null,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                        tooltip: 'Next Media',
+                        onPressed: _currentIndex < widget.attachments.length - 1
+                            ? () {
+                                if (_pageController.hasClients) {
+                                  unawaited(
+                                    _pageController.nextPage(
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                    ),
+                                  );
+                                }
+                              }
+                            : null,
+                      ),
+                    ],
                     IconButton(
                       icon: const Icon(Icons.info_outline),
                       tooltip: 'Media Metadata',
@@ -378,41 +416,45 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                     }
                     final uri = Uri.tryParse(att.mediaUrl);
                     final isLocalFile = uri != null && uri.scheme == 'file';
-                    return MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        onTap: () => setState(() => _showChrome = !_showChrome),
-                        onDoubleTapDown: (details) =>
-                            _doubleTapDetails = details,
-                        onDoubleTap: _handleDoubleTap,
-                        child: InteractiveViewer(
-                          transformationController: index == _currentIndex
-                              ? _transformationController
-                              : null,
-                          minScale: 1.0,
-                          maxScale: 5.0,
-                          panEnabled: _isZoomed,
-                          child: Center(
-                            child: isLocalFile
-                                ? Image.file(
-                                    File.fromUri(uri),
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, _, _) => const Icon(
-                                      Icons.broken_image_outlined,
-                                      size: 64,
-                                      color: Colors.white54,
+                    return Semantics(
+                      label: 'Toggle media controls for ${att.fullFilename}',
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: GestureDetector(
+                          onTap: () =>
+                              setState(() => _showChrome = !_showChrome),
+                          onDoubleTapDown: (details) =>
+                              _doubleTapDetails = details,
+                          onDoubleTap: _handleDoubleTap,
+                          child: InteractiveViewer(
+                            transformationController: index == _currentIndex
+                                ? _transformationController
+                                : null,
+                            minScale: 1.0,
+                            maxScale: 5.0,
+                            panEnabled: _isZoomed,
+                            child: Center(
+                              child: isLocalFile
+                                  ? Image.file(
+                                      File.fromUri(uri),
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, _, _) => const Icon(
+                                        Icons.broken_image_outlined,
+                                        size: 64,
+                                        color: Colors.white54,
+                                      ),
+                                    )
+                                  : OrbixaCachedImage(
+                                      url: att.mediaUrl,
+                                      fallbackUrl: att.thumbnailUrl,
+                                      fit: BoxFit.contain,
+                                      errorWidget: const Icon(
+                                        Icons.broken_image_outlined,
+                                        size: 64,
+                                        color: Colors.white54,
+                                      ),
                                     ),
-                                  )
-                                : OrbixaCachedImage(
-                                    url: att.mediaUrl,
-                                    fallbackUrl: att.thumbnailUrl,
-                                    fit: BoxFit.contain,
-                                    errorWidget: const Icon(
-                                      Icons.broken_image_outlined,
-                                      size: 64,
-                                      color: Colors.white54,
-                                    ),
-                                  ),
+                            ),
                           ),
                         ),
                       ),

@@ -17,7 +17,7 @@ class VichanAdapter extends ImageboardAdapter {
     version: '1.0.0',
     description: 'Read-only adapter for Vichan and Tinyboard JSON endpoints.',
     softwareType: SourceSoftwareType.vichan,
-    supportedDomains: ['*'],
+    supportedDomains: [PluginSecurityGuard.sourceHostScope],
     capabilities: {
       PluginCapability.boardDiscovery,
       PluginCapability.catalogRetrieval,

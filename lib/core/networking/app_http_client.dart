@@ -5,6 +5,19 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+import 'http_coordinator.dart';
+
+/// Injectable socket connector used for DNS-pinned multi-address fallback.
+typedef PinnedSocketConnector =
+    Future<Socket> Function(
+      InternetAddress address,
+      int port, {
+      required Duration timeout,
+    });
+
+/// Injectable factory that builds a pinned [Dio] client for validated [addresses].
+typedef PinnedDioBuilder =
+    Dio Function(BaseOptions options, List<InternetAddress> addresses);
 
 /// Raw binary HTTP response returned by [AppPluginHttpClient.getBytes].
 class AppBinaryHttpResponse {
@@ -13,27 +26,33 @@ class AppBinaryHttpResponse {
     required this.bytes,
     this.headers = const <String, String>{},
     this.finalUrl,
+    this.fromNotModifiedCache = false,
   });
 
   final int statusCode;
   final Uint8List bytes;
   final Map<String, String> headers;
   final String? finalUrl;
+  final bool fromNotModifiedCache;
 }
 
 /// Application-managed HTTP client backed by Dio.
 ///
-/// Enforces HTTPS, DNS-rebinding/SSRF blocking with pinned socket IPs,
-/// pre-flight redirect validation on every hop, response size caps, and
+/// Enforces HTTPS, DNS-rebinding/SSRF blocking with 60 s pooled pinned socket
+/// IPs, pre-flight redirect validation on every hop, per-host rate limiting,
+/// `If-Modified-Since`/`ETag` conditional caching, response size caps, and
 /// per-plugin domain isolation.
 class AppPluginHttpClient implements PluginHttpClient {
   AppPluginHttpClient({
     Dio? dio,
     PluginSecurityGuard securityGuard = const PluginSecurityGuard(),
+    OrbixaHttpCoordinator? coordinator,
+    PinnedDioBuilder? pinnedDioBuilder,
     this.plugin,
     this.sourceBaseUrl,
     this.resolveDns = true,
     this.maxResponseBytes = 25 * 1024 * 1024,
+    this.enableConditionalCache = true,
   }) : _dio =
            dio ??
            Dio(
@@ -43,48 +62,87 @@ class AppPluginHttpClient implements PluginHttpClient {
                followRedirects: false,
                validateStatus: (status) => status != null && status < 600,
                headers: const {
-                 'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
+                 'User-Agent': kOrbixaUserAgent,
                  'Accept': 'application/json, text/plain, */*',
                },
              ),
            ),
        _customDio = dio != null,
-       _guard = securityGuard;
+       _guard = securityGuard,
+       _coordinator =
+           coordinator ??
+           (dio == null
+               ? OrbixaHttpCoordinator.shared
+               : OrbixaHttpCoordinator(
+                   defaultApiInterval: Duration.zero,
+                   hostIntervals: const <String, Duration>{},
+                 )),
+       _pinnedDioBuilder = pinnedDioBuilder ?? _defaultPinnedDioBuilder;
 
   final Dio _dio;
   final bool _customDio;
   final PluginSecurityGuard _guard;
+  final OrbixaHttpCoordinator _coordinator;
+  final PinnedDioBuilder _pinnedDioBuilder;
   final Plugin? plugin;
   final String? sourceBaseUrl;
   final bool resolveDns;
   final int maxResponseBytes;
+  final bool enableConditionalCache;
   static const int _maxRedirects = 5;
+  static const Set<int> _redirectStatuses = {301, 302, 303, 307, 308};
 
   @override
   Future<PluginHttpResponse> get(
     Uri url, {
     Map<String, String> headers = const <String, String>{},
-  }) => _request('GET', url, headers: headers);
+  }) => _request(
+    'GET',
+    url,
+    headers: headers,
+    useConditionalCache: enableConditionalCache,
+    applyApiRateLimit: true,
+  );
 
   @override
   Future<PluginHttpResponse> head(
     Uri url, {
     Map<String, String> headers = const <String, String>{},
-  }) => _request('HEAD', url, headers: headers);
+  }) => _request(
+    'HEAD',
+    url,
+    headers: headers,
+    useConditionalCache: false,
+    applyApiRateLimit: true,
+  );
 
   /// Fetches [url] as raw bytes using the same DNS-pinned multi-IP fallback,
   /// redirect validation, and [maxResponseBytes] streaming cap.
   Future<AppBinaryHttpResponse> getBytes(
     Uri url, {
     Map<String, String> headers = const <String, String>{},
-  }) => _requestRaw('GET', url, headers: headers);
+  }) => _requestRaw(
+    'GET',
+    url,
+    headers: headers,
+    useConditionalCache: false,
+    applyApiRateLimit: false,
+  );
 
   Future<PluginHttpResponse> _request(
     String method,
     Uri url, {
     Map<String, String> headers = const <String, String>{},
+    required bool useConditionalCache,
+    required bool applyApiRateLimit,
   }) async {
-    final raw = await _requestRaw(method, url, headers: headers);
+    final raw = await _requestRaw(
+      method,
+      url,
+      headers: headers,
+      useConditionalCache: useConditionalCache,
+      applyApiRateLimit: applyApiRateLimit,
+    );
     return PluginHttpResponse(
       statusCode: raw.statusCode,
       body: utf8.decode(raw.bytes, allowMalformed: true),
@@ -97,7 +155,32 @@ class AppPluginHttpClient implements PluginHttpClient {
     String method,
     Uri url, {
     Map<String, String> headers = const <String, String>{},
+    required bool useConditionalCache,
+    required bool applyApiRateLimit,
   }) async {
+    final requestKey = url.toString();
+    final cachedEntry = (method == 'GET' && useConditionalCache)
+        ? _coordinator.getConditionalEntry(requestKey)
+        : null;
+
+    final requestHeaders = Map<String, String>.from(headers);
+    if (cachedEntry != null) {
+      final hasIms = requestHeaders.keys.any(
+        (k) => k.toLowerCase() == 'if-modified-since',
+      );
+      final hasInm = requestHeaders.keys.any(
+        (k) => k.toLowerCase() == 'if-none-match',
+      );
+      if (!hasIms &&
+          cachedEntry.lastModified != null &&
+          cachedEntry.lastModified!.isNotEmpty) {
+        requestHeaders['If-Modified-Since'] = cachedEntry.lastModified!;
+      }
+      if (!hasInm && cachedEntry.etag != null && cachedEntry.etag!.isNotEmpty) {
+        requestHeaders['If-None-Match'] = cachedEntry.etag!;
+      }
+    }
+
     var currentUri = url;
     late Response<ResponseBody> response;
 
@@ -112,97 +195,175 @@ class AppPluginHttpClient implements PluginHttpClient {
         _guard.validateRemoteUri(currentUri);
       }
 
-      List<InternetAddress>? pinned;
-      if (resolveDns) {
-        pinned = await _guard.validateResolvedHost(currentUri);
+      if (applyApiRateLimit) {
+        await _coordinator.acquireRateLimitSlot(currentUri.host);
+      } else {
+        await _coordinator.acquireRateLimitSlot(
+          currentUri.host,
+          minInterval: Duration.zero,
+        );
       }
 
-      final client = _dioForHop(pinned);
+      final client = await _acquireClientForHop(currentUri);
       try {
         response = await client.request<ResponseBody>(
           currentUri.toString(),
           options: Options(
             method: method,
-            headers: headers,
+            headers: requestHeaders,
             followRedirects: false,
             validateStatus: (status) => status != null && status < 600,
             responseType: ResponseType.stream,
           ),
         );
-
-        final status = response.statusCode ?? 0;
-        if (status >= 300 && status < 400) {
-          await response.data?.stream.drain<void>();
-          if (!identical(client, _dio)) {
-            client.close();
-          }
-          final location = response.headers.value('location');
-          if (location == null || location.isEmpty) break;
-          if (hop == _maxRedirects) {
-            throw const PluginSecurityException('Too many redirects.');
-          }
-          currentUri = currentUri.resolve(location);
-          continue;
+      } on DioException catch (e) {
+        if (!_customDio &&
+            resolveDns &&
+            (e.type == DioExceptionType.connectionError ||
+                e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.badCertificate ||
+                e.error is SocketException ||
+                e.error is HandshakeException)) {
+          _coordinator.evictPinnedClient(currentUri);
         }
+        rethrow;
+      }
 
-        final flatHeaders = <String, String>{};
-        response.headers.forEach((key, values) {
-          if (values.isNotEmpty) {
-            flatHeaders[key.toLowerCase()] = values.join(', ');
-          }
-        });
+      final status = response.statusCode ?? 0;
+      if (_redirectStatuses.contains(status)) {
+        await response.data?.stream.drain<void>();
+        final location = response.headers.value('location');
+        if (location == null || location.isEmpty) break;
+        if (hop == _maxRedirects) {
+          throw const PluginSecurityException('Too many redirects.');
+        }
+        currentUri = currentUri.resolve(location);
+        continue;
+      }
 
-        final contentLength = int.tryParse(flatHeaders['content-length'] ?? '');
-        if (contentLength != null && contentLength > maxResponseBytes) {
-          await response.data?.stream.drain<void>();
-          throw const PluginSecurityException(
-            'HTTP response exceeds maximum allowed size.',
+      final flatHeaders = <String, String>{};
+      response.headers.forEach((key, values) {
+        if (values.isNotEmpty) {
+          flatHeaders[key.toLowerCase()] = values.join(', ');
+        }
+      });
+
+      if (status == 429 || status == 503) {
+        _coordinator.recordRetryAfter(
+          currentUri.host,
+          flatHeaders['retry-after'],
+        );
+      }
+
+      if (status == 304) {
+        await response.data?.stream.drain<void>();
+        if (cachedEntry != null) {
+          final mergedHeaders = <String, String>{
+            ...cachedEntry.headers,
+            ...flatHeaders,
+          };
+          final updated = ConditionalCacheEntry(
+            bytes: cachedEntry.bytes,
+            headers: mergedHeaders,
+            lastModified:
+                flatHeaders['last-modified'] ?? cachedEntry.lastModified,
+            etag: flatHeaders['etag'] ?? cachedEntry.etag,
+            finalUrl: cachedEntry.finalUrl ?? currentUri.toString(),
+          );
+          _coordinator.putConditionalEntry(requestKey, updated);
+          return AppBinaryHttpResponse(
+            statusCode: 200,
+            bytes: cachedEntry.bytes,
+            headers: mergedHeaders,
+            finalUrl: updated.finalUrl,
+            fromNotModifiedCache: true,
           );
         }
-
-        final builder = BytesBuilder(copy: false);
-        final bodyStream = response.data?.stream;
-        if (bodyStream != null) {
-          await for (final chunk in bodyStream) {
-            if (builder.length + chunk.length > maxResponseBytes) {
-              throw const PluginSecurityException(
-                'HTTP response exceeds maximum allowed size.',
-              );
-            }
-            builder.add(chunk);
-          }
-        }
-
         return AppBinaryHttpResponse(
-          statusCode: status,
-          bytes: builder.takeBytes(),
+          statusCode: 304,
+          bytes: Uint8List(0),
           headers: flatHeaders,
           finalUrl: currentUri.toString(),
         );
-      } finally {
-        if (!identical(client, _dio)) {
-          client.close();
+      }
+
+      final contentLength = int.tryParse(flatHeaders['content-length'] ?? '');
+      if (contentLength != null && contentLength > maxResponseBytes) {
+        await response.data?.stream.drain<void>();
+        throw const PluginSecurityException(
+          'HTTP response exceeds maximum allowed size.',
+        );
+      }
+
+      final builder = BytesBuilder(copy: false);
+      final bodyStream = response.data?.stream;
+      if (bodyStream != null) {
+        await for (final chunk in bodyStream) {
+          if (builder.length + chunk.length > maxResponseBytes) {
+            throw const PluginSecurityException(
+              'HTTP response exceeds maximum allowed size.',
+            );
+          }
+          builder.add(chunk);
         }
       }
+
+      final bytes = builder.takeBytes();
+      final finalUrl = currentUri.toString();
+      if (method == 'GET' && useConditionalCache && status == 200) {
+        _coordinator.putConditionalEntry(
+          requestKey,
+          ConditionalCacheEntry(
+            bytes: bytes,
+            headers: flatHeaders,
+            lastModified: flatHeaders['last-modified'],
+            etag: flatHeaders['etag'],
+            finalUrl: finalUrl,
+          ),
+        );
+      }
+
+      return AppBinaryHttpResponse(
+        statusCode: status,
+        bytes: bytes,
+        headers: flatHeaders,
+        finalUrl: finalUrl,
+      );
     }
 
     throw const PluginSecurityException('HTTP request did not complete.');
   }
 
-  Dio _dioForHop(List<InternetAddress>? pinned) {
-    if (_customDio || pinned == null || pinned.isEmpty) {
+  Future<Dio> _acquireClientForHop(Uri uri) async {
+    if (_customDio || !resolveDns) {
       return _dio;
     }
+    final pooled = _coordinator.getPinnedClient(uri);
+    if (pooled != null) {
+      return pooled.dio;
+    }
+    final pinned = await _guard.validateResolvedHost(uri);
+    final hopDio = _pinnedDioBuilder(_dio.options, pinned);
+    _coordinator.putPinnedClient(uri, dio: hopDio, pinnedAddresses: pinned);
+    return hopDio;
+  }
+
+  static Dio _defaultPinnedDioBuilder(
+    BaseOptions options,
+    List<InternetAddress> pinned,
+  ) {
     final addresses = List<InternetAddress>.unmodifiable(pinned);
-    final hopDio = Dio(_dio.options);
+    final hopDio = Dio(options);
     hopDio.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () {
-        final httpClient = HttpClient();
+        final httpClient = HttpClient()
+          ..idleTimeout = const Duration(seconds: 30)
+          ..maxConnectionsPerHost = 6;
         httpClient.connectionFactory = (targetUri, proxyHost, proxyPort) async {
           final port = targetUri.hasPort
               ? targetUri.port
               : (targetUri.scheme == 'https' ? 443 : 80);
-          final task = await _connectPinned(addresses, port);
+          final task = await connectPinned(addresses, port);
           if (targetUri.scheme != 'https') {
             return task;
           }
@@ -219,14 +380,21 @@ class AppPluginHttpClient implements PluginHttpClient {
     return hopDio;
   }
 
-  static Future<ConnectionTask<Socket>> _connectPinned(
+  /// Connects to the first reachable address in [addresses], falling back
+  /// sequentially across IPv6/IPv4 candidates until one succeeds.
+  static Future<ConnectionTask<Socket>> connectPinned(
     List<InternetAddress> addresses,
-    int port,
-  ) async {
+    int port, {
+    PinnedSocketConnector? connector,
+  }) async {
+    final connect =
+        connector ??
+        (InternetAddress addr, int p, {required Duration timeout}) =>
+            Socket.connect(addr, p, timeout: timeout);
     Object? lastError;
     for (final addr in addresses) {
       try {
-        final socket = await Socket.connect(
+        final socket = await connect(
           addr,
           port,
           timeout: const Duration(seconds: 6),

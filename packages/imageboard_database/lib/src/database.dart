@@ -940,6 +940,105 @@ class OrbixaDatabase {
         .toList();
   }
 
+  /// Total number of cached posts currently stored in SQLite.
+  int get indexedPostCount {
+    final rows = _db.select('SELECT COUNT(*) AS c FROM posts;');
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// Deletes cached posts, search index entries, attachments, threads, and
+  /// browsing history older than [retention] unless the thread is favorited.
+  ///
+  /// Immutable [archive_snapshots], [favorites], [downloads], and [media_files]
+  /// are never touched. Returns the number of pruned post rows.
+  int pruneOldCachedData({
+    Duration retention = const Duration(days: 30),
+    DateTime? now,
+  }) {
+    if (retention <= Duration.zero) return 0;
+    final cutoffMs = (now ?? DateTime.now())
+        .subtract(retention)
+        .millisecondsSinceEpoch;
+
+    final prunedPosts = _inTransaction(() {
+      final candidateRows = _db.select(
+        '''
+        SELECT p.scoped_id
+        FROM posts p
+        WHERE p.timestamp < ?
+          AND NOT EXISTS (
+            SELECT 1 FROM favorites f
+            WHERE f.kind = 'thread'
+              AND f.source_id = p.source_id
+              AND f.board_id = p.board_id
+              AND f.thread_id = p.thread_id
+          );
+        ''',
+        [cutoffMs],
+      );
+      if (candidateRows.isNotEmpty) {
+        final delFts = _db.prepare(
+          'DELETE FROM search_index WHERE scoped_id = ?;',
+        );
+        final delPost = _db.prepare('DELETE FROM posts WHERE scoped_id = ?;');
+        try {
+          for (final r in candidateRows) {
+            final scopedId = r['scoped_id'] as String;
+            delFts.execute([scopedId]);
+            delPost.execute([scopedId]);
+          }
+        } finally {
+          delFts.dispose();
+          delPost.dispose();
+        }
+      }
+
+      // Remove attachments belonging to pruned posts.
+      _db.execute('''
+        DELETE FROM attachments
+        WHERE NOT EXISTS (
+          SELECT 1 FROM posts p
+          WHERE p.source_id = attachments.source_id
+            AND p.board_id = attachments.board_id
+            AND p.thread_id = attachments.thread_id
+            AND p.post_id = attachments.post_id
+        );
+      ''');
+
+      // Remove expired thread summaries that have no remaining posts and are not favorited.
+      _db.execute(
+        '''
+        DELETE FROM threads
+        WHERE COALESCE(last_modified, 0) < ?
+          AND NOT EXISTS (
+            SELECT 1 FROM posts p
+            WHERE p.source_id = threads.source_id
+              AND p.board_id = threads.board_id
+              AND p.thread_id = threads.thread_id
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM favorites f
+            WHERE f.kind = 'thread'
+              AND f.source_id = threads.source_id
+              AND f.board_id = threads.board_id
+              AND f.thread_id = threads.thread_id
+          );
+        ''',
+        [cutoffMs],
+      );
+
+      _db.execute('DELETE FROM browsing_history WHERE visited_at < ?;', [
+        cutoffMs,
+      ]);
+      return candidateRows.length;
+    });
+
+    if (prunedPosts > 0 && journalMode == 'wal') {
+      _db.execute('PRAGMA wal_checkpoint(TRUNCATE);');
+    }
+    return prunedPosts;
+  }
+
   /// Clears browsing history, FTS5 search index, and cached threads/posts/attachments,
   /// then vacuums the SQLite file to reclaim freed pages.
   void clearHistoryAndSearch() {

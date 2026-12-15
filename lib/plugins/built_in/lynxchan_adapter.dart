@@ -17,7 +17,7 @@ class LynxchanAdapter extends ImageboardAdapter {
     version: '1.0.0',
     description: 'Read-only adapter for Lynxchan JSON endpoints.',
     softwareType: SourceSoftwareType.lynxchan,
-    supportedDomains: ['*'],
+    supportedDomains: [PluginSecurityGuard.sourceHostScope],
     capabilities: {
       PluginCapability.boardDiscovery,
       PluginCapability.catalogRetrieval,

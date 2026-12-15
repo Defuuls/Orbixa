@@ -29,6 +29,10 @@ Future<void> main() async {
 
   final db = OrbixaDatabase.openFile(dbPath);
   final prefs = await SharedPreferences.getInstance();
+  final retentionDays = prefs.getInt(kCacheRetentionDaysPrefKey) ?? 30;
+  if (retentionDays > 0) {
+    db.pruneOldCachedData(retention: Duration(days: retentionDays));
+  }
   final appVersion =
       await const PlatformBridge().getAppVersion() ?? kDefaultAppVersion;
 

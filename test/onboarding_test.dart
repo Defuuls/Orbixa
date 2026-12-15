@@ -128,38 +128,79 @@ void main() {
     expect(prefs.getString(onboardingCompletedVersionKey), kDefaultAppVersion);
   });
 
-  testWidgets('App update forces user to redo onboarding', (tester) async {
+  testWidgets(
+    'App update does not force onboarding again and offers dismissible What\'s New notice',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        onboardingCompletedKey: true,
+        onboardingSchemaVersionKey: kOnboardingSchemaVersion,
+        onboardingCompletedVersionKey: '17.0.0+1700',
+        lastSeenAppVersionKey: '17.0.0+1700',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      // Same version skips onboarding and shows no update banner.
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('same-ver'),
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            appVersionProvider.overrideWithValue('17.0.0+1700'),
+            boardsProvider.overrideWith((ref) async => const []),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsNothing);
+      expect(find.byType(OrbixaShell), findsOneWidget);
+      expect(find.textContaining('Updated to Orbixa'), findsNothing);
+
+      // Point/major update skips onboarding and displays dismissible What's New banner.
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('updated-ver'),
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            appVersionProvider.overrideWithValue('17.1.0+1701'),
+            boardsProvider.overrideWith((ref) async => const []),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsNothing);
+      expect(find.byType(OrbixaShell), findsOneWidget);
+      expect(find.textContaining('Updated to Orbixa 17.1.0'), findsOneWidget);
+
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Updated to Orbixa'), findsNothing);
+      expect(prefs.getString(lastSeenAppVersionKey), '17.1.0+1701');
+    },
+  );
+
+  testWidgets('Older onboarding schema version re-triggers onboarding', (
+    tester,
+  ) async {
     SharedPreferences.setMockInitialValues({
       onboardingCompletedKey: true,
-      onboardingCompletedVersionKey: '11.0.0+1100',
+      onboardingSchemaVersionKey: 0,
+      onboardingCompletedVersionKey: '17.0.0+1700',
     });
     final prefs = await SharedPreferences.getInstance();
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
-    // Same version skips onboarding.
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
           sharedPreferencesProvider.overrideWithValue(prefs),
-          appVersionProvider.overrideWithValue('11.0.0+1100'),
-          boardsProvider.overrideWith((ref) async => const []),
-        ],
-        child: const OrbixaApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byType(OnboardingScreen), findsNothing);
-    expect(find.byType(OrbixaShell), findsOneWidget);
-
-    // Updated version forces onboarding again.
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          appVersionProvider.overrideWithValue('12.0.0+1200'),
           boardsProvider.overrideWith((ref) async => const []),
         ],
         child: const OrbixaApp(),
@@ -168,14 +209,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingScreen), findsOneWidget);
 
+    // Navigate to page 2 and verify Skip is available there too.
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Skip'), findsOneWidget);
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
     expect(find.byType(OrbixaShell), findsOneWidget);
-    expect(prefs.getString(onboardingCompletedVersionKey), '12.0.0+1200');
+    expect(prefs.getInt(onboardingSchemaVersionKey), kOnboardingSchemaVersion);
   });
 
   testWidgets(
-    'Legacy completed flag without version forces onboarding on update',
+    'Legacy completed flag without version or schema triggers onboarding once',
     (tester) async {
       SharedPreferences.setMockInitialValues({onboardingCompletedKey: true});
       final prefs = await SharedPreferences.getInstance();

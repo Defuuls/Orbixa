@@ -143,11 +143,11 @@ class OrbixaTheme {
           if (states.contains(WidgetState.selected)) {
             return const TextStyle(
               color: celestialGold,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             );
           }
-          return const TextStyle(color: lavenderMuted, fontSize: 11);
+          return const TextStyle(color: lavenderMuted, fontSize: 12);
         }),
       ),
       navigationRailTheme: const NavigationRailThemeData(

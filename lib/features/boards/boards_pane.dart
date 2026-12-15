@@ -266,7 +266,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                         board.boardId.length > 3
                             ? board.boardId.substring(0, 3)
                             : board.boardId,
-                        style: const TextStyle(fontSize: 11),
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
                     title: Text(
@@ -310,7 +310,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                                       color: Theme.of(
                                         context,
                                       ).colorScheme.error,
-                                      fontSize: 10.5,
+                                      fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                     ),
                               ),

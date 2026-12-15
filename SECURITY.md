@@ -4,9 +4,12 @@
 
 Orbixa is a **strictly read-only** cross-platform imageboard browser and media archiver. Its security architecture enforces:
 
-- **HTTPS by Default**: All network requests require `https://` unless explicitly overridden in future developer tooling.
-- **SSRF & Private-Network Blocking**: `PluginSecurityGuard` blocks `localhost`, loopback (`127.0.0.1`, `::1`), link-local (`169.254.0.0/16`), and RFC1918 private network ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), including DNS resolution checks to prevent DNS rebinding.
-- **Plugin Isolation**: Plugins must declare `supportedDomains` and `PluginCapability` sets and route all traffic through `AppPluginHttpClient`.
+- **HTTPS-Only Network Policy**: API adapters, downloads, and the built-in browser require `https://` URLs, aligning with Android's `cleartextTrafficPermitted="false"` network security config and iOS App Transport Security (ATS).
+- **SSRF & Private-Network Blocking**: `PluginSecurityGuard` blocks `localhost`, loopback (`127.0.0.1`, `::1`, IPv4-mapped `::ffff:127.0.0.1`), link-local (`169.254.0.0/16`), multicast, and RFC1918 private network ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). `AppPluginHttpClient` resolves DNS, validates every returned IP, and pins direct socket connections to those validated IPs in a 60-second TTL connection pool with pre-flight revalidation on every redirect hop.
+- **Plugin Domain Isolation**: Dedicated adapters declare explicit `supportedDomains` (e.g. `4chan.org`, `4cdn.org`), while generic multi-instance adapters declare `source-host` to restrict API calls strictly to the registered source's host and subdomains. Static media downloads/thumbnails validate HTTPS + non-private IPs without tying CDNs to the API host.
+- **Known Scope Boundaries**:
+  - **Video playback (`media_kit` / `libmpv`)**: Orbixa performs pre-flight URI and DNS validation before opening a stream, after which `libmpv` opens the HTTPS stream directly (it does not route video bytes through a local Dart proxy).
+  - **Direct Pinned Sockets**: DNS-pinned connections connect directly to validated origin IPs and do not currently tunnel through system HTTP proxies.
 - **Download Safety**: Filenames are sanitized against path traversal, payloads are size-capped, and executable/script magic bytes (ELF, PE/MZ, Mach-O, HTML) are rejected before saving.
 - **Isolated Credentials**: Per-source credentials are stored encrypted at rest using Android Keystore (AES-GCM) and iOS Keychain, keyed by `sourceId`.
 

@@ -66,6 +66,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
               children: [
+                if (_currentPage > 0)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: TextButton(
+                        onPressed: () => widget.onCompleted?.call(),
+                        child: const Text('Skip'),
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: PageView(
                     controller: _pageController,

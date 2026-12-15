@@ -12,7 +12,7 @@ class TextboardAdapter extends ImageboardAdapter {
     description:
         'Read-only adapter for text-centric boards and discussion threads.',
     softwareType: SourceSoftwareType.textboard,
-    supportedDomains: ['*'],
+    supportedDomains: [PluginSecurityGuard.sourceHostScope],
     capabilities: {
       PluginCapability.boardDiscovery,
       PluginCapability.catalogRetrieval,

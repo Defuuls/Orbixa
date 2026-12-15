@@ -78,15 +78,18 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
   String _normalizeInitialUrl(String? raw) {
     final trimmed = raw?.trim() ?? '';
     if (trimmed.isEmpty) return 'https://example.com';
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    if (trimmed.startsWith('https://')) {
       return trimmed;
+    }
+    if (trimmed.startsWith('http://')) {
+      return 'https://${trimmed.substring(7)}';
     }
     return 'https://$trimmed';
   }
 
   bool _isAllowedNavigationUri(Uri uri) {
     try {
-      _guard.validateRemoteUri(uri, allowHttp: true);
+      _guard.validateRemoteUri(uri);
       return true;
     } on PluginSecurityException {
       return false;
@@ -96,9 +99,10 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
   Future<void> _navigateToInput(String rawInput) async {
     final trimmed = rawInput.trim();
     if (trimmed.isEmpty) return;
-    final candidate =
-        trimmed.startsWith('http://') || trimmed.startsWith('https://')
+    final candidate = trimmed.startsWith('https://')
         ? trimmed
+        : trimmed.startsWith('http://')
+        ? 'https://${trimmed.substring(7)}'
         : (trimmed.contains('.') && !trimmed.contains(' ')
               ? 'https://$trimmed'
               : 'https://duckduckgo.com/?q=${Uri.encodeQueryComponent(trimmed)}');
@@ -215,6 +219,7 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                                     ),
                                     trailing: IconButton(
                                       icon: const Icon(Icons.delete_outline),
+                                      tooltip: 'Remove bookmark',
                                       onPressed: () {
                                         sheetRef
                                             .read(

@@ -7,6 +7,7 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:path/path.dart' as p;
+import '../core/networking/http_coordinator.dart';
 
 /// Persistent, UI-independent download manager with resume, retry, and deduplication.
 class DownloadService {
@@ -28,9 +29,7 @@ class DownloadService {
              BaseOptions(
                connectTimeout: const Duration(seconds: 12),
                receiveTimeout: const Duration(seconds: 45),
-               headers: const {
-                 'User-Agent': 'Orbixa/4.0 (Read-Only Imageboard Browser)',
-               },
+               headers: const {'User-Agent': kOrbixaUserAgent},
              ),
            ),
        _guard = securityGuard,

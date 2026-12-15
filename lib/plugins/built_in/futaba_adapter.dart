@@ -18,7 +18,7 @@ class FutabaAdapter extends ImageboardAdapter {
     version: '1.0.0',
     description: 'Read-only adapter for Futaba-style imageboards.',
     softwareType: SourceSoftwareType.futaba,
-    supportedDomains: ['*'],
+    supportedDomains: [PluginSecurityGuard.sourceHostScope],
     capabilities: {
       PluginCapability.boardDiscovery,
       PluginCapability.catalogRetrieval,

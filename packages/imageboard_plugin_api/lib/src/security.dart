@@ -62,6 +62,11 @@ class PluginSecurityGuard {
     return addresses;
   }
 
+  /// Sentinel value for generic multi-instance adapters declaring that network
+  /// access is restricted strictly to the registered `sourceBaseUrl` host (and
+  /// its subdomains) rather than arbitrary domains.
+  static const String sourceHostScope = 'source-host';
+
   /// Ensures a plugin only accesses domains it declared (or the registered source host).
   void enforceDomainAccess({
     required Plugin plugin,
@@ -76,7 +81,8 @@ class PluginSecurityGuard {
     }
 
     final allowed = <String>{
-      ...plugin.supportedDomains.map((d) => d.toLowerCase()),
+      for (final d in plugin.supportedDomains)
+        if (d.toLowerCase() != sourceHostScope) d.toLowerCase(),
     };
     if (sourceBaseUrl != null && sourceBaseUrl.isNotEmpty) {
       final parsed = Uri.tryParse(sourceBaseUrl);

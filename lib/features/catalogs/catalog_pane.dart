@@ -773,7 +773,7 @@ class _ThreadStatusBadge extends StatelessWidget {
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: colors.primary,
-              fontSize: 10.5,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -868,7 +868,7 @@ class _FullHeightThreadCard extends StatelessWidget {
                           SizedBox(width: 2),
                           Text(
                             'Video',
-                            style: TextStyle(color: Colors.white, fontSize: 11),
+                            style: TextStyle(color: Colors.white, fontSize: 12),
                           ),
                         ],
                       ),

@@ -158,6 +158,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear, size: 18),
+                        tooltip: 'Clear filter',
                         onPressed: () {
                           _searchCtrl.clear();
                           setState(() => _searchQuery = '');

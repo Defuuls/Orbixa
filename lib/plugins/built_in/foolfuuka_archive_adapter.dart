@@ -18,7 +18,7 @@ class FoolFuukaArchiveAdapter extends ArchiveAdapter {
     version: '1.0.0',
     description: 'Read-only external archive lookup for FoolFuuka instances.',
     softwareType: SourceSoftwareType.archive,
-    supportedDomains: ['*'],
+    supportedDomains: [PluginSecurityGuard.sourceHostScope],
     capabilities: {
       PluginCapability.archiveLookup,
       PluginCapability.threadRetrieval,

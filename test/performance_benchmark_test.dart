@@ -9,40 +9,54 @@ import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 
 void main() {
-  test('SQLite FTS5 indexes 1,000 posts and queries within budget', () {
-    final db = OrbixaDatabase.openInMemory();
-    addTearDown(db.close);
+  test(
+    'File-backed SQLite FTS5 indexes 1,000 posts in WAL transaction and skips unchanged re-index',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('orbixa_bench_db_');
+      addTearDown(() async {
+        if (await tmp.exists()) await tmp.delete(recursive: true);
+      });
 
-    final posts = List.generate(
-      1000,
-      (i) => Post(
-        sourceId: 'fourchan',
-        boardId: 'g',
-        threadId: '${i ~/ 10}',
-        postId: '$i',
-        timestamp: DateTime(2026, 12, 12),
-        author: 'User$i',
-        subject: i % 10 == 0 ? 'Thread Subject $i' : null,
-        commentText: i == 555
-            ? 'Benchmark celestial navigation query target'
-            : 'Standard discussion post body number $i for FTS5 indexing.',
-        isOp: i % 10 == 0,
-      ),
-    );
+      final db = OrbixaDatabase.openFile('${tmp.path}/bench.sqlite');
+      addTearDown(db.close);
+      expect(db.journalMode, 'wal');
 
-    final indexWatch = Stopwatch()..start();
-    db.indexPosts(posts);
-    indexWatch.stop();
-    expect(indexWatch.elapsedMilliseconds, lessThan(2000));
+      final posts = List.generate(
+        1000,
+        (i) => Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '${i ~/ 10}',
+          postId: '$i',
+          timestamp: DateTime(2026, 12, 12),
+          author: 'User$i',
+          subject: i % 10 == 0 ? 'Thread Subject $i' : null,
+          commentText: i == 555
+              ? 'Benchmark celestial navigation query target'
+              : 'Standard discussion post body number $i for FTS5 indexing.',
+          isOp: i % 10 == 0,
+        ),
+      );
 
-    final queryWatch = Stopwatch()..start();
-    final hits = db.searchPosts('celestial');
-    queryWatch.stop();
+      final indexWatch = Stopwatch()..start();
+      final initialWritten = db.indexPosts(posts);
+      indexWatch.stop();
+      expect(initialWritten, 1000);
+      expect(indexWatch.elapsedMilliseconds, lessThan(2000));
 
-    expect(hits, hasLength(1));
-    expect(hits.first.postId, '555');
-    expect(queryWatch.elapsedMilliseconds, lessThan(150));
-  });
+      // Re-indexing identical posts must perform zero writes.
+      final reindexWritten = db.indexPosts(posts);
+      expect(reindexWritten, 0);
+
+      final queryWatch = Stopwatch()..start();
+      final hits = db.searchPosts('celestial');
+      queryWatch.stop();
+
+      expect(hits, hasLength(1));
+      expect(hits.first.postId, '555');
+      expect(queryWatch.elapsedMilliseconds, lessThan(150));
+    },
+  );
 
   test('Cached board lookup stays well under 500 ms target', () {
     final db = OrbixaDatabase.openInMemory();

@@ -669,7 +669,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                                   .labelSmall
                                                                   ?.copyWith(
                                                                     fontSize:
-                                                                        10.5,
+                                                                        12,
                                                                   ),
                                                         ),
                                                       ),
@@ -719,7 +719,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                                 fontWeight:
                                                                     FontWeight
                                                                         .w700,
-                                                                fontSize: 10.5,
+                                                                fontSize: 12,
                                                               ),
                                                         ),
                                                       ),
@@ -1423,66 +1423,71 @@ class _PostAttachmentTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onTap,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Stack(
-                  alignment: Alignment.bottomRight,
-                  children: [
-                    OrbixaCachedImage(
-                      url: attachment.thumbnailUrl ?? attachment.mediaUrl,
-                      fallbackUrl: attachment.mediaKind == MediaKind.video
-                          ? null
-                          : attachment.mediaUrl,
-                      width: size,
-                      height: size,
-                      fit: BoxFit.cover,
-                      errorWidget: Container(
+          Semantics(
+            button: true,
+            label:
+                'Open ${isVideo ? 'video' : 'image'} ${attachment.fullFilename}',
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      OrbixaCachedImage(
+                        url: attachment.thumbnailUrl ?? attachment.mediaUrl,
+                        fallbackUrl: attachment.mediaKind == MediaKind.video
+                            ? null
+                            : attachment.mediaUrl,
                         width: size,
                         height: size,
-                        color: Colors.black26,
-                        child: const Icon(Icons.broken_image),
+                        fit: BoxFit.cover,
+                        errorWidget: Container(
+                          width: size,
+                          height: size,
+                          color: Colors.black26,
+                          child: const Icon(Icons.broken_image),
+                        ),
                       ),
-                    ),
-                    if (isVideo)
-                      Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.68),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+                      if (isVideo)
+                        Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.68),
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.play_arrow_rounded,
-                                  size: 12,
-                                  color: Colors.white,
-                                ),
-                                SizedBox(width: 2),
-                                Text(
-                                  'Video',
-                                  style: TextStyle(
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 12,
                                     color: Colors.white,
-                                    fontSize: 10,
                                   ),
-                                ),
-                              ],
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'Video',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1494,7 +1499,7 @@ class _PostAttachmentTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontSize: 10,
+                fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),

@@ -10,8 +10,42 @@
 
 ---
 
-- **Browse & Reels:** Read-only board, catalog, thread, and vertical Reels media browsing across 4chan, 8kun, Endchan, Kohlchan, BBW-chan, 2chan, and custom sources.
-- **Media & Archiving:** Cross-platform image/WebM/video playback (`libmpv`), local SQLite + FTS5 search, thread snapshots, and offline media downloads.
-- **Privacy & Security:** Local-only storage with no analytics or telemetry, HTTPS-only networking, and SSRF/payload guards.
+## Features
 
-See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE).
+- **Browse & Reels:** Read-only board, catalog, thread, and vertical Reels media browsing across 4chan, 8kun, Endchan, Kohlchan, BBW-chan, 2chan, FoolFuuka archives, and custom HTTPS sources.
+- **Offline & Resilience:** SQLite WAL-backed catalog/thread/attachment caching with staleness banners, pruned-thread recovery (saved snapshots, local cached copy, and FoolFuuka archive lookup), and honest partial-failure reporting for starred feeds.
+- **Media & Archiving:** Cross-platform image/WebM/video playback (`libmpv`), local SQLite + FTS5 full-text search with configurable retention, immutable thread snapshots, and offline media downloads.
+- **Privacy & Security:** Local-only storage with zero telemetry, HTTPS-only networking, DNS-pinned SSRF blocking with 60 s connection pooling, per-host rate limiting (`If-Modified-Since` / `304`), and an internal browser with ad/tracker blocking.
+
+## Supported Platforms & Distribution
+
+- **Android** — Sideload signed APKs from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases).
+- **iOS** — TestFlight and sideloaded IPAs from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases).
+- **Linux Desktop** — Build from source with Flutter + GTK 3 + `libmpv-dev`.
+
+## Documentation & Wiki
+
+- **Project Site & Wiki:** [Orbixa Documentation & Wiki](https://defuuls.github.io/Orbixa/wiki/index.html) (source in [docs/wiki/](docs/wiki/index.html))
+- **Changelog:** [CHANGELOG.md](CHANGELOG.md)
+- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Privacy & Security:** [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md) · [LICENSE](LICENSE)
+
+## Building from Source
+
+Requires Flutter 3.x (stable), Dart SDK 3.10+, and JDK 17 + Android SDK for Android builds.
+
+```bash
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test packages integration_test
+flutter analyze --no-fatal-infos
+flutter test
+flutter build apk --debug
+```
+
+## Troubleshooting: A Source Won't Load
+
+- **"Thread expired or pruned" (HTTP 404):** Imageboard threads expire quickly. Use the **Open Saved Snapshot**, **Open Cached Copy**, or **Search Archive** buttons directly on the thread error screen.
+- **"Source is busy" (HTTP 429):** Orbixa enforces per-host rate limits (1 req/s on 4chan API hosts) and honors `Retry-After`. Wait a few seconds and tap **Retry**.
+- **"Blocked by security guard":** Custom sources must use `https://` and resolve to public IP addresses (loopback and private LAN addresses are blocked).
+- **Offline or flaky connection:** Previously viewed boards, catalogs, and threads fall back to SQLite cache with a staleness banner so you can keep reading offline.
+- **Corporate proxy / VPN:** Direct DNS-pinned sockets currently bypass HTTP proxies; switch to direct HTTPS connectivity if your network requires an HTTP proxy.

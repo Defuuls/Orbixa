@@ -1,26 +1,29 @@
 import 'dart:io';
 
-/// Curated unique color shades for Orbixa major releases (1.0 through 99.0).
+/// Curated unique color shades for Orbixa releases (1.0 through 99.x).
 ///
-/// Orbixa ships major releases only (`2.0`, `3.0`, ...); point releases such
-/// as `1.01` are no longer produced.
+/// Each major release (`1.0`, `2.0`, ...) gets a unique color shade codename;
+/// point releases (`17.1`, `17.2`, ..., up to `.99`) inherit their major's
+/// color shade and increment the monotonic build number (`major * 100 + minor`).
 class ReleaseShade {
   const ReleaseShade({
     required this.major,
+    this.minor = 0,
     required this.name,
     required this.hex,
   });
 
   final int major;
+  final int minor;
   final String name;
   final String hex;
 
-  String get version => '$major.0';
-  String get buildName => '$major.0.0';
+  String get version => '$major.$minor';
+  String get buildName => '$major.$minor.0';
 
-  /// Kept on the `major * 100` scale so build numbers stay monotonic with the
-  /// legacy `1.01` (build 101) release.
-  int get buildNumber => major * 100;
+  /// Monotonic build number on the `major * 100 + minor` scale (supports up to
+  /// 99 point releases per major while staying monotonic with legacy `1.01`).
+  int get buildNumber => major * 100 + minor;
   String get slug => name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
   String get releaseTitle => 'Orbixa $version — $name';
   String get apkFilename => 'orbixa-$version-$slug.apk';
@@ -128,8 +131,9 @@ const List<ReleaseShade> kReleaseShades = [
   ReleaseShade(major: 99, name: 'Astral Crown Gold', hex: '#F7D07A'),
 ];
 
-/// Parses a tag or version input like `v2.0`, `2`, `2.0.0`, `99.0` into a
-/// [ReleaseShade]. Point releases (e.g. `2.01`, `2.1`) are rejected.
+/// Parses a tag or version input like `v2.0`, `2`, `2.1`, `2.1.0`, `99.0` into
+/// a [ReleaseShade]. Point releases (`x.y` with `0 <= y <= 99`) inherit the
+/// color shade of their major version.
 ReleaseShade resolveReleaseShade(String rawVersion) {
   final cleaned = rawVersion.trim().replaceFirst(
     RegExp(r'^v', caseSensitive: false),
@@ -138,22 +142,28 @@ ReleaseShade resolveReleaseShade(String rawVersion) {
   final match = RegExp(r'^(\d+)(?:\.(\d+))?(?:\.0)?$').firstMatch(cleaned);
   if (match == null) {
     throw FormatException(
-      'Invalid release version "$rawVersion". Expected a major release: 2.0, 3.0, ..., 99.0.',
+      'Invalid release version "$rawVersion". Expected x.y (e.g. 17.0, 17.1).',
     );
   }
   final major = int.parse(match.group(1)!);
-  final minor = match.group(2);
-  if (minor != null && int.parse(minor) != 0) {
-    throw FormatException(
-      'Point releases are no longer supported (got "$rawVersion"). '
-      'Release the next major version instead, e.g. ${major + 1}.0.',
-    );
-  }
+  final minorStr = match.group(2);
+  final minor = minorStr == null ? 0 : int.parse(minorStr);
   if (major < 1) {
     throw FormatException('Major version must be >= 1 (got $major).');
   }
+  if (minor < 0 || minor > 99) {
+    throw FormatException(
+      'Minor version must be between 0 and 99 (got $minor).',
+    );
+  }
   if (major <= kReleaseShades.length) {
-    return kReleaseShades[major - 1];
+    final base = kReleaseShades[major - 1];
+    return ReleaseShade(
+      major: base.major,
+      minor: minor,
+      name: base.name,
+      hex: base.hex,
+    );
   }
   const extraPrefixes = [
     'Astral',
@@ -175,7 +185,7 @@ ReleaseShade resolveReleaseShade(String rawVersion) {
   final idx = major - kReleaseShades.length - 1;
   final name =
       '${extraPrefixes[idx % extraPrefixes.length]} ${extraHues[(idx ~/ extraPrefixes.length) % extraHues.length]} #$major';
-  return ReleaseShade(major: major, name: name, hex: '#4B3A6B');
+  return ReleaseShade(major: major, minor: minor, name: name, hex: '#4B3A6B');
 }
 
 void main(List<String> args) {

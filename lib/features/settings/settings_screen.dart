@@ -161,6 +161,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.auto_delete_outlined),
+                      title: const Text('Cache & Search Retention'),
+                      subtitle: Text(
+                        '${db.indexedPostCount} cached posts • Favorited threads & snapshots are kept',
+                      ),
+                      trailing: DropdownButton<int>(
+                        value: ref.watch(cacheRetentionDaysProvider),
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(value: 7, child: Text('7 days')),
+                          DropdownMenuItem(value: 30, child: Text('30 days')),
+                          DropdownMenuItem(value: 90, child: Text('90 days')),
+                          DropdownMenuItem(value: 0, child: Text('Never')),
+                        ],
+                        onChanged: (days) {
+                          if (days == null) return;
+                          ref.read(cacheRetentionDaysProvider.notifier).state =
+                              days;
+                          if (days > 0) {
+                            db.pruneOldCachedData(
+                              retention: Duration(days: days),
+                            );
+                            setState(() {});
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.delete_sweep_outlined),
                       title: const Text('Clear History & Search Index'),
                       trailing: _isClearingHistory
