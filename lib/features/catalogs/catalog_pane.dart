@@ -582,6 +582,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                         borderRadius: BorderRadius.circular(8),
                                         child: OrbixaCachedImage(
                                           url: thumb,
+                                          fallbackUrl:
+                                              opAttachment != null &&
+                                                  opAttachment.mediaKind !=
+                                                      MediaKind.video
+                                              ? opAttachment.mediaUrl
+                                              : null,
                                           width: 68,
                                           height: 68,
                                           fit: BoxFit.cover,

@@ -273,29 +273,38 @@ class VichanAdapter extends ImageboardAdapter {
     final attachments = <Attachment>[];
 
     if (m['tim'] != null && m['ext'] != null) {
-      final tim = m['tim'].toString();
-      final ext = (m['ext'] as String).replaceAll('.', '');
       attachments.add(
-        Attachment(
-          attachmentId: '${source.id}:${board.boardId}:$tim',
-          sourceId: source.id,
-          boardId: board.boardId,
+        _parseAttachment(
+          source: source,
+          board: board,
           threadId: threadId,
           postId: postId,
-          filename: (m['filename'] as String?) ?? tim,
-          extension: ext,
-          mimeType: _media.classifyExtension(ext) == MediaKind.video
-              ? 'video/$ext'
-              : 'image/$ext',
-          mediaUrl: '$base/${board.boardId}/src/$tim.$ext',
-          thumbnailUrl: '$base/${board.boardId}/thumb/$tim.jpg',
-          fileSizeBytes: (m['fsize'] as num?)?.toInt() ?? 0,
-          width: (m['w'] as num?)?.toInt(),
-          height: (m['h'] as num?)?.toInt(),
-          md5Hash: m['md5'] as String?,
-          mediaKind: _media.classifyExtension(ext),
+          base: base,
+          fileMap: m,
         ),
       );
+    }
+
+    final extraFiles = m['extra_files'];
+    if (extraFiles is List) {
+      for (var i = 0; i < extraFiles.length; i++) {
+        final item = extraFiles[i];
+        if (item is Map<String, dynamic> &&
+            item['tim'] != null &&
+            item['ext'] != null) {
+          attachments.add(
+            _parseAttachment(
+              source: source,
+              board: board,
+              threadId: threadId,
+              postId: postId,
+              base: base,
+              fileMap: item,
+              index: i + 1,
+            ),
+          );
+        }
+      }
     }
 
     return Post(
@@ -316,6 +325,66 @@ class VichanAdapter extends ImageboardAdapter {
       attachments: attachments,
       replyToIds: PostHtmlUtils.extractReplyIds(plainComment),
       isOp: isOp,
+    );
+  }
+
+  Attachment _parseAttachment({
+    required ImageboardSource source,
+    required Board board,
+    required String threadId,
+    required String postId,
+    required String base,
+    required Map<String, dynamic> fileMap,
+    int index = 0,
+  }) {
+    final tim = fileMap['tim'].toString();
+    final ext = (fileMap['ext'] as String).replaceAll('.', '').toLowerCase();
+    final parsedBase = Uri.tryParse(base);
+    final host = parsedBase?.host.toLowerCase() ?? '';
+    final is8kun = host == '8kun.top' || host.endsWith('.8kun.top');
+    final mediaBase = is8kun ? 'https://media.8kun.top' : base;
+
+    final rawFpath = fileMap['fpath'];
+    final isFileStore =
+        rawFpath == 1 ||
+        rawFpath == true ||
+        rawFpath == '1' ||
+        (rawFpath == null &&
+            is8kun &&
+            RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(tim));
+
+    final String mediaUrl;
+    final String thumbnailUrl;
+    if (isFileStore) {
+      mediaUrl = '$mediaBase/file_store/$tim.$ext';
+      final thumbExt =
+          (ext == 'png' || ext == 'gif' || ext == 'webp' || ext == 'jpg')
+          ? ext
+          : 'jpg';
+      thumbnailUrl = '$mediaBase/file_store/thumb/$tim.$thumbExt';
+    } else {
+      mediaUrl = '$mediaBase/${board.boardId}/src/$tim.$ext';
+      thumbnailUrl = '$mediaBase/${board.boardId}/thumb/$tim.jpg';
+    }
+
+    final kind = _media.classifyExtension(ext);
+    final suffix = index == 0 ? '' : ':$index';
+    return Attachment(
+      attachmentId: '${source.id}:${board.boardId}:$tim$suffix',
+      sourceId: source.id,
+      boardId: board.boardId,
+      threadId: threadId,
+      postId: postId,
+      filename: (fileMap['filename'] as String?) ?? tim,
+      extension: ext,
+      mimeType: kind == MediaKind.video ? 'video/$ext' : 'image/$ext',
+      mediaUrl: mediaUrl,
+      thumbnailUrl: thumbnailUrl,
+      fileSizeBytes: (fileMap['fsize'] as num?)?.toInt() ?? 0,
+      width: (fileMap['w'] as num?)?.toInt(),
+      height: (fileMap['h'] as num?)?.toInt(),
+      md5Hash: fileMap['md5'] as String?,
+      mediaKind: kind,
     );
   }
 }

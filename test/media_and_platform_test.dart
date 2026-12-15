@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import 'package:orbixa/features/media/media_viewer_screen.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/media/video_playback_controller.dart';
 import 'package:orbixa/platform/platform_bridge.dart';
+import 'package:orbixa/plugins/built_in/vichan_adapter.dart';
 
 void main() {
   test('VideoPlaybackRegistry tracks positions and supports WebM/MP4', () {
@@ -502,4 +504,94 @@ void main() {
     db.deleteMediaFile('m1');
     expect(db.getMediaFiles(), isEmpty);
   });
+
+  test(
+    'VichanAdapter resolves 8kun file_store, media.8kun.top, and extra_files',
+    () async {
+      final adapter = VichanAdapter();
+      const source = ImageboardSource(
+        id: '8kun',
+        name: '8kun (Vichan)',
+        baseUrl: 'https://8kun.top',
+        softwareType: SourceSoftwareType.vichan,
+        pluginId: 'builtin.vichan',
+        capabilities: {PluginCapability.threadRetrieval},
+      );
+      const board = Board(sourceId: '8kun', boardId: 'b', title: 'Random');
+      const hash1 =
+          'e899699f8381e6a4240c6b026df1d39d85bf258b23fac14fb1d5c6dfc916b877';
+      const hash2 =
+          'a111111111111111111111111111111111111111111111111111111111111111';
+
+      final client = _MockVichanHttpClient(
+        jsonEncode({
+          'posts': [
+            {
+              'no': 100,
+              'time': 1700000000,
+              'com': 'OP post',
+              'tim': hash1,
+              'ext': '.png',
+              'filename': 'image1',
+              'fpath': 1,
+              'extra_files': [
+                {'tim': hash2, 'ext': '.mp4', 'filename': 'clip2', 'fpath': 1},
+                {
+                  'tim': '1700000123456',
+                  'ext': '.jpg',
+                  'filename': 'legacy3',
+                  'fpath': 0,
+                },
+              ],
+            },
+          ],
+        }),
+      );
+
+      final thread = await adapter.getThread(source, board, '100', client);
+      expect(thread.posts, hasLength(1));
+      final atts = thread.posts.first.attachments;
+      expect(atts, hasLength(3));
+
+      expect(atts[0].mediaUrl, 'https://media.8kun.top/file_store/$hash1.png');
+      expect(
+        atts[0].thumbnailUrl,
+        'https://media.8kun.top/file_store/thumb/$hash1.png',
+      );
+      expect(atts[1].mediaUrl, 'https://media.8kun.top/file_store/$hash2.mp4');
+      expect(
+        atts[1].thumbnailUrl,
+        'https://media.8kun.top/file_store/thumb/$hash2.jpg',
+      );
+      expect(
+        atts[2].mediaUrl,
+        'https://media.8kun.top/b/src/1700000123456.jpg',
+      );
+      expect(
+        atts[2].thumbnailUrl,
+        'https://media.8kun.top/b/thumb/1700000123456.jpg',
+      );
+    },
+  );
+}
+
+class _MockVichanHttpClient implements PluginHttpClient {
+  _MockVichanHttpClient(this._body);
+  final String _body;
+
+  @override
+  Future<PluginHttpResponse> get(
+    Uri uri, {
+    Map<String, String>? headers,
+  }) async {
+    return PluginHttpResponse(statusCode: 200, body: _body, headers: const {});
+  }
+
+  @override
+  Future<PluginHttpResponse> head(
+    Uri uri, {
+    Map<String, String>? headers,
+  }) async {
+    return const PluginHttpResponse(statusCode: 200, body: '', headers: {});
+  }
 }
