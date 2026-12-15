@@ -231,6 +231,120 @@ void main() {
     },
   );
 
+  testWidgets(
+    'OrbixaCachedImage renders valid PNG from DiskMediaCache with cacheWidth sizing',
+    (tester) async {
+      late Directory dir;
+      late DiskMediaCache cache;
+      const imageUrl = 'https://cdn.example.com/valid.png';
+
+      await tester.runAsync(() async {
+        dir = await Directory.systemTemp.createTemp('orbixa_codec_test_');
+        cache = DiskMediaCache(cacheDirectory: dir.path);
+        await cache.putBytes(imageUrl, <int>[
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
+          0x00,
+          0x00,
+          0x00,
+          0x0D,
+          0x49,
+          0x48,
+          0x44,
+          0x52,
+          0x00,
+          0x00,
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+          0x00,
+          0x01,
+          0x08,
+          0x06,
+          0x00,
+          0x00,
+          0x00,
+          0x1F,
+          0x15,
+          0xC4,
+          0x89,
+          0x00,
+          0x00,
+          0x00,
+          0x0A,
+          0x49,
+          0x44,
+          0x41,
+          0x54,
+          0x78,
+          0x9C,
+          0x63,
+          0x00,
+          0x01,
+          0x00,
+          0x00,
+          0x05,
+          0x00,
+          0x01,
+          0x0D,
+          0x0A,
+          0x2D,
+          0xB4,
+          0x00,
+          0x00,
+          0x00,
+          0x00,
+          0x49,
+          0x45,
+          0x4E,
+          0x44,
+          0xAE,
+          0x42,
+          0x60,
+          0x82,
+        ]);
+      });
+
+      addTearDown(() {
+        if (dir.existsSync()) {
+          dir.deleteSync(recursive: true);
+        }
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cacheDirectoryProvider.overrideWithValue(dir.path),
+            diskMediaCacheProvider.overrideWithValue(cache),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: OrbixaCachedImage(
+                url: imageUrl,
+                width: 120,
+                errorWidget: Text('failed'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await tester.pump();
+
+      expect(find.text('failed'), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
+    },
+  );
+
   test(
     'PlatformBridge pickDownloadLocation & saveToCustomLocation channel calls',
     () async {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   File? _cachedFile;
   bool _blockedOrFailed = false;
   bool _triedFallback = false;
+  bool _disableResize = false;
   late String _activeUrl;
   int _resolveEpoch = 0;
 
@@ -62,6 +64,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       _cachedFile = null;
       _blockedOrFailed = false;
       _triedFallback = false;
+      _disableResize = false;
       _activeUrl = widget.url;
       _resolveCache();
     }
@@ -77,11 +80,30 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       _triedFallback = true;
       _cachedFile = null;
       _blockedOrFailed = false;
+      _disableResize = false;
       _activeUrl = fallback;
       _resolveCache();
       return;
     }
     setState(() => _blockedOrFailed = true);
+  }
+
+  bool _isValidImagePayload(Uint8List bytes) {
+    if (bytes.isEmpty || _media.isDangerousExecutableOrScript(bytes)) {
+      return false;
+    }
+    // Reject obvious HTML/XML/JSON error responses even if < 256 bytes or 200 OK.
+    final first = bytes.first;
+    if (first == 0x3C || first == 0x7B || first == 0x5B) {
+      return false;
+    }
+    final sig = _media.detectFileSignature(
+      Uint8List.fromList(bytes.take(32).toList()),
+    );
+    if (sig != null && !sig.startsWith('image/')) {
+      return false;
+    }
+    return true;
   }
 
   Future<void> _resolveCache() async {
@@ -127,7 +149,12 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     }
 
     try {
-      final resp = await _httpClient.getBytes(parsed);
+      final resp = await _httpClient.getBytes(
+        parsed,
+        headers: const {
+          'Accept': 'image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
+        },
+      );
       if (!mounted || epoch != _resolveEpoch) return;
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         _handleFailure();
@@ -135,7 +162,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       }
 
       final bytes = resp.bytes;
-      if (bytes.isEmpty || _media.isDangerousExecutableOrScript(bytes)) {
+      if (!_isValidImagePayload(bytes)) {
         _handleFailure();
         return;
       }
@@ -165,6 +192,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       _cachedFile = null;
       _triedFallback = false;
       _blockedOrFailed = false;
+      _disableResize = false;
       _activeUrl = widget.url;
     });
     _resolveCache();
@@ -187,16 +215,17 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
               : (constraints.maxWidth.isFinite && constraints.maxWidth > 0
                     ? constraints.maxWidth
                     : null);
-          final rawCacheWidth = effectiveWidth != null
+          final rawCacheWidth = !_disableResize && effectiveWidth != null
               ? (effectiveWidth * dpr).round()
               : null;
           final cacheWidth = (rawCacheWidth != null && rawCacheWidth > 0)
               ? rawCacheWidth
               : null;
           final rawCacheHeight =
-              (widget.height != null &&
+              !_disableResize &&
+                  widget.height != null &&
                   widget.height!.isFinite &&
-                  widget.height! > 0)
+                  widget.height! > 0
               ? (widget.height! * dpr).round()
               : null;
           final cacheHeight = (rawCacheHeight != null && rawCacheHeight > 0)
@@ -210,9 +239,28 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
             cacheHeight: cacheHeight,
             fit: widget.fit,
             errorBuilder: (_, _, _) {
+              final failedEpoch = _resolveEpoch;
+              if (!_disableResize &&
+                  (cacheWidth != null || cacheHeight != null)) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && failedEpoch == _resolveEpoch) {
+                    setState(() => _disableResize = true);
+                  }
+                });
+                return SizedBox(
+                  width: widget.width,
+                  height: widget.height,
+                  child: const Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                );
+              }
               final failedFile = _cachedFile;
               final failedUrl = _activeUrl;
-              final failedEpoch = _resolveEpoch;
               _deleteCachedIfRemote(failedFile, failedUrl);
               final fallback = widget.fallbackUrl;
               if (!_triedFallback &&
