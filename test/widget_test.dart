@@ -576,8 +576,12 @@ void main() {
     expect(find.text('All Starred (2)'), findsOneWidget);
     expect(find.text('Starred Tech Thread'), findsOneWidget);
     expect(find.text('Starred Games Thread'), findsOneWidget);
-    expect(find.text('/g/ • R: 4 • I: 1'), findsOneWidget);
-    expect(find.text('/v/ • R: 8 • I: 2'), findsOneWidget);
+    expect(find.text('/g/'), findsWidgets);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('/v/'), findsWidgets);
+    expect(find.text('8'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
 
     // Filter to a single starred board via ChoiceChip, then return to All Starred.
     await tester.tap(find.widgetWithText(ChoiceChip, '/g/'));
@@ -1871,7 +1875,11 @@ class _PartialFailBoardThreadService extends BoardThreadService {
     : super(registry: PluginRegistry());
 
   @override
-  Future<List<Thread>> loadCatalog(ImageboardSource source, Board board) async {
+  Future<List<Thread>> loadCatalog(
+    ImageboardSource source,
+    Board board, {
+    bool offlineOnly = false,
+  }) async {
     if (board.boardId == 'v') {
       throw Exception('503 Service Unavailable');
     }

@@ -318,6 +318,35 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                           ),
                         IconButton(
                           icon: Icon(
+                            ref
+                                    .watch(nsfwBlurOverrideBoardsProvider)
+                                    .contains(board.scopedId)
+                                ? Icons.blur_on_rounded
+                                : Icons.blur_off_rounded,
+                            size: 18,
+                            color: ref
+                                    .watch(nsfwBlurOverrideBoardsProvider)
+                                    .contains(board.scopedId)
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                          ),
+                          tooltip: 'Blur thumbnails for /${board.boardId}/',
+                          onPressed: () {
+                            final current = ref.read(
+                              nsfwBlurOverrideBoardsProvider,
+                            );
+                            final next = current.contains(board.scopedId)
+                                ? current
+                                      .where((id) => id != board.scopedId)
+                                      .toList()
+                                : [...current, board.scopedId];
+                            ref
+                                .read(nsfwBlurOverrideBoardsProvider.notifier)
+                                .state = next;
+                          },
+                        ),
+                        IconButton(
+                          icon: Icon(
                             isSubscribed
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,

@@ -2,7 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// SQLite schema & migrations for Orbixa (all 14 planned tables + FTS5).
 class OrbixaSchema {
-  static const int currentVersion = 1;
+  static const int currentVersion = 4;
 
   static void migrate(Database db) {
     db.execute('PRAGMA foreign_keys = ON;');
@@ -11,6 +11,15 @@ class OrbixaSchema {
 
     if (current < 1) {
       _createV1(db);
+    }
+    if (current < 2) {
+      _migrateV2(db);
+    }
+    if (current < 3) {
+      _migrateV3(db);
+    }
+    if (current < 4) {
+      _migrateV4(db);
       db.execute('PRAGMA user_version = $currentVersion;');
     }
   }
@@ -270,7 +279,108 @@ class OrbixaSchema {
         post_id UNINDEXED,
         subject,
         author,
-        comment_text
+        comment_text,
+        filenames
+      );
+    ''');
+  }
+
+  static void _migrateV2(Database db) {
+    db.execute('DROP TABLE IF EXISTS search_index;');
+    db.execute('''
+      CREATE VIRTUAL TABLE search_index USING fts5(
+        scoped_id UNINDEXED,
+        source_id UNINDEXED,
+        board_id UNINDEXED,
+        thread_id UNINDEXED,
+        post_id UNINDEXED,
+        subject,
+        author,
+        comment_text,
+        filenames
+      );
+    ''');
+    db.execute('''
+      INSERT INTO search_index (
+        scoped_id, source_id, board_id, thread_id, post_id,
+        subject, author, comment_text, filenames
+      )
+      SELECT
+        p.scoped_id,
+        p.source_id,
+        p.board_id,
+        p.thread_id,
+        p.post_id,
+        COALESCE(NULLIF(p.subject, ''), t.subject, ''),
+        p.author,
+        p.comment_text,
+        COALESCE(
+          (
+            SELECT GROUP_CONCAT(
+              CASE
+                WHEN a.extension = '' THEN a.filename
+                ELSE a.filename || '.' || a.extension
+              END,
+              ' '
+            )
+            FROM attachments a
+            WHERE a.source_id = p.source_id
+              AND a.board_id = p.board_id
+              AND a.thread_id = p.thread_id
+              AND a.post_id = p.post_id
+          ),
+          ''
+        )
+      FROM posts p
+      LEFT JOIN threads t
+        ON t.source_id = p.source_id
+       AND t.board_id = p.board_id
+       AND t.thread_id = p.thread_id;
+    ''');
+  }
+
+  static void _migrateV3(Database db) {
+    final cols = db.select('PRAGMA table_info(media_files);');
+    final hasCol = cols.any((r) => r['name'] == 'last_accessed_at');
+    if (!hasCol) {
+      db.execute(
+        'ALTER TABLE media_files ADD COLUMN last_accessed_at INTEGER;',
+      );
+      db.execute(
+        'UPDATE media_files SET last_accessed_at = created_at WHERE last_accessed_at IS NULL;',
+      );
+    }
+  }
+
+  static void _migrateV4(Database db) {
+    final mediaCols = db.select('PRAGMA table_info(media_files);');
+    if (!mediaCols.any((r) => r['name'] == 'perceptual_hash')) {
+      db.execute(
+        'ALTER TABLE media_files ADD COLUMN perceptual_hash TEXT;',
+      );
+    }
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_media_files_phash ON media_files(perceptual_hash);',
+    );
+
+    final attCols = db.select('PRAGMA table_info(attachments);');
+    if (!attCols.any((r) => r['name'] == 'perceptual_hash')) {
+      db.execute(
+        'ALTER TABLE attachments ADD COLUMN perceptual_hash TEXT;',
+      );
+    }
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_attachments_phash ON attachments(perceptual_hash);',
+    );
+
+    db.execute('''
+      CREATE TABLE IF NOT EXISTS filter_rules (
+        id TEXT PRIMARY KEY,
+        pattern TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'keyword',
+        dim_only INTEGER NOT NULL DEFAULT 1,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL
       );
     ''');
   }

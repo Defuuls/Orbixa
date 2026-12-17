@@ -28,6 +28,9 @@ class BoardThreadService {
     required OrbixaDatabase database,
     required PluginRegistry registry,
     PluginHttpClient Function(Plugin plugin, String baseUrl)? clientFactory,
+    this.isEphemeral,
+    this.archiveFallbackUrls,
+    this.fallbackThreadLoader,
   }) : _db = database,
        _registry = registry,
        _clientFactory =
@@ -38,6 +41,15 @@ class BoardThreadService {
   final OrbixaDatabase _db;
   final PluginRegistry _registry;
   final PluginHttpClient Function(Plugin plugin, String baseUrl) _clientFactory;
+  final bool Function()? isEphemeral;
+  final List<String> Function()? archiveFallbackUrls;
+  final Future<Thread?> Function(
+    ImageboardSource source,
+    Board board,
+    String threadId,
+    String archiveBaseUrl,
+  )?
+  fallbackThreadLoader;
   final Map<String, DateTime> _cachedAtByKey = <String, DateTime>{};
 
   ImageboardAdapter _requireAdapter(ImageboardSource source) {
@@ -51,9 +63,18 @@ class BoardThreadService {
   }
 
   Future<CachedFetchResult<List<Board>>> loadBoardsWithMeta(
-    ImageboardSource source,
-  ) async {
+    ImageboardSource source, {
+    bool offlineOnly = false,
+  }) async {
     final cacheKey = 'boards:${source.id}';
+    if (offlineOnly) {
+      final cached = _db.getBoardsForSource(source.id);
+      return CachedFetchResult<List<Board>>(
+        data: cached,
+        fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
+        isFromCache: true,
+      );
+    }
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
       final cached = _db.getBoardsForSource(source.id);
@@ -93,9 +114,23 @@ class BoardThreadService {
 
   Future<CachedFetchResult<List<Thread>>> loadCatalogWithMeta(
     ImageboardSource source,
-    Board board,
-  ) async {
+    Board board, {
+    bool offlineOnly = false,
+  }) async {
     final cacheKey = 'catalog:${source.id}:${board.boardId}';
+    if (offlineOnly) {
+      final cached = _db.getCachedCatalog(source.id, board.boardId);
+      final fallbackTime = cached.isNotEmpty
+          ? (_cachedAtByKey[cacheKey] ??
+                cached.first.lastModified ??
+                cached.first.opPost.timestamp)
+          : DateTime.now();
+      return CachedFetchResult<List<Thread>>(
+        data: cached,
+        fetchedAt: fallbackTime,
+        isFromCache: true,
+      );
+    }
     final adapter = _requireAdapter(source);
     try {
       final threads = await adapter.getCatalog(
@@ -103,7 +138,9 @@ class BoardThreadService {
         board,
         _clientFactory(adapter.metadata, source.baseUrl),
       );
-      _db.cacheCatalog(threads);
+      if (!(isEphemeral?.call() ?? false)) {
+        _db.cacheCatalog(threads);
+      }
       final now = DateTime.now();
       _cachedAtByKey[cacheKey] = now;
       return CachedFetchResult<List<Thread>>(data: threads, fetchedAt: now);
@@ -134,8 +171,16 @@ class BoardThreadService {
     }
   }
 
-  Future<List<Thread>> loadCatalog(ImageboardSource source, Board board) async {
-    return (await loadCatalogWithMeta(source, board)).data;
+  Future<List<Thread>> loadCatalog(
+    ImageboardSource source,
+    Board board, {
+    bool offlineOnly = false,
+  }) async {
+    return (await loadCatalogWithMeta(
+      source,
+      board,
+      offlineOnly: offlineOnly,
+    )).data;
   }
 
   Future<BoardPage> loadBoardPage(
@@ -150,16 +195,33 @@ class BoardThreadService {
       page,
       _clientFactory(adapter.metadata, source.baseUrl),
     );
-    _db.cacheCatalog(boardPage.threads);
+    if (!(isEphemeral?.call() ?? false)) {
+      _db.cacheCatalog(boardPage.threads);
+    }
     return boardPage;
   }
 
   Future<CachedFetchResult<Thread>> loadThreadWithMeta(
     ImageboardSource source,
     Board board,
-    String threadId,
-  ) async {
+    String threadId, {
+    bool offlineOnly = false,
+  }) async {
     final cacheKey = 'thread:${source.id}:${board.boardId}:$threadId';
+    if (offlineOnly) {
+      final cached = _db.getCachedThread(source.id, board.boardId, threadId);
+      if (cached != null) {
+        return CachedFetchResult<Thread>(
+          data: cached,
+          fetchedAt:
+              _cachedAtByKey[cacheKey] ??
+              cached.lastModified ??
+              cached.opPost.timestamp,
+          isFromCache: true,
+        );
+      }
+      throw StateError('Offline mode: thread #$threadId is not cached locally.');
+    }
     final adapter = _requireAdapter(source);
     try {
       final thread = await adapter.getThread(
@@ -168,15 +230,19 @@ class BoardThreadService {
         threadId,
         _clientFactory(adapter.metadata, source.baseUrl),
       );
-      _db.cacheThread(thread);
+      final ephemeral = isEphemeral?.call() ?? false;
+      if (!ephemeral) {
+        _db.cacheThread(thread);
+      }
       final now = DateTime.now();
       _cachedAtByKey[cacheKey] = now;
-      _db.recordHistory(
-        BrowsingHistory(
-          id: '${source.id}:${board.boardId}:$threadId',
-          sourceId: source.id,
-          boardId: board.boardId,
-          threadId: threadId,
+      if (!ephemeral) {
+        _db.recordHistory(
+          BrowsingHistory(
+            id: '${source.id}:${board.boardId}:$threadId',
+            sourceId: source.id,
+            boardId: board.boardId,
+            threadId: threadId,
           title: thread.displayTitle,
           visitedAt: now,
           lastReadPostId: thread.posts.isNotEmpty
@@ -184,6 +250,7 @@ class BoardThreadService {
               : null,
         ),
       );
+      }
       return CachedFetchResult<Thread>(data: thread, fetchedAt: now);
     } catch (e, st) {
       logOrbixaError(
@@ -194,6 +261,64 @@ class BoardThreadService {
       // Never silently mask a pruned/404 thread or security block as cached
       // live data — let ThreadPane show explicit recovery actions instead.
       final userError = describeOrbixaError(e, resource: 'thread');
+      if (userError.kind == OrbixaErrorKind.notFound) {
+        final fallbackUrls = archiveFallbackUrls?.call() ?? const <String>[];
+        for (final baseUrl in fallbackUrls) {
+          final trimmed = baseUrl.trim();
+          if (trimmed.isEmpty) continue;
+          try {
+            Thread? recovered;
+            if (fallbackThreadLoader != null) {
+              recovered = await fallbackThreadLoader!(
+                source,
+                board,
+                threadId,
+                trimmed,
+              );
+            } else {
+              for (final archiveAdapter in _registry.allArchiveAdapters) {
+                final archiveObj = Archive(
+                  id: 'fallback:$trimmed',
+                  name: trimmed,
+                  baseUrl: trimmed,
+                );
+                final snap = await archiveAdapter.lookupThread(
+                  archiveObj,
+                  source.id,
+                  board.boardId,
+                  threadId,
+                  _clientFactory(archiveAdapter.metadata, trimmed),
+                );
+                if (snap != null && snap.posts.isNotEmpty) {
+                  recovered = Thread(
+                    sourceId: snap.sourceId,
+                    boardId: snap.boardId,
+                    threadId: snap.threadId,
+                    subject: snap.title,
+                    replyCount: snap.posts.length > 1
+                        ? snap.posts.length - 1
+                        : 0,
+                    opPost: snap.posts.first,
+                    posts: snap.posts,
+                  );
+                  break;
+                }
+              }
+            }
+            if (recovered != null) {
+              final ephemeral = isEphemeral?.call() ?? false;
+              if (!ephemeral) {
+                _db.cacheThread(recovered);
+              }
+              final now = DateTime.now();
+              _cachedAtByKey[cacheKey] = now;
+              return CachedFetchResult<Thread>(data: recovered, fetchedAt: now);
+            }
+          } catch (_) {
+            // Try next archive endpoint in chain.
+          }
+        }
+      }
       if (userError.kind != OrbixaErrorKind.notFound &&
           userError.kind != OrbixaErrorKind.securityBlocked) {
         final cached = _db.getCachedThread(source.id, board.boardId, threadId);

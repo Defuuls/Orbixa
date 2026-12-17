@@ -168,7 +168,7 @@ OrbixaUserError _describeHttpStatus(int status, {required String resource}) {
       return OrbixaUserError(
         kind: OrbixaErrorKind.notFound,
         title: 'Thread expired or pruned',
-        message: 'This thread is no longer live on the board.',
+        message: "Thread 404'd on live board — Tap to check external archives",
         statusCode: status,
         canRetry: false,
       );

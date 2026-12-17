@@ -40,6 +40,7 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        databaseFilePathProvider.overrideWithValue(dbPath),
         downloadsDirectoryProvider.overrideWithValue(downloadsDir),
         cacheDirectoryProvider.overrideWithValue(cacheDir),
         sharedPreferencesProvider.overrideWithValue(prefs),
@@ -148,15 +149,16 @@ class _OrbixaRootGateState extends ConsumerState<OrbixaRootGate> {
   }
 }
 
-class OrbixaApp extends StatelessWidget {
+class OrbixaApp extends ConsumerWidget {
   const OrbixaApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
       title: 'Orbixa',
       debugShowCheckedModeBanner: false,
-      theme: OrbixaTheme.dark(),
+      theme: OrbixaTheme.forMode(themeMode),
       routerConfig: _router,
     );
   }

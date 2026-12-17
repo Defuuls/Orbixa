@@ -1,15 +1,20 @@
 import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
+import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/media_viewer_screen.dart';
 import '../media/orbixa_cached_image.dart';
+import 'thread_minimap_rail.dart';
 
 /// Read-only thread reader with quote links, backlinks, inline media, archiving, and batch downloads.
 class ThreadPane extends ConsumerStatefulWidget {
@@ -28,10 +33,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   int _newRepliesCount = 0;
   String? _firstNewPostId;
   bool _showMutedPosts = false;
+  bool _mediaOnlyFilter = false;
+  String? _isolatedRootPostId;
+  int _focusedPostIndex = -1;
   Thread? _overrideThread;
   String? _overrideBannerLabel;
   bool _isSearchingArchive = false;
   Timer? _autoRefreshTimer;
+  final Set<String> _autoArchivedThreadIds = <String>{};
 
   @override
   void initState() {
@@ -94,6 +103,49 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       }
     }
     return false;
+  }
+
+  bool _matchesFilterRule(
+    Post post,
+    FilterRuleRecord rule,
+    OrbixaDatabase db,
+  ) {
+    if (!rule.enabled) return false;
+    final pattern = rule.pattern.trim();
+    if (pattern.isEmpty) return false;
+    switch (rule.kind) {
+      case 'regex':
+        try {
+          final re = RegExp(pattern, caseSensitive: false);
+          return re.hasMatch(post.commentText) ||
+              (post.subject != null && re.hasMatch(post.subject!));
+        } catch (_) {
+          return false;
+        }
+      case 'filename':
+        final lower = pattern.toLowerCase();
+        return post.attachments.any(
+          (a) => a.fullFilename.toLowerCase().contains(lower),
+        );
+      case 'phash':
+        final target = pattern.toLowerCase();
+        for (final att in post.attachments) {
+          final hash = db.getMediaPerceptualHash(
+            attachmentId: att.attachmentId,
+            sourceId: att.sourceId,
+          );
+          if (hash != null &&
+              OrbixaDatabase.hammingDistanceHex64(hash.toLowerCase(), target) <=
+                  6) {
+            return true;
+          }
+        }
+        return false;
+      default:
+        final lower = pattern.toLowerCase();
+        return post.commentText.toLowerCase().contains(lower) ||
+            (post.subject?.toLowerCase().contains(lower) ?? false);
+    }
   }
 
   Future<void> _jumpToPost(Thread thread, String postId) async {
@@ -202,9 +254,38 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       _newRepliesCount = 0;
       _firstNewPostId = null;
       _showMutedPosts = false;
+      _mediaOnlyFilter = false;
+      _isolatedRootPostId = null;
+      _focusedPostIndex = -1;
       _overrideThread = null;
       _overrideBannerLabel = null;
       _isSearchingArchive = false;
+    }
+
+    Set<String> collectReplyChainIds(
+      String rootPostId,
+      Map<String, List<String>> backlinks,
+    ) {
+      final visited = <String>{rootPostId};
+      final queue = <String>[rootPostId];
+      while (queue.isNotEmpty) {
+        final current = queue.removeAt(0);
+        for (final replyId in backlinks[current] ?? const <String>[]) {
+          if (visited.add(replyId)) {
+            queue.add(replyId);
+          }
+        }
+      }
+      return visited;
+    }
+
+    bool isTextInputFocused() {
+      final focusContext = FocusManager.instance.primaryFocus?.context;
+      if (focusContext == null) return false;
+      final editable = focusContext.widget is EditableText
+          ? focusContext.widget as EditableText
+          : focusContext.findAncestorWidgetOfExactType<EditableText>();
+      return editable != null && !editable.readOnly;
     }
 
     Widget buildThreadBody(Thread thread, {CacheNotice? cacheNotice}) {
@@ -238,14 +319,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         }
       }
 
-      final mutedPostCount = mutedKeywords.isEmpty
-          ? 0
-          : thread.posts.where((p) => _isPostMuted(p, mutedKeywords)).length;
-      final visiblePosts = (_showMutedPosts || mutedKeywords.isEmpty)
-          ? thread.posts
-          : thread.posts.where((p) => !_isPostMuted(p, mutedKeywords)).toList();
-
-      final allAttachments = visiblePosts.expand((p) => p.attachments).toList();
       final postById = {for (final p in thread.posts) p.postId: p};
       final backlinks = <String, List<String>>{};
       for (final p in thread.posts) {
@@ -254,11 +327,203 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         }
       }
 
+      final filterRules = ref.watch(filterRulesProvider);
+      final dimDuplicates = ref.watch(dimDuplicatesInThreadProvider);
+      final db = ref.read(databaseProvider);
+
+      final hiddenPostIds = <String>{};
+      final dimmedPostIds = <String>{};
+      var hasRuleHidden = false;
+      for (final p in thread.posts) {
+        if (_isPostMuted(p, mutedKeywords)) {
+          hiddenPostIds.add(p.postId);
+          continue;
+        }
+        for (final rule in filterRules) {
+          if (_matchesFilterRule(p, rule, db)) {
+            if (rule.dimOnly) {
+              dimmedPostIds.add(p.postId);
+            } else {
+              hiddenPostIds.add(p.postId);
+              hasRuleHidden = true;
+              break;
+            }
+          }
+        }
+      }
+
+      final seenHashesInThread = <String>{};
+      final duplicateAttachmentIds = <String>{};
+      if (dimDuplicates) {
+        for (final p in thread.posts) {
+          for (final att in p.attachments) {
+            final phash = db.getMediaPerceptualHash(
+              attachmentId: att.attachmentId,
+              sourceId: att.sourceId,
+            );
+            if (phash != null && phash.isNotEmpty) {
+              final isDup = seenHashesInThread.any(
+                (h) => OrbixaDatabase.hammingDistanceHex64(h, phash) <= 6,
+              );
+              if (isDup) {
+                duplicateAttachmentIds.add('${p.postId}:${att.attachmentId}');
+              } else {
+                seenHashesInThread.add(phash);
+              }
+            }
+          }
+        }
+      }
+
+      final mutedPostCount = hiddenPostIds.length;
+      var visiblePosts = (_showMutedPosts || hiddenPostIds.isEmpty)
+          ? thread.posts
+          : thread.posts
+                .where((p) => !hiddenPostIds.contains(p.postId))
+                .toList();
+
+      if (_isolatedRootPostId != null) {
+        final chainIds = collectReplyChainIds(_isolatedRootPostId!, backlinks);
+        visiblePosts = visiblePosts
+            .where((p) => chainIds.contains(p.postId))
+            .toList();
+      }
+      if (_mediaOnlyFilter) {
+        visiblePosts = visiblePosts
+            .where((p) => p.attachments.isNotEmpty)
+            .toList();
+      }
+
+      final allAttachments = visiblePosts.expand((p) => p.attachments).toList();
+
       final isFavorited = favorites.any((f) => f.id == thread.scopedId);
+      final snapshots = ref.watch(archiveSnapshotsProvider);
+      final isLocallyArchived = snapshots.any(
+        (s) =>
+            s.sourceId == thread.sourceId &&
+            s.boardId == thread.boardId &&
+            s.threadId == thread.threadId,
+      );
+      final autoArchiveWatched = ref.watch(autoArchiveWatchedProvider);
+      if (autoArchiveWatched &&
+          isFavorited &&
+          !isLocallyArchived &&
+          thread.posts.length >= 150 &&
+          !_autoArchivedThreadIds.contains(thread.scopedId)) {
+        _autoArchivedThreadIds.add(thread.scopedId);
+        Future.microtask(() {
+          if (mounted) {
+            unawaited(
+              ref.read(archiveProgressProvider.notifier).archiveThread(thread),
+            );
+          }
+        });
+      }
+      final archiveProgress = ref.watch(archiveProgressProvider);
       final colors = Theme.of(context).colorScheme;
 
-      return Column(
-        children: [
+      void stepFocus(int delta) {
+        if (isTextInputFocused() || visiblePosts.isEmpty) return;
+        final next = _focusedPostIndex < 0
+            ? (delta > 0 ? 0 : visiblePosts.length - 1)
+            : (_focusedPostIndex + delta).clamp(0, visiblePosts.length - 1);
+        setState(() => _focusedPostIndex = next);
+        unawaited(_jumpToPost(thread, visiblePosts[next].postId));
+      }
+
+      void previewFocusedMedia() {
+        if (isTextInputFocused() || allAttachments.isEmpty) return;
+        Attachment? targetAtt;
+        if (_focusedPostIndex >= 0 && _focusedPostIndex < visiblePosts.length) {
+          final focusedPost = visiblePosts[_focusedPostIndex];
+          if (focusedPost.attachments.isNotEmpty) {
+            targetAtt = focusedPost.attachments.first;
+          }
+        }
+        final idx = targetAtt == null
+            ? 0
+            : allAttachments.indexWhere(
+                (a) =>
+                    a.attachmentId == targetAtt!.attachmentId &&
+                    a.postId == targetAtt.postId,
+              );
+        unawaited(_openMediaViewer(context, thread, allAttachments, idx));
+      }
+
+      final keybindings = ref.watch(customKeybindingsProvider);
+      LogicalKeyboardKey keyFor(String action, LogicalKeyboardKey fallback) {
+        final raw = keybindings[action]?.trim().toLowerCase();
+        return switch (raw) {
+          'a' => LogicalKeyboardKey.keyA,
+          'b' => LogicalKeyboardKey.keyB,
+          'c' => LogicalKeyboardKey.keyC,
+          'd' => LogicalKeyboardKey.keyD,
+          'e' => LogicalKeyboardKey.keyE,
+          'f' => LogicalKeyboardKey.keyF,
+          'g' => LogicalKeyboardKey.keyG,
+          'h' => LogicalKeyboardKey.keyH,
+          'i' => LogicalKeyboardKey.keyI,
+          'j' => LogicalKeyboardKey.keyJ,
+          'k' => LogicalKeyboardKey.keyK,
+          'l' => LogicalKeyboardKey.keyL,
+          'm' => LogicalKeyboardKey.keyM,
+          'n' => LogicalKeyboardKey.keyN,
+          'o' => LogicalKeyboardKey.keyO,
+          'p' => LogicalKeyboardKey.keyP,
+          'q' => LogicalKeyboardKey.keyQ,
+          'r' => LogicalKeyboardKey.keyR,
+          's' => LogicalKeyboardKey.keyS,
+          't' => LogicalKeyboardKey.keyT,
+          'u' => LogicalKeyboardKey.keyU,
+          'v' => LogicalKeyboardKey.keyV,
+          'w' => LogicalKeyboardKey.keyW,
+          'x' => LogicalKeyboardKey.keyX,
+          'y' => LogicalKeyboardKey.keyY,
+          'z' => LogicalKeyboardKey.keyZ,
+          'space' => LogicalKeyboardKey.space,
+          '/' => LogicalKeyboardKey.slash,
+          _ => fallback,
+        };
+      }
+
+      final seenCoachMarks = ref.watch(seenCoachMarksProvider);
+      final showMinimapTip =
+          allAttachments.isNotEmpty &&
+          !seenCoachMarks.contains('thread_minimap');
+
+      return CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          SingleActivator(keyFor('nextPost', LogicalKeyboardKey.keyJ)): () =>
+              stepFocus(1),
+          SingleActivator(keyFor('prevPost', LogicalKeyboardKey.keyK)): () =>
+              stepFocus(-1),
+          SingleActivator(keyFor('previewMedia', LogicalKeyboardKey.space)):
+              previewFocusedMedia,
+          SingleActivator(keyFor('pinMedia', LogicalKeyboardKey.keyP)): () {
+            if (allAttachments.isNotEmpty) {
+              ref.read(pinnedMediaProvider.notifier).state =
+                  allAttachments.first;
+            }
+          },
+          SingleActivator(keyFor('archiveThread', LogicalKeyboardKey.keyA)):
+              () => unawaited(
+                ref
+                    .read(archiveProgressProvider.notifier)
+                    .archiveThread(thread),
+              ),
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (_isolatedRootPostId != null || _mediaOnlyFilter) {
+              setState(() {
+                _isolatedRootPostId = null;
+                _mediaOnlyFilter = false;
+              });
+            }
+          },
+        },
+        child: Focus(
+          autofocus: true,
+          child: Column(
+            children: [
           if (_overrideBannerLabel != null)
             CacheStatusBanner(
               icon: Icons.history_toggle_off_rounded,
@@ -287,47 +552,176 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             ),
             child: LayoutBuilder(
               builder: (context, headerConstraints) {
-                final titleRow = Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '/${thread.boardId}/ #${thread.threadId}',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: colors.primary,
-                          fontWeight: FontWeight.w700,
+      final offlineOnly = ref.watch(offlineOnlyProvider);
+      final matchingSnap = snapshots
+          .where(
+            (s) =>
+                s.sourceId == thread.sourceId &&
+                s.boardId == thread.boardId &&
+                s.threadId == thread.threadId,
+          )
+          .firstOrNull;
+      final estimatedBytes = allAttachments.fold<int>(
+        0,
+        (sum, a) => sum + a.fileSizeBytes,
+      );
+      final costLabel = _formatBytes(estimatedBytes);
+
+      final String statePillLabel;
+      final Color stateDotColor;
+      if (_overrideThread != null || thread.isArchived) {
+        statePillLabel = 'Archived · 404 on Server';
+        stateDotColor = colors.secondary;
+      } else if (cacheNotice != null || offlineOnly) {
+        final refTime = cacheNotice?.cachedAt ?? matchingSnap?.capturedAt;
+        statePillLabel = refTime != null
+            ? 'Saved · ${_formatAgeShort(refTime)}'
+            : 'Saved · Offline';
+        stateDotColor = colors.primary;
+      } else if (matchingSnap != null) {
+        statePillLabel = 'Saved · ${_formatAgeShort(matchingSnap.capturedAt)}';
+        stateDotColor = colors.primary;
+      } else {
+        statePillLabel = 'Live';
+        stateDotColor = const Color(0xFF4CAF50);
+      }
+
+      final statePill = InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: (!offlineOnly && (cacheNotice != null || matchingSnap != null))
+            ? () => ref.invalidate(activeThreadProvider)
+            : null,
+        child: Tooltip(
+          message: (!offlineOnly && cacheNotice != null)
+              ? 'Tap to refresh live thread'
+              : statePillLabel,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: OrbixaThemeColors.of(context).statPillBg,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: stateDotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    statePillLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      fontSize: 10.5,
+                      color: OrbixaThemeColors.of(context).statPillFg,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final titleRow = Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Flexible(
+            flex: 2,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '/${thread.boardId}/ #${thread.threadId}',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                statePill,
+                if (isLocallyArchived || thread.isArchived)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: OrbixaThemeColors.of(context).statPillBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            shape: BoxShape.circle,
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Archived',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                fontSize: 10.5,
+                                color: OrbixaThemeColors.of(
+                                  context,
+                                ).statPillFg,
+                              ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            thread.displayTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(
-                            '${thread.posts.length} posts • ${allAttachments.length} media',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: colors.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  thread.displayTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(
+                  '${thread.posts.length} posts • ${allAttachments.length} media${costLabel.isNotEmpty ? ' • Archive · $costLabel' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
 
                 final actions = <Widget>[
                   IconButton(
@@ -361,20 +755,35 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                       autoRefresh
                           ? Icons.sync_rounded
                           : Icons.sync_disabled_rounded,
-                      color: autoRefresh ? colors.primary : null,
+                      color: offlineOnly
+                          ? colors.onSurfaceVariant.withValues(alpha: 0.4)
+                          : (autoRefresh ? colors.primary : null),
                     ),
-                    tooltip: autoRefresh
-                        ? 'Disable auto-refresh'
-                        : 'Auto-refresh (45s)',
-                    onPressed: () {
-                      ref.read(threadAutoRefreshProvider.notifier).state =
-                          !autoRefresh;
-                    },
+                    tooltip: offlineOnly
+                        ? 'Auto-refresh unavailable in Offline Mode'
+                        : (autoRefresh
+                              ? 'Disable auto-refresh'
+                              : 'Auto-refresh (45s)'),
+                    onPressed: offlineOnly
+                        ? null
+                        : () {
+                            ref.read(threadAutoRefreshProvider.notifier).state =
+                                !autoRefresh;
+                          },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.refresh_rounded),
-                    tooltip: 'Refresh Thread',
-                    onPressed: () => ref.invalidate(activeThreadProvider),
+                    icon: Icon(
+                      Icons.refresh_rounded,
+                      color: offlineOnly
+                          ? colors.onSurfaceVariant.withValues(alpha: 0.4)
+                          : null,
+                    ),
+                    tooltip: offlineOnly
+                        ? 'Refresh unavailable in Offline Mode'
+                        : 'Refresh Thread',
+                    onPressed: offlineOnly
+                        ? null
+                        : () => ref.invalidate(activeThreadProvider),
                   ),
                   IconButton(
                     icon: Icon(
@@ -418,9 +827,27 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                       );
                     },
                   ),
+                  IconButton(
+                    icon: Icon(
+                      isLocallyArchived
+                          ? Icons.inventory_2_rounded
+                          : Icons.archive_outlined,
+                      color: isLocallyArchived ? colors.primary : null,
+                    ),
+                    tooltip: 'Archive Thread',
+                    onPressed: (archiveProgress?.isRunning ?? false)
+                        ? null
+                        : () {
+                            unawaited(
+                              ref
+                                  .read(archiveProgressProvider.notifier)
+                                  .archiveThread(thread),
+                            );
+                          },
+                  ),
                   if (ref.watch(archivesEnabledProvider))
                     PopupMenuButton<ArchivePreservationMode>(
-                      icon: const Icon(Icons.archive_outlined),
+                      icon: const Icon(Icons.save_alt_rounded),
                       tooltip: 'Preserve Thread',
                       onSelected: (mode) async {
                         final svc = ref.read(archiveServiceProvider);
@@ -518,8 +945,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   Expanded(
                     child: Text(
                       _showMutedPosts
-                          ? 'Showing $mutedPostCount muted ${mutedPostCount == 1 ? 'post' : 'posts'}'
-                          : '$mutedPostCount muted ${mutedPostCount == 1 ? 'post' : 'posts'} hidden',
+                          ? 'Showing $mutedPostCount ${hasRuleHidden ? 'filtered' : 'muted'} ${mutedPostCount == 1 ? 'post' : 'posts'}'
+                          : (hasRuleHidden
+                                ? '$mutedPostCount ${mutedPostCount == 1 ? 'post' : 'posts'} hidden by active filters'
+                                : '$mutedPostCount muted ${mutedPostCount == 1 ? 'post' : 'posts'} hidden'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -539,8 +968,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                 ? OrbixaStatusView(
                     icon: Icons.visibility_off_outlined,
                     message:
-                        'All posts in this thread are hidden by your mute filters.',
-                    actionLabel: 'Show Muted Posts',
+                        'All posts in this thread are hidden by your active filters.',
+                    actionLabel: 'Show Hidden Posts',
                     onAction: () => setState(() => _showMutedPosts = true),
                   )
                 : Stack(
@@ -548,36 +977,60 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final constrainWidth = constraints.maxWidth >= 820;
-                          return NotificationListener<ScrollEndNotification>(
-                            onNotification: (_) {
-                              _saveCurrentScrollOffset(thread.scopedId);
-                              return false;
-                            },
-                            child: RefreshIndicator(
-                              onRefresh: () =>
-                                  ref.refresh(activeThreadProvider.future),
-                              child: ListView.separated(
-                                controller: _scrollController,
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                padding: EdgeInsets.fromLTRB(
-                                  12,
-                                  12,
-                                  12,
-                                  12 +
-                                      MediaQuery.paddingOf(context).bottom +
-                                      (_newRepliesCount > 0 ? 64.0 : 0.0),
-                                ),
-                                itemCount: visiblePosts.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 8),
-                                itemBuilder: (context, index) {
+                          final showMinimap =
+                              visiblePosts.length >= 2 &&
+                              visiblePosts.any(
+                                (p) => p.attachments.isNotEmpty,
+                              );
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: NotificationListener<ScrollEndNotification>(
+                                  onNotification: (_) {
+                                    _saveCurrentScrollOffset(thread.scopedId);
+                                    return false;
+                                  },
+                                  child: RefreshIndicator(
+                                    onRefresh: () =>
+                                        ref.refresh(activeThreadProvider.future),
+                                    child: ListView.separated(
+                                      controller: _scrollController,
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      padding: EdgeInsets.fromLTRB(
+                                        12,
+                                        12,
+                                        showMinimap ? 4 : 12,
+                                        76 +
+                                            MediaQuery.paddingOf(
+                                              context,
+                                            ).bottom +
+                                            (_newRepliesCount > 0 ? 56.0 : 0.0),
+                                      ),
+                                      itemCount: visiblePosts.length,
+                                      separatorBuilder: (_, _) =>
+                                          const SizedBox(height: 8),
+                                      itemBuilder: (context, index) {
                                   final post = visiblePosts[index];
                                   final replies =
                                       backlinks[post.postId] ??
                                       const <String>[];
+                                  final isFocusedPost =
+                                      index == _focusedPostIndex;
 
                                   final card = Card(
                                     key: _keyForPost(post),
+                                    shape: isFocusedPost
+                                        ? RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            side: BorderSide(
+                                              color: colors.primary,
+                                              width: 1.5,
+                                            ),
+                                          )
+                                        : null,
                                     child: Padding(
                                       padding: const EdgeInsets.all(12),
                                       child: Column(
@@ -673,11 +1126,39 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                                   ),
                                                         ),
                                                       ),
-                                                    Text(
-                                                      'No.${post.postId}',
-                                                      style: Theme.of(
-                                                        context,
-                                                      ).textTheme.labelSmall,
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 6,
+                                                            vertical: 1,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color: colors
+                                                            .surfaceContainerHighest
+                                                            .withValues(
+                                                              alpha: 0.65,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              4,
+                                                            ),
+                                                      ),
+                                                      child: Text(
+                                                        'No.${post.postId}',
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .labelSmall
+                                                            ?.copyWith(
+                                                              color: colors
+                                                                  .onSurfaceVariant,
+                                                              fontFeatures: const [
+                                                                FontFeature.tabularFigures(),
+                                                              ],
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500,
+                                                            ),
+                                                      ),
                                                     ),
                                                     Text(
                                                       _formatTimestamp(
@@ -707,6 +1188,13 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                               BorderRadius.circular(
                                                                 6,
                                                               ),
+                                                          border: Border.all(
+                                                            color: colors
+                                                                .primary
+                                                                .withValues(
+                                                                  alpha: 0.45,
+                                                                ),
+                                                          ),
                                                         ),
                                                         child: Text(
                                                           'OP',
@@ -718,8 +1206,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                                     .primary,
                                                                 fontWeight:
                                                                     FontWeight
-                                                                        .w700,
-                                                                fontSize: 12,
+                                                                        .w800,
+                                                                letterSpacing:
+                                                                    0.5,
+                                                                fontSize: 11,
                                                               ),
                                                         ),
                                                       ),
@@ -807,6 +1297,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                     postById[targetId];
                                                 return _QuotePill(
                                                   label: '>>$targetId',
+                                                  targetPost: target,
+                                                  highlightKeywords:
+                                                      highlightedKeywords,
                                                   onTap: target == null
                                                       ? null
                                                       : () => _showPostPreview(
@@ -835,8 +1328,29 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                           a.postId ==
                                                               att.postId,
                                                     );
+                                                final isDup = duplicateAttachmentIds
+                                                    .contains(
+                                                      '${post.postId}:${att.attachmentId}',
+                                                    );
+                                                final phash = db
+                                                    .getMediaPerceptualHash(
+                                                      attachmentId:
+                                                          att.attachmentId,
+                                                      sourceId: att.sourceId,
+                                                    );
+                                                final crossMatches =
+                                                    phash != null
+                                                    ? db.findThreadsWithPerceptualHash(
+                                                        phash,
+                                                        excludeThreadScopedId:
+                                                            '${thread.sourceId}/${thread.boardId}/${thread.threadId}',
+                                                      )
+                                                    : const <PerceptualMatch>[];
                                                 return _PostAttachmentTile(
                                                   attachment: att,
+                                                  isDuplicate: isDup,
+                                                  otherThreadMatches:
+                                                      crossMatches,
                                                   onTap: () => unawaited(
                                                     _openMediaViewer(
                                                       context,
@@ -873,16 +1387,96 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                               crossAxisAlignment:
                                                   WrapCrossAlignment.center,
                                               children: [
-                                                Text(
-                                                  'Replies:',
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.labelSmall,
+                                                InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                  onTap: () {
+                                                    setState(() {
+                                                      _isolatedRootPostId =
+                                                          _isolatedRootPostId ==
+                                                              post.postId
+                                                          ? null
+                                                          : post.postId;
+                                                    });
+                                                  },
+                                                  child: Tooltip(
+                                                    message:
+                                                        _isolatedRootPostId ==
+                                                            post.postId
+                                                        ? 'Show all posts'
+                                                        : 'Isolate reply chain',
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 3,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        color:
+                                                            _isolatedRootPostId ==
+                                                                post.postId
+                                                            ? colors.primary
+                                                                  .withValues(
+                                                                    alpha: 0.18,
+                                                                  )
+                                                            : OrbixaThemeColors.of(
+                                                                context,
+                                                              ).statPillBg,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              999,
+                                                            ),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Icon(
+                                                            Icons
+                                                                .account_tree_outlined,
+                                                            size: 13,
+                                                            color:
+                                                                _isolatedRootPostId ==
+                                                                    post.postId
+                                                                ? colors.primary
+                                                                : colors
+                                                                      .onSurfaceVariant,
+                                                          ),
+                                                          const SizedBox(
+                                                            width: 4,
+                                                          ),
+                                                          Text(
+                                                            '${replies.length} ${replies.length == 1 ? 'reply' : 'replies'}',
+                                                            style: Theme.of(context)
+                                                                .textTheme
+                                                                .labelSmall
+                                                                ?.copyWith(
+                                                                  color:
+                                                                      _isolatedRootPostId ==
+                                                                          post.postId
+                                                                      ? colors
+                                                                            .primary
+                                                                      : colors
+                                                                            .onSurfaceVariant,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
                                                 ),
                                                 ...replies.map((rid) {
                                                   final target = postById[rid];
                                                   return _QuotePill(
                                                     label: '>>$rid',
+                                                    targetPost: target,
+                                                    highlightKeywords:
+                                                        highlightedKeywords,
                                                     onTap: target == null
                                                         ? null
                                                         : () =>
@@ -901,6 +1495,59 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                       ),
                                     ),
                                   );
+                                  Widget renderedCard = dimmedPostIds.contains(
+                                        post.postId,
+                                      )
+                                      ? Opacity(opacity: 0.45, child: card)
+                                      : card;
+                                  if (post.postId == _firstNewPostId) {
+                                    renderedCard = Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 6,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Divider(
+                                                  color: colors.primary
+                                                      .withValues(alpha: 0.5),
+                                                ),
+                                              ),
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                    ),
+                                                child: Text(
+                                                  'New since last visit',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: colors.primary,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Divider(
+                                                  color: colors.primary
+                                                      .withValues(alpha: 0.5),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        renderedCard,
+                                      ],
+                                    );
+                                  }
                                   if (constrainWidth) {
                                     return Center(
                                       child: ConstrainedBox(
@@ -909,23 +1556,93 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                         ),
                                         child: SizedBox(
                                           width: double.infinity,
-                                          child: card,
+                                          child: renderedCard,
                                         ),
                                       ),
                                     );
                                   }
-                                  return card;
+                                  return renderedCard;
                                 },
                               ),
                             ),
+                          ),
+                              ),
+                              if (showMinimap)
+                                ThreadMinimapRail(
+                                  posts: visiblePosts,
+                                  onJumpToPostIndex: (idx) => _jumpToPost(
+                                    thread,
+                                    visiblePosts[idx].postId,
+                                  ),
+                                ),
+                            ],
                           );
                         },
                       ),
+                      if (showMinimapTip)
+                        Positioned(
+                          top: 8,
+                          right: 32,
+                          child: Material(
+                            elevation: 4,
+                            borderRadius: BorderRadius.circular(999),
+                            color: colors.primaryContainer,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.tips_and_updates_outlined,
+                                    size: 14,
+                                    color: colors.onPrimaryContainer,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Hover/drag rail to jump to media',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colors.onPrimaryContainer,
+                                        ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  InkWell(
+                                    onTap: () {
+                                      ref
+                                          .read(seenCoachMarksProvider.notifier)
+                                          .state = [
+                                        ...seenCoachMarks,
+                                        'thread_minimap',
+                                      ];
+                                    },
+                                    child: Text(
+                                      'Got it',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: colors.primary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       if (_newRepliesCount > 0 && _firstNewPostId != null)
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                          bottom:
+                              (archiveProgress != null ? 64.0 : 16.0) +
+                              MediaQuery.paddingOf(context).bottom,
                           child: Center(
                             child: FilledButton.icon(
                               icon: const Icon(
@@ -944,10 +1661,42 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             ),
                           ),
                         ),
+                      Positioned(
+                        left: 12,
+                        bottom: 12 + MediaQuery.paddingOf(context).bottom,
+                        child: _ThreadReadingControlsBar(
+                          mediaOnly: _mediaOnlyFilter,
+                          isolatedRootPostId: _isolatedRootPostId,
+                          onToggleMediaOnly: () {
+                            setState(
+                              () => _mediaOnlyFilter = !_mediaOnlyFilter,
+                            );
+                          },
+                          onClearIsolatedChain: () {
+                            setState(() => _isolatedRootPostId = null);
+                          },
+                        ),
+                      ),
+                      if (archiveProgress != null)
+                        Positioned(
+                          right: 14,
+                          bottom: 14 + MediaQuery.paddingOf(context).bottom,
+                          child: _ArchiveProgressPill(
+                            state: archiveProgress,
+                            onToggleCollapse: () => ref
+                                .read(archiveProgressProvider.notifier)
+                                .toggleCollapsed(),
+                            onDismiss: () => ref
+                                .read(archiveProgressProvider.notifier)
+                                .dismiss(),
+                          ),
+                        ),
                     ],
                   ),
           ),
         ],
+          ),
+        ),
       );
     }
 
@@ -1149,9 +1898,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     void Function(Post target) onQuoteTap, {
     List<String> highlightKeywords = const <String>[],
   }) {
-    final baseStyle = Theme.of(context).textTheme.bodyMedium;
+    final baseStyle = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(height: 1.45);
     final quoteColor = Theme.of(context).colorScheme.primary;
-    const greentextStyle = TextStyle(color: Color(0xFF8FD175));
+    final greentextStyle = TextStyle(
+      color: OrbixaThemeColors.of(context).greentext,
+      height: 1.45,
+    );
     final quoteRegex = RegExp(r'>>(\d+)');
 
     final lines = text.split('\n');
@@ -1220,6 +1974,162 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     List<Attachment> allAttachments,
   ) {
     final colors = Theme.of(context).colorScheme;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final highlightKeywords = ref.read(highlightedKeywordsProvider);
+
+    Widget buildBody(BuildContext ctx) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (post.attachments.isNotEmpty) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: post.attachments.map((att) {
+                final globalIdx = allAttachments.indexWhere(
+                  (a) =>
+                      a.attachmentId == att.attachmentId &&
+                      a.postId == att.postId,
+                );
+                return _PostAttachmentTile(
+                  attachment: att,
+                  size: 88,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    unawaited(
+                      _openMediaViewer(
+                        context,
+                        thread,
+                        allAttachments,
+                        globalIdx,
+                      ),
+                    );
+                  },
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (post.commentText.isNotEmpty)
+            LinkifiedText(
+              post.commentText,
+              selectable: true,
+              highlightKeywords: highlightKeywords,
+            )
+          else
+            Text(
+              '(No comment text)',
+              style: Theme.of(
+                ctx,
+              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            ),
+        ],
+      );
+    }
+
+    if (isMobile) {
+      final stack = <Post>[post];
+      final postById = {for (final p in thread.posts) p.postId: p};
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final active = stack.last;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(ctx).height * 0.65,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (stack.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  size: 18,
+                                ),
+                                tooltip: 'Back to previous quote',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () =>
+                                    setSheetState(() => stack.removeLast()),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  stack.map((p) => '#${p.postId}').join(' › '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(ctx).textTheme.labelSmall
+                                      ?.copyWith(color: colors.primary),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${active.author} • No.${active.postId}',
+                                  style: Theme.of(ctx).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                Text(
+                                  _formatTimestamp(active.timestamp),
+                                  style: Theme.of(ctx).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _jumpToPost(thread, active.postId);
+                            },
+                            child: const Text('Jump to post'),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: 16),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: SelectableText.rich(
+                            _buildCommentSpan(
+                              ctx,
+                              active.commentText,
+                              postById,
+                              (target) => setSheetState(() => stack.add(target)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      return;
+    }
+
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1243,56 +2153,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (post.attachments.isNotEmpty) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: post.attachments.map((att) {
-                      final globalIdx = allAttachments.indexWhere(
-                        (a) =>
-                            a.attachmentId == att.attachmentId &&
-                            a.postId == att.postId,
-                      );
-                      return _PostAttachmentTile(
-                        attachment: att,
-                        size: 88,
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          unawaited(
-                            _openMediaViewer(
-                              context,
-                              thread,
-                              allAttachments,
-                              globalIdx,
-                            ),
-                          );
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                if (post.commentText.isNotEmpty)
-                  LinkifiedText(
-                    post.commentText,
-                    selectable: true,
-                    highlightKeywords: ref.read(highlightedKeywordsProvider),
-                  )
-                else
-                  Text(
-                    '(No comment text)',
-                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          child: SingleChildScrollView(child: buildBody(ctx)),
         ),
         actions: [
           TextButton(
@@ -1356,21 +2217,191 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   }
 }
 
-class _QuotePill extends StatelessWidget {
-  const _QuotePill({required this.label, required this.onTap});
+class _QuotePill extends StatefulWidget {
+  const _QuotePill({
+    required this.label,
+    required this.onTap,
+    this.targetPost,
+    this.highlightKeywords = const <String>[],
+  });
 
   final String label;
   final VoidCallback? onTap;
+  final Post? targetPost;
+  final List<String> highlightKeywords;
+
+  @override
+  State<_QuotePill> createState() => _QuotePillState();
+}
+
+class _QuotePillState extends State<_QuotePill> {
+  OverlayEntry? _popoverEntry;
+  Timer? _hideTimer;
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _removePopover();
+    super.dispose();
+  }
+
+  void _removePopover() {
+    _popoverEntry?.remove();
+    _popoverEntry = null;
+  }
+
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(milliseconds: 120), () {
+      if (mounted) _removePopover();
+    });
+  }
+
+  void _cancelHide() {
+    _hideTimer?.cancel();
+    _hideTimer = null;
+  }
+
+  void _showPopover() {
+    final target = widget.targetPost;
+    if (target == null || !mounted) return;
+    _cancelHide();
+    if (_popoverEntry != null) return;
+
+    final overlay = Overlay.maybeOf(context);
+    final renderBox = context.findRenderObject() as RenderBox?;
+    if (overlay == null || renderBox == null || !renderBox.hasSize) return;
+
+    final origin = renderBox.localToGlobal(Offset.zero);
+    final size = renderBox.size;
+    final screen = MediaQuery.sizeOf(context);
+    const maxWidth = 360.0;
+    final left = (origin.dx).clamp(12.0, (screen.width - maxWidth - 12.0).clamp(12.0, screen.width));
+    final showAbove = origin.dy + size.height + 220 > screen.height;
+    final top = showAbove
+        ? (origin.dy - 12).clamp(12.0, screen.height - 12.0)
+        : (origin.dy + size.height + 6).clamp(12.0, screen.height - 12.0);
+
+    _popoverEntry = OverlayEntry(
+      builder: (ctx) {
+        final colors = Theme.of(ctx).colorScheme;
+        return Positioned(
+          left: left,
+          top: showAbove ? null : top,
+          bottom: showAbove ? screen.height - top : null,
+          child: MouseRegion(
+            onEnter: (_) => _cancelHide(),
+            onExit: (_) => _scheduleHide(),
+            child: Material(
+              elevation: 8,
+              color: colors.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: colors.outline),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: maxWidth,
+                  maxHeight: 240,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${target.author} • No.${target.postId}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(ctx).textTheme.labelMedium
+                                    ?.copyWith(
+                                      color: colors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                            if (target.isOp)
+                              Container(
+                                margin: const EdgeInsets.only(left: 6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colors.primary.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  'OP',
+                                  style: Theme.of(ctx).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: colors.primary,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _formatTimestamp(target.timestamp),
+                          style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        if (target.commentText.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          LinkifiedText(
+                            target.commentText,
+                            maxLines: 6,
+                            overflow: TextOverflow.ellipsis,
+                            highlightKeywords: widget.highlightKeywords,
+                            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                              height: 1.4,
+                            ),
+                          ),
+                        ] else if (target.attachments.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            target.attachments.first.fullFilename,
+                            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    overlay.insert(_popoverEntry!);
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final enabled = onTap != null;
+    final enabled = widget.onTap != null;
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onEnter: widget.targetPost != null ? (_) => _showPopover() : null,
+      onExit: widget.targetPost != null ? (_) => _scheduleHide() : null,
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
+        onTap: () {
+          _removePopover();
+          widget.onTap?.call();
+        },
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Center(
@@ -1383,7 +2414,7 @@ class _QuotePill extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 child: Text(
-                  label,
+                  widget.label,
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: enabled ? colors.primary : colors.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -1403,11 +2434,15 @@ class _PostAttachmentTile extends StatelessWidget {
     required this.attachment,
     required this.onTap,
     this.size = 110,
+    this.isDuplicate = false,
+    this.otherThreadMatches = const <PerceptualMatch>[],
   });
 
   final Attachment attachment;
   final VoidCallback onTap;
   final double size;
+  final bool isDuplicate;
+  final List<PerceptualMatch> otherThreadMatches;
 
   @override
   Widget build(BuildContext context) {
@@ -1416,6 +2451,40 @@ class _PostAttachmentTile extends StatelessWidget {
     final metaText = sizeLabel.isNotEmpty
         ? '${attachment.fullFilename} ($sizeLabel)'
         : attachment.fullFilename;
+    final hasDims =
+        attachment.width != null &&
+        attachment.height != null &&
+        attachment.width! > 0 &&
+        attachment.height! > 0;
+    final aspectRatio = hasDims
+        ? (attachment.width! / attachment.height!).clamp(0.45, 2.2)
+        : 1.0;
+    final tileHeight = (size / aspectRatio).clamp(54.0, size * 1.6);
+
+    final thumbWidget = SizedBox(
+      width: size,
+      height: tileHeight,
+      child: isVideo
+          ? HoverScrubVideoThumbnail(
+              attachment: attachment,
+              width: size,
+              height: tileHeight,
+              fit: BoxFit.cover,
+            )
+          : OrbixaCachedImage(
+              url: attachment.thumbnailUrl ?? attachment.mediaUrl,
+              fallbackUrl: attachment.mediaUrl,
+              width: size,
+              height: tileHeight,
+              fit: BoxFit.cover,
+              errorWidget: Container(
+                width: size,
+                height: tileHeight,
+                color: Colors.black26,
+                child: const Icon(Icons.broken_image),
+              ),
+            ),
+    );
 
     return SizedBox(
       width: size,
@@ -1437,21 +2506,32 @@ class _PostAttachmentTile extends StatelessWidget {
                   child: Stack(
                     alignment: Alignment.bottomRight,
                     children: [
-                      OrbixaCachedImage(
-                        url: attachment.thumbnailUrl ?? attachment.mediaUrl,
-                        fallbackUrl: attachment.mediaKind == MediaKind.video
-                            ? null
-                            : attachment.mediaUrl,
-                        width: size,
-                        height: size,
-                        fit: BoxFit.cover,
-                        errorWidget: Container(
-                          width: size,
-                          height: size,
-                          color: Colors.black26,
-                          child: const Icon(Icons.broken_image),
+                      isDuplicate
+                          ? Opacity(opacity: 0.42, child: thumbWidget)
+                          : thumbWidget,
+                      if (isDuplicate)
+                        Positioned(
+                          left: 4,
+                          top: 4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'Duplicate',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
                       if (isVideo)
                         Padding(
                           padding: const EdgeInsets.all(4),
@@ -1504,6 +2584,95 @@ class _PostAttachmentTile extends StatelessWidget {
               ),
             ),
           ],
+          if (otherThreadMatches.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () {
+                showModalBottomSheet<void>(
+                  context: context,
+                  showDragHandle: true,
+                  builder: (ctx) => SafeArea(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                      children: [
+                        Text(
+                          'Visually Similar Media (${otherThreadMatches.length})',
+                          style: Theme.of(ctx).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        ...otherThreadMatches.map(
+                          (m) => ListTile(
+                            leading: const Icon(Icons.link_rounded),
+                            title: Text(m.threadTitle),
+                            subtitle: Text(
+                              '/${m.boardId}/ #${m.threadId} • Post #${m.postId}',
+                            ),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              final container = ProviderScope.containerOf(
+                                context,
+                              );
+                              final boards =
+                                  container.read(boardsProvider).asData?.value ??
+                                  const <Board>[];
+                              final targetBoard = boards.where(
+                                (b) =>
+                                    b.sourceId == m.sourceId &&
+                                    b.boardId == m.boardId,
+                              );
+                              if (targetBoard.isNotEmpty) {
+                                container
+                                    .read(selectedBoardProvider.notifier)
+                                    .state = targetBoard.first;
+                              }
+                              container
+                                  .read(selectedThreadSummaryProvider.notifier)
+                                  .state = Thread(
+                                sourceId: m.sourceId,
+                                boardId: m.boardId,
+                                threadId: m.threadId,
+                                subject: m.threadTitle,
+                                replyCount: 0,
+                                opPost: Post(
+                                  sourceId: m.sourceId,
+                                  boardId: m.boardId,
+                                  threadId: m.threadId,
+                                  postId: m.threadId,
+                                  timestamp: DateTime.now(),
+                                  isOp: true,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primaryContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Seen in ${otherThreadMatches.length} other ${otherThreadMatches.length == 1 ? 'thread' : 'threads'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 10,
+                    color: Theme.of(context).colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1525,4 +2694,177 @@ String _formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+String _formatAgeShort(DateTime dt) {
+  final diff = DateTime.now().difference(dt);
+  if (diff.inMinutes < 1) return 'just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  return '${diff.inDays}d ago';
+}
+
+class _ArchiveProgressPill extends StatelessWidget {
+  const _ArchiveProgressPill({
+    required this.state,
+    required this.onToggleCollapse,
+    required this.onDismiss,
+  });
+
+  final ArchiveProgressState state;
+  final VoidCallback onToggleCollapse;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final hasError = state.errorMessage != null;
+    final statusLabel = state.isRunning
+        ? (state.total > 0
+              ? 'Archiving ${state.completed}/${state.total}'
+              : 'Archiving thread...')
+        : (hasError ? 'Archive failed' : 'Thread archived');
+
+    return Material(
+      elevation: 4,
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: colors.outline),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (state.isRunning)
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: state.fraction,
+                ),
+              )
+            else
+              Icon(
+                hasError
+                    ? Icons.error_outline_rounded
+                    : Icons.check_circle_outline_rounded,
+                size: 16,
+                color: hasError ? colors.error : colors.primary,
+              ),
+            if (!state.isCollapsed) ...[
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 180),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      statusLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      state.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 10.5,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            IconButton(
+              icon: Icon(
+                state.isCollapsed
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                size: 18,
+              ),
+              tooltip: state.isCollapsed
+                  ? 'Expand archive status'
+                  : 'Collapse archive status',
+              onPressed: onToggleCollapse,
+            ),
+            if (!state.isRunning)
+              IconButton(
+                icon: const Icon(Icons.close_rounded, size: 18),
+                tooltip: 'Dismiss archive status',
+                onPressed: onDismiss,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThreadReadingControlsBar extends StatelessWidget {
+  const _ThreadReadingControlsBar({
+    required this.mediaOnly,
+    required this.isolatedRootPostId,
+    required this.onToggleMediaOnly,
+    required this.onClearIsolatedChain,
+  });
+
+  final bool mediaOnly;
+  final String? isolatedRootPostId;
+  final VoidCallback onToggleMediaOnly;
+  final VoidCallback onClearIsolatedChain;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      elevation: 3,
+      color: colors.surface.withValues(alpha: 0.94),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: colors.outline.withValues(alpha: 0.7)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FilterChip(
+              selected: mediaOnly,
+              avatar: Icon(
+                Icons.perm_media_outlined,
+                size: 16,
+                color: mediaOnly ? colors.primary : colors.onSurfaceVariant,
+              ),
+              label: const Text('Media only'),
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) => onToggleMediaOnly(),
+            ),
+            if (isolatedRootPostId != null) ...[
+              const SizedBox(width: 6),
+              InputChip(
+                selected: true,
+                avatar: Icon(
+                  Icons.account_tree_outlined,
+                  size: 16,
+                  color: colors.primary,
+                ),
+                label: Text('Chain #$isolatedRootPostId'),
+                visualDensity: VisualDensity.compact,
+                onDeleted: onClearIsolatedChain,
+                deleteButtonTooltipMessage: 'Exit reply chain',
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

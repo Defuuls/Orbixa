@@ -5,6 +5,14 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0] — Garnet Shadow (`#631D2D`) - 2026-12-17
+
+### Added
+- **Adaptive Layout, Themes & Readability**: Added responsive master-detail two-pane layout on desktop/tablet, dense masonry grid vs. compact list catalog toggle, inline/popover backlink quote previews, and true OLED Black + Sepia Slate themes.
+- **Media Viewing & Archival UX**: Added thread-wide lightbox with filmstrip & grid overview, Pinned Reference Media (draggable mobile PiP / locked desktop side-pane), hover/drag video thumbnail scrubbing, adaptive ambient backdrops, slide-up metadata inspector with copyable palette hex swatches, background thread archiving with progress pill, Storage Dashboard, rule-based auto-archiving, custom filename templates, LRU storage quotas, and JSON Vault export/import.
+- **Discovery, Privacy & Filtering**: Added SQLite v4 64-bit dHash perceptual hashing (`PerceptualHashService`) for duplicate dimming and cross-thread `"Seen in X other threads"` linking, `ThreadMinimapRail`, cross-archive `MasonryWallPane`, Stealth & app-switcher privacy with optional PIN gate, Zero-Trace Ephemeral Mode, `FilterRulesScreen` (keyword/regex/filename/dHash), per-board NSFW blur overrides, nested quote-jump breadcrumbs, and `"New since last visit"` divider.
+- **Curation, Resilience & Ergonomics**: Added Smart Aspect-Ratio Collections, `MediaDiffViewerScreen` (split slider + sync pan/zoom), `ContactSheetExporter` PNG moodboards, dead-thread archive fallback chain, download concurrency & built-in HTTP/SOCKS5 proxy settings, per-board layout profiles, custom desktop keybindings, catalog card swipe actions, one-time coach marks, and Settings search + `"Modified"` badges + per-section reset.
+
 ## [18.0] — Saffron Glow (`#E0A43B`) - 2026-12-14
 
 ### Added

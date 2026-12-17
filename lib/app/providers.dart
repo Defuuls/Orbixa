@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:imageboard_database/imageboard_database.dart';
@@ -6,6 +8,8 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/networking/app_http_client.dart';
+import '../core/networking/proxy_config.dart';
 import '../features/discovery/discovery_service.dart';
 import '../features/media/video_playback_controller.dart';
 import '../features/onboarding/onboarding_controller.dart';
@@ -21,6 +25,7 @@ import '../plugins/registry/plugin_registry.dart';
 import '../services/archive_service.dart';
 import '../services/board_thread_service.dart';
 import '../services/download_service.dart';
+import 'theme.dart';
 
 /// Root database provider (overridden in main.dart with persistent file DB,
 /// or in-memory DB for tests).
@@ -34,6 +39,7 @@ final downloadsDirectoryProvider = Provider<String>(
   (ref) => '/tmp/orbixa_downloads',
 );
 final cacheDirectoryProvider = Provider<String>((ref) => '/tmp/orbixa_cache');
+final databaseFilePathProvider = Provider<String>((ref) => '');
 
 final diskMediaCacheProvider = Provider<DiskMediaCache>((ref) {
   return DiskMediaCache(cacheDirectory: ref.watch(cacheDirectoryProvider));
@@ -42,6 +48,8 @@ final diskMediaCacheProvider = Provider<DiskMediaCache>((ref) {
 final videoPlaybackRegistryProvider = Provider<VideoPlaybackRegistry>((ref) {
   return VideoPlaybackRegistry();
 });
+
+final videoMutedProvider = _persistedBoolProvider('orbixa_video_muted', false);
 
 final pluginRegistryProvider = Provider<PluginRegistry>((ref) {
   final registry = PluginRegistry();
@@ -62,9 +70,39 @@ final discoveryServiceProvider = Provider<DiscoveryService>((ref) {
 });
 
 final boardThreadServiceProvider = Provider<BoardThreadService>((ref) {
+  final proxyEnabled = ref.watch(proxyEnabledProvider);
+  final proxyType = ref.watch(proxyTypeProvider);
+  final proxyHost = ref.watch(proxyHostProvider);
+  final proxyPort = ref.watch(proxyPortProvider);
   return BoardThreadService(
     database: ref.watch(databaseProvider),
     registry: ref.watch(pluginRegistryProvider),
+    isEphemeral: () => ref.read(ephemeralModeProvider),
+    archiveFallbackUrls: () => ref.read(archiveFallbackChainProvider),
+    clientFactory: proxyEnabled
+        ? (plugin, baseUrl) {
+            final dio = Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 20),
+                followRedirects: false,
+                validateStatus: (status) => status != null && status < 600,
+              ),
+            );
+            configureDioProxy(
+              dio,
+              enabled: proxyEnabled,
+              type: proxyType,
+              host: proxyHost,
+              port: proxyPort,
+            );
+            return AppPluginHttpClient(
+              dio: dio,
+              plugin: plugin,
+              sourceBaseUrl: baseUrl,
+            );
+          }
+        : null,
   );
 });
 
@@ -119,9 +157,24 @@ final downloadLocationProvider =
     );
 
 final downloadServiceProvider = Provider<DownloadService>((ref) {
+  final proxyEnabled = ref.watch(proxyEnabledProvider);
+  final proxyType = ref.watch(proxyTypeProvider);
+  final proxyHost = ref.watch(proxyHostProvider);
+  final proxyPort = ref.watch(proxyPortProvider);
+  final maxConcurrent = ref.watch(maxConcurrentDownloadsProvider);
+  final dio = Dio();
+  configureDioProxy(
+    dio,
+    enabled: proxyEnabled,
+    type: proxyType,
+    host: proxyHost,
+    port: proxyPort,
+  );
   return DownloadService(
     database: ref.watch(databaseProvider),
     downloadsDirectory: ref.watch(downloadsDirectoryProvider),
+    dio: dio,
+    maxConcurrentDownloads: maxConcurrent.clamp(1, 6),
     onFileCompleted: (localPath, filename, mimeType) async {
       final location = ref.read(downloadLocationProvider);
       if (location == null) return;
@@ -669,6 +722,48 @@ final catalogCardStyleProvider =
       ),
     );
 
+const String _prefCatalogViewModeKey = 'orbixa_catalog_view_mode';
+
+enum CatalogViewMode { masonryGrid, compactList }
+
+final catalogViewModeProvider =
+    NotifierProvider<
+      _PersistedValueNotifier<CatalogViewMode>,
+      CatalogViewMode
+    >(
+      () => _PersistedValueNotifier<CatalogViewMode>(
+        key: _prefCatalogViewModeKey,
+        defaultValue: CatalogViewMode.masonryGrid,
+        read: (prefs, k) =>
+            prefs.getString(k) == CatalogViewMode.compactList.name
+            ? CatalogViewMode.compactList
+            : CatalogViewMode.masonryGrid,
+        write: (prefs, k, v) => prefs.setString(k, v.name),
+      ),
+    );
+
+const String _prefThemeModeKey = 'orbixa_theme_mode';
+
+final themeModeProvider =
+    NotifierProvider<
+      _PersistedValueNotifier<OrbixaThemeMode>,
+      OrbixaThemeMode
+    >(
+      () => _PersistedValueNotifier<OrbixaThemeMode>(
+        key: _prefThemeModeKey,
+        defaultValue: OrbixaThemeMode.dark,
+        read: (prefs, k) {
+          final raw = prefs.getString(k);
+          if (raw == null) return OrbixaThemeMode.dark;
+          for (final mode in OrbixaThemeMode.values) {
+            if (mode.name == raw) return mode;
+          }
+          return OrbixaThemeMode.dark;
+        },
+        write: (prefs, k, v) => prefs.setString(k, v.name),
+      ),
+    );
+
 /// Metadata indicating that a view is currently displaying SQLite cached data
 /// because the live network fetch failed.
 class CacheNotice {
@@ -711,12 +806,17 @@ void _updateCacheNotice(
   }
 }
 
+final offlineOnlyProvider = _persistedBoolProvider('orbixa_offline_only', false);
+
+final catalogSearchFocusTriggerProvider = StateProvider<int>((ref) => 0);
+
 final boardsProvider = FutureProvider<List<Board>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
+  final offlineOnly = ref.watch(offlineOnlyProvider);
   if (source == null) return const <Board>[];
   final result = await ref
       .read(boardThreadServiceProvider)
-      .loadBoardsWithMeta(source);
+      .loadBoardsWithMeta(source, offlineOnly: offlineOnly);
   _updateCacheNotice(ref, boardsCacheKey(source.id), result, 'boards');
   return result.data;
 });
@@ -729,10 +829,11 @@ final starredBoardsProvider = Provider<List<Favorite>>((ref) {
 final catalogProvider = FutureProvider<List<Thread>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final board = ref.watch(selectedBoardProvider);
+  final offlineOnly = ref.watch(offlineOnlyProvider);
   if (source == null || board == null) return const <Thread>[];
   final result = await ref
       .read(boardThreadServiceProvider)
-      .loadCatalogWithMeta(source, board);
+      .loadCatalogWithMeta(source, board, offlineOnly: offlineOnly);
   _updateCacheNotice(
     ref,
     catalogCacheKey(source.id, board.boardId),
@@ -859,6 +960,7 @@ final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
 
 final activeThreadProvider = FutureProvider<Thread?>((ref) async {
   final summary = ref.watch(selectedThreadSummaryProvider);
+  final offlineOnly = ref.watch(offlineOnlyProvider);
   if (summary == null) return null;
   final sourcesById = {for (final s in ref.watch(sourcesProvider)) s.id: s};
   final source =
@@ -877,7 +979,12 @@ final activeThreadProvider = FutureProvider<Thread?>((ref) async {
         );
   final result = await ref
       .read(boardThreadServiceProvider)
-      .loadThreadWithMeta(source, board, summary.threadId);
+      .loadThreadWithMeta(
+        source,
+        board,
+        summary.threadId,
+        offlineOnly: offlineOnly,
+      );
   _updateCacheNotice(
     ref,
     threadCacheKey(source.id, board.boardId, summary.threadId),
@@ -902,3 +1009,443 @@ final favoritesListProvider = StateProvider<List<Favorite>>((ref) {
 final mediaFilesProvider = StateProvider<List<MediaFile>>((ref) {
   return ref.read(databaseProvider).getMediaFiles();
 });
+
+class ArchiveProgressState {
+  const ArchiveProgressState({
+    required this.threadScopedId,
+    required this.title,
+    this.completed = 0,
+    this.total = 0,
+    this.isRunning = false,
+    this.isCollapsed = false,
+    this.errorMessage,
+  });
+
+  final String threadScopedId;
+  final String title;
+  final int completed;
+  final int total;
+  final bool isRunning;
+  final bool isCollapsed;
+  final String? errorMessage;
+
+  double? get fraction =>
+      total > 0 ? (completed / total).clamp(0.0, 1.0) : null;
+
+  ArchiveProgressState copyWith({
+    int? completed,
+    int? total,
+    bool? isRunning,
+    bool? isCollapsed,
+    String? errorMessage,
+  }) {
+    return ArchiveProgressState(
+      threadScopedId: threadScopedId,
+      title: title,
+      completed: completed ?? this.completed,
+      total: total ?? this.total,
+      isRunning: isRunning ?? this.isRunning,
+      isCollapsed: isCollapsed ?? this.isCollapsed,
+      errorMessage: errorMessage,
+    );
+  }
+}
+
+class ArchiveProgressNotifier extends Notifier<ArchiveProgressState?> {
+  @override
+  ArchiveProgressState? build() => null;
+
+  Future<void> archiveThread(
+    Thread thread, {
+    ArchivePreservationMode mode = ArchivePreservationMode.completeLocalArchive,
+  }) async {
+    if (state?.isRunning == true) return;
+    final posts = thread.posts.isNotEmpty ? thread.posts : [thread.opPost];
+    final total = posts.fold<int>(0, (sum, p) => sum + p.attachments.length);
+    state = ArchiveProgressState(
+      threadScopedId: thread.scopedId,
+      title: thread.displayTitle,
+      completed: 0,
+      total: total,
+      isRunning: true,
+      isCollapsed: false,
+    );
+
+    try {
+      final svc = ref.read(archiveServiceProvider);
+      final skipHeavyVideos = ref.read(archiveSkipHeavyVideosProvider);
+      final template = ref.read(archiveFilenameTemplateProvider);
+      final customRoot = ref.read(archiveRootPathProvider);
+      await svc.preserveThread(
+        thread,
+        mode: mode,
+        skipHeavyVideos: skipHeavyVideos,
+        filenameTemplate: template,
+        customRoot: customRoot,
+        onProgress: (done, totalCount) {
+          final current = state;
+          if (current == null) return;
+          state = current.copyWith(
+            completed: done,
+            total: totalCount,
+            isRunning: true,
+          );
+        },
+      );
+      final quotaMb = ref.read(storageQuotaMbProvider);
+      if (quotaMb > 0) {
+        ref
+            .read(databaseProvider)
+            .enforceStorageQuotaLru(maxBytes: quotaMb * 1024 * 1024);
+      }
+      ref.read(archiveSnapshotsProvider.notifier).state = svc
+          .getLocalSnapshots();
+      ref.read(mediaFilesProvider.notifier).state = ref
+          .read(databaseProvider)
+          .getMediaFiles();
+      final current = state;
+      if (current != null) {
+        state = current.copyWith(
+          completed: total,
+          total: total,
+          isRunning: false,
+        );
+      }
+    } catch (e) {
+      final current = state;
+      if (current != null) {
+        state = current.copyWith(
+          isRunning: false,
+          errorMessage: describeOrbixaError(e, resource: 'archive').message,
+        );
+      }
+    }
+  }
+
+  void toggleCollapsed() {
+    final current = state;
+    if (current == null) return;
+    state = current.copyWith(isCollapsed: !current.isCollapsed);
+  }
+
+  void dismiss() {
+    state = null;
+  }
+}
+
+final archiveProgressProvider =
+    NotifierProvider<ArchiveProgressNotifier, ArchiveProgressState?>(
+      ArchiveProgressNotifier.new,
+    );
+
+/// Pinned reference media shown in floating PiP (mobile) or locked side-pane (desktop).
+final pinnedMediaProvider = StateProvider<Attachment?>((ref) => null);
+
+/// Rule-based auto-archiving & storage automation preferences.
+final autoArchiveWatchedProvider = _persistedBoolProvider(
+  'orbixa_auto_archive_watched',
+  false,
+);
+
+final archiveSkipHeavyVideosProvider = _persistedBoolProvider(
+  'orbixa_archive_skip_heavy_videos',
+  false,
+);
+
+final archiveRootPathProvider =
+    NotifierProvider<_PersistedValueNotifier<String?>, String?>(
+      () => _PersistedValueNotifier<String?>(
+        key: 'orbixa_archive_root_path',
+        defaultValue: null,
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) {
+          if (v == null || v.isEmpty) {
+            prefs.remove(k);
+          } else {
+            prefs.setString(k, v);
+          }
+        },
+      ),
+    );
+
+const String kDefaultArchiveFilenameTemplate =
+    '{board}/{thread_id}/{original_filename}.{ext}';
+
+final archiveFilenameTemplateProvider =
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: 'orbixa_archive_filename_template',
+        defaultValue: kDefaultArchiveFilenameTemplate,
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );
+
+/// Smart storage quota in MB (default 5120 MB = 5 GB; 0 = unlimited).
+final storageQuotaMbProvider = _persistedIntProvider(
+  'orbixa_storage_quota_mb',
+  5120,
+);
+
+// --- Unified Roadmap Phase 2: Discovery, Privacy & Filtering ---
+
+/// Quick-toggle stealth mode: blurs thumbnails until hovered/tapped and masks app switcher.
+final stealthPrivacyModeProvider = _persistedBoolProvider(
+  'orbixa_stealth_privacy_mode',
+  false,
+);
+
+/// Optional SHA-256 PIN hash for gating app entry in stealth/privacy mode.
+final stealthPinHashProvider =
+    NotifierProvider<_PersistedValueNotifier<String?>, String?>(
+      () => _PersistedValueNotifier<String?>(
+        key: 'orbixa_stealth_pin_hash',
+        defaultValue: null,
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) {
+          if (v == null || v.isEmpty) {
+            prefs.remove(k);
+          } else {
+            prefs.setString(k, v);
+          }
+        },
+      ),
+    );
+
+/// In-memory unlock state for the current session when a PIN lock is configured.
+final stealthLockAuthenticatedProvider = StateProvider<bool>((ref) => false);
+
+/// Zero-Trace Ephemeral Mode: session-only toggle bypassing SQLite history/search writes.
+final ephemeralModeProvider = StateProvider<bool>((ref) => false);
+
+/// Adult/NSFW boards are hidden by default until explicitly unlocked.
+final nsfwBoardsUnlockedProvider = _persistedBoolProvider(
+  'orbixa_nsfw_boards_unlocked',
+  false,
+);
+
+/// Per-board scopedIds (`sourceId/boardId`) where thumbnails are force-blurred.
+final nsfwBlurOverrideBoardsProvider =
+    NotifierProvider<_PersistedValueNotifier<List<String>>, List<String>>(
+      () => _PersistedValueNotifier<List<String>>(
+        key: 'orbixa_nsfw_blur_boards',
+        defaultValue: const [],
+        read: (prefs, k) => prefs.getStringList(k),
+        write: (prefs, k, v) => prefs.setStringList(k, v),
+      ),
+    );
+
+/// Auto-dim duplicate/reposted reaction images within a thread using dHash.
+final dimDuplicatesInThreadProvider = _persistedBoolProvider(
+  'orbixa_dim_duplicates_in_thread',
+  true,
+);
+
+class FilterRulesNotifier extends Notifier<List<FilterRuleRecord>> {
+  @override
+  List<FilterRuleRecord> build() {
+    return ref.watch(databaseProvider).getFilterRules();
+  }
+
+  void addRule({
+    required String pattern,
+    required String kind,
+    bool dimOnly = true,
+  }) {
+    final trimmed = pattern.trim();
+    if (trimmed.isEmpty) return;
+    final db = ref.read(databaseProvider);
+    final rule = FilterRuleRecord(
+      id: 'rule:${DateTime.now().microsecondsSinceEpoch}',
+      pattern: trimmed,
+      kind: kind,
+      dimOnly: dimOnly,
+      enabled: true,
+      createdAt: DateTime.now(),
+    );
+    db.upsertFilterRule(rule);
+    state = db.getFilterRules();
+  }
+
+  void toggleEnabled(FilterRuleRecord rule) {
+    final db = ref.read(databaseProvider);
+    db.upsertFilterRule(rule.copyWith(enabled: !rule.enabled));
+    state = db.getFilterRules();
+  }
+
+  void toggleDimOnly(FilterRuleRecord rule) {
+    final db = ref.read(databaseProvider);
+    db.upsertFilterRule(rule.copyWith(dimOnly: !rule.dimOnly));
+    state = db.getFilterRules();
+  }
+
+  void removeRule(String id) {
+    final db = ref.read(databaseProvider);
+    db.deleteFilterRule(id);
+    state = db.getFilterRules();
+  }
+}
+
+final filterRulesProvider =
+    NotifierProvider<FilterRulesNotifier, List<FilterRuleRecord>>(
+      FilterRulesNotifier.new,
+    );
+
+// --- Unified Roadmap Phase 3: Curation, Network Resilience & Ergonomics ---
+
+/// Ordered external archive endpoints used when a live thread 404s.
+final archiveFallbackChainProvider =
+    NotifierProvider<_PersistedValueNotifier<List<String>>, List<String>>(
+      () => _PersistedValueNotifier<List<String>>(
+        key: 'orbixa_archive_fallback_chain',
+        defaultValue: const [
+          'https://desuarchive.org',
+          'https://archive.4plebs.org',
+          'https://warosu.org',
+        ],
+        read: (prefs, k) => prefs.getStringList(k),
+        write: (prefs, k, v) => prefs.setStringList(k, v),
+      ),
+    );
+
+/// Metered connection & download concurrency limits.
+final maxConcurrentDownloadsProvider = _persistedIntProvider(
+  'orbixa_max_concurrent_downloads',
+  3,
+);
+final wifiOnlyArchivingProvider = _persistedBoolProvider(
+  'orbixa_wifi_only_archiving',
+  false,
+);
+final thumbnailsOnlyOnCellularProvider = _persistedBoolProvider(
+  'orbixa_thumbnails_only_cellular',
+  false,
+);
+
+/// Built-in HTTP/SOCKS5 proxy settings.
+final proxyEnabledProvider = _persistedBoolProvider(
+  'orbixa_proxy_enabled',
+  false,
+);
+final proxyTypeProvider =
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: 'orbixa_proxy_type',
+        defaultValue: 'http',
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );
+final proxyHostProvider =
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: 'orbixa_proxy_host',
+        defaultValue: '',
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );
+final proxyPortProvider = _persistedIntProvider('orbixa_proxy_port', 8080);
+
+/// Per-board layout profiles (`sourceId:boardId` -> `'masonry'` | `'compact'`).
+final boardLayoutProfilesProvider =
+    NotifierProvider<
+      _PersistedValueNotifier<Map<String, String>>,
+      Map<String, String>
+    >(
+      () => _PersistedValueNotifier<Map<String, String>>(
+        key: 'orbixa_board_layout_profiles',
+        defaultValue: const <String, String>{},
+        read: (prefs, k) {
+          final raw = prefs.getString(k);
+          if (raw == null || raw.isEmpty) return null;
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            return decoded.map((key, val) => MapEntry('$key', '$val'));
+          }
+          return null;
+        },
+        write: (prefs, k, v) => prefs.setString(k, jsonEncode(v)),
+      ),
+    );
+
+/// Media playback & decoding controls.
+final videoAutoLoopProvider = _persistedBoolProvider(
+  'orbixa_video_auto_loop',
+  true,
+);
+final videoHardwareDecodeProvider = _persistedBoolProvider(
+  'orbixa_video_hw_decode',
+  true,
+);
+final animatedCatalogThumbnailsProvider = _persistedBoolProvider(
+  'orbixa_animated_catalog_thumbs',
+  true,
+);
+
+const Map<String, String> kDefaultKeybindings = <String, String>{
+  'nextPost': 'j',
+  'prevPost': 'k',
+  'previewMedia': 'space',
+  'pinMedia': 'p',
+  'archiveThread': 'a',
+  'search': '/',
+};
+
+final customKeybindingsProvider =
+    NotifierProvider<
+      _PersistedValueNotifier<Map<String, String>>,
+      Map<String, String>
+    >(
+      () => _PersistedValueNotifier<Map<String, String>>(
+        key: 'orbixa_custom_keybindings',
+        defaultValue: kDefaultKeybindings,
+        read: (prefs, k) {
+          final raw = prefs.getString(k);
+          if (raw == null || raw.isEmpty) return null;
+          final decoded = jsonDecode(raw);
+          if (decoded is Map) {
+            return {
+              ...kDefaultKeybindings,
+              ...decoded.map((key, val) => MapEntry('$key', '$val')),
+            };
+          }
+          return null;
+        },
+        write: (prefs, k, v) => prefs.setString(k, jsonEncode(v)),
+      ),
+    );
+
+/// Mobile swipe gesture actions on catalog cards (`'archive'` | `'hide'` | `'favorite'` | `'none'`).
+final catalogSwipeLeftActionProvider =
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: 'orbixa_swipe_left_action',
+        defaultValue: 'archive',
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );
+
+final catalogSwipeRightActionProvider =
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: 'orbixa_swipe_right_action',
+        defaultValue: 'hide',
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );
+
+/// First-time coach-mark keys already seen/dismissed by the user.
+final seenCoachMarksProvider =
+    NotifierProvider<_PersistedValueNotifier<List<String>>, List<String>>(
+      () => _PersistedValueNotifier<List<String>>(
+        key: 'orbixa_seen_coach_marks',
+        defaultValue: const <String>[],
+        read: (prefs, k) => prefs.getStringList(k),
+        write: (prefs, k, v) => prefs.setStringList(k, v),
+      ),
+    );
+
+

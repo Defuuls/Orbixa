@@ -103,7 +103,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   bool _manualPlayRequested = false;
   bool _showHud = true;
   bool _isMuted = false;
-  bool _isLooping = false;
+  bool _isLooping = true;
   bool _isScrubbing = false;
   double _playbackSpeed = 1.0;
   Duration _position = Duration.zero;
@@ -120,6 +120,8 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   @override
   void initState() {
     super.initState();
+    _isMuted = ref.read(videoMutedProvider);
+    _isLooping = ref.read(videoAutoLoopProvider);
     WidgetsBinding.instance.addObserver(this);
     if (widget.autoPlay) {
       _scheduleInit();
@@ -254,7 +256,13 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         final player = Player(
           configuration: const PlayerConfiguration(bufferSize: 4 * 1024 * 1024),
         );
-        final controller = VideoController(player);
+        final hwDecode = ref.read(videoHardwareDecodeProvider);
+        final controller = VideoController(
+          player,
+          configuration: VideoControllerConfiguration(
+            enableHardwareAcceleration: hwDecode,
+          ),
+        );
 
         if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           await player.dispose();
@@ -441,6 +449,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   void _toggleMute() {
     final next = !_isMuted;
     setState(() => _isMuted = next);
+    ref.read(videoMutedProvider.notifier).state = next;
     unawaited(_player?.setVolume(next ? 0.0 : 100.0));
     _resetHudTimer();
   }

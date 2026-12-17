@@ -35,21 +35,39 @@ class ArchiveService {
   Future<ArchiveSnapshot> preserveThread(
     Thread thread, {
     ArchivePreservationMode mode = ArchivePreservationMode.threadSnapshot,
+    bool skipHeavyVideos = false,
+    String? filenameTemplate,
+    String? customRoot,
+    void Function(int completed, int total)? onProgress,
   }) async {
     final now = DateTime.now();
     final posts = thread.posts.isNotEmpty ? thread.posts : [thread.opPost];
-    final attachmentCount = posts.fold<int>(
-      0,
-      (sum, p) => sum + p.attachments.length,
-    );
+    final targetAttachments = <Attachment>[];
+    for (final post in posts) {
+      for (final att in post.attachments) {
+        if (skipHeavyVideos &&
+            att.mediaKind == MediaKind.video &&
+            (att.fileSizeBytes == 0 || att.fileSizeBytes > 5 * 1024 * 1024)) {
+          continue;
+        }
+        targetAttachments.add(att);
+      }
+    }
+    final attachmentCount = targetAttachments.length;
 
     if (mode == ArchivePreservationMode.completeLocalArchive &&
         _downloads != null) {
-      for (final post in posts) {
-        for (final att in post.attachments) {
-          final queued = _downloads.enqueue(att);
-          await _downloads.processDownload(queued);
-        }
+      var completed = 0;
+      onProgress?.call(0, attachmentCount);
+      for (final att in targetAttachments) {
+        final queued = _downloads.enqueue(
+          att,
+          filenameTemplate: filenameTemplate,
+          customRoot: customRoot,
+        );
+        await _downloads.processDownload(queued);
+        completed += 1;
+        onProgress?.call(completed, attachmentCount);
       }
     }
 

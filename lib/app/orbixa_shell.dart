@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,11 +8,11 @@ import '../features/boards/boards_pane.dart';
 import '../features/catalogs/catalog_pane.dart';
 import '../features/downloads/downloads_screen.dart';
 import '../features/media/media_library_pane.dart';
+import '../features/media/pinned_media_overlay.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import 'providers.dart';
-import 'theme.dart';
 
 /// Responsive shell supporting Phone 3-tab navigation and Tablet 3-panel layout.
 class OrbixaShell extends ConsumerStatefulWidget {
@@ -20,7 +22,9 @@ class OrbixaShell extends ConsumerStatefulWidget {
   ConsumerState<OrbixaShell> createState() => _OrbixaShellState();
 }
 
-class _OrbixaShellState extends ConsumerState<OrbixaShell> {
+class _OrbixaShellState extends ConsumerState<OrbixaShell>
+    with WidgetsBindingObserver {
+  bool _isAppSwitcherHidden = false;
   // Phone tabs: 0 = Browse, 1 = Media, 2 = Settings
   int _phoneTabIndex = 0;
   // Sub-step within the Browse tab: 0 = Boards, 1 = Catalog, 2 = Thread
@@ -45,10 +49,30 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (ref.read(selectedThreadSummaryProvider) != null) {
       _browseStep = 2;
     } else if (ref.read(selectedBoardProvider) != null) {
       _browseStep = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final stealth = ref.read(stealthPrivacyModeProvider);
+    final hidden =
+        stealth &&
+        (state == AppLifecycleState.inactive ||
+            state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden);
+    if (hidden != _isAppSwitcherHidden && mounted) {
+      setState(() => _isAppSwitcherHidden = hidden);
     }
   }
 
@@ -100,6 +124,150 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
     ref.invalidate(activeThreadProvider);
   }
 
+  bool _isTextInputFocused() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    final editable = focusContext.widget is EditableText
+        ? focusContext.widget as EditableText
+        : focusContext.findAncestorWidgetOfExactType<EditableText>();
+    return editable != null && !editable.readOnly;
+  }
+
+  void _focusCatalogSearch() {
+    if (_isTextInputFocused()) return;
+    if (_tabletSection != 0) {
+      _setSection(0, browseStep: 1);
+    } else if (_phoneTabIndex != 0 || _browseStep == 0) {
+      _setSection(0, browseStep: 1);
+    }
+    if (ref.read(tabletCatalogCollapsedProvider)) {
+      ref.read(tabletCatalogCollapsedProvider.notifier).state = false;
+    }
+    ref.read(catalogSearchFocusTriggerProvider.notifier).state += 1;
+  }
+
+  Widget _buildStealthToggleButton(BuildContext context) {
+    final stealth = ref.watch(stealthPrivacyModeProvider);
+    final colors = Theme.of(context).colorScheme;
+    return IconButton(
+      icon: Icon(
+        stealth ? Icons.visibility_off_rounded : Icons.visibility_outlined,
+        color: stealth ? colors.primary : null,
+      ),
+      tooltip: stealth ? 'Stealth Privacy: On' : 'Stealth Privacy: Off',
+      onPressed: () {
+        ref.read(stealthPrivacyModeProvider.notifier).state = !stealth;
+      },
+    );
+  }
+
+  Widget _buildEphemeralToggleButton(BuildContext context) {
+    final ephemeral = ref.watch(ephemeralModeProvider);
+    final colors = Theme.of(context).colorScheme;
+    return IconButton(
+      icon: Icon(
+        ephemeral ? Icons.no_encryption_gmailerrorred_rounded : Icons.shield_outlined,
+        color: ephemeral ? colors.tertiary : null,
+      ),
+      tooltip: ephemeral
+          ? 'Zero-Trace Ephemeral Mode: On'
+          : 'Zero-Trace Ephemeral Mode: Off',
+      onPressed: () async {
+        final next = !ephemeral;
+        ref.read(ephemeralModeProvider.notifier).state = next;
+        if (!next) {
+          ref.read(databaseProvider).clearHistoryAndSearch();
+          await ref.read(diskMediaCacheProvider).clear();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Ephemeral session ended · Temporary cache cleared'),
+              ),
+            );
+          }
+        }
+      },
+    );
+  }
+
+  Widget _buildPrivacyMenuButton(BuildContext context) {
+    final stealth = ref.watch(stealthPrivacyModeProvider);
+    final ephemeral = ref.watch(ephemeralModeProvider);
+    final colors = Theme.of(context).colorScheme;
+    final anyActive = stealth || ephemeral;
+    return PopupMenuButton<String>(
+      tooltip: 'Privacy & Mode',
+      icon: Icon(
+        stealth ? Icons.visibility_off_rounded : Icons.shield_outlined,
+        color: anyActive ? colors.primary : null,
+      ),
+      onSelected: (value) async {
+        if (value == 'stealth') {
+          ref.read(stealthPrivacyModeProvider.notifier).state = !stealth;
+        } else if (value == 'ephemeral') {
+          final next = !ephemeral;
+          ref.read(ephemeralModeProvider.notifier).state = next;
+          if (!next) {
+            ref.read(databaseProvider).clearHistoryAndSearch();
+            await ref.read(diskMediaCacheProvider).clear();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Ephemeral session ended · Temporary cache cleared',
+                  ),
+                ),
+              );
+            }
+          }
+        }
+      },
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem<String>(
+          value: 'stealth',
+          checked: stealth,
+          child: const Text('Stealth Privacy Mode'),
+        ),
+        CheckedPopupMenuItem<String>(
+          value: 'ephemeral',
+          checked: ephemeral,
+          child: const Text('Zero-Trace Ephemeral Mode'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOfflineToggleButton(BuildContext context) {
+    final offlineOnly = ref.watch(offlineOnlyProvider);
+    final colors = Theme.of(context).colorScheme;
+    if (offlineOnly) {
+      return Tooltip(
+        message: 'Offline Mode: On',
+        child: TextButton.icon(
+          onPressed: () {
+            ref.read(offlineOnlyProvider.notifier).state = false;
+          },
+          icon: Icon(Icons.cloud_off_rounded, size: 18, color: colors.primary),
+          label: Text(
+            'Offline',
+            style: TextStyle(
+              color: colors.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+    return IconButton(
+      icon: const Icon(Icons.cloud_done_outlined),
+      tooltip: 'Offline Mode: Off',
+      onPressed: () {
+        ref.read(offlineOnlyProvider.notifier).state = true;
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCompactTablet = MediaQuery.sizeOf(context).width < 1100;
@@ -142,16 +310,43 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
             _refreshActiveData,
         const SingleActivator(LogicalKeyboardKey.keyR, meta: true):
             _refreshActiveData,
+        const SingleActivator(LogicalKeyboardKey.slash): _focusCatalogSearch,
       },
       child: Focus(
         autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isTablet = constraints.maxWidth >= 600;
-            if (isTablet) {
-              return _buildTabletScaffold(context, constraints.maxWidth);
+        child: Builder(
+          builder: (context) {
+            final pinHash = ref.watch(stealthPinHashProvider);
+            final authenticated = ref.watch(stealthLockAuthenticatedProvider);
+            if (pinHash != null && pinHash.isNotEmpty && !authenticated) {
+              return _StealthPinGate(expectedHash: pinHash);
             }
-            return _buildPhoneScaffold(context);
+            if (_isAppSwitcherHidden) {
+              return Scaffold(
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.visibility_off_outlined, size: 48),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Orbixa Protected',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final isTablet = constraints.maxWidth >= 600;
+                if (isTablet) {
+                  return _buildTabletScaffold(context, constraints.maxWidth);
+                }
+                return _buildPhoneScaffold(context);
+              },
+            );
           },
         ),
       ),
@@ -254,21 +449,27 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                   'assets/icons/orbixa_compass_icon.png',
                   width: 28,
                   height: 28,
-                  errorBuilder: (_, _, _) => const Icon(
+                  errorBuilder: (_, _, _) => Icon(
                     Icons.explore,
-                    color: OrbixaTheme.celestialGold,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
               const SizedBox(width: 10),
-              const Text('Orbixa'),
+              const Flexible(
+                child: Text(
+                  'Orbixa',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               if (phoneContextLabel != null) ...[
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     '• $phoneContextLabel',
-                    style: const TextStyle(
-                      color: OrbixaTheme.lavenderMuted,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w400,
                     ),
@@ -279,6 +480,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               ],
             ],
           ),
+          actions: [
+            _buildPrivacyMenuButton(context),
+            _buildOfflineToggleButton(context),
+          ],
         ),
         body: GestureDetector(
           behavior: HitTestBehavior.translucent,
@@ -296,12 +501,21 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
           child: SafeArea(
             top: false,
             bottom: false,
-            child: Column(
+            child: Stack(
               children: [
-                _buildWhatsNewBanner(context),
-                Expanded(
-                  child: IndexedStack(index: _phoneTabIndex, children: pages),
+                Column(
+                  children: [
+                    _buildWhatsNewBanner(context),
+                    Expanded(
+                      child: IndexedStack(
+                        index: _phoneTabIndex,
+                        children: pages,
+                      ),
+                    ),
+                  ],
                 ),
+                if (ref.watch(pinnedMediaProvider) case final pinned?)
+                  PinnedMediaPipWindow(attachment: pinned),
               ],
             ),
           ),
@@ -547,8 +761,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                 'assets/icons/orbixa_compass_icon.png',
                 width: 28,
                 height: 28,
-                errorBuilder: (_, _, _) =>
-                    const Icon(Icons.explore, color: OrbixaTheme.celestialGold),
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.explore,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -558,8 +774,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
               Flexible(
                 child: Text(
                   '• ${breadcrumbParts.join(' • ')}',
-                  style: const TextStyle(
-                    color: OrbixaTheme.lavenderMuted,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w400,
                   ),
@@ -620,6 +836,25 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                       label: Text('Settings'),
                     ),
                   ],
+                  trailing: Expanded(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildStealthToggleButton(context),
+                              _buildEphemeralToggleButton(context),
+                              _buildOfflineToggleButton(context),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
                 const VerticalDivider(width: navDividerWidth, thickness: 1),
                 Expanded(
@@ -718,6 +953,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell> {
                     ],
                   ),
                 ),
+                if (ref.watch(pinnedMediaProvider) case final pinned?)
+                  PinnedMediaSidePane(attachment: pinned),
               ],
             );
           },
@@ -769,6 +1006,80 @@ class _ResizeDivider extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StealthPinGate extends ConsumerStatefulWidget {
+  const _StealthPinGate({required this.expectedHash});
+
+  final String expectedHash;
+
+  @override
+  ConsumerState<_StealthPinGate> createState() => _StealthPinGateState();
+}
+
+class _StealthPinGateState extends ConsumerState<_StealthPinGate> {
+  final TextEditingController _pinController = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    super.dispose();
+  }
+
+  void _verify() {
+    final digest = sha256.convert(utf8.encode(_pinController.text)).toString();
+    if (digest == widget.expectedHash) {
+      ref.read(stealthLockAuthenticatedProvider.notifier).state = true;
+    } else {
+      setState(() => _error = 'Incorrect PIN');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Card(
+            margin: const EdgeInsets.all(24),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lock_outline_rounded, size: 36),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Enter Privacy PIN',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _pinController,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'PIN',
+                      errorText: _error,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _verify(),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    onPressed: _verify,
+                    child: const Text('Unlock'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

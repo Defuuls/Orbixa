@@ -5,6 +5,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../platform/platform_bridge.dart';
+import 'masonry_wall_pane.dart';
 import 'media_viewer_screen.dart';
 
 /// Dedicated Media tab showing local downloaded media, gallery export, and cache stats.
@@ -18,6 +19,7 @@ class MediaLibraryPane extends ConsumerStatefulWidget {
 class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
   final Set<String> _exportingIds = <String>{};
   int _cacheSizeBytes = 0;
+  bool _showWall = false;
 
   @override
   void initState() {
@@ -177,21 +179,44 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
     return Column(
       children: [
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: colors.surface,
             border: Border(bottom: BorderSide(color: colors.outline)),
           ),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  '${mediaFiles.length} files • ${_formatBytes(totalMediaBytes)} (Cache: ${_formatBytes(_cacheSizeBytes)})',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                  overflow: TextOverflow.ellipsis,
+              Text(
+                '${mediaFiles.length} files • ${_formatBytes(totalMediaBytes)} (Cache: ${_formatBytes(_cacheSizeBytes)})',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
+                overflow: TextOverflow.ellipsis,
+              ),
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                ),
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(Icons.list_rounded, size: 16),
+                    label: Text('Grid'),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(Icons.dashboard_outlined, size: 16),
+                    label: Text('Wall'),
+                  ),
+                ],
+                selected: {_showWall},
+                onSelectionChanged: (s) => setState(() => _showWall = s.first),
               ),
               TextButton.icon(
                 onPressed: _clearCache,
@@ -201,15 +226,18 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
             ],
           ),
         ),
-        Expanded(
-          child: mediaFiles.isEmpty
-              ? const OrbixaStatusView(
-                  icon: Icons.photo_library_outlined,
-                  title: 'No Local Media',
-                  message:
-                      'Download images or videos from any thread to manage them here.',
-                )
-              : GridView.builder(
+        if (_showWall)
+          const Expanded(child: MasonryWallPane())
+        else
+          Expanded(
+            child: mediaFiles.isEmpty
+                ? const OrbixaStatusView(
+                    icon: Icons.photo_library_outlined,
+                    title: 'No Local Media',
+                    message:
+                        'Download images or videos from any thread to manage them here.',
+                  )
+                : GridView.builder(
                   padding: EdgeInsets.fromLTRB(
                     12,
                     12,
@@ -323,7 +351,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                     );
                   },
                 ),
-        ),
+          ),
       ],
     );
   }

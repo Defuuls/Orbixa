@@ -211,8 +211,8 @@ class OrbixaDatabase {
     );
     final insertFtsStmt = _db.prepare('''
       INSERT INTO search_index (
-        scoped_id, source_id, board_id, thread_id, post_id, subject, author, comment_text
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+        scoped_id, source_id, board_id, thread_id, post_id, subject, author, comment_text, filenames
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
     ''');
 
     try {
@@ -260,6 +260,7 @@ class OrbixaDatabase {
           p.subject ?? '',
           p.author,
           p.commentText,
+          p.attachments.map((a) => a.fullFilename).join(' '),
         ]);
         written++;
       }
@@ -822,6 +823,43 @@ class OrbixaDatabase {
         encodedPosts,
       ],
     );
+
+    if (snapshot.posts.isNotEmpty) {
+      _inTransaction(() {
+        final delFts = _db.prepare(
+          'DELETE FROM search_index WHERE scoped_id = ?;',
+        );
+        final insFts = _db.prepare('''
+          INSERT INTO search_index (
+            scoped_id, source_id, board_id, thread_id, post_id,
+            subject, author, comment_text, filenames
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+        ''');
+        try {
+          for (final p in snapshot.posts) {
+            delFts.execute([p.scopedId]);
+            final effectiveSubject =
+                (p.subject != null && p.subject!.trim().isNotEmpty)
+                ? p.subject!
+                : (p.isOp ? snapshot.title : '');
+            insFts.execute([
+              p.scopedId,
+              p.sourceId,
+              p.boardId,
+              p.threadId,
+              p.postId,
+              effectiveSubject,
+              p.author,
+              p.commentText,
+              p.attachments.map((a) => a.fullFilename).join(' '),
+            ]);
+          }
+        } finally {
+          delFts.dispose();
+          insFts.dispose();
+        }
+      });
+    }
   }
 
   List<ArchiveSnapshot> getArchiveSnapshots() {
@@ -1039,6 +1077,198 @@ class OrbixaDatabase {
     return prunedPosts;
   }
 
+  /// Removes `media_files` entries older than [olderThan] that do not belong
+  /// to any favorited thread, returning their `local_path`s for disk cleanup.
+  List<String> pruneUnstarredMediaFiles({
+    Duration olderThan = const Duration(days: 30),
+    DateTime? now,
+  }) {
+    if (olderThan <= Duration.zero) return const <String>[];
+    final cutoffMs = (now ?? DateTime.now())
+        .subtract(olderThan)
+        .millisecondsSinceEpoch;
+
+    return _inTransaction(() {
+      final rows = _db.select(
+        '''
+        SELECT mf.id, mf.local_path
+        FROM media_files mf
+        WHERE mf.created_at < ?
+          AND NOT EXISTS (
+            SELECT 1
+            FROM attachments a
+            INNER JOIN favorites f
+              ON f.kind = 'thread'
+             AND f.source_id = a.source_id
+             AND f.board_id = a.board_id
+             AND f.thread_id = a.thread_id
+            WHERE a.attachment_id = mf.attachment_id
+              AND a.source_id = mf.source_id
+          );
+        ''',
+        [cutoffMs],
+      );
+      if (rows.isEmpty) return const <String>[];
+
+      final paths = <String>[];
+      final delStmt = _db.prepare('DELETE FROM media_files WHERE id = ?;');
+      try {
+        for (final row in rows) {
+          delStmt.execute([row['id'] as String]);
+          final path = row['local_path'] as String?;
+          if (path != null && path.isNotEmpty) {
+            paths.add(path);
+          }
+        }
+      } finally {
+        delStmt.dispose();
+      }
+      return paths;
+    });
+  }
+
+  /// Updates `last_accessed_at` for LRU storage quota tracking.
+  void touchMediaFileAccess(String id, {DateTime? now}) {
+    final ts = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    _db.execute('UPDATE media_files SET last_accessed_at = ? WHERE id = ?;', [
+      ts,
+      id,
+    ]);
+  }
+
+  /// Estimates item count and total bytes that [pruneUnstarredMediaFiles] would free.
+  ({int count, int totalBytes}) estimatePruneUnstarredMedia({
+    Duration olderThan = const Duration(days: 30),
+    DateTime? now,
+  }) {
+    if (olderThan <= Duration.zero) return (count: 0, totalBytes: 0);
+    final cutoffMs = (now ?? DateTime.now())
+        .subtract(olderThan)
+        .millisecondsSinceEpoch;
+    final row = _db.select(
+      '''
+      SELECT COUNT(*) AS cnt, COALESCE(SUM(mf.file_size_bytes), 0) AS total
+      FROM media_files mf
+      WHERE mf.created_at < ?
+        AND NOT EXISTS (
+          SELECT 1
+          FROM attachments a
+          INNER JOIN favorites f
+            ON f.kind = 'thread'
+           AND f.source_id = a.source_id
+           AND f.board_id = a.board_id
+           AND f.thread_id = a.thread_id
+          WHERE a.attachment_id = mf.attachment_id
+            AND a.source_id = mf.source_id
+        );
+      ''',
+      [cutoffMs],
+    ).first;
+    return (
+      count: (row['cnt'] as int?) ?? 0,
+      totalBytes: (row['total'] as int?) ?? 0,
+    );
+  }
+
+  /// Estimates item count and total bytes that [enforceStorageQuotaLru] would free.
+  ({int count, int totalBytes}) estimateMediaQuotaPruning({
+    required int maxBytes,
+  }) {
+    if (maxBytes <= 0) return (count: 0, totalBytes: 0);
+    final totalRow = _db.select(
+      'SELECT COALESCE(SUM(file_size_bytes), 0) AS total FROM media_files;',
+    ).first;
+    var currentTotal = (totalRow['total'] as int?) ?? 0;
+    if (currentTotal <= maxBytes) return (count: 0, totalBytes: 0);
+
+    final candidates = _db.select('''
+      SELECT mf.file_size_bytes
+      FROM media_files mf
+      WHERE NOT EXISTS (
+        SELECT 1
+        FROM attachments a
+        INNER JOIN favorites f
+          ON f.kind = 'thread'
+         AND f.source_id = a.source_id
+         AND f.board_id = a.board_id
+         AND f.thread_id = a.thread_id
+        WHERE a.attachment_id = mf.attachment_id
+          AND a.source_id = mf.source_id
+      )
+      ORDER BY COALESCE(mf.last_accessed_at, mf.created_at) ASC, mf.created_at ASC;
+    ''');
+
+    var count = 0;
+    var freed = 0;
+    for (final r in candidates) {
+      if (currentTotal <= maxBytes) break;
+      final size = (r['file_size_bytes'] as int?) ?? 0;
+      currentTotal -= size;
+      freed += size;
+      count += 1;
+    }
+    return (count: count, totalBytes: freed);
+  }
+
+  /// Enforces a [maxBytes] disk quota by deleting least-recently-accessed
+  /// unstarred media records, returning their `local_path`s for disk removal.
+  List<String> enforceStorageQuotaLru({required int maxBytes}) {
+    if (maxBytes <= 0) return const <String>[];
+    return _inTransaction(() {
+      final totalRow = _db.select(
+        'SELECT COALESCE(SUM(file_size_bytes), 0) AS total FROM media_files;',
+      ).first;
+      var currentTotal = (totalRow['total'] as int?) ?? 0;
+      if (currentTotal <= maxBytes) return const <String>[];
+
+      final candidates = _db.select('''
+        SELECT mf.id, mf.local_path, mf.file_size_bytes
+        FROM media_files mf
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM attachments a
+          INNER JOIN favorites f
+            ON f.kind = 'thread'
+           AND f.source_id = a.source_id
+           AND f.board_id = a.board_id
+           AND f.thread_id = a.thread_id
+          WHERE a.attachment_id = mf.attachment_id
+            AND a.source_id = mf.source_id
+        )
+        ORDER BY COALESCE(mf.last_accessed_at, mf.created_at) ASC, mf.created_at ASC;
+      ''');
+
+      final removedPaths = <String>[];
+      final delStmt = _db.prepare('DELETE FROM media_files WHERE id = ?;');
+      try {
+        for (final r in candidates) {
+          if (currentTotal <= maxBytes) break;
+          final id = r['id'] as String;
+          final size = (r['file_size_bytes'] as int?) ?? 0;
+          final path = r['local_path'] as String?;
+          delStmt.execute([id]);
+          currentTotal -= size;
+          if (path != null && path.isNotEmpty) {
+            removedPaths.add(path);
+          }
+        }
+      } finally {
+        delStmt.dispose();
+      }
+      return removedPaths;
+    });
+  }
+
+  /// Returns counts of cached threads and posts that [clearHistoryAndSearch] will remove.
+  ({int threadCount, int postCount}) estimateClearHistoryAndSearch() {
+    final tRow = _db.select('SELECT COUNT(*) AS cnt FROM threads;').first;
+    final pRow = _db.select('SELECT COUNT(*) AS cnt FROM posts;').first;
+    return (
+      threadCount: (tRow['cnt'] as int?) ?? 0,
+      postCount: (pRow['cnt'] as int?) ?? 0,
+    );
+  }
+
   /// Clears browsing history, FTS5 search index, and cached threads/posts/attachments,
   /// then vacuums the SQLite file to reclaim freed pages.
   void clearHistoryAndSearch() {
@@ -1225,6 +1455,340 @@ class OrbixaDatabase {
       sha256Manifest: r['sha256_manifest'] as String?,
       title: (r['title'] as String?) ?? '',
       posts: posts,
+    );
+  }
+
+  // --- Unified Roadmap Phase 2: Perceptual Hash, Masonry Wall & Filter Rules ---
+
+  void updateMediaPerceptualHash({
+    required String attachmentId,
+    required String sourceId,
+    required String perceptualHash,
+  }) {
+    _db.execute(
+      'UPDATE media_files SET perceptual_hash = ? WHERE attachment_id = ? AND source_id = ?;',
+      [perceptualHash, attachmentId, sourceId],
+    );
+    _db.execute(
+      'UPDATE attachments SET perceptual_hash = ? WHERE attachment_id = ? AND source_id = ?;',
+      [perceptualHash, attachmentId, sourceId],
+    );
+  }
+
+  String? getMediaPerceptualHash({
+    required String attachmentId,
+    required String sourceId,
+  }) {
+    final rows = _db.select(
+      '''
+      SELECT perceptual_hash FROM media_files
+      WHERE attachment_id = ? AND source_id = ? AND perceptual_hash IS NOT NULL
+      LIMIT 1;
+      ''',
+      [attachmentId, sourceId],
+    );
+    if (rows.isNotEmpty) {
+      return rows.first['perceptual_hash'] as String?;
+    }
+    final attRows = _db.select(
+      '''
+      SELECT perceptual_hash FROM attachments
+      WHERE attachment_id = ? AND source_id = ? AND perceptual_hash IS NOT NULL
+      LIMIT 1;
+      ''',
+      [attachmentId, sourceId],
+    );
+    if (attRows.isNotEmpty) {
+      return attRows.first['perceptual_hash'] as String?;
+    }
+    return null;
+  }
+
+  /// Finds other threads containing media with a matching or near-matching
+  /// 64-bit hex perceptual hash (Hamming distance <= [maxHammingDistance]).
+  List<PerceptualMatch> findThreadsWithPerceptualHash(
+    String perceptualHash, {
+    String? excludeThreadScopedId,
+    int maxHammingDistance = 6,
+  }) {
+    if (perceptualHash.length != 16) return const [];
+    final rows = _db.select('''
+      SELECT DISTINCT
+        a.source_id,
+        a.board_id,
+        a.thread_id,
+        a.post_id,
+        a.attachment_id,
+        a.perceptual_hash,
+        t.subject
+      FROM attachments a
+      LEFT JOIN threads t
+        ON t.source_id = a.source_id
+       AND t.board_id = a.board_id
+       AND t.thread_id = a.thread_id
+      WHERE a.perceptual_hash IS NOT NULL AND a.perceptual_hash != '';
+    ''');
+
+    final matches = <PerceptualMatch>[];
+    final seenThreads = <String>{};
+    for (final r in rows) {
+      final candidateHash = r['perceptual_hash'] as String;
+      if (candidateHash.length != 16) continue;
+      final dist = hammingDistanceHex64(perceptualHash, candidateHash);
+      if (dist > maxHammingDistance) continue;
+      final sourceId = r['source_id'] as String;
+      final boardId = r['board_id'] as String;
+      final threadId = r['thread_id'] as String;
+      final threadKey = '$sourceId/$boardId/$threadId';
+      if (excludeThreadScopedId != null && threadKey == excludeThreadScopedId) {
+        continue;
+      }
+      if (!seenThreads.add(threadKey)) continue;
+      matches.add(
+        PerceptualMatch(
+          sourceId: sourceId,
+          boardId: boardId,
+          threadId: threadId,
+          postId: r['post_id'] as String,
+          attachmentId: r['attachment_id'] as String,
+          threadTitle: (r['subject'] as String?) ?? '/$boardId/ #$threadId',
+          hammingDistance: dist,
+        ),
+      );
+    }
+    return matches;
+  }
+
+  static int hammingDistanceHex64(String a, String b) {
+    if (a.length != 16 || b.length != 16) return 64;
+    var dist = 0;
+    for (var i = 0; i < 16; i += 4) {
+      final va = int.tryParse(a.substring(i, i + 4), radix: 16) ?? 0;
+      final vb = int.tryParse(b.substring(i, i + 4), radix: 16) ?? 0;
+      var xor = va ^ vb;
+      while (xor != 0) {
+        xor &= xor - 1;
+        dist++;
+      }
+    }
+    return dist;
+  }
+
+  List<WallMediaEntry> getWallMedia({
+    String? boardId,
+    String? mediaKind,
+    String? orientation, // 'portrait' | 'landscape' | 'square'
+  }) {
+    final rows = _db.select('''
+      SELECT
+        m.id,
+        m.attachment_id,
+        m.source_id,
+        m.local_path,
+        m.mime_type,
+        m.file_size_bytes,
+        m.created_at,
+        COALESCE(m.width, a.width) AS width,
+        COALESCE(m.height, a.height) AS height,
+        COALESCE(m.perceptual_hash, a.perceptual_hash) AS perceptual_hash,
+        a.board_id,
+        a.thread_id,
+        a.post_id,
+        a.filename,
+        a.extension,
+        a.media_kind
+      FROM media_files m
+      LEFT JOIN attachments a
+        ON a.attachment_id = m.attachment_id AND a.source_id = m.source_id
+      ORDER BY m.created_at DESC;
+    ''');
+
+    final entries = <WallMediaEntry>[];
+    for (final r in rows) {
+      final bId = (r['board_id'] as String?) ?? '';
+      if (boardId != null && boardId.isNotEmpty && bId != boardId) continue;
+
+      final mime = (r['mime_type'] as String?) ?? '';
+      final kind = (r['media_kind'] as String?) ??
+          (mime.startsWith('video/') ? 'video' : 'image');
+      if (mediaKind != null && mediaKind.isNotEmpty && kind != mediaKind) {
+        continue;
+      }
+
+      final w = r['width'] as int?;
+      final h = r['height'] as int?;
+      if (orientation != null && orientation.isNotEmpty && w != null && h != null) {
+        if (orientation == 'portrait' && w >= h) continue;
+        if (orientation == 'landscape' && w <= h) continue;
+        if (orientation == 'square' && (w - h).abs() > (w * 0.1)) continue;
+      }
+
+      entries.add(
+        WallMediaEntry(
+          id: r['id'] as String,
+          attachmentId: r['attachment_id'] as String,
+          sourceId: r['source_id'] as String,
+          boardId: bId,
+          threadId: (r['thread_id'] as String?) ?? '',
+          postId: (r['post_id'] as String?) ?? '',
+          filename: (r['filename'] as String?) ?? r['attachment_id'] as String,
+          extension: (r['extension'] as String?) ?? '',
+          localPath: r['local_path'] as String,
+          mimeType: mime,
+          mediaKind: kind,
+          fileSizeBytes: r['file_size_bytes'] as int,
+          width: w,
+          height: h,
+          perceptualHash: r['perceptual_hash'] as String?,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
+        ),
+      );
+    }
+    return entries;
+  }
+
+  List<FilterRuleRecord> getFilterRules() {
+    final rows = _db.select(
+      'SELECT * FROM filter_rules ORDER BY created_at DESC;',
+    );
+    return rows
+        .map(
+          (r) => FilterRuleRecord(
+            id: r['id'] as String,
+            pattern: r['pattern'] as String,
+            kind: r['kind'] as String,
+            dimOnly: (r['dim_only'] as int) == 1,
+            enabled: (r['enabled'] as int) == 1,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(
+              r['created_at'] as int,
+            ),
+          ),
+        )
+        .toList();
+  }
+
+  void upsertFilterRule(FilterRuleRecord rule) {
+    _db.execute(
+      '''
+      INSERT INTO filter_rules (id, pattern, kind, dim_only, enabled, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        pattern = excluded.pattern,
+        kind = excluded.kind,
+        dim_only = excluded.dim_only,
+        enabled = excluded.enabled;
+      ''',
+      [
+        rule.id,
+        rule.pattern,
+        rule.kind,
+        rule.dimOnly ? 1 : 0,
+        rule.enabled ? 1 : 0,
+        rule.createdAt.millisecondsSinceEpoch,
+      ],
+    );
+  }
+
+  void deleteFilterRule(String id) {
+    _db.execute('DELETE FROM filter_rules WHERE id = ?;', [id]);
+  }
+}
+
+class PerceptualMatch {
+  const PerceptualMatch({
+    required this.sourceId,
+    required this.boardId,
+    required this.threadId,
+    required this.postId,
+    required this.attachmentId,
+    required this.threadTitle,
+    required this.hammingDistance,
+  });
+
+  final String sourceId;
+  final String boardId;
+  final String threadId;
+  final String postId;
+  final String attachmentId;
+  final String threadTitle;
+  final int hammingDistance;
+}
+
+class WallMediaEntry {
+  const WallMediaEntry({
+    required this.id,
+    required this.attachmentId,
+    required this.sourceId,
+    required this.boardId,
+    required this.threadId,
+    required this.postId,
+    required this.filename,
+    required this.extension,
+    required this.localPath,
+    required this.mimeType,
+    required this.mediaKind,
+    required this.fileSizeBytes,
+    this.width,
+    this.height,
+    this.perceptualHash,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String attachmentId;
+  final String sourceId;
+  final String boardId;
+  final String threadId;
+  final String postId;
+  final String filename;
+  final String extension;
+  final String localPath;
+  final String mimeType;
+  final String mediaKind;
+  final int fileSizeBytes;
+  final int? width;
+  final int? height;
+  final String? perceptualHash;
+  final DateTime createdAt;
+
+  double get aspectRatio {
+    if (width != null && height != null && width! > 0 && height! > 0) {
+      return width! / height!;
+    }
+    return 1.0;
+  }
+}
+
+class FilterRuleRecord {
+  const FilterRuleRecord({
+    required this.id,
+    required this.pattern,
+    required this.kind,
+    this.dimOnly = true,
+    this.enabled = true,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String pattern;
+  final String kind; // 'keyword' | 'regex' | 'filename' | 'phash'
+  final bool dimOnly;
+  final bool enabled;
+  final DateTime createdAt;
+
+  FilterRuleRecord copyWith({
+    String? pattern,
+    String? kind,
+    bool? dimOnly,
+    bool? enabled,
+  }) {
+    return FilterRuleRecord(
+      id: id,
+      pattern: pattern ?? this.pattern,
+      kind: kind ?? this.kind,
+      dimOnly: dimOnly ?? this.dimOnly,
+      enabled: enabled ?? this.enabled,
+      createdAt: createdAt,
     );
   }
 }

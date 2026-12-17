@@ -8,6 +8,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:path/path.dart' as p;
 import '../core/networking/http_coordinator.dart';
+import 'perceptual_hash_service.dart';
 
 /// Persistent, UI-independent download manager with resume, retry, and deduplication.
 class DownloadService {
@@ -76,15 +77,87 @@ class DownloadService {
     return candidate;
   }
 
-  /// Enqueues an attachment download persistently in SQLite.
-  Download enqueue(Attachment attachment) {
-    final destPath = _safeDestinationPath(
+  /// Resolves a sanitized destination path strictly contained within [rootDir]
+  /// using a template such as `{board}/{thread_id}/{original_filename}.{ext}`.
+  String resolveTemplatePath({
+    required String template,
+    required Attachment attachment,
+    String? customRoot,
+  }) {
+    final effectiveRoot = (customRoot != null && customRoot.trim().isNotEmpty)
+        ? customRoot.trim()
+        : _downloadsDir;
+    final root = p.canonicalize(effectiveRoot);
+    final rawName = attachment.filename.isNotEmpty
+        ? attachment.filename
+        : attachment.attachmentId;
+    final safeSource = _guard.sanitizeFilename(
       attachment.sourceId,
-      attachment.boardId,
-      attachment.fullFilename.isNotEmpty
-          ? attachment.fullFilename
-          : '${attachment.attachmentId}.${attachment.extension}',
+      fallback: 'source',
     );
+    final safeBoard = _guard.sanitizeFilename(
+      attachment.boardId,
+      fallback: 'board',
+    );
+    final safeThread = _guard.sanitizeFilename(
+      attachment.threadId,
+      fallback: 'thread',
+    );
+    final safeOrig = _guard.sanitizeFilename(rawName, fallback: 'file');
+    final safeExt = _guard.sanitizeFilename(
+      attachment.extension,
+      fallback: 'bin',
+    );
+
+    final expanded = template
+        .replaceAll('{source}', safeSource)
+        .replaceAll('{board}', safeBoard)
+        .replaceAll('{thread_id}', safeThread)
+        .replaceAll('{original_filename}', safeOrig)
+        .replaceAll('{ext}', safeExt);
+
+    final segments = expanded
+        .split(RegExp(r'[/\\]+'))
+        .where((s) => s.isNotEmpty && s != '.' && s != '..')
+        .map((s) => _guard.sanitizeFilename(s, fallback: 'item'))
+        .toList();
+    if (segments.isEmpty) {
+      return _safeDestinationPath(
+        attachment.sourceId,
+        attachment.boardId,
+        attachment.fullFilename.isNotEmpty
+            ? attachment.fullFilename
+            : '$safeOrig.$safeExt',
+      );
+    }
+    final candidate = p.canonicalize(p.joinAll([root, ...segments]));
+    if (!p.isWithin(root, candidate)) {
+      throw const PluginSecurityException(
+        'Download path escapes downloads directory.',
+      );
+    }
+    return candidate;
+  }
+
+  /// Enqueues an attachment download persistently in SQLite.
+  Download enqueue(
+    Attachment attachment, {
+    String? filenameTemplate,
+    String? customRoot,
+  }) {
+    final destPath = (filenameTemplate != null && filenameTemplate.isNotEmpty)
+        ? resolveTemplatePath(
+            template: filenameTemplate,
+            attachment: attachment,
+            customRoot: customRoot,
+          )
+        : _safeDestinationPath(
+            attachment.sourceId,
+            attachment.boardId,
+            attachment.fullFilename.isNotEmpty
+                ? attachment.fullFilename
+                : '${attachment.attachmentId}.${attachment.extension}',
+          );
     final safeName = p.basename(destPath);
     final now = DateTime.now();
     final item = Download(
@@ -426,6 +499,18 @@ class DownloadService {
             createdAt: DateTime.now(),
           ),
         );
+        if (resolvedMimeType.startsWith('image/')) {
+          final phash = await PerceptualHashService.computeDHashFromFile(
+            finalPath,
+          );
+          if (phash != null) {
+            _db.updateMediaPerceptualHash(
+              attachmentId: item.attachmentId,
+              sourceId: item.sourceId,
+              perceptualHash: phash,
+            );
+          }
+        }
       }
 
       current = current.copyWith(
