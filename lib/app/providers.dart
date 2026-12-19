@@ -1215,10 +1215,10 @@ final stealthLockAuthenticatedProvider = StateProvider<bool>((ref) => false);
 /// Zero-Trace Ephemeral Mode: session-only toggle bypassing SQLite history/search writes.
 final ephemeralModeProvider = StateProvider<bool>((ref) => false);
 
-/// Adult/NSFW boards are hidden by default until explicitly unlocked.
+/// Kept so older installs still load. Adult boards are always shown.
 final nsfwBoardsUnlockedProvider = _persistedBoolProvider(
   'orbixa_nsfw_boards_unlocked',
-  false,
+  true,
 );
 
 /// Per-board scopedIds (`sourceId/boardId`) where thumbnails are force-blurred.

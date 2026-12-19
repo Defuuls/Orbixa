@@ -35,7 +35,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
     final selectedBoard = ref.watch(selectedBoardProvider);
     final boardsAsync = ref.watch(boardsProvider);
     final favorites = ref.watch(favoritesListProvider);
-    final showNsfw = ref.watch(showNsfwBoardsProvider);
     final subscribedBoardIds = {
       for (final f in favorites)
         if (f.kind == FavoriteKind.board) '${f.sourceId}:${f.boardId}',
@@ -202,15 +201,10 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               );
             },
             data: (boards) {
-              final nsfwFiltered = showNsfw
-                  ? boards
-                  : boards.where((b) => !b.isNsfw).toList();
-              if (nsfwFiltered.isEmpty) {
+              if (boards.isEmpty) {
                 return OrbixaStatusView(
                   icon: Icons.forum_outlined,
-                  message: boards.isEmpty
-                      ? 'No boards available.'
-                      : 'No SFW boards available.',
+                  message: 'No boards available.',
                   actionLabel: 'Retry',
                   onAction: () => ref.invalidate(boardsProvider),
                 );
@@ -218,8 +212,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
 
               final q = _searchQuery.trim().toLowerCase();
               final matching = q.isEmpty
-                  ? nsfwFiltered
-                  : nsfwFiltered
+                  ? boards
+                  : boards
                         .where(
                           (b) =>
                               b.boardId.toLowerCase().contains(q) ||
@@ -319,40 +313,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                               ),
                             ),
                           ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            ref
-                                    .watch(nsfwBlurOverrideBoardsProvider)
-                                    .contains(board.scopedId)
-                                ? Icons.blur_on_rounded
-                                : Icons.blur_off_rounded,
-                            size: 18,
-                            color:
-                                ref
-                                    .watch(nsfwBlurOverrideBoardsProvider)
-                                    .contains(board.scopedId)
-                                ? Theme.of(context).colorScheme.primary
-                                : null,
-                          ),
-                          tooltip: 'Blur thumbnails for /${board.boardId}/',
-                          onPressed: () {
-                            final current = ref.read(
-                              nsfwBlurOverrideBoardsProvider,
-                            );
-                            final next = current.contains(board.scopedId)
-                                ? current
-                                      .where((id) => id != board.scopedId)
-                                      .toList()
-                                : [...current, board.scopedId];
-                            ref
-                                    .read(
-                                      nsfwBlurOverrideBoardsProvider.notifier,
-                                    )
-                                    .state =
-                                next;
-                          },
-                        ),
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           icon: Icon(

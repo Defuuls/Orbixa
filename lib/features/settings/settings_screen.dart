@@ -59,7 +59,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
     final highlighted = ref.watch(highlightedKeywordsProvider);
-    final showNsfw = ref.watch(showNsfwBoardsProvider);
     final archivesEnabled = ref.watch(archivesEnabledProvider);
     final downloadLocation = ref.watch(downloadLocationProvider);
     final history = db.getHistory(limit: 20);
@@ -72,9 +71,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       top: false,
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: const BoxConstraints(maxWidth: 880),
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             children: [
               Card(
                 child: Padding(
@@ -142,18 +141,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               Card(
                 child: Column(
                   children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.visibility_outlined),
-                      title: const Text('Show NSFW Boards'),
-                      subtitle: const Text(
-                        'Include adult boards in board lists and search.',
-                      ),
-                      value: showNsfw,
-                      onChanged: (val) {
-                        ref.read(showNsfwBoardsProvider.notifier).state = val;
-                      },
-                    ),
-                    const Divider(height: 1),
                     SwitchListTile(
                       secondary: const Icon(Icons.inventory_2_outlined),
                       title: const Text('Enable Archive Feature'),

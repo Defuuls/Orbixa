@@ -445,7 +445,6 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final showNsfw = ref.watch(showNsfwBoardsProvider);
     final highlighted = ref.watch(highlightedKeywordsProvider);
 
     return SingleChildScrollView(
@@ -457,34 +456,9 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
             icon: Icons.shield_outlined,
             title: 'Privacy & Safety',
             subtitle:
-                'Configure board visibility, highlighted keywords, and built-in privacy protections.',
+                'Set highlighted keywords and the privacy tools you want on.',
           ),
           const SizedBox(height: 18),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text(
-                    'Show NSFW Boards',
-                    style: TextStyle(
-                      color: OrbixaTheme.starlightText,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Include adult boards in board lists and search.',
-                    style: TextStyle(color: OrbixaTheme.lavenderMuted),
-                  ),
-                  value: showNsfw,
-                  onChanged: (value) {
-                    ref.read(showNsfwBoardsProvider.notifier).state = value;
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),

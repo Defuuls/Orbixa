@@ -159,6 +159,7 @@ class OrbixaApp extends ConsumerWidget {
       title: 'Orbixa',
       debugShowCheckedModeBanner: false,
       theme: OrbixaTheme.forMode(themeMode),
+      scrollBehavior: const OrbixaScrollBehavior(),
       routerConfig: _router,
     );
   }

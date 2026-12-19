@@ -1088,15 +1088,7 @@ class _MasonryCatalogCard extends StatelessWidget {
                     if (primaryUrl != null)
                       Consumer(
                         builder: (context, ref, _) {
-                          final stealth = ref.watch(stealthPrivacyModeProvider);
-                          final blurBoards = ref.watch(
-                            nsfwBlurOverrideBoardsProvider,
-                          );
-                          final blurred =
-                              stealth ||
-                              blurBoards.contains(
-                                '${thread.sourceId}:${thread.boardId}',
-                              );
+                          final blurred = ref.watch(stealthPrivacyModeProvider);
                           final animatedThumbs = ref.watch(
                             animatedCatalogThumbnailsProvider,
                           );
