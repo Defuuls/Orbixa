@@ -263,10 +263,36 @@ class OrbixaTheme {
       borderSide: BorderSide(color: borderColor),
     );
 
+    final baseType = brightness == Brightness.dark
+        ? Typography.material2021(colorScheme: scheme).white
+        : Typography.material2021(colorScheme: scheme).black;
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
+      textTheme: baseType.copyWith(
+        titleLarge: baseType.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          height: 1.15,
+        ),
+        titleMedium: baseType.titleMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+          height: 1.2,
+        ),
+        titleSmall: baseType.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.1,
+        ),
+        bodyLarge: baseType.bodyLarge?.copyWith(height: 1.4),
+        bodyMedium: baseType.bodyMedium?.copyWith(height: 1.4),
+        labelLarge: baseType.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.1,
+        ),
+      ),
       scaffoldBackgroundColor: scaffoldBg,
       extensions: [semanticColors],
       splashFactory: InkRipple.splashFactory,
@@ -314,9 +340,15 @@ class OrbixaTheme {
       listTileTheme: ListTileThemeData(
         iconColor: scheme.onSurfaceVariant,
         textColor: scheme.onSurface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        selectedTileColor: scheme.primary.withValues(alpha: 0.1),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
         subtitleTextStyle: TextStyle(
           color: scheme.onSurfaceVariant,
           fontSize: 12.5,
+          height: 1.3,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

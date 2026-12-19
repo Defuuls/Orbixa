@@ -53,7 +53,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   initialValue: selectedSource?.id,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Imageboard Source',
+                    hintText: 'Source',
+                    prefixIcon: Icon(Icons.public_rounded),
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -76,26 +77,28 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 ),
               );
 
-              final syncButton = IconButton.filledTonal(
+              final syncButton = IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: _syncing
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.sync_rounded),
+                    : const Icon(Icons.sync_rounded, size: 22),
                 tooltip: 'Sync from imageboards.net',
                 onPressed: _syncing ? null : _syncSources,
               );
 
-              final addButton = IconButton.filledTonal(
+              final addButton = IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: _registering
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.add_link_rounded),
+                    : const Icon(Icons.add_link_rounded, size: 22),
                 tooltip: 'Register Manual Source',
                 onPressed: _registering ? null : _showAddSourceDialog,
               );
@@ -169,7 +172,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             onChanged: (value) => setState(() => _searchQuery = value),
           ),
         ),
-        const Divider(height: 1),
         if (selectedSource != null)
           Builder(
             builder: (context) {
@@ -259,6 +261,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   );
                   return ListTile(
                     selected: isSelected,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     leading: CircleAvatar(
                       radius: 16,
                       child: Text(
@@ -316,6 +320,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                             ),
                           ),
                         IconButton(
+                          visualDensity: VisualDensity.compact,
                           icon: Icon(
                             ref
                                     .watch(nsfwBlurOverrideBoardsProvider)
@@ -349,6 +354,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                           },
                         ),
                         IconButton(
+                          visualDensity: VisualDensity.compact,
                           icon: Icon(
                             isSubscribed
                                 ? Icons.star_rounded

@@ -651,24 +651,29 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             runSpacing: 4,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                              if (MediaQuery.sizeOf(context).width >= 700)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.primary.withValues(
+                                      alpha: 0.16,
+                                    ),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '/${thread.boardId}/ #${thread.threadId}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colors.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  '/${thread.boardId}/ #${thread.threadId}',
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: colors.primary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                ),
-                              ),
                               statePill,
                               if (isLocallyArchived || thread.isArchived)
                                 Container(
@@ -740,59 +745,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
 
                     final actions = <Widget>[
                       IconButton(
-                        icon: const Icon(Icons.vertical_align_top_rounded),
-                        tooltip: 'Jump to Top',
-                        onPressed: () {
-                          if (_scrollController.hasClients) {
-                            _scrollController.animateTo(
-                              0,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.vertical_align_bottom_rounded),
-                        tooltip: 'Jump to Bottom',
-                        onPressed: () {
-                          if (_scrollController.hasClients) {
-                            _scrollController.animateTo(
-                              _scrollController.position.maxScrollExtent,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          autoRefresh
-                              ? Icons.sync_rounded
-                              : Icons.sync_disabled_rounded,
-                          color: offlineOnly
-                              ? colors.onSurfaceVariant.withValues(alpha: 0.4)
-                              : (autoRefresh ? colors.primary : null),
-                        ),
-                        tooltip: offlineOnly
-                            ? 'Auto-refresh unavailable in Offline Mode'
-                            : (autoRefresh
-                                  ? 'Disable auto-refresh'
-                                  : 'Auto-refresh (45s)'),
-                        onPressed: offlineOnly
-                            ? null
-                            : () {
-                                ref
-                                        .read(
-                                          threadAutoRefreshProvider.notifier,
-                                        )
-                                        .state =
-                                    !autoRefresh;
-                              },
-                      ),
-                      IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           Icons.refresh_rounded,
+                          size: 22,
                           color: offlineOnly
                               ? colors.onSurfaceVariant.withValues(alpha: 0.4)
                               : null,
@@ -805,10 +761,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             : () => ref.invalidate(activeThreadProvider),
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           isFavorited
                               ? Icons.bookmark_rounded
                               : Icons.bookmark_add_outlined,
+                          size: 22,
                           color: isFavorited ? colors.primary : null,
                         ),
                         tooltip: isFavorited
@@ -847,10 +805,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         },
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           isLocallyArchived
                               ? Icons.inventory_2_rounded
                               : Icons.archive_outlined,
+                          size: 22,
                           color: isLocallyArchived ? colors.primary : null,
                         ),
                         tooltip: 'Archive Thread',
@@ -899,24 +859,74 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             ),
                           ],
                         ),
-                      IconButton(
-                        icon: const Icon(Icons.download_for_offline_outlined),
-                        tooltip: 'Download All Media',
-                        onPressed: allAttachments.isEmpty
-                            ? null
-                            : () {
-                                final svc = ref.read(downloadServiceProvider);
-                                final queued = svc.enqueueThreadBatch(thread);
-                                ref.read(downloadsListProvider.notifier).state =
-                                    svc.getQueue();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Queued ${queued.length} attachments',
-                                    ),
-                                  ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Thread tools',
+                        icon: const Icon(Icons.more_horiz_rounded, size: 22),
+                        onSelected: (value) {
+                          switch (value) {
+                            case 'top':
+                              if (_scrollController.hasClients) {
+                                _scrollController.animateTo(
+                                  0,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
                                 );
-                              },
+                              }
+                            case 'bottom':
+                              if (_scrollController.hasClients) {
+                                _scrollController.animateTo(
+                                  _scrollController.position.maxScrollExtent,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                );
+                              }
+                            case 'auto':
+                              if (offlineOnly) return;
+                              ref
+                                      .read(threadAutoRefreshProvider.notifier)
+                                      .state =
+                                  !autoRefresh;
+                            case 'download':
+                              if (allAttachments.isEmpty) return;
+                              final svc = ref.read(downloadServiceProvider);
+                              final queued = svc.enqueueThreadBatch(thread);
+                              ref.read(downloadsListProvider.notifier).state =
+                                  svc.getQueue();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Queued ${queued.length} attachments',
+                                  ),
+                                ),
+                              );
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: 'top',
+                            child: Text('Jump to Top'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'bottom',
+                            child: Text('Jump to Bottom'),
+                          ),
+                          PopupMenuItem(
+                            value: 'auto',
+                            enabled: !offlineOnly,
+                            child: Text(
+                              offlineOnly
+                                  ? 'Auto-refresh unavailable in Offline Mode'
+                                  : (autoRefresh
+                                        ? 'Disable auto-refresh'
+                                        : 'Auto-refresh (45s)'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'download',
+                            enabled: allAttachments.isNotEmpty,
+                            child: const Text('Download All Media'),
+                          ),
+                        ],
                       ),
                     ];
                     if (headerConstraints.maxWidth >= 640) {

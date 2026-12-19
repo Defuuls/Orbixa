@@ -148,7 +148,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
           child: Row(
             children: [
               Expanded(
@@ -180,10 +180,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               ),
               const SizedBox(width: 4),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
                   viewMode == CatalogViewMode.masonryGrid
                       ? Icons.view_list_rounded
                       : Icons.dashboard_rounded,
+                  size: 22,
                 ),
                 tooltip: viewMode == CatalogViewMode.masonryGrid
                     ? 'Switch to Compact List View'
@@ -207,10 +209,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 },
               ),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
                   cardStyle == CatalogCardStyle.fullHeightMedia
                       ? Icons.view_agenda_rounded
                       : Icons.view_day_outlined,
+                  size: 22,
                 ),
                 tooltip: cardStyle == CatalogCardStyle.fullHeightMedia
                     ? 'Switch to Compact Card View'
@@ -225,10 +229,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               ),
               if (!showAllStarred)
                 IconButton(
+                  visualDensity: VisualDensity.compact,
                   icon: Icon(
                     usePaged
                         ? Icons.view_list_rounded
                         : Icons.grid_view_rounded,
+                    size: 22,
                   ),
                   tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
                   onPressed: () =>
@@ -236,7 +242,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           !usePaged,
                 ),
               IconButton(
-                icon: const Icon(Icons.refresh_rounded),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.refresh_rounded, size: 22),
                 tooltip: 'Refresh',
                 onPressed: () => _invalidateCatalog(
                   showAllStarred: showAllStarred,
