@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Curated reading & browsing themes for Orbixa.
 enum OrbixaThemeMode {
-  dark('Dark', 'Celestial plum'),
-  light('Light', 'Clean daylight'),
+  dark('Dark', 'Gengar shadow'),
+  light('Light', 'Daylight poison'),
   oled('OLED', 'True black'),
   sepia('Sepia', 'Warm low-contrast');
 
@@ -67,14 +67,17 @@ class OrbixaThemeColors extends ThemeExtension<OrbixaThemeColors> {
   }
 }
 
-/// Orbixa visual theme inspired by the Golden Celestial Compass icon.
+/// Orbixa visual theme. Dark mode follows Gengar: shadow violet, poison
+/// lilac, and a crimson eye accent.
 class OrbixaTheme {
-  static const Color deepVoid = Color(0xFF0E0818);
-  static const Color plumSurface = Color(0xFF1A102B);
-  static const Color plumCard = Color(0xFF24173B);
-  static const Color celestialGold = Color(0xFFF2C57C);
-  static const Color starlightText = Color(0xFFF6F1E7);
-  static const Color lavenderMuted = Color(0xFFB3A5CC);
+  static const Color deepVoid = Color(0xFF120818);
+  static const Color plumSurface = Color(0xFF1C1030);
+  static const Color plumCard = Color(0xFF2A1846);
+  static const Color gengarEye = Color(0xFFFF4D6A);
+  static const Color gengarLilac = Color(0xFFC084FC);
+  static const Color celestialGold = gengarEye;
+  static const Color starlightText = Color(0xFFF6F1FF);
+  static const Color lavenderMuted = Color(0xFFCDB8E6);
 
   static ThemeData forMode(OrbixaThemeMode mode) {
     return switch (mode) {
@@ -87,16 +90,27 @@ class OrbixaTheme {
 
   static ThemeData dark() {
     final scheme = ColorScheme.dark(
-      primary: celestialGold,
-      onPrimary: deepVoid,
-      secondary: const Color(0xFFD49E54),
-      onSecondary: deepVoid,
+      primary: gengarEye,
+      onPrimary: const Color(0xFF2A0610),
+      primaryContainer: const Color(0xFF5C1634),
+      onPrimaryContainer: const Color(0xFFFFD6E2),
+      secondary: gengarLilac,
+      onSecondary: const Color(0xFF2A1048),
+      secondaryContainer: const Color(0xFF3A2460),
+      onSecondaryContainer: const Color(0xFFF4E8FF),
+      tertiary: const Color(0xFFB794F4),
       surface: plumSurface,
+      surfaceContainerLowest: deepVoid,
+      surfaceContainerLow: const Color(0xFF160C26),
+      surfaceContainer: const Color(0xFF221436),
+      surfaceContainerHigh: plumCard,
+      surfaceContainerHighest: const Color(0xFF342056),
       onSurface: starlightText,
       onSurfaceVariant: lavenderMuted,
-      surfaceContainerHighest: plumCard,
-      outline: const Color(0xFF3E2D5C),
-      error: const Color(0xFFFF6B7A),
+      outline: const Color(0xFF5A4578),
+      outlineVariant: const Color(0xFF3A2854),
+      error: const Color(0xFFFF6B8A),
+      shadow: const Color(0xFF07030E),
     );
 
     return _buildTheme(
@@ -105,12 +119,12 @@ class OrbixaTheme {
       scaffoldBg: deepVoid,
       appBarBg: plumSurface,
       cardBg: plumCard,
-      borderColor: const Color(0xFF352452),
+      borderColor: const Color(0x403A2854),
       semanticColors: OrbixaThemeColors(
-        greentext: const Color(0xFF8FD175),
-        statPillBg: plumSurface.withValues(alpha: 0.72),
+        greentext: const Color(0xFF9BE07A),
+        statPillBg: const Color(0xFF2A1846),
         statPillFg: lavenderMuted,
-        quoteHighlightBg: celestialGold.withValues(alpha: 0.16),
+        quoteHighlightBg: gengarEye.withValues(alpha: 0.16),
       ),
     );
   }
@@ -123,16 +137,18 @@ class OrbixaTheme {
     const oledBorder = Color(0xFF24242E);
 
     final scheme = ColorScheme.dark(
-      primary: celestialGold,
+      primary: gengarEye,
       onPrimary: oledBlack,
-      secondary: const Color(0xFFD49E54),
+      primaryContainer: const Color(0xFF4A1028),
+      secondary: gengarLilac,
       onSecondary: oledBlack,
+      secondaryContainer: const Color(0xFF241433),
       surface: oledSurface,
       onSurface: starlightText,
       onSurfaceVariant: oledMuted,
       surfaceContainerHighest: oledCard,
       outline: oledBorder,
-      error: const Color(0xFFFF6B7A),
+      error: const Color(0xFFFF6B8A),
     );
 
     return _buildTheme(
@@ -146,26 +162,27 @@ class OrbixaTheme {
         greentext: const Color(0xFF8AD470),
         statPillBg: const Color(0xFF1A1A22),
         statPillFg: oledMuted,
-        quoteHighlightBg: celestialGold.withValues(alpha: 0.15),
+        quoteHighlightBg: gengarEye.withValues(alpha: 0.16),
       ),
     );
   }
 
   static ThemeData light() {
-    const bg = Color(0xFFF6F5F9);
-    const surface = Color(0xFFFFFFFF);
-    const card = Color(0xFFFFFFFF);
-    const cardAlt = Color(0xFFEDEAF3);
-    const ink = Color(0xFF1B1626);
-    const muted = Color(0xFF5D556E);
-    const accent = Color(0xFF966113);
-    const border = Color(0xFFDAD4E5);
+    const bg = Color(0xFFF6F1FB);
+    const surface = Color(0xFFFFFBFF);
+    const card = Color(0xFFFFFBFF);
+    const cardAlt = Color(0xFFF0E7F8);
+    const ink = Color(0xFF22142E);
+    const muted = Color(0xFF645672);
+    const accent = Color(0xFFC2185B);
+    const border = Color(0xFFE4D7EF);
 
     final scheme = ColorScheme.light(
       primary: accent,
       onPrimary: Colors.white,
-      secondary: const Color(0xFF6B538C),
+      secondary: const Color(0xFF7C3AED),
       onSecondary: Colors.white,
+      secondaryContainer: const Color(0xFFEDE4FB),
       surface: surface,
       onSurface: ink,
       onSurfaceVariant: muted,
@@ -238,43 +255,51 @@ class OrbixaTheme {
     required Color borderColor,
     required OrbixaThemeColors semanticColors,
   }) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+    );
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: borderColor),
+    );
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
       extensions: [semanticColors],
+      splashFactory: InkRipple.splashFactory,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: appBarBg,
         foregroundColor: scheme.onSurface,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
+        surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
         color: cardBg,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: borderColor),
-        ),
+        shape: shape.copyWith(side: BorderSide(color: borderColor)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surface,
+        fillColor: scheme.surfaceContainerHigh,
         hintStyle: TextStyle(color: scheme.onSurfaceVariant),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: borderColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        border: fieldBorder,
+        enabledBorder: fieldBorder,
+        focusedBorder: fieldBorder.copyWith(
+          borderSide: BorderSide(color: scheme.primary, width: 1.4),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -300,9 +325,10 @@ class OrbixaTheme {
           foregroundColor: scheme.onPrimary,
           minimumSize: const Size(48, 48),
           tapTargetSize: MaterialTapTargetSize.padded,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(20)),
           ),
+          elevation: 0,
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -327,6 +353,10 @@ class OrbixaTheme {
         backgroundColor: cardBg,
         contentTextStyle: TextStyle(color: scheme.onSurface),
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
       ),
       switchTheme: SwitchThemeData(
         materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -351,7 +381,10 @@ class OrbixaTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: appBarBg,
-        indicatorColor: scheme.primary.withValues(alpha: 0.2),
+        elevation: 0,
+        height: 68,
+        indicatorColor: scheme.primary.withValues(alpha: 0.22),
+        indicatorShape: const StadiumBorder(),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return IconThemeData(color: scheme.primary);
@@ -386,9 +419,24 @@ class OrbixaTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: cardBg,
-        selectedColor: scheme.primary.withValues(alpha: 0.25),
+        selectedColor: scheme.primary.withValues(alpha: 0.22),
         labelStyle: TextStyle(color: scheme.onSurface, fontSize: 12),
         side: BorderSide(color: borderColor),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardBg,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: cardBg,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
       ),
       dividerColor: borderColor,
     );

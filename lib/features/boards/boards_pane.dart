@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
-import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
@@ -355,7 +354,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,
                             color: isSubscribed
-                                ? OrbixaTheme.celestialGold
+                                ? Theme.of(context).colorScheme.secondary
                                 : null,
                           ),
                           tooltip: isSubscribed

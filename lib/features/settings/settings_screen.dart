@@ -347,7 +347,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           final isSelected = activeTheme == mode;
                           final swatchColor = switch (mode) {
                             OrbixaThemeMode.dark => OrbixaTheme.deepVoid,
-                            OrbixaThemeMode.light => const Color(0xFFF6F5F9),
+                            OrbixaThemeMode.light => const Color(0xFFF6F1FB),
                             OrbixaThemeMode.oled => const Color(0xFF000000),
                             OrbixaThemeMode.sepia => const Color(0xFFEBE4D5),
                           };

@@ -226,7 +226,7 @@ class _WelcomePage extends StatelessWidget {
                   foregroundColor: OrbixaTheme.deepVoid,
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   textStyle: const TextStyle(
                     fontSize: 16,
@@ -302,7 +302,7 @@ class _UniversalSourcesPage extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: OrbixaTheme.plumCard,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(20),
               ),
               child: const Text(
                 'No sources configured yet. You can add custom sources anytime in Discovery.',
@@ -344,14 +344,14 @@ class _SourceOptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: isSelected ? OrbixaTheme.plumCard : OrbixaTheme.plumSurface,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isSelected
                   ? OrbixaTheme.celestialGold
@@ -1002,7 +1002,7 @@ class _IconGuideSection extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: OrbixaTheme.plumSurface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
@@ -1118,7 +1118,7 @@ class _OfflineArchivingPage extends StatelessWidget {
                 foregroundColor: OrbixaTheme.deepVoid,
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 textStyle: const TextStyle(
                   fontSize: 16,
@@ -1229,7 +1229,7 @@ class _FeatureTile extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: OrbixaTheme.plumSurface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Row(

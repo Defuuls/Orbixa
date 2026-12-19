@@ -588,7 +588,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             color: Theme.of(
                               context,
                             ).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           child: Text(
                             swipeRight.toUpperCase(),
@@ -603,7 +603,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             color: Theme.of(
                               context,
                             ).colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           child: Text(
                             swipeLeft.toUpperCase(),
@@ -665,7 +665,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       Card(
                         clipBehavior: Clip.antiAlias,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(18),
                           side: BorderSide(
                             color: selected
                                 ? Theme.of(context).colorScheme.primary
@@ -676,7 +676,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         child: MouseRegion(
                           cursor: SystemMouseCursors.click,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                             onTap: onSelect,
                             child: Padding(
                               padding: const EdgeInsets.all(10),
@@ -1061,14 +1061,14 @@ class _MasonryCatalogCard extends StatelessWidget {
         elevation: selected ? 3 : 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(
             color: selected ? colors.primary : Theme.of(context).dividerColor,
             width: selected ? 1.5 : 1,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1424,7 +1424,7 @@ class _FullHeightThreadCard extends StatelessWidget {
         elevation: selected ? 4 : 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(
             color: selected
                 ? Theme.of(context).colorScheme.primary
@@ -1433,7 +1433,7 @@ class _FullHeightThreadCard extends StatelessWidget {
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
