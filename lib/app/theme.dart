@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -427,7 +425,7 @@ class OrbixaTheme {
   }
 }
 
-/// iOS and iPadOS chrome is liquid glass. Other platforms use a solid fill.
+/// Bars and rails. The fill and edge use the theme colors on every platform.
 class OrbixaChrome extends StatelessWidget {
   const OrbixaChrome({super.key, this.child, this.border, this.radius});
 
@@ -435,7 +433,8 @@ class OrbixaChrome extends StatelessWidget {
   final Border? border;
   final BorderRadius? radius;
 
-  static bool glassOf(BuildContext context) {
+  /// iPhone and iPad keep a floating bar. The colors stay the same as Android.
+  static bool floats(BuildContext context) {
     final platform = Theme.of(context).platform;
     return platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
   }
@@ -443,38 +442,13 @@ class OrbixaChrome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final glass = glassOf(context);
-    final fill = glass
-        ? colors.surface.withValues(
-            alpha: colors.brightness == Brightness.dark ? 0.55 : 0.62,
-          )
-        : colors.surface;
-    final decoration = BoxDecoration(
-      color: fill,
-      borderRadius: radius,
-      border:
-          border ??
-          (glass
-              ? Border(
-                  top: BorderSide(
-                    color: Colors.white.withValues(
-                      alpha: colors.brightness == Brightness.dark ? 0.22 : 0.7,
-                    ),
-                  ),
-                )
-              : null),
-    );
-    final content = DecoratedBox(
-      decoration: decoration,
-      child: child ?? const SizedBox.expand(),
-    );
-    if (!glass) return content;
-    return ClipRRect(
-      borderRadius: radius ?? BorderRadius.zero,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-        child: content,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: radius,
+        border: border ?? Border(top: BorderSide(color: colors.outlineVariant)),
       ),
+      child: child ?? const SizedBox.expand(),
     );
   }
 }
