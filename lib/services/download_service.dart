@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
@@ -53,6 +54,44 @@ class DownloadService {
   static const int _maxRedirects = 5;
   static const int _maxRateLimitRetries = 3;
   final Map<String, CancelToken> _activeTokens = <String, CancelToken>{};
+  int _enqueueSeq = 0;
+  int _activeDownloads = 0;
+  final List<Completer<void>> _slotWaiters = <Completer<void>>[];
+  Future<void> _pathQueue = Future<void>.value();
+
+  int get _downloadSlots =>
+      maxConcurrentDownloads < 1 ? 1 : maxConcurrentDownloads;
+
+  Future<void> _acquireSlot() async {
+    if (_activeDownloads < _downloadSlots) {
+      _activeDownloads += 1;
+      return;
+    }
+    final waiter = Completer<void>();
+    _slotWaiters.add(waiter);
+    await waiter.future;
+  }
+
+  void _releaseSlot() {
+    if (_slotWaiters.isNotEmpty) {
+      _slotWaiters.removeAt(0).complete();
+      return;
+    }
+    if (_activeDownloads > 0) _activeDownloads -= 1;
+  }
+
+  /// Runs [action] only after earlier destination claims have finished.
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final previous = _pathQueue;
+    final done = Completer<void>();
+    _pathQueue = done.future;
+    return previous
+        .catchError((Object _) {})
+        .then((_) => action())
+        .whenComplete(() {
+          if (!done.isCompleted) done.complete();
+        });
+  }
 
   List<Download> getQueue() => _db.getDownloads();
 
@@ -160,8 +199,9 @@ class DownloadService {
           );
     final safeName = p.basename(destPath);
     final now = DateTime.now();
+    final seq = _enqueueSeq++;
     final item = Download(
-      id: '${attachment.scopedId}:${now.microsecondsSinceEpoch}',
+      id: '${attachment.scopedId}:${now.microsecondsSinceEpoch}:$seq',
       attachmentId: attachment.attachmentId,
       sourceId: attachment.sourceId,
       boardId: attachment.boardId,
@@ -192,14 +232,36 @@ class DownloadService {
     return created;
   }
 
-  Future<void> _deletePartialBestEffort(String destinationPath) async {
+  String _partialPath(String canonicalDest, String downloadId) {
+    final safeId = _guard.sanitizeFilename(downloadId, fallback: 'part');
+    return '$canonicalDest.$safeId.part';
+  }
+
+  /// Each download writes its own partial file. A shared `.part` name lets
+  /// two saves of `photo.jpg` delete each other's bytes.
+  File _partialFileFor(String canonicalDest, String downloadId) {
+    final named = File(_partialPath(canonicalDest, downloadId));
+    if (named.existsSync()) return named;
+    final legacy = File('$canonicalDest.part');
+    if (legacy.existsSync()) return legacy;
+    return named;
+  }
+
+  Future<void> _deletePartialBestEffort(
+    String destinationPath,
+    String downloadId,
+  ) async {
     try {
       final root = p.canonicalize(_downloadsDir);
       final canonicalDest = p.canonicalize(destinationPath);
       if (!p.isWithin(root, canonicalDest)) return;
-      final part = File('$canonicalDest.part');
-      if (await part.exists()) {
-        await part.delete();
+      for (final part in [
+        File('$canonicalDest.part'),
+        File(_partialPath(canonicalDest, downloadId)),
+      ]) {
+        if (await part.exists()) {
+          await part.delete();
+        }
       }
     } catch (_) {}
   }
@@ -219,7 +281,7 @@ class DownloadService {
     if (token != null && !token.isCancelled) {
       token.cancel('canceled');
     }
-    _deletePartialBestEffort(item.destinationPath);
+    _deletePartialBestEffort(item.destinationPath, item.id);
     _db.upsertDownload(
       item.copyWith(status: DownloadStatus.canceled, updatedAt: DateTime.now()),
     );
@@ -359,9 +421,18 @@ class DownloadService {
 
   /// Executes or resumes a single download with HTTP Range validation and SHA-256 deduplication.
   Future<Download> processDownload(Download item) async {
+    await _acquireSlot();
     final cancelToken = CancelToken();
     _activeTokens[item.id] = cancelToken;
     try {
+      final queued = _db.getDownloads().where((d) => d.id == item.id);
+      if (queued.isNotEmpty) {
+        final latest = queued.first;
+        if (latest.status == DownloadStatus.paused ||
+            latest.status == DownloadStatus.canceled) {
+          return latest;
+        }
+      }
       final root = p.canonicalize(_downloadsDir);
       final canonicalDest = p.canonicalize(item.destinationPath);
       if (!p.isWithin(root, canonicalDest)) {
@@ -379,7 +450,7 @@ class DownloadService {
       final destFile = File(canonicalDest);
       await destFile.parent.create(recursive: true);
 
-      final partialFile = File('$canonicalDest.part');
+      final partialFile = _partialFileFor(canonicalDest, item.id);
       final existingBytes = await partialFile.exists()
           ? await partialFile.length()
           : 0;
@@ -482,8 +553,11 @@ class DownloadService {
         finalPath = duplicate.localPath;
         resolvedMimeType = duplicate.mimeType;
       } else {
-        finalPath = await _uniqueDestinationPath(canonicalDest, root);
-        await partialFile.rename(finalPath);
+        finalPath = await _serialized(() async {
+          final chosen = await _uniqueDestinationPath(canonicalDest, root);
+          await partialFile.rename(chosen);
+          return chosen;
+        });
         resolvedMimeType =
             _media.detectFileSignature(headerPrefix) ??
             'application/octet-stream';
@@ -534,7 +608,7 @@ class DownloadService {
       if (CancelToken.isCancel(e)) {
         final reason = e.error?.toString();
         if (reason == 'canceled') {
-          await _deletePartialBestEffort(item.destinationPath);
+          await _deletePartialBestEffort(item.destinationPath, item.id);
           final canceled = item.copyWith(
             status: DownloadStatus.canceled,
             updatedAt: DateTime.now(),
@@ -570,6 +644,7 @@ class DownloadService {
       if (identical(_activeTokens[item.id], cancelToken)) {
         _activeTokens.remove(item.id);
       }
+      _releaseSlot();
     }
   }
 }

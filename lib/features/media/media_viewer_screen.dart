@@ -361,6 +361,148 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     );
   }
 
+  void _stepMedia(int direction) {
+    if (!_pageController.hasClients) return;
+    if (direction < 0) {
+      unawaited(
+        _pageController.previousPage(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    } else {
+      unawaited(
+        _pageController.nextPage(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
+  }
+
+  List<Widget> _viewerActions(BuildContext context, Attachment current) {
+    final pinned = ref.watch(pinnedMediaProvider);
+    final isPinned = pinned?.scopedId == current.scopedId;
+    final many = widget.attachments.length > 1;
+    final actions = <(String, IconData, String, VoidCallback?)>[
+      if (many)
+        (
+          'grid',
+          _showGridOverview
+              ? Icons.view_carousel_rounded
+              : Icons.grid_view_rounded,
+          _showGridOverview ? 'Lightbox View' : 'Grid Overview',
+          () => setState(() => _showGridOverview = !_showGridOverview),
+        ),
+      if (many)
+        (
+          'previous',
+          Icons.keyboard_arrow_up_rounded,
+          'Previous Media',
+          _currentIndex > 0 ? () => _stepMedia(-1) : null,
+        ),
+      if (many)
+        (
+          'next',
+          Icons.keyboard_arrow_down_rounded,
+          'Next Media',
+          _currentIndex < widget.attachments.length - 1
+              ? () => _stepMedia(1)
+              : null,
+        ),
+      (
+        'pin',
+        isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+        'Pin Reference Media',
+        () {
+          ref.read(pinnedMediaProvider.notifier).state = isPinned
+              ? null
+              : current;
+        },
+      ),
+      if (widget.attachments.length >= 2)
+        (
+          'compare',
+          Icons.compare_rounded,
+          'Compare Diff',
+          () {
+            final nextIdx = (_currentIndex + 1) % widget.attachments.length;
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => MediaDiffViewerScreen(
+                  left: current,
+                  right: widget.attachments[nextIdx],
+                ),
+              ),
+            );
+          },
+        ),
+      (
+        'info',
+        Icons.info_outline,
+        'Media Metadata',
+        () => _showMetadata(context, current),
+      ),
+      (
+        'export',
+        Icons.ios_share_rounded,
+        'Export to Gallery',
+        () => _exportCurrentToGallery(current),
+      ),
+      (
+        'download',
+        Icons.download_rounded,
+        'Download',
+        () => _downloadCurrent(current),
+      ),
+    ];
+
+    final compact = MediaQuery.sizeOf(context).width < 600;
+    if (!compact) {
+      return [
+        for (final action in actions)
+          IconButton(
+            icon: Icon(
+              action.$2,
+              color: action.$1 == 'pin' && isPinned
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+            ),
+            tooltip: action.$3,
+            onPressed: action.$4,
+          ),
+      ];
+    }
+
+    final overflow = actions
+        .where((action) => action.$1 != 'download')
+        .toList();
+    return [
+      IconButton(
+        icon: const Icon(Icons.download_rounded),
+        tooltip: 'Download',
+        onPressed: () => _downloadCurrent(current),
+      ),
+      PopupMenuButton<String>(
+        tooltip: 'More media actions',
+        icon: const Icon(Icons.more_horiz_rounded),
+        onSelected: (id) {
+          for (final action in overflow) {
+            if (action.$1 == id) action.$4?.call();
+          }
+        },
+        itemBuilder: (context) => [
+          for (final action in overflow)
+            PopupMenuItem<String>(
+              value: action.$1,
+              enabled: action.$4 != null,
+              child: Text(action.$3),
+            ),
+        ],
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.attachments.isEmpty) {
@@ -446,115 +588,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  actions: [
-                    if (widget.attachments.length > 1) ...[
-                      IconButton(
-                        icon: Icon(
-                          _showGridOverview
-                              ? Icons.view_carousel_rounded
-                              : Icons.grid_view_rounded,
-                        ),
-                        tooltip: _showGridOverview
-                            ? 'Lightbox View'
-                            : 'Grid Overview',
-                        onPressed: () {
-                          setState(
-                            () => _showGridOverview = !_showGridOverview,
-                          );
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.keyboard_arrow_up_rounded),
-                        tooltip: 'Previous Media',
-                        onPressed: _currentIndex > 0
-                            ? () {
-                                if (_pageController.hasClients) {
-                                  unawaited(
-                                    _pageController.previousPage(
-                                      duration: const Duration(
-                                        milliseconds: 220,
-                                      ),
-                                      curve: Curves.easeOutCubic,
-                                    ),
-                                  );
-                                }
-                              }
-                            : null,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                        tooltip: 'Next Media',
-                        onPressed: _currentIndex < widget.attachments.length - 1
-                            ? () {
-                                if (_pageController.hasClients) {
-                                  unawaited(
-                                    _pageController.nextPage(
-                                      duration: const Duration(
-                                        milliseconds: 220,
-                                      ),
-                                      curve: Curves.easeOutCubic,
-                                    ),
-                                  );
-                                }
-                              }
-                            : null,
-                      ),
-                    ],
-                    IconButton(
-                      icon: Icon(
-                        ref.watch(pinnedMediaProvider)?.scopedId ==
-                                current.scopedId
-                            ? Icons.push_pin_rounded
-                            : Icons.push_pin_outlined,
-                        color:
-                            ref.watch(pinnedMediaProvider)?.scopedId ==
-                                current.scopedId
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
-                      ),
-                      tooltip: 'Pin Reference Media',
-                      onPressed: () {
-                        final pinned = ref.read(pinnedMediaProvider);
-                        ref
-                            .read(pinnedMediaProvider.notifier)
-                            .state = pinned?.scopedId == current.scopedId
-                            ? null
-                            : current;
-                      },
-                    ),
-                    if (widget.attachments.length >= 2)
-                      IconButton(
-                        icon: const Icon(Icons.compare_rounded),
-                        tooltip: 'Compare Diff',
-                        onPressed: () {
-                          final nextIdx =
-                              (_currentIndex + 1) % widget.attachments.length;
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => MediaDiffViewerScreen(
-                                left: current,
-                                right: widget.attachments[nextIdx],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.info_outline),
-                      tooltip: 'Media Metadata',
-                      onPressed: () => _showMetadata(context, current),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.ios_share_rounded),
-                      tooltip: 'Export to Gallery',
-                      onPressed: () => _exportCurrentToGallery(current),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.download_rounded),
-                      tooltip: 'Download',
-                      onPressed: () => _downloadCurrent(current),
-                    ),
-                  ],
+                  actions: _viewerActions(context, current),
                 )
               : null,
           body: AnimatedContainer(
@@ -752,63 +786,63 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     final primary = Theme.of(context).colorScheme.primary;
     return SizedBox(
       height: 62,
-      child: Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 680),
-          margin: const EdgeInsets.symmetric(horizontal: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
           ),
-          child: ListView.separated(
-            controller: _filmstripController,
-            scrollDirection: Axis.horizontal,
-            shrinkWrap: true,
-            itemCount: widget.attachments.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (context, index) {
-              final att = widget.attachments[index];
-              final isSelected = index == _currentIndex;
-              return Semantics(
-                button: true,
-                label: 'Jump to ${att.fullFilename}',
-                child: GestureDetector(
-                  onTap: () => _jumpToMedia(index),
-                  child: Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isSelected
-                            ? primary
-                            : Colors.white.withValues(alpha: 0.2),
-                        width: isSelected ? 2 : 1,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            child: ListView.separated(
+              controller: _filmstripController,
+              scrollDirection: Axis.horizontal,
+              itemCount: widget.attachments.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (context, index) {
+                final att = widget.attachments[index];
+                final isSelected = index == _currentIndex;
+                return Semantics(
+                  button: true,
+                  label: 'Jump to ${att.fullFilename}',
+                  child: GestureDetector(
+                    onTap: () => _jumpToMedia(index),
+                    child: Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isSelected
+                              ? primary
+                              : Colors.white.withValues(alpha: 0.2),
+                          width: isSelected ? 2 : 1,
+                        ),
                       ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _buildThumbImage(att),
-                          if (att.mediaKind == MediaKind.video)
-                            const Center(
-                              child: Icon(
-                                Icons.play_circle_filled_rounded,
-                                size: 20,
-                                color: Colors.white,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            _buildThumbImage(att),
+                            if (att.mediaKind == MediaKind.video)
+                              const Center(
+                                child: Icon(
+                                  Icons.play_circle_filled_rounded,
+                                  size: 20,
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
