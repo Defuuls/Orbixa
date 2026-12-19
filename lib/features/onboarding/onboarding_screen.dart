@@ -670,7 +670,7 @@ class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
                 ),
               ),
               subtitle: const Text(
-                'Block ad, tracker, and telemetry requests in the in-app browser.',
+                'Block ad and tracker requests with EasyList, EasyPrivacy, and the other US lists.',
                 style: TextStyle(color: OrbixaTheme.lavenderMuted),
               ),
               value: adblockEnabled,

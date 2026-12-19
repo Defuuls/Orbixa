@@ -12,6 +12,7 @@ import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../services/vault_service.dart';
 import '../browser/orbixa_browser_screen.dart';
+import '../browser/us_blocklists.dart';
 import '../onboarding/onboarding_controller.dart';
 import 'filter_rules_screen.dart';
 
@@ -133,7 +134,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     setState(() => _settingsFilter = v.trim().toLowerCase()),
               ),
               if (_showSection(
-                'privacy safety archive adblock browser cache history download retention',
+                'privacy safety archive adblock easylist easyprivacy browser cache history download retention',
               )) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -160,8 +161,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       SwitchListTile(
                         secondary: const Icon(Icons.shield_outlined),
                         title: const Text('Internal Browser Adblocker'),
-                        subtitle: const Text(
-                          'Block ads, trackers, and pop-unders when opening links inside Orbixa.',
+                        subtitle: Text(
+                          'Blocks ads and trackers in the in-app browser with ${UsBlocklistCatalog.summary}.',
                         ),
                         value: ref.watch(browserAdblockEnabledProvider),
                         onChanged: (val) {

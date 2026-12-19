@@ -1,101 +1,16 @@
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
-/// Built-in ad, tracker, and pop-under blocker for Orbixa's internal browser.
-class AdblockerEngine {
-  const AdblockerEngine();
+import 'us_blocklists.dart';
 
-  /// Curated set of ad networks, trackers, analytics beacons, and pop-under hosts.
-  static const Set<String> blockedDomains = <String>{
-    'doubleclick.net',
-    'googlesyndication.com',
-    'googleadservices.com',
-    'adservice.google.com',
-    'google-analytics.com',
-    'googletagmanager.com',
-    'googletagservices.com',
-    'adnxs.com',
-    'adsrvr.org',
-    'criteo.com',
-    'criteo.net',
-    'outbrain.com',
-    'taboola.com',
-    'pubmatic.com',
-    'rubiconproject.com',
-    'openx.net',
-    'casalemedia.com',
-    'advertising.com',
-    'moatads.com',
-    'scorecardresearch.com',
-    'quantserve.com',
-    'amazon-adsystem.com',
-    'connect.facebook.net',
-    'analytics.twitter.com',
-    'ads-twitter.com',
-    'hotjar.com',
-    'mixpanel.com',
-    'segment.io',
-    'segment.com',
-    'amplitude.com',
-    'popads.net',
-    'popcash.net',
-    'propellerads.com',
-    'juicyads.com',
-    'exoclick.com',
-    'trafficjunky.com',
-    'trafficstars.com',
-    'adsterra.com',
-    'a-ads.com',
-    'coinhive.com',
-    'coin-hive.com',
-    'mediavine.com',
-    'adthrive.com',
-    'revcontent.com',
-    'mgid.com',
-    'zemanta.com',
-    'bidswitch.net',
-    'sharethrough.com',
-    'triplelift.com',
-    'indexexchange.com',
-    'smartadserver.com',
-    'adform.net',
-    'yieldmo.com',
-    'gumgum.com',
-    'teads.tv',
-    'spotxchange.com',
-    '33across.com',
-    'sonobi.com',
-    'sovrn.com',
-    'lijit.com',
-    'rhythmone.com',
-    'unityads.unity3d.com',
-    'applovin.com',
-    'vungle.com',
-    'ironsrc.com',
-    'chartboost.com',
-    'inmobi.com',
-    'tapjoy.com',
-    'adjust.com',
-    'appsflyer.com',
-    'branch.io',
-    'kochava.com',
-    'omtrdc.net',
-    '2o7.net',
-    'demdex.net',
-    'krxd.net',
-    'bluekai.com',
-    'rlcdn.com',
-    'agkn.com',
-    'exelator.com',
-    'eyeota.net',
-    'lotame.com',
-    'addthis.com',
-    'sharethis.com',
-    'disqusads.com',
-    'adroll.com',
-    'adsafeprotected.com',
-    'doubleverify.com',
-    'iasds01.com',
-  };
+/// Built-in ad, tracker, and pop-under blocker for Orbixa's internal browser.
+///
+/// Matching uses the built-in US seeds plus any domains loaded from EasyList,
+/// EasyPrivacy, Peter Lowe, AdGuard DNS, and Dan Pollock's hosts file.
+class AdblockerEngine implements AdblockerLists {
+  AdblockerEngine();
+
+  final Map<String, Set<String>> _remoteLists = {};
+  Set<String>? _blocked;
 
   /// Common CSS selectors for cosmetic ad hiding.
   static const String cosmeticCssSelector =
@@ -104,6 +19,25 @@ class AdblockerEngine {
       '.sponsored-content, .ad-slot, iframe[src*="doubleclick.net"], '
       'iframe[src*="googlesyndication.com"]';
 
+  /// How many extra downloaded domains are compiled into native content rules.
+  /// The Dart request check still uses the full set.
+  static const int maxExtraContentDomains = 2000;
+
+  Set<String> get blockedDomains => _blocked ??= {
+    ...UsBlocklistCatalog.seedDomains,
+    for (final domains in _remoteLists.values) ...domains,
+  };
+
+  int get listCount => UsBlocklistCatalog.sources.length;
+
+  @override
+  void applyRemoteLists(Map<String, Set<String>> lists) {
+    _remoteLists
+      ..clear()
+      ..addAll(lists);
+    _blocked = null;
+  }
+
   /// Returns `true` if [rawUrl] belongs to a blocked ad/tracker domain.
   bool isBlockedUrl(String rawUrl) {
     final uri = Uri.tryParse(rawUrl);
@@ -111,26 +45,27 @@ class AdblockerEngine {
     return isBlockedUri(uri);
   }
 
-  /// Returns `true` if [uri.host] or any of its parent domains is in [blockedDomains].
+  /// Returns `true` if [uri.host] or any of its parent domains is blocked.
   bool isBlockedUri(Uri uri) {
+    final domains = blockedDomains;
     var host = uri.host.toLowerCase();
     if (host.isEmpty) return false;
     while (true) {
-      if (blockedDomains.contains(host)) return true;
+      if (domains.contains(host)) return true;
       final dotIndex = host.indexOf('.');
       if (dotIndex < 0 || dotIndex == host.length - 1) return false;
       host = host.substring(dotIndex + 1);
     }
   }
 
-  /// Builds native [ContentBlocker] rules for iOS (`WKContentRuleList`) and Android.
+  /// Builds native [ContentBlocker] rules for iOS and Android.
   List<ContentBlocker> buildContentBlockers() {
     final blockers = <ContentBlocker>[
-      for (final domain in blockedDomains)
+      for (final domain in UsBlocklistCatalog.seedDomains)
+        _domainBlocker(domain),
+      for (final filter in _extraContentFilters())
         ContentBlocker(
-          trigger: ContentBlockerTrigger(
-            urlFilter: '^https?://([a-z0-9-]+\\.)*${RegExp.escape(domain)}/',
-          ),
+          trigger: ContentBlockerTrigger(urlFilter: filter),
           action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
         ),
       ContentBlocker(
@@ -142,5 +77,33 @@ class AdblockerEngine {
       ),
     ];
     return blockers;
+  }
+
+  List<String> _extraContentFilters() {
+    final extras =
+        blockedDomains.difference(UsBlocklistCatalog.seedDomains).toList()
+          ..sort();
+    final limited = extras.length > maxExtraContentDomains
+        ? extras.sublist(0, maxExtraContentDomains)
+        : extras;
+    const chunkSize = 20;
+    final filters = <String>[];
+    for (var i = 0; i < limited.length; i += chunkSize) {
+      final end = i + chunkSize > limited.length
+          ? limited.length
+          : i + chunkSize;
+      final alternation = limited.sublist(i, end).map(RegExp.escape).join('|');
+      filters.add('^https?://([a-z0-9-]+\\.)*($alternation)/');
+    }
+    return filters;
+  }
+
+  ContentBlocker _domainBlocker(String domain) {
+    return ContentBlocker(
+      trigger: ContentBlockerTrigger(
+        urlFilter: '^https?://([a-z0-9-]+\\.)*${RegExp.escape(domain)}/',
+      ),
+      action: ContentBlockerAction(type: ContentBlockerActionType.BLOCK),
+    );
   }
 }
