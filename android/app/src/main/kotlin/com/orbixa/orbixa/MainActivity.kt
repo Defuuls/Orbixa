@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.view.Display
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
@@ -26,6 +28,27 @@ class MainActivity : FlutterActivity() {
     private val keystoreAlias = "com.orbixa.credentials.aes"
     private val requestPickDirectory = 4107
     private var pendingPickResult: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestHighestRefreshRate()
+    }
+
+    /// Asks the panel for its fastest mode. Pixel 10 Pro XL is 120 Hz.
+    /// This uses the platform display API, so it works on GrapheneOS.
+    private fun requestHighestRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val current: Display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display ?: return
+        } else {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay
+        }
+        val fastest = current.supportedModes.maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply {
+            preferredDisplayModeId = fastest.modeId
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

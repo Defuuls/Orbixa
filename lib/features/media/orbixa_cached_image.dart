@@ -9,6 +9,7 @@ import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 
 import '../../app/providers.dart';
 import '../../core/networking/app_http_client.dart';
+import '../../platform/device_performance.dart';
 
 /// Image widget backed by [DiskMediaCache] with bounded LRU eviction,
 /// pre-flight redirect/DNS SSRF validation, and payload safety checks.
@@ -218,8 +219,9 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
           final rawCacheWidth = !_disableResize && effectiveWidth != null
               ? (effectiveWidth * dpr).round()
               : null;
+          final profile = DevicePerformance.current;
           final cacheWidth = (rawCacheWidth != null && rawCacheWidth > 0)
-              ? rawCacheWidth
+              ? profile.capDecode(rawCacheWidth)
               : null;
           final rawCacheHeight =
               !_disableResize &&
@@ -229,7 +231,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
               ? (widget.height! * dpr).round()
               : null;
           final cacheHeight = (rawCacheHeight != null && rawCacheHeight > 0)
-              ? rawCacheHeight
+              ? profile.capDecode(rawCacheHeight)
               : null;
           return Image.file(
             _cachedFile!,
@@ -238,6 +240,8 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
             cacheWidth: cacheWidth,
             cacheHeight: cacheHeight,
             fit: widget.fit,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
             errorBuilder: (_, _, _) {
               final failedEpoch = _resolveEpoch;
               if (!_disableResize &&

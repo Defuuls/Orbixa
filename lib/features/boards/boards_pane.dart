@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../platform/device_performance.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
@@ -243,6 +244,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               final visible = [...starred, ...unstarred];
 
               return ListView.builder(
+                cacheExtent: DevicePerformance.current.scrollCacheExtent,
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(context).bottom,
                 ),

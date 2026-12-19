@@ -13,10 +13,12 @@ import 'app/providers.dart';
 import 'app/theme.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'platform/device_performance.dart';
 import 'platform/platform_bridge.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  DevicePerformance.applyImageCache();
   MediaKit.ensureInitialized();
 
   final supportDir = await getApplicationSupportDirectory();

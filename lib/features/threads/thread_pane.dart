@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../platform/device_performance.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/linkified_text.dart';
@@ -1033,6 +1034,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                         ),
                                         child: ListView.separated(
                                           controller: _scrollController,
+                                          cacheExtent: DevicePerformance
+                                              .current
+                                              .scrollCacheExtent,
                                           physics:
                                               const AlwaysScrollableScrollPhysics(),
                                           padding: EdgeInsets.fromLTRB(
