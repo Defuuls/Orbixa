@@ -158,12 +158,17 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
 
     final targetPost = posts[targetIndex];
     final key = _keyForPost(targetPost);
-    if (key.currentContext != null) {
-      await Scrollable.ensureVisible(
-        key.currentContext!,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-      );
+    final jumpContext = key.currentContext;
+    if (jumpContext != null && jumpContext.mounted) {
+      try {
+        await Scrollable.ensureVisible(
+          jumpContext,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        );
+      } catch (_) {
+        return;
+      }
       if (mounted && epoch == _jumpEpoch) {
         _saveCurrentScrollOffset(thread.scopedId);
       }
@@ -1677,10 +1682,16 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                   if (showMinimap)
                                     ThreadMinimapRail(
                                       posts: visiblePosts,
-                                      onJumpToPostIndex: (idx) => _jumpToPost(
-                                        thread,
-                                        visiblePosts[idx].postId,
-                                      ),
+                                      onJumpToPostIndex: (idx) {
+                                        if (idx < 0 ||
+                                            idx >= visiblePosts.length) {
+                                          return;
+                                        }
+                                        _jumpToPost(
+                                          thread,
+                                          visiblePosts[idx].postId,
+                                        );
+                                      },
                                     ),
                                 ],
                               );

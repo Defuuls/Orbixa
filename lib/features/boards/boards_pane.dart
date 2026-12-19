@@ -47,10 +47,12 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: LayoutBuilder(
             builder: (context, constraints) {
+              final selectedId = selectedSource?.id;
+              final selectedIsListed = sources.any((s) => s.id == selectedId);
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
-                  key: ValueKey(selectedSource?.id),
-                  initialValue: selectedSource?.id,
+                  key: ValueKey(selectedIsListed ? selectedId : null),
+                  initialValue: selectedIsListed ? selectedId : null,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     hintText: 'Source',
@@ -68,7 +70,9 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                       .toList(),
                   onChanged: (id) {
                     if (id == null) return;
-                    final next = sources.firstWhere((s) => s.id == id);
+                    final matches = sources.where((s) => s.id == id);
+                    if (matches.isEmpty) return;
+                    final next = matches.first;
                     ref.read(selectedSourceProvider.notifier).state = next;
                     ref.read(selectedBoardProvider.notifier).state = null;
                     ref.read(selectedThreadSummaryProvider.notifier).state =

@@ -9,6 +9,7 @@ import 'package:orbixa/features/browser/us_blocklists.dart';
 import 'package:orbixa/features/media/media_viewer_screen.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/main.dart';
+import 'package:orbixa/services/vault_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _CompletedOnboarding extends OnboardingController {
@@ -200,6 +201,22 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  test('a broken favorite does not abort a vault import', () async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+    const raw = '''
+{
+  "favorites": [
+    {"kind": "board"},
+    {"id": "fourchan:g", "kind": "board", "sourceId": "fourchan", "boardId": "g", "title": "Technology"}
+  ]
+}
+''';
+    final res = await const VaultService().importVaultJson(raw, database: db);
+    expect(res.favoritesRestored, 1);
+    expect(db.getFavorites().single.boardId, 'g');
+  });
 
   testWidgets('empty media viewer does not crash', (tester) async {
     await tester.pumpWidget(

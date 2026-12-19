@@ -587,7 +587,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                 ? DismissDirection.endToStart
                                 : DismissDirection.startToEnd);
                       return Dismissible(
-                        key: ValueKey('swipe_${thread.scopedId}'),
+                        key: ValueKey('swipe_${thread.scopedId}_$index'),
                         direction: dir,
                         background: Container(
                           alignment: Alignment.centerLeft,
