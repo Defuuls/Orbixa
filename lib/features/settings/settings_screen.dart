@@ -132,605 +132,656 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onChanged: (v) =>
                     setState(() => _settingsFilter = v.trim().toLowerCase()),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Privacy & Safety',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.inventory_2_outlined),
-                      title: const Text('Enable Archive Feature'),
-                      subtitle: const Text(
-                        'Show Archives tab, offline thread snapshots, and external archive lookup.',
-                      ),
-                      value: archivesEnabled,
-                      onChanged: (val) {
-                        ref.read(archivesEnabledProvider.notifier).state = val;
-                      },
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      secondary: const Icon(Icons.shield_outlined),
-                      title: const Text('Internal Browser Adblocker'),
-                      subtitle: const Text(
-                        'Block ads, trackers, and pop-unders when opening links inside Orbixa.',
-                      ),
-                      value: ref.watch(browserAdblockEnabledProvider),
-                      onChanged: (val) {
-                        ref.read(browserAdblockEnabledProvider.notifier).state =
-                            val;
-                      },
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.public_rounded),
-                      title: const Text('Open Internal Browser'),
-                      subtitle: Text(
-                        ref.watch(browserLastUrlProvider) ??
-                            'Resume last page, bookmarks, and history',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const OrbixaBrowserScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.auto_delete_outlined),
-                      title: const Text('Cache & Search Retention'),
-                      subtitle: Text(
-                        '${db.indexedPostCount} cached posts • Favorited threads & snapshots are kept',
-                      ),
-                      trailing: DropdownButton<int>(
-                        value: ref.watch(cacheRetentionDaysProvider),
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 7, child: Text('7 days')),
-                          DropdownMenuItem(value: 30, child: Text('30 days')),
-                          DropdownMenuItem(value: 90, child: Text('90 days')),
-                          DropdownMenuItem(value: 0, child: Text('Never')),
-                        ],
-                        onChanged: (days) {
-                          if (days == null) return;
-                          ref.read(cacheRetentionDaysProvider.notifier).state =
-                              days;
-                          if (days > 0) {
-                            db.pruneOldCachedData(
-                              retention: Duration(days: days),
-                            );
-                            setState(() {});
-                          }
+              if (_showSection(
+                'privacy safety archive adblock browser cache history download retention',
+              )) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Privacy & Safety',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        secondary: const Icon(Icons.inventory_2_outlined),
+                        title: const Text('Enable Archive Feature'),
+                        subtitle: const Text(
+                          'Show Archives tab, offline thread snapshots, and external archive lookup.',
+                        ),
+                        value: archivesEnabled,
+                        onChanged: (val) {
+                          ref.read(archivesEnabledProvider.notifier).state =
+                              val;
                         },
                       ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.delete_sweep_outlined),
-                      title: const Text('Clear History & Search Index'),
-                      trailing: _isClearingHistory
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : null,
-                      onTap: _isClearingHistory
-                          ? null
-                          : () => _confirmAndClearHistory(db),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.folder_open_outlined),
-                      title: const Text('Download Location'),
-                      subtitle: Text(
-                        downloadLocation != null
-                            ? 'Custom folder: ${downloadLocation.label}'
-                            : 'App Storage (Default)',
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        secondary: const Icon(Icons.shield_outlined),
+                        title: const Text('Internal Browser Adblocker'),
+                        subtitle: const Text(
+                          'Block ads, trackers, and pop-unders when opening links inside Orbixa.',
+                        ),
+                        value: ref.watch(browserAdblockEnabledProvider),
+                        onChanged: (val) {
+                          ref
+                                  .read(browserAdblockEnabledProvider.notifier)
+                                  .state =
+                              val;
+                        },
                       ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (downloadLocation != null)
-                            IconButton(
-                              tooltip: 'Reset to Default',
-                              icon: const Icon(Icons.restart_alt_rounded),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.public_rounded),
+                        title: const Text('Open Internal Browser'),
+                        subtitle: Text(
+                          ref.watch(browserLastUrlProvider) ??
+                              'Resume last page, bookmarks, and history',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const OrbixaBrowserScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.auto_delete_outlined),
+                        title: const Text('Cache & Search Retention'),
+                        subtitle: Text(
+                          '${db.indexedPostCount} cached posts • Favorited threads & snapshots are kept',
+                        ),
+                        trailing: DropdownButton<int>(
+                          value: ref.watch(cacheRetentionDaysProvider),
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(value: 7, child: Text('7 days')),
+                            DropdownMenuItem(value: 30, child: Text('30 days')),
+                            DropdownMenuItem(value: 90, child: Text('90 days')),
+                            DropdownMenuItem(value: 0, child: Text('Never')),
+                          ],
+                          onChanged: (days) {
+                            if (days == null) return;
+                            ref
+                                    .read(cacheRetentionDaysProvider.notifier)
+                                    .state =
+                                days;
+                            if (days > 0) {
+                              db.pruneOldCachedData(
+                                retention: Duration(days: days),
+                              );
+                              setState(() {});
+                            }
+                          },
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.delete_sweep_outlined),
+                        title: const Text('Clear History & Search Index'),
+                        trailing: _isClearingHistory
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : null,
+                        onTap: _isClearingHistory
+                            ? null
+                            : () => _confirmAndClearHistory(db),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.folder_open_outlined),
+                        title: const Text('Download Location'),
+                        subtitle: Text(
+                          downloadLocation != null
+                              ? 'Custom folder: ${downloadLocation.label}'
+                              : 'App Storage (Default)',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (downloadLocation != null)
+                              IconButton(
+                                tooltip: 'Reset to Default',
+                                icon: const Icon(Icons.restart_alt_rounded),
+                                onPressed: () async {
+                                  await ref
+                                      .read(downloadLocationProvider.notifier)
+                                      .resetToDefault();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Download location reset to App Storage.',
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            TextButton(
                               onPressed: () async {
-                                await ref
+                                final picked = await ref
                                     .read(downloadLocationProvider.notifier)
-                                    .resetToDefault();
-                                if (!context.mounted) return;
+                                    .pickLocation();
+                                if (!context.mounted || picked == null) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'Download location reset to App Storage.',
+                                      'Downloads will also save to "${picked.label}".',
                                     ),
                                   ),
                                 );
                               },
+                              child: const Text('Choose'),
                             ),
-                          TextButton(
-                            onPressed: () async {
-                              final picked = await ref
-                                  .read(downloadLocationProvider.notifier)
-                                  .pickLocation();
-                              if (!context.mounted || picked == null) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Downloads will also save to "${picked.label}".',
-                                  ),
-                                ),
-                              );
-                            },
-                            child: const Text('Choose'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.cleaning_services_outlined),
-                      title: const Text('Clear Disk Media Cache'),
-                      trailing: _isClearingCache
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : null,
-                      onTap: _isClearingCache ? null : _confirmAndClearCache,
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.rocket_launch_outlined),
-                      title: const Text('Replay Welcome & Onboarding'),
-                      onTap: () {
-                        ref
-                            .read(onboardingCompletedProvider.notifier)
-                            .resetOnboarding();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Appearance',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Reading Theme',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Choose a curated palette for catalog browsing and thread reading.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: OrbixaThemeMode.values.map((mode) {
-                          final activeTheme = ref.watch(themeModeProvider);
-                          final isSelected = activeTheme == mode;
-                          final swatchColor = switch (mode) {
-                            OrbixaThemeMode.dark => OrbixaTheme.deepVoid,
-                            OrbixaThemeMode.light => const Color(0xFFF6F1FB),
-                            OrbixaThemeMode.oled => const Color(0xFF000000),
-                            OrbixaThemeMode.sepia => const Color(0xFFEBE4D5),
-                          };
-                          return ChoiceChip(
-                            selected: isSelected,
-                            avatar: Container(
-                              width: 16,
-                              height: 16,
-                              decoration: BoxDecoration(
-                                color: swatchColor,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Theme.of(context).colorScheme.outline,
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.cleaning_services_outlined),
+                        title: const Text('Clear Disk Media Cache'),
+                        trailing: _isClearingCache
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
                                 ),
-                              ),
-                            ),
-                            label: Text('${mode.label} • ${mode.subtitle}'),
-                            onSelected: (_) {
-                              ref.read(themeModeProvider.notifier).state = mode;
-                            },
-                          );
-                        }).toList(),
+                              )
+                            : null,
+                        onTap: _isClearingCache ? null : _confirmAndClearCache,
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Storage Dashboard',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              _StorageDashboardCard(
-                dbPath: ref.watch(databaseFilePathProvider),
-                downloadsDir: ref.watch(downloadsDirectoryProvider),
-                cacheDir: ref.watch(cacheDirectoryProvider),
-                refreshTick: _storageRefreshTick,
-                isPruning: _isPruningMedia,
-                onPruneUnstarred: () async {
-                  final estimate = db.estimatePruneUnstarredMedia(
-                    olderThan: const Duration(days: 30),
-                  );
-                  if (estimate.count == 0) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('No unstarred media older than 30 days.'),
-                      ),
-                    );
-                    return;
-                  }
-                  final estMb = (estimate.totalBytes / (1024 * 1024))
-                      .toStringAsFixed(1);
-                  final confirmed = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Prune Unstarred Media?'),
-                      content: Text(
-                        'Removes ${estimate.count} unstarred media items • Frees $estMb MB',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Cancel'),
+              ],
+              if (_showSection(
+                'appearance theme dark light oled sepia reading',
+              )) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Appearance',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Reading Theme',
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
-                        FilledButton(
-                          onPressed: () => Navigator.of(ctx).pop(true),
-                          child: const Text('Prune'),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Choose a curated palette for catalog browsing and thread reading.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: OrbixaThemeMode.values.map((mode) {
+                            final activeTheme = ref.watch(themeModeProvider);
+                            final isSelected = activeTheme == mode;
+                            final swatchColor = switch (mode) {
+                              OrbixaThemeMode.dark => OrbixaTheme.deepVoid,
+                              OrbixaThemeMode.light => const Color(0xFFF6F1FB),
+                              OrbixaThemeMode.oled => const Color(0xFF000000),
+                              OrbixaThemeMode.sepia => const Color(0xFFEBE4D5),
+                            };
+                            return ChoiceChip(
+                              selected: isSelected,
+                              avatar: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: swatchColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outline,
+                                  ),
+                                ),
+                              ),
+                              label: Text('${mode.label} • ${mode.subtitle}'),
+                              onSelected: (_) {
+                                ref.read(themeModeProvider.notifier).state =
+                                    mode;
+                              },
+                            );
+                          }).toList(),
                         ),
                       ],
-                    ),
-                  );
-                  if (confirmed != true || !context.mounted) return;
-
-                  setState(() => _isPruningMedia = true);
-                  try {
-                    final removedPaths = db.pruneUnstarredMediaFiles(
-                      olderThan: const Duration(days: 30),
-                    );
-                    var deletedFiles = 0;
-                    for (final path in removedPaths) {
-                      final f = File(path);
-                      if (await f.exists()) {
-                        await f.delete();
-                        deletedFiles += 1;
-                      }
-                    }
-                    ref.read(mediaFilesProvider.notifier).state = db
-                        .getMediaFiles();
-                    if (!context.mounted) return;
-                    setState(() => _storageRefreshTick += 1);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Pruned ${removedPaths.length} unstarred media records ($deletedFiles files deleted).',
-                        ),
-                      ),
-                    );
-                  } finally {
-                    if (mounted) {
-                      setState(() => _isPruningMedia = false);
-                    }
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Archival & Storage Automation',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      secondary: const Icon(Icons.auto_awesome_outlined),
-                      title: const Text('Auto-Archive Watched Threads'),
-                      subtitle: const Text(
-                        'Automatically preserve favorited threads near bump limit.',
-                      ),
-                      value: ref.watch(autoArchiveWatchedProvider),
-                      onChanged: (val) {
-                        ref.read(autoArchiveWatchedProvider.notifier).state =
-                            val;
-                      },
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      secondary: const Icon(Icons.videocam_off_outlined),
-                      title: const Text('Skip Heavy Videos (> 5 MB)'),
-                      subtitle: const Text(
-                        'Archive high-res images only and skip heavy WebM/MP4 files.',
-                      ),
-                      value: ref.watch(archiveSkipHeavyVideosProvider),
-                      onChanged: (val) {
-                        ref
-                                .read(archiveSkipHeavyVideosProvider.notifier)
-                                .state =
-                            val;
-                      },
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.drive_file_rename_outline),
-                      title: const Text('Archive Filename Template'),
-                      subtitle: Text(
-                        ref.watch(archiveFilenameTemplateProvider),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: TextButton(
-                        onPressed: () => _editFilenameTemplate(context),
-                        child: const Text('Edit'),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.data_usage_outlined),
-                      title: const Text('Smart Storage Quota (LRU)'),
-                      subtitle: const Text(
-                        'Protects starred threads; prunes oldest unstarred media.',
-                      ),
-                      trailing: DropdownButton<int>(
-                        value: ref.watch(storageQuotaMbProvider),
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 1024, child: Text('1 GB')),
-                          DropdownMenuItem(value: 2048, child: Text('2 GB')),
-                          DropdownMenuItem(value: 5120, child: Text('5 GB')),
-                          DropdownMenuItem(value: 10240, child: Text('10 GB')),
-                          DropdownMenuItem(value: 0, child: Text('Unlimited')),
-                        ],
-                        onChanged: (mb) {
-                          if (mb == null) return;
-                          ref.read(storageQuotaMbProvider.notifier).state = mb;
-                        },
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.cleaning_services_rounded),
-                      title: const Text('Run LRU Quota Cleanup'),
-                      trailing: TextButton(
-                        onPressed: () => _runLruQuotaCleanup(db),
-                        child: const Text('Run'),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.import_export_rounded),
-                      title: const Text('Portable Vault Backup'),
-                      subtitle: const Text(
-                        'Export or import favorites, snapshots, and preferences.',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton(
-                            onPressed: () => _exportVault(db),
-                            child: const Text('Export'),
-                          ),
-                          TextButton(
-                            onPressed: () => _importVault(db),
-                            child: const Text('Import'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Full-Text Search (SQLite FTS5)',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _searchCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Search archived titles, posts, filenames...',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Clear search',
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            setState(() => _searchQuery = '');
-                          },
-                        )
-                      : null,
-                ),
-                onChanged: (v) => setState(() => _searchQuery = v),
-              ),
-              if (trimmedQuery.isNotEmpty && hits.isEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'No indexed posts matching "$trimmedQuery".',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ] else if (hits.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                ...hits.map(
-                  (h) => ListTile(
-                    title: Text(
-                      '/${h.boardId}/ #${h.threadId} • ${h.author}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      h.snippet,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => _openThread(
-                      sourceId: h.sourceId,
-                      boardId: h.boardId,
-                      threadId: h.threadId,
-                      title: h.subject.isNotEmpty
-                          ? h.subject
-                          : '/${h.boardId}/ #${h.threadId}',
                     ),
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
-              Text(
-                'Privacy, Discretion & Filtering',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      title: const Text('Stealth Privacy Mode'),
-                      subtitle: const Text(
-                        'Blur thumbnails until hovered/tapped & mask app switcher',
-                      ),
-                      value: ref.watch(stealthPrivacyModeProvider),
-                      onChanged: (v) =>
-                          ref.read(stealthPrivacyModeProvider.notifier).state =
-                              v,
-                    ),
-                    SwitchListTile(
-                      title: const Text('Zero-Trace Ephemeral Mode'),
-                      subtitle: const Text(
-                        'Bypass SQLite history/cache writes & clear temp cache on exit',
-                      ),
-                      value: ref.watch(ephemeralModeProvider),
-                      onChanged: (v) async {
-                        ref.read(ephemeralModeProvider.notifier).state = v;
-                        if (!v) {
-                          ref.read(databaseProvider).clearHistoryAndSearch();
-                          await ref.read(diskMediaCacheProvider).clear();
-                        }
-                      },
-                    ),
-                    SwitchListTile(
-                      title: const Text('Auto-Dim Duplicate Thread Images'),
-                      subtitle: const Text(
-                        'Dim repeated reaction images using 64-bit dHash',
-                      ),
-                      value: ref.watch(dimDuplicatesInThreadProvider),
-                      onChanged: (v) =>
-                          ref
-                                  .read(dimDuplicatesInThreadProvider.notifier)
-                                  .state =
-                              v,
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.lock_outline_rounded),
-                      title: Text(
-                        ref.watch(stealthPinHashProvider) != null
-                            ? 'Privacy PIN Enabled'
-                            : 'Set Privacy PIN Lock',
-                      ),
-                      subtitle: const Text(
-                        'Require a PIN before revealing Orbixa',
-                      ),
-                      trailing: ref.watch(stealthPinHashProvider) != null
-                          ? TextButton(
-                              onPressed: () {
-                                ref
-                                        .read(stealthPinHashProvider.notifier)
-                                        .state =
-                                    null;
-                              },
-                              child: const Text('Clear PIN'),
-                            )
-                          : const Icon(Icons.chevron_right_rounded),
-                      onTap: () async {
-                        final ctrl = TextEditingController();
-                        final pin = await showDialog<String>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Set Privacy PIN'),
-                            content: TextField(
-                              controller: ctrl,
-                              obscureText: true,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: 'Enter PIN',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () =>
-                                    Navigator.of(ctx).pop(ctrl.text.trim()),
-                                child: const Text('Save PIN'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (pin != null && pin.isNotEmpty) {
-                          final digest = sha256
-                              .convert(utf8.encode(pin))
-                              .toString();
-                          ref.read(stealthPinHashProvider.notifier).state =
-                              digest;
-                          ref
-                                  .read(
-                                    stealthLockAuthenticatedProvider.notifier,
-                                  )
-                                  .state =
-                              true;
-                        }
-                      },
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.filter_alt_outlined),
-                      title: const Text('Regex & Hash Filter Manager'),
-                      subtitle: Text(
-                        '${ref.watch(filterRulesProvider).length} rule(s) configured',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const FilterRulesScreen(),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+              if (_showSection(
+                'storage dashboard prune sqlite quota files',
+              )) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Storage Dashboard',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
+                const SizedBox(height: 8),
+                _StorageDashboardCard(
+                  dbPath: ref.watch(databaseFilePathProvider),
+                  downloadsDir: ref.watch(downloadsDirectoryProvider),
+                  cacheDir: ref.watch(cacheDirectoryProvider),
+                  refreshTick: _storageRefreshTick,
+                  isPruning: _isPruningMedia,
+                  onPruneUnstarred: () async {
+                    final estimate = db.estimatePruneUnstarredMedia(
+                      olderThan: const Duration(days: 30),
+                    );
+                    if (estimate.count == 0) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'No unstarred media older than 30 days.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    final estMb = (estimate.totalBytes / (1024 * 1024))
+                        .toStringAsFixed(1);
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Prune Unstarred Media?'),
+                        content: Text(
+                          'Removes ${estimate.count} unstarred media items • Frees $estMb MB',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('Prune'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+
+                    setState(() => _isPruningMedia = true);
+                    try {
+                      final removedPaths = db.pruneUnstarredMediaFiles(
+                        olderThan: const Duration(days: 30),
+                      );
+                      var deletedFiles = 0;
+                      for (final path in removedPaths) {
+                        final f = File(path);
+                        if (await f.exists()) {
+                          await f.delete();
+                          deletedFiles += 1;
+                        }
+                      }
+                      ref.read(mediaFilesProvider.notifier).state = db
+                          .getMediaFiles();
+                      if (!context.mounted) return;
+                      setState(() => _storageRefreshTick += 1);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Pruned ${removedPaths.length} unstarred media records ($deletedFiles files deleted).',
+                          ),
+                        ),
+                      );
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isPruningMedia = false);
+                      }
+                    }
+                  },
+                ),
+              ],
+              if (_showSection(
+                'archives filename quota vault lru auto-archive video backup',
+              )) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Archives',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        secondary: const Icon(Icons.auto_awesome_outlined),
+                        title: const Text('Auto-Archive Watched Threads'),
+                        subtitle: const Text(
+                          'Automatically preserve favorited threads near bump limit.',
+                        ),
+                        value: ref.watch(autoArchiveWatchedProvider),
+                        onChanged: (val) {
+                          ref.read(autoArchiveWatchedProvider.notifier).state =
+                              val;
+                        },
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        secondary: const Icon(Icons.videocam_off_outlined),
+                        title: const Text('Skip Heavy Videos (> 5 MB)'),
+                        subtitle: const Text(
+                          'Archive high-res images only and skip heavy WebM/MP4 files.',
+                        ),
+                        value: ref.watch(archiveSkipHeavyVideosProvider),
+                        onChanged: (val) {
+                          ref
+                                  .read(archiveSkipHeavyVideosProvider.notifier)
+                                  .state =
+                              val;
+                        },
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.drive_file_rename_outline),
+                        title: const Text('Archive Filename Template'),
+                        subtitle: Text(
+                          ref.watch(archiveFilenameTemplateProvider),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: TextButton(
+                          onPressed: () => _editFilenameTemplate(context),
+                          child: const Text('Edit'),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.data_usage_outlined),
+                        title: const Text('Smart Storage Quota (LRU)'),
+                        subtitle: const Text(
+                          'Protects starred threads; prunes oldest unstarred media.',
+                        ),
+                        trailing: DropdownButton<int>(
+                          value: ref.watch(storageQuotaMbProvider),
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(value: 1024, child: Text('1 GB')),
+                            DropdownMenuItem(value: 2048, child: Text('2 GB')),
+                            DropdownMenuItem(value: 5120, child: Text('5 GB')),
+                            DropdownMenuItem(
+                              value: 10240,
+                              child: Text('10 GB'),
+                            ),
+                            DropdownMenuItem(
+                              value: 0,
+                              child: Text('Unlimited'),
+                            ),
+                          ],
+                          onChanged: (mb) {
+                            if (mb == null) return;
+                            ref.read(storageQuotaMbProvider.notifier).state =
+                                mb;
+                          },
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.cleaning_services_rounded),
+                        title: const Text('Run LRU Quota Cleanup'),
+                        trailing: TextButton(
+                          onPressed: () => _runLruQuotaCleanup(db),
+                          child: const Text('Run'),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.import_export_rounded),
+                        title: const Text('Portable Vault Backup'),
+                        subtitle: const Text(
+                          'Export or import favorites, snapshots, and preferences.',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () => _exportVault(db),
+                              child: const Text('Export'),
+                            ),
+                            TextButton(
+                              onPressed: () => _importVault(db),
+                              child: const Text('Import'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_showSection(
+                'search saved posts index titles filenames',
+              )) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Search saved posts',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _searchCtrl,
+                  decoration: InputDecoration(
+                    hintText: 'Search archived titles, posts, filenames...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                ),
+                if (trimmedQuery.isNotEmpty && hits.isEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'No indexed posts matching "$trimmedQuery".',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ] else if (hits.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ...hits.map(
+                    (h) => ListTile(
+                      title: Text(
+                        '/${h.boardId}/ #${h.threadId} • ${h.author}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        h.snippet,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => _openThread(
+                        sourceId: h.sourceId,
+                        boardId: h.boardId,
+                        threadId: h.threadId,
+                        title: h.subject.isNotEmpty
+                            ? h.subject
+                            : '/${h.boardId}/ #${h.threadId}',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              if (_showSection(
+                'stealth ephemeral offline pin filter blur privacy discretion',
+              )) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Privacy, Discretion & Filtering',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Card(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        title: const Text('Stealth Privacy Mode'),
+                        subtitle: const Text(
+                          'Blur thumbnails until hovered/tapped & mask app switcher',
+                        ),
+                        value: ref.watch(stealthPrivacyModeProvider),
+                        onChanged: (v) =>
+                            ref
+                                    .read(stealthPrivacyModeProvider.notifier)
+                                    .state =
+                                v,
+                      ),
+                      SwitchListTile(
+                        title: const Text('Offline Mode'),
+                        subtitle: const Text(
+                          'Read saved boards, threads, and media without opening a connection',
+                        ),
+                        value: ref.watch(offlineOnlyProvider),
+                        onChanged: (v) =>
+                            ref.read(offlineOnlyProvider.notifier).state = v,
+                      ),
+                      SwitchListTile(
+                        title: const Text('Zero-Trace Ephemeral Mode'),
+                        subtitle: const Text(
+                          'Bypass SQLite history/cache writes & clear temp cache on exit',
+                        ),
+                        value: ref.watch(ephemeralModeProvider),
+                        onChanged: (v) async {
+                          ref.read(ephemeralModeProvider.notifier).state = v;
+                          if (!v) {
+                            ref.read(databaseProvider).clearHistoryAndSearch();
+                            await ref.read(diskMediaCacheProvider).clear();
+                          }
+                        },
+                      ),
+                      SwitchListTile(
+                        title: const Text('Auto-Dim Duplicate Thread Images'),
+                        subtitle: const Text(
+                          'Dim repeated reaction images using 64-bit dHash',
+                        ),
+                        value: ref.watch(dimDuplicatesInThreadProvider),
+                        onChanged: (v) =>
+                            ref
+                                    .read(
+                                      dimDuplicatesInThreadProvider.notifier,
+                                    )
+                                    .state =
+                                v,
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.lock_outline_rounded),
+                        title: Text(
+                          ref.watch(stealthPinHashProvider) != null
+                              ? 'Privacy PIN Enabled'
+                              : 'Set Privacy PIN Lock',
+                        ),
+                        subtitle: const Text(
+                          'Require a PIN before revealing Orbixa',
+                        ),
+                        trailing: ref.watch(stealthPinHashProvider) != null
+                            ? TextButton(
+                                onPressed: () {
+                                  ref
+                                          .read(stealthPinHashProvider.notifier)
+                                          .state =
+                                      null;
+                                },
+                                child: const Text('Clear PIN'),
+                              )
+                            : const Icon(Icons.chevron_right_rounded),
+                        onTap: () async {
+                          final ctrl = TextEditingController();
+                          final pin = await showDialog<String>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Set Privacy PIN'),
+                              content: TextField(
+                                controller: ctrl,
+                                obscureText: true,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'Enter PIN',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.of(ctx).pop(ctrl.text.trim()),
+                                  child: const Text('Save PIN'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (pin != null && pin.isNotEmpty) {
+                            final digest = sha256
+                                .convert(utf8.encode(pin))
+                                .toString();
+                            ref.read(stealthPinHashProvider.notifier).state =
+                                digest;
+                            ref
+                                    .read(
+                                      stealthLockAuthenticatedProvider.notifier,
+                                    )
+                                    .state =
+                                true;
+                          }
+                        },
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.filter_alt_outlined),
+                        title: const Text('Regex & Hash Filter Manager'),
+                        subtitle: Text(
+                          '${ref.watch(filterRulesProvider).length} rule(s) configured',
+                        ),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const FilterRulesScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (_settingsFilter.isEmpty ||
                   'network proxy fallback archives downloads bandwidth wifi cellular'
                       .contains(_settingsFilter)) ...[
@@ -1158,189 +1209,219 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
-              Text(
-                'Content Filtering (Muted Keywords)',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _muteCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'Add keyword to hide matching threads...',
-                        isDense: true,
+              if (_showSection('mute highlight keyword filter')) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Content Filtering (Muted Keywords)',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _muteCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'Add keyword to hide matching threads...',
+                          isDense: true,
+                        ),
+                        onSubmitted: (_) => _addMutedKeyword(muted),
                       ),
-                      onSubmitted: (_) => _addMutedKeyword(muted),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.tonal(
-                    onPressed: () => _addMutedKeyword(muted),
-                    child: const Text('Mute'),
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: () => _addMutedKeyword(muted),
+                      child: const Text('Mute'),
+                    ),
+                  ],
+                ),
+                if (muted.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: muted
+                        .map(
+                          (kw) => InputChip(
+                            label: Text(kw),
+                            onDeleted: () {
+                              ref.read(mutedKeywordsProvider.notifier).state =
+                                  muted.where((k) => k != kw).toList();
+                            },
+                          ),
+                        )
+                        .toList(),
                   ),
                 ],
-              ),
-              if (muted.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: muted
-                      .map(
-                        (kw) => InputChip(
-                          label: Text(kw),
-                          onDeleted: () {
-                            ref.read(mutedKeywordsProvider.notifier).state =
-                                muted.where((k) => k != kw).toList();
-                          },
-                        ),
-                      )
-                      .toList(),
+                const SizedBox(height: 20),
+                Text(
+                  'Highlighted Keywords (${highlighted.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ],
-              const SizedBox(height: 20),
-              Text(
-                'Highlighted Keywords (${highlighted.length})',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _highlightCtrl,
-                      decoration: const InputDecoration(
-                        hintText: 'Add keyword to highlight in posts...',
-                        isDense: true,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _highlightCtrl,
+                        decoration: const InputDecoration(
+                          hintText: 'Add keyword to highlight in posts...',
+                          isDense: true,
+                        ),
+                        onSubmitted: (_) => _addHighlightedKeyword(highlighted),
                       ),
-                      onSubmitted: (_) => _addHighlightedKeyword(highlighted),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.tonal(
-                    onPressed: () => _addHighlightedKeyword(highlighted),
-                    child: const Text('Highlight'),
+                    const SizedBox(width: 8),
+                    FilledButton.tonal(
+                      onPressed: () => _addHighlightedKeyword(highlighted),
+                      child: const Text('Highlight'),
+                    ),
+                  ],
+                ),
+                if (highlighted.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: highlighted
+                        .map(
+                          (kw) => InputChip(
+                            label: Text(kw),
+                            onDeleted: () {
+                              ref
+                                  .read(highlightedKeywordsProvider.notifier)
+                                  .remove(kw);
+                            },
+                          ),
+                        )
+                        .toList(),
                   ),
                 ],
-              ),
-              if (highlighted.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: highlighted
-                      .map(
-                        (kw) => InputChip(
-                          label: Text(kw),
-                          onDeleted: () {
-                            ref
-                                .read(highlightedKeywordsProvider.notifier)
-                                .remove(kw);
-                          },
-                        ),
-                      )
-                      .toList(),
-                ),
               ],
-              const SizedBox(height: 20),
-              Text(
-                'Installed Plugins (${plugins.length})',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              ...plugins.map(
-                (p) => Card(
-                  child: SwitchListTile(
-                    title: Text('${p.name} (v${p.version})'),
-                    subtitle: Text(
-                      '${p.description}\nCapabilities: ${p.capabilities.map((c) => c.name).join(', ')}',
-                    ),
-                    value: p.isEnabled,
-                    onChanged: (val) {
-                      setState(() {
-                        registry.setEnabled(p.id, val);
-                      });
-                    },
-                  ),
+              if (_showSection('plugin source adapter')) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Installed Plugins (${plugins.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Favorites (${favorites.length})',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              if (favorites.isEmpty)
-                const Text('No favorites saved yet.')
-              else
-                ...favorites.map(
-                  (f) => ListTile(
-                    leading: Icon(
-                      f.kind == FavoriteKind.board
-                          ? Icons.star_rounded
-                          : Icons.bookmark_rounded,
-                    ),
-                    title: Text(
-                      f.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      f.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => _openFavorite(f),
-                    trailing: IconButton(
-                      tooltip: 'Remove from Favorites',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () {
-                        db.removeFavorite(f.id);
-                        ref.read(favoritesListProvider.notifier).state = db
-                            .getFavorites();
+                const SizedBox(height: 8),
+                ...plugins.map(
+                  (p) => Card(
+                    child: SwitchListTile(
+                      title: Text('${p.name} (v${p.version})'),
+                      subtitle: Text(p.description),
+                      value: p.isEnabled,
+                      onChanged: (val) {
+                        setState(() {
+                          registry.setEnabled(p.id, val);
+                        });
                       },
                     ),
                   ),
                 ),
-              const SizedBox(height: 20),
-              Text(
-                'Recent History (${history.length})',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              if (history.isEmpty)
-                const Text('No browsing history yet.')
-              else
-                ...history.map(
-                  (h) => ListTile(
-                    leading: const Icon(Icons.history_rounded),
-                    title: Text(
-                      h.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '/${h.boardId}/ #${h.threadId}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => _openThread(
-                      sourceId: h.sourceId,
-                      boardId: h.boardId,
-                      threadId: h.threadId,
-                      title: h.title,
-                      timestamp: h.visitedAt,
+              ],
+              if (_showSection('favorites saved bookmark star')) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Favorites (${favorites.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                if (favorites.isEmpty)
+                  const Text('No favorites saved yet.')
+                else
+                  ...favorites.map(
+                    (f) => ListTile(
+                      leading: Icon(
+                        f.kind == FavoriteKind.board
+                            ? Icons.star_rounded
+                            : Icons.bookmark_rounded,
+                      ),
+                      title: Text(
+                        f.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        f.subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => _openFavorite(f),
+                      trailing: IconButton(
+                        tooltip: 'Remove from Favorites',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () {
+                          db.removeFavorite(f.id);
+                          ref.read(favoritesListProvider.notifier).state = db
+                              .getFavorites();
+                        },
+                      ),
                     ),
                   ),
+              ],
+              if (_showSection('history recent visited')) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Recent History (${history.length})',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
+                const SizedBox(height: 8),
+                if (history.isEmpty)
+                  const Text('No browsing history yet.')
+                else
+                  ...history.map(
+                    (h) => ListTile(
+                      leading: const Icon(Icons.history_rounded),
+                      title: Text(
+                        h.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '/${h.boardId}/ #${h.threadId}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => _openThread(
+                        sourceId: h.sourceId,
+                        boardId: h.boardId,
+                        threadId: h.threadId,
+                        title: h.title,
+                        timestamp: h.visitedAt,
+                      ),
+                    ),
+                  ),
+              ],
+              if (_showSection('about onboarding welcome replay')) ...[
+                const SizedBox(height: 20),
+                Text('About', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.rocket_launch_outlined),
+                    title: const Text('Replay Welcome & Onboarding'),
+                    subtitle: const Text(
+                      'Walk through the first-run setup again',
+                    ),
+                    onTap: () {
+                      ref
+                          .read(onboardingCompletedProvider.notifier)
+                          .resetOnboarding();
+                    },
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
     );
+  }
+
+  bool _showSection(String keywords) {
+    if (_settingsFilter.isEmpty) return true;
+    return keywords.contains(_settingsFilter);
   }
 
   void _addMutedKeyword(List<String> muted) {

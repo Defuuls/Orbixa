@@ -444,24 +444,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   }
 
   Widget _buildPhoneScaffold(BuildContext context) {
-    const destinations = [
-      NavigationDestination(
-        icon: Icon(Icons.explore_outlined),
-        selectedIcon: Icon(Icons.explore),
-        label: 'Browse',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.photo_library_outlined),
-        selectedIcon: Icon(Icons.photo_library),
-        label: 'Media',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.settings_outlined),
-        selectedIcon: Icon(Icons.settings),
-        label: 'Settings',
-      ),
-    ];
-
     final pages = [
       _buildPhoneBrowse(context),
       _buildPhoneMedia(context),
@@ -530,9 +512,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             ),
           ),
         ),
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: OrbixaTabBar(
           selectedIndex: _phoneTabIndex,
-          onDestinationSelected: (idx) {
+          onSelected: (idx) {
             switch (idx) {
               case 0:
                 _setSection(0);
@@ -542,7 +524,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 _setSection(4);
             }
           },
-          destinations: destinations,
         ),
       ),
     );
@@ -1054,6 +1035,108 @@ class _CrumbButton extends StatelessWidget {
       ),
       onPressed: crumb.enabled ? () => onSelected(crumb.value) : null,
       child: Text(crumb.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
+}
+
+/// Phone tab bar. A short underline marks the current tab, instead of a pill
+/// behind the icon.
+class OrbixaTabBar extends StatelessWidget {
+  const OrbixaTabBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  static const _tabs = <(IconData, IconData, String)>[
+    (Icons.explore_outlined, Icons.explore_rounded, 'Browse'),
+    (Icons.photo_library_outlined, Icons.photo_library_rounded, 'Media'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Expanded(
+                  child: _OrbixaTab(
+                    icon: _tabs[i].$1,
+                    selectedIcon: _tabs[i].$2,
+                    label: _tabs[i].$3,
+                    selected: selectedIndex == i,
+                    onTap: () => onSelected(i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrbixaTab extends StatelessWidget {
+  const _OrbixaTab({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final color = selected ? colors.primary : colors.onSurfaceVariant;
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(selected ? selectedIcon : icon, size: 22, color: color),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 4),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            width: selected ? 16 : 0,
+            height: 2,
+            decoration: BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
