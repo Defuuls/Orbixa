@@ -1,7 +1,7 @@
 name: orbixa
 description: "Universal cross-platform read-only imageboard browser and media archiver."
 publish_to: 'none'
-version: 19.0.0+1900
+version: 20.0.0+2000
 
 environment:
   sdk: ^3.10.0

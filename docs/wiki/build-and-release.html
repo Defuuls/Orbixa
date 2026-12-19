@@ -8,7 +8,7 @@
       name="description"
       content="Orbixa GitHub Actions CI, Android APK release pipeline, xcode-27 TestFlight signing, and mandatory CHANGELOG validation."
     />
-    <meta name="theme-color" content="#9E2A4B" />
+    <meta name="theme-color" content="#FF7A18" />
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
     <link rel="stylesheet" href="../styles.css" />
     <link rel="stylesheet" href="wiki.css" />
@@ -73,7 +73,7 @@
             </li>
             <li>
               <code>android-build</code> — Builds a debug Android APK with Java
-              17 (Temurin) and stable Flutter.
+              17 (Temurin) and Flutter 3.50.3.
             </li>
             <li>
               <code>ios-build</code> — Builds an unsigned iOS Simulator binary
@@ -84,29 +84,34 @@
           <h2>Release Pipeline (<code>release.yml</code>)</h2>
           <ol>
             <li>
-              <strong><code>meta</code></strong> — Resolves version and color
-              shade via <code>tool/release_metadata.dart</code> (rejecting point
-              releases), then runs <code>tool/release_changelog.dart</code> to
-              require a non-empty <code>## [&lt;version&gt;]</code> entry in
+              <strong><code>meta</code></strong> — Resolves
+              <code>major.minor</code> versions, including point releases such
+              as <code>20.1</code>, through
+              <code>tool/release_metadata.dart</code>, then requires a non-empty
+              <code>## [&lt;version&gt;]</code> section in
               <code>CHANGELOG.md</code>.
             </li>
             <li>
+              <strong><code>verify</code></strong> — Checks that
+              <code>pubspec.yaml</code> matches the release, then runs format,
+              analysis, and tests on Flutter 3.50.3. Platform builds wait for
+              this job.
+            </li>
+            <li>
               <strong><code>android</code></strong> — Builds and signs
-              <code>orbixa-&lt;version&gt;-&lt;shade&gt;.apk</code> using
-              repository signing secrets.
+              <code>orbixa-&lt;version&gt;-&lt;shade&gt;.apk</code> and writes
+              <code>SHA256SUMS</code>.
             </li>
             <li>
-              <strong><code>ios</code></strong> — Runs on <code>xcode-27</code>
-              (iOS 27 SDK / <code>ITMS-90725</code> compliant) with
-              <code>ITSAppUsesNonExemptEncryption = false</code>, signs the
-              archive, uploads strictly to <strong>TestFlight</strong> (never
-              published to GitHub Releases), and syncs <code>en-US</code> "What
-              to Test" notes via <code>tool/upload_testflight_notes.py</code>.
+              <strong><code>ios</code></strong> — Runs on <code>xcode-27</code>,
+              signs the archive, uploads it to TestFlight, and syncs "What to
+              Test" notes. The IPA is not attached to the GitHub Release.
             </li>
             <li>
-              <strong><code>publish</code></strong> — Creates the GitHub Release
-              with the signed Android APK and formatted
-              <code>CHANGELOG.md</code> release notes.
+              <strong><code>publish</code></strong> — Runs only after Android
+              and iOS succeed. The release tag is the tag that was pushed
+              (<code>20.0</code>, not <code>v20.0</code>). The body includes the
+              changelog and the checksum.
             </li>
           </ol>
 
@@ -121,6 +126,11 @@
             <li>
               <code>.github/workflows/pages.yml</code> deploys <code>docs/</code>
               to GitHub Pages on updates to <code>main</code>.
+            </li>
+            <li>
+              Tags <code>16.0</code> and <code>18.0</code> are in the repository.
+              Their Android jobs failed, so GitHub Releases has no files for
+              those versions. The later successful release is <code>19.0</code>.
             </li>
           </ul>
 
