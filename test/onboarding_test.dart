@@ -42,9 +42,9 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('Reading'), findsOneWidget);
-    await tester.tap(find.text('OLED'));
+    await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
-    expect(prefs.getString('orbixa_theme_mode'), 'oled');
+    expect(prefs.getString('orbixa_theme_mode'), 'light');
     await tester.tap(find.text('List'));
     await tester.pumpAndSettle();
     expect(prefs.getString('orbixa_catalog_view_mode'), 'compactList');

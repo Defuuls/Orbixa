@@ -307,7 +307,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
               if (_showSection(
-                'appearance theme dark light oled sepia reading',
+                'appearance theme dark light amoled sepia orange reading',
               )) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -343,10 +343,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             final activeTheme = ref.watch(themeModeProvider);
                             final isSelected = activeTheme == mode;
                             final swatchColor = switch (mode) {
-                              OrbixaThemeMode.dark => OrbixaTheme.deepVoid,
-                              OrbixaThemeMode.light => const Color(0xFFF6F1FB),
-                              OrbixaThemeMode.oled => const Color(0xFF000000),
-                              OrbixaThemeMode.sepia => const Color(0xFFEBE4D5),
+                              OrbixaThemeMode.dark => OrbixaTheme.amoled,
+                              OrbixaThemeMode.light => OrbixaTheme.sepiaPaper,
                             };
                             return ChoiceChip(
                               selected: isSelected,

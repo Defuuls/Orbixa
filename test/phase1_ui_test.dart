@@ -23,20 +23,16 @@ void main() {
     test('Curated themes provide distinct palettes and OrbixaThemeColors', () {
       final dark = OrbixaTheme.forMode(OrbixaThemeMode.dark);
       final light = OrbixaTheme.forMode(OrbixaThemeMode.light);
-      final oled = OrbixaTheme.forMode(OrbixaThemeMode.oled);
-      final sepia = OrbixaTheme.forMode(OrbixaThemeMode.sepia);
 
       expect(dark.brightness, Brightness.dark);
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF000000));
+      expect(dark.colorScheme.primary, OrbixaTheme.orange);
       expect(light.brightness, Brightness.light);
-      expect(oled.brightness, Brightness.dark);
-      expect(oled.scaffoldBackgroundColor, const Color(0xFF000000));
-      expect(sepia.brightness, Brightness.light);
-      expect(sepia.scaffoldBackgroundColor, const Color(0xFFEBE4D5));
+      expect(light.scaffoldBackgroundColor, OrbixaTheme.sepiaPaper);
+      expect(light.colorScheme.primary, OrbixaTheme.orangeDeep);
 
       expect(dark.extension<OrbixaThemeColors>(), isNotNull);
       expect(light.extension<OrbixaThemeColors>(), isNotNull);
-      expect(oled.extension<OrbixaThemeColors>(), isNotNull);
-      expect(sepia.extension<OrbixaThemeColors>(), isNotNull);
     });
 
     testWidgets('themeModeProvider persists and updates SettingsScreen', (
@@ -60,19 +56,19 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('OLED • True black'),
+        find.text('Dark • AMOLED'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('OLED • True black'), findsOneWidget);
-      expect(find.text('Sepia • Warm low-contrast'), findsOneWidget);
+      expect(find.text('Dark • AMOLED'), findsOneWidget);
+      expect(find.text('Light • Sepia'), findsOneWidget);
 
-      await tester.tap(find.text('OLED • True black'));
+      await tester.tap(find.text('Light • Sepia'));
       await tester.pumpAndSettle();
 
-      expect(prefs.getString('orbixa_theme_mode'), 'oled');
+      expect(prefs.getString('orbixa_theme_mode'), 'light');
     });
 
     testWidgets('CatalogPane toggles between Dense Grid and Compact List', (
@@ -264,7 +260,7 @@ void main() {
       final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(
         materialApp.theme?.scaffoldBackgroundColor,
-        const Color(0xFFEBE4D5),
+        OrbixaTheme.sepiaPaper,
       );
     });
   });

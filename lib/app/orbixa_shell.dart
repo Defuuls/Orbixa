@@ -13,6 +13,7 @@ import '../features/onboarding/onboarding_controller.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import 'providers.dart';
+import 'theme.dart';
 
 /// Responsive shell supporting Phone 3-tab navigation and Tablet 3-panel layout.
 class OrbixaShell extends ConsumerStatefulWidget {
@@ -453,6 +454,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       ),
     ];
 
+    final glass = OrbixaChrome.glassOf(context);
     return PopScope(
       canPop: _phoneTabIndex == 0 && _browseStep == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -464,7 +466,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         }
       },
       child: Scaffold(
+        extendBody: glass,
+        extendBodyBehindAppBar: glass,
         appBar: AppBar(
+          flexibleSpace: const OrbixaChrome(
+            border: Border(bottom: BorderSide(color: Color(0x33FFFFFF))),
+          ),
           centerTitle: false,
           titleSpacing: 4,
           leading: _phoneTabIndex == 0 && _browseStep > 0
@@ -674,54 +681,61 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
 
             return Row(
               children: [
-                NavigationRail(
-                  minWidth: navRailWidth,
-                  selectedIndex: railIndex < 0 ? 0 : railIndex,
-                  onDestinationSelected: (idx) =>
-                      _setSection(railSections[idx]),
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.view_column_outlined),
-                      selectedIcon: Icon(Icons.view_column_rounded),
-                      label: Text('Browse'),
+                OrbixaChrome(
+                  border: Border(
+                    right: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.photo_library_outlined),
-                      selectedIcon: Icon(Icons.photo_library),
-                      label: Text('Media'),
-                    ),
-                    if (archivesEnabled)
+                  ),
+                  child: NavigationRail(
+                    minWidth: navRailWidth,
+                    selectedIndex: railIndex < 0 ? 0 : railIndex,
+                    onDestinationSelected: (idx) =>
+                        _setSection(railSections[idx]),
+                    labelType: NavigationRailLabelType.all,
+                    destinations: [
                       const NavigationRailDestination(
-                        icon: Icon(Icons.inventory_2_outlined),
-                        selectedIcon: Icon(Icons.inventory_2),
-                        label: Text('Archives'),
+                        icon: Icon(Icons.view_column_outlined),
+                        selectedIcon: Icon(Icons.view_column_rounded),
+                        label: Text('Browse'),
                       ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.download_outlined),
-                      selectedIcon: Icon(Icons.download),
-                      label: Text('Downloads'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings),
-                      label: Text('Settings'),
-                    ),
-                  ],
-                  trailing: Expanded(
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildStealthToggleButton(context),
-                              _buildEphemeralToggleButton(context),
-                              _buildOfflineToggleButton(context),
-                            ],
+                      const NavigationRailDestination(
+                        icon: Icon(Icons.photo_library_outlined),
+                        selectedIcon: Icon(Icons.photo_library),
+                        label: Text('Media'),
+                      ),
+                      if (archivesEnabled)
+                        const NavigationRailDestination(
+                          icon: Icon(Icons.inventory_2_outlined),
+                          selectedIcon: Icon(Icons.inventory_2),
+                          label: Text('Archives'),
+                        ),
+                      const NavigationRailDestination(
+                        icon: Icon(Icons.download_outlined),
+                        selectedIcon: Icon(Icons.download),
+                        label: Text('Downloads'),
+                      ),
+                      const NavigationRailDestination(
+                        icon: Icon(Icons.settings_outlined),
+                        selectedIcon: Icon(Icons.settings),
+                        label: Text('Settings'),
+                      ),
+                    ],
+                    trailing: Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildStealthToggleButton(context),
+                                _buildEphemeralToggleButton(context),
+                                _buildOfflineToggleButton(context),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -1061,11 +1075,8 @@ class OrbixaTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
+    return OrbixaChrome(
+      border: Border(top: BorderSide(color: colors.outlineVariant)),
       child: Padding(
         padding: EdgeInsets.only(bottom: bottom),
         child: SizedBox(

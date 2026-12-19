@@ -59,7 +59,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: OrbixaTheme.deepVoid,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -72,7 +72,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
                     child: TextButton(
                       onPressed: () => widget.onCompleted?.call(),
-                      child: const Text('Skip'),
+                      child: Text('Skip'),
                     ),
                   ),
                 ),
@@ -126,9 +126,11 @@ class _SourcePage extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           if (sources.isEmpty)
-            const Text(
+            Text(
               'No sources available.',
-              style: TextStyle(color: OrbixaTheme.lavenderMuted),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             )
           else
             ...sources.map((source) {
@@ -147,10 +149,10 @@ class _SourcePage extends ConsumerWidget {
           const SizedBox(height: 6),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Keep offline copies',
               style: TextStyle(
-                color: OrbixaTheme.starlightText,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -179,7 +181,9 @@ class _SourceOptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: isSelected ? OrbixaTheme.plumCard : OrbixaTheme.plumSurface,
+      color: isSelected
+          ? Theme.of(context).colorScheme.surfaceContainerHigh
+          : Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -190,7 +194,7 @@ class _SourceOptionTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isSelected
-                  ? OrbixaTheme.gengarEye
+                  ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).dividerColor,
               width: isSelected ? 1.5 : 1,
             ),
@@ -202,8 +206,8 @@ class _SourceOptionTile extends StatelessWidget {
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
                 color: isSelected
-                    ? OrbixaTheme.gengarEye
-                    : OrbixaTheme.lavenderMuted,
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -212,8 +216,8 @@ class _SourceOptionTile extends StatelessWidget {
                   children: [
                     Text(
                       source.name,
-                      style: const TextStyle(
-                        color: OrbixaTheme.starlightText,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -223,8 +227,8 @@ class _SourceOptionTile extends StatelessWidget {
                       source.baseUrl,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: OrbixaTheme.lavenderMuted,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 12,
                       ),
                     ),
@@ -280,7 +284,7 @@ class _ReadingPage extends ConsumerWidget {
             runSpacing: 8,
             children: [
               ChoiceChip(
-                label: const Text('Grid'),
+                label: Text('Grid'),
                 selected: layout == CatalogViewMode.masonryGrid,
                 onSelected: (_) {
                   ref.read(catalogViewModeProvider.notifier).state =
@@ -288,7 +292,7 @@ class _ReadingPage extends ConsumerWidget {
                 },
               ),
               ChoiceChip(
-                label: const Text('List'),
+                label: Text('List'),
                 selected: layout == CatalogViewMode.compactList,
                 onSelected: (_) {
                   ref.read(catalogViewModeProvider.notifier).state =
@@ -377,7 +381,7 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
               const SizedBox(width: 8),
               FilledButton.tonal(
                 onPressed: () => _addKeyword(_keywordCtrl.text),
-                child: const Text('Add'),
+                child: Text('Add'),
               ),
             ],
           ),
@@ -431,14 +435,14 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Stealth',
               style: TextStyle(
-                color: OrbixaTheme.starlightText,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            subtitle: const Text('Blur thumbnails until tapped'),
+            subtitle: Text('Blur thumbnails until tapped'),
             value: stealth,
             onChanged: (value) {
               ref.read(stealthPrivacyModeProvider.notifier).state = value;
@@ -446,14 +450,14 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Offline',
               style: TextStyle(
-                color: OrbixaTheme.starlightText,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
-            subtitle: const Text('Saved boards and threads only'),
+            subtitle: Text('Saved boards and threads only'),
             value: offline,
             onChanged: (value) {
               ref.read(offlineOnlyProvider.notifier).state = value;
@@ -542,10 +546,10 @@ class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text(
+            title: Text(
               'Ad & Tracker Blocker',
               style: TextStyle(
-                color: OrbixaTheme.starlightText,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -589,7 +593,7 @@ class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: () => _selectStartUrl(_urlController.text),
-                child: const Text('Set'),
+                child: Text('Set'),
               ),
             ],
           ),
@@ -608,8 +612,8 @@ class _ChoiceLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
-        color: OrbixaTheme.starlightText,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurface,
         fontSize: 14,
         fontWeight: FontWeight.w600,
       ),
@@ -630,8 +634,8 @@ class _PageHeader extends StatelessWidget {
       children: [
         Text(
           title,
-          style: const TextStyle(
-            color: OrbixaTheme.starlightText,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface,
             fontSize: 28,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.4,
@@ -640,8 +644,8 @@ class _PageHeader extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(
-            color: OrbixaTheme.lavenderMuted,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 14,
             height: 1.3,
           ),
@@ -684,10 +688,12 @@ class _BottomNavigationBar extends StatelessWidget {
                   ? TextButton.icon(
                       onPressed: onBack,
                       style: TextButton.styleFrom(
-                        foregroundColor: OrbixaTheme.lavenderMuted,
+                        foregroundColor: Theme.of(
+                          context,
+                        ).colorScheme.onSurfaceVariant,
                       ),
                       icon: const Icon(Icons.arrow_back, size: 18),
-                      label: const Text('Back'),
+                      label: Text('Back'),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -713,10 +719,9 @@ class _BottomNavigationBar extends StatelessWidget {
                         height: 7,
                         decoration: BoxDecoration(
                           color: active
-                              ? OrbixaTheme.gengarEye
-                              : OrbixaTheme.lavenderMuted.withValues(
-                                  alpha: 0.35,
-                                ),
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
@@ -732,8 +737,8 @@ class _BottomNavigationBar extends StatelessWidget {
               child: TextButton(
                 onPressed: onNext,
                 style: TextButton.styleFrom(
-                  foregroundColor: OrbixaTheme.gengarEye,
-                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  textStyle: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 child: Text(isLastPage ? 'Done' : 'Next'),
               ),

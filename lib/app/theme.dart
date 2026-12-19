@@ -1,12 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Curated reading & browsing themes for Orbixa.
+/// Light is sepia with orange. Dark is AMOLED black with orange.
 enum OrbixaThemeMode {
-  dark('Dark', 'Gengar shadow'),
-  light('Light', 'Daylight poison'),
-  oled('OLED', 'True black'),
-  sepia('Sepia', 'Warm low-contrast');
+  dark('Dark', 'AMOLED'),
+  light('Light', 'Sepia');
 
   const OrbixaThemeMode(this.label, this.subtitle);
 
@@ -68,181 +68,111 @@ class OrbixaThemeColors extends ThemeExtension<OrbixaThemeColors> {
   }
 }
 
-/// Orbixa visual theme. Dark mode follows Gengar: shadow violet, poison
-/// lilac, and a crimson eye accent.
+/// Two color schemes. iOS paints chrome with [OrbixaChrome].
 class OrbixaTheme {
-  static const Color deepVoid = Color(0xFF120818);
-  static const Color plumSurface = Color(0xFF1C1030);
-  static const Color plumCard = Color(0xFF2A1846);
-  static const Color gengarEye = Color(0xFFFF4D6A);
-  static const Color gengarLilac = Color(0xFFC084FC);
-  static const Color celestialGold = gengarEye;
-  static const Color starlightText = Color(0xFFF6F1FF);
-  static const Color lavenderMuted = Color(0xFFCDB8E6);
+  static const Color orange = Color(0xFFFF7A18);
+  static const Color orangeDeep = Color(0xFFE25E00);
+  static const Color amoled = Color(0xFF000000);
+  static const Color sepiaPaper = Color(0xFFF3E4CC);
+  static const Color sepiaCard = Color(0xFFFFF6E8);
+
+  /// Older call sites still use these names.
+  static const Color deepVoid = amoled;
+  static const Color plumSurface = Color(0xFF0A0A0A);
+  static const Color plumCard = Color(0xFF141210);
+  static const Color gengarEye = orange;
+  static const Color celestialGold = orange;
+  static const Color starlightText = Color(0xFFF6F1E8);
+  static const Color lavenderMuted = Color(0xFFB7A89A);
 
   static ThemeData forMode(OrbixaThemeMode mode) {
     return switch (mode) {
       OrbixaThemeMode.dark => dark(),
       OrbixaThemeMode.light => light(),
-      OrbixaThemeMode.oled => oled(),
-      OrbixaThemeMode.sepia => sepia(),
     };
   }
 
   static ThemeData dark() {
+    const muted = Color(0xFFB7A89A);
+    const card = Color(0xFF141210);
     final scheme = ColorScheme.dark(
-      primary: gengarEye,
-      onPrimary: const Color(0xFF2A0610),
-      primaryContainer: const Color(0xFF5C1634),
-      onPrimaryContainer: const Color(0xFFFFD6E2),
-      secondary: gengarLilac,
-      onSecondary: const Color(0xFF2A1048),
-      secondaryContainer: const Color(0xFF3A2460),
-      onSecondaryContainer: const Color(0xFFF4E8FF),
-      tertiary: const Color(0xFFB794F4),
-      surface: plumSurface,
-      surfaceContainerLowest: deepVoid,
-      surfaceContainerLow: const Color(0xFF160C26),
-      surfaceContainer: const Color(0xFF221436),
-      surfaceContainerHigh: plumCard,
-      surfaceContainerHighest: const Color(0xFF342056),
+      primary: orange,
+      onPrimary: const Color(0xFF2A1200),
+      primaryContainer: const Color(0xFF4A2608),
+      onPrimaryContainer: const Color(0xFFFFE2C8),
+      secondary: const Color(0xFFFFB067),
+      onSecondary: const Color(0xFF2A1200),
+      secondaryContainer: const Color(0xFF2A1A10),
+      onSecondaryContainer: const Color(0xFFFFE8D2),
+      surface: amoled,
+      surfaceContainerLowest: amoled,
+      surfaceContainerLow: const Color(0xFF070707),
+      surfaceContainer: const Color(0xFF10100E),
+      surfaceContainerHigh: card,
+      surfaceContainerHighest: const Color(0xFF1C1916),
       onSurface: starlightText,
-      onSurfaceVariant: lavenderMuted,
-      outline: const Color(0xFF5A4578),
-      outlineVariant: const Color(0xFF3A2854),
-      error: const Color(0xFFFF6B8A),
-      shadow: const Color(0xFF07030E),
+      onSurfaceVariant: muted,
+      outline: const Color(0xFF3A3228),
+      outlineVariant: const Color(0xFF2A241C),
+      error: const Color(0xFFFF6B4A),
+      shadow: amoled,
     );
 
     return _buildTheme(
       brightness: Brightness.dark,
       scheme: scheme,
-      scaffoldBg: deepVoid,
-      appBarBg: plumSurface,
-      cardBg: plumCard,
-      borderColor: const Color(0x403A2854),
-      semanticColors: OrbixaThemeColors(
-        greentext: const Color(0xFF9BE07A),
-        statPillBg: const Color(0xFF2A1846),
-        statPillFg: lavenderMuted,
-        quoteHighlightBg: gengarEye.withValues(alpha: 0.16),
-      ),
-    );
-  }
-
-  static ThemeData oled() {
-    const oledBlack = Color(0xFF000000);
-    const oledSurface = Color(0xFF0A0A0D);
-    const oledCard = Color(0xFF121217);
-    const oledMuted = Color(0xFFA09BAE);
-    const oledBorder = Color(0xFF24242E);
-
-    final scheme = ColorScheme.dark(
-      primary: gengarEye,
-      onPrimary: oledBlack,
-      primaryContainer: const Color(0xFF4A1028),
-      secondary: gengarLilac,
-      onSecondary: oledBlack,
-      secondaryContainer: const Color(0xFF241433),
-      surface: oledSurface,
-      onSurface: starlightText,
-      onSurfaceVariant: oledMuted,
-      surfaceContainerHighest: oledCard,
-      outline: oledBorder,
-      error: const Color(0xFFFF6B8A),
-    );
-
-    return _buildTheme(
-      brightness: Brightness.dark,
-      scheme: scheme,
-      scaffoldBg: oledBlack,
-      appBarBg: oledBlack,
-      cardBg: oledCard,
-      borderColor: oledBorder,
+      scaffoldBg: amoled,
+      cardBg: card,
+      borderColor: const Color(0xFF2A241C),
       semanticColors: OrbixaThemeColors(
         greentext: const Color(0xFF8AD470),
-        statPillBg: const Color(0xFF1A1A22),
-        statPillFg: oledMuted,
-        quoteHighlightBg: gengarEye.withValues(alpha: 0.16),
+        statPillBg: const Color(0xFF1A1612),
+        statPillFg: muted,
+        quoteHighlightBg: orange.withValues(alpha: 0.18),
       ),
     );
   }
 
   static ThemeData light() {
-    const bg = Color(0xFFF6F1FB);
-    const surface = Color(0xFFFFFBFF);
-    const card = Color(0xFFFFFBFF);
-    const cardAlt = Color(0xFFF0E7F8);
-    const ink = Color(0xFF22142E);
-    const muted = Color(0xFF645672);
-    const accent = Color(0xFFC2185B);
-    const border = Color(0xFFE4D7EF);
-
+    const bg = sepiaPaper;
+    const card = sepiaCard;
+    const ink = Color(0xFF3B2A1A);
+    const muted = Color(0xFF7A6856);
+    const border = Color(0xFFE4D2B4);
     final scheme = ColorScheme.light(
-      primary: accent,
-      onPrimary: Colors.white,
-      secondary: const Color(0xFF7C3AED),
-      onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFEDE4FB),
-      surface: surface,
+      primary: orangeDeep,
+      onPrimary: const Color(0xFFFFF8F2),
+      primaryContainer: const Color(0xFFFFD7B0),
+      onPrimaryContainer: const Color(0xFF4A2200),
+      secondary: const Color(0xFFC46A1A),
+      onSecondary: const Color(0xFFFFF8F2),
+      secondaryContainer: const Color(0xFFFFE8CC),
+      onSecondaryContainer: const Color(0xFF4A2E12),
+      surface: const Color(0xFFFBF3E6),
+      surfaceContainerLowest: bg,
+      surfaceContainerLow: const Color(0xFFF7EDDC),
+      surfaceContainer: card,
+      surfaceContainerHigh: const Color(0xFFFFF1DE),
+      surfaceContainerHighest: const Color(0xFFFFE6C8),
       onSurface: ink,
       onSurfaceVariant: muted,
-      surfaceContainerHighest: cardAlt,
       outline: border,
-      error: const Color(0xFFC62828),
+      outlineVariant: const Color(0xFFEADCC6),
+      error: const Color(0xFFB42318),
+      shadow: const Color(0xFF3B2A1A),
     );
 
     return _buildTheme(
       brightness: Brightness.light,
       scheme: scheme,
       scaffoldBg: bg,
-      appBarBg: surface,
       cardBg: card,
       borderColor: border,
       semanticColors: OrbixaThemeColors(
-        greentext: const Color(0xFF2E7D32),
-        statPillBg: cardAlt,
+        greentext: const Color(0xFF3E7A32),
+        statPillBg: const Color(0xFFFFE6C8),
         statPillFg: muted,
-        quoteHighlightBg: accent.withValues(alpha: 0.12),
-      ),
-    );
-  }
-
-  static ThemeData sepia() {
-    const bg = Color(0xFFEBE4D5);
-    const surface = Color(0xFFF2ECE0);
-    const card = Color(0xFFF5EFE3);
-    const cardAlt = Color(0xFFE0D7C5);
-    const ink = Color(0xFF3A352C);
-    const muted = Color(0xFF6B6457);
-    const accent = Color(0xFF8C5D18);
-    const border = Color(0xFFCFC5B1);
-
-    final scheme = ColorScheme.light(
-      primary: accent,
-      onPrimary: const Color(0xFFFBF8F1),
-      secondary: const Color(0xFF6B6457),
-      onSecondary: const Color(0xFFFBF8F1),
-      surface: surface,
-      onSurface: ink,
-      onSurfaceVariant: muted,
-      surfaceContainerHighest: cardAlt,
-      outline: border,
-      error: const Color(0xFFA9382D),
-    );
-
-    return _buildTheme(
-      brightness: Brightness.light,
-      scheme: scheme,
-      scaffoldBg: bg,
-      appBarBg: surface,
-      cardBg: card,
-      borderColor: border,
-      semanticColors: OrbixaThemeColors(
-        greentext: const Color(0xFF4F7732),
-        statPillBg: cardAlt,
-        statPillFg: muted,
-        quoteHighlightBg: accent.withValues(alpha: 0.14),
+        quoteHighlightBg: orangeDeep.withValues(alpha: 0.16),
       ),
     );
   }
@@ -251,7 +181,6 @@ class OrbixaTheme {
     required Brightness brightness,
     required ColorScheme scheme,
     required Color scaffoldBg,
-    required Color appBarBg,
     required Color cardBg,
     required Color borderColor,
     required OrbixaThemeColors semanticColors,
@@ -307,7 +236,7 @@ class OrbixaTheme {
         },
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: appBarBg,
+        backgroundColor: Colors.transparent,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -413,7 +342,7 @@ class OrbixaTheme {
         }),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: appBarBg,
+        backgroundColor: scheme.surface,
         elevation: 0,
         height: 68,
         indicatorColor: scheme.primary.withValues(alpha: 0.22),
@@ -436,7 +365,7 @@ class OrbixaTheme {
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: appBarBg,
+        backgroundColor: Colors.transparent,
         indicatorColor: scheme.primary,
         selectedIconTheme: IconThemeData(color: scheme.onPrimary),
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
@@ -472,6 +401,58 @@ class OrbixaTheme {
         ),
       ),
       dividerColor: borderColor,
+    );
+  }
+}
+
+/// iOS and iPadOS chrome is liquid glass. Other platforms use a solid fill.
+class OrbixaChrome extends StatelessWidget {
+  const OrbixaChrome({super.key, this.child, this.border, this.radius});
+
+  final Widget? child;
+  final Border? border;
+  final BorderRadius? radius;
+
+  static bool glassOf(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    return platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final glass = glassOf(context);
+    final fill = glass
+        ? colors.surface.withValues(
+            alpha: colors.brightness == Brightness.dark ? 0.55 : 0.62,
+          )
+        : colors.surface;
+    final decoration = BoxDecoration(
+      color: fill,
+      borderRadius: radius,
+      border:
+          border ??
+          (glass
+              ? Border(
+                  top: BorderSide(
+                    color: Colors.white.withValues(
+                      alpha: colors.brightness == Brightness.dark ? 0.22 : 0.7,
+                    ),
+                  ),
+                )
+              : null),
+    );
+    final content = DecoratedBox(
+      decoration: decoration,
+      child: child ?? const SizedBox.expand(),
+    );
+    if (!glass) return content;
+    return ClipRRect(
+      borderRadius: radius ?? BorderRadius.zero,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+        child: content,
+      ),
     );
   }
 }
