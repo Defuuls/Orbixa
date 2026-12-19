@@ -454,7 +454,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       ),
     ];
 
-    final glass = OrbixaChrome.glassOf(context);
+    final glass = OrbixaChrome.floats(context);
     return PopScope(
       canPop: _phoneTabIndex == 0 && _browseStep == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -469,9 +469,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         extendBody: glass,
         extendBodyBehindAppBar: glass,
         appBar: AppBar(
-          flexibleSpace: const OrbixaChrome(
-            border: Border(bottom: BorderSide(color: Color(0x33FFFFFF))),
-          ),
+          flexibleSpace: const OrbixaChrome(),
           centerTitle: false,
           titleSpacing: 4,
           leading: _phoneTabIndex == 0 && _browseStep > 0
@@ -682,11 +680,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             return Row(
               children: [
                 Padding(
-                  padding: OrbixaChrome.glassOf(context)
+                  padding: OrbixaChrome.floats(context)
                       ? const EdgeInsets.fromLTRB(8, 8, 0, 8)
                       : EdgeInsets.zero,
                   child: OrbixaChrome(
-                    radius: OrbixaChrome.glassOf(context)
+                    radius: OrbixaChrome.floats(context)
                         ? BorderRadius.circular(28)
                         : null,
                     border: Border(
@@ -1082,7 +1080,7 @@ class OrbixaTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final glass = OrbixaChrome.glassOf(context);
+    final glass = OrbixaChrome.floats(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     final labelHeight = MediaQuery.textScalerOf(context).scale(14);
     final row = SizedBox(
@@ -1115,11 +1113,7 @@ class OrbixaTabBar extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 8),
       child: OrbixaChrome(
         radius: BorderRadius.circular(28),
-        border: Border.all(
-          color: Colors.white.withValues(
-            alpha: colors.brightness == Brightness.dark ? 0.22 : 0.65,
-          ),
-        ),
+        border: Border.all(color: colors.outlineVariant),
         child: row,
       ),
     );
