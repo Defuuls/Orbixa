@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
-import '../../app/theme.dart';
+import '../../platform/device_performance.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
@@ -36,7 +36,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
     final selectedBoard = ref.watch(selectedBoardProvider);
     final boardsAsync = ref.watch(boardsProvider);
     final favorites = ref.watch(favoritesListProvider);
-    final showNsfw = ref.watch(showNsfwBoardsProvider);
     final subscribedBoardIds = {
       for (final f in favorites)
         if (f.kind == FavoriteKind.board) '${f.sourceId}:${f.boardId}',
@@ -48,13 +47,16 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: LayoutBuilder(
             builder: (context, constraints) {
+              final selectedId = selectedSource?.id;
+              final selectedIsListed = sources.any((s) => s.id == selectedId);
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
-                  key: ValueKey(selectedSource?.id),
-                  initialValue: selectedSource?.id,
+                  key: ValueKey(selectedIsListed ? selectedId : null),
+                  initialValue: selectedIsListed ? selectedId : null,
                   isExpanded: true,
                   decoration: const InputDecoration(
-                    labelText: 'Imageboard Source',
+                    hintText: 'Source',
+                    prefixIcon: Icon(Icons.public_rounded),
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -68,7 +70,9 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                       .toList(),
                   onChanged: (id) {
                     if (id == null) return;
-                    final next = sources.firstWhere((s) => s.id == id);
+                    final matches = sources.where((s) => s.id == id);
+                    if (matches.isEmpty) return;
+                    final next = matches.first;
                     ref.read(selectedSourceProvider.notifier).state = next;
                     ref.read(selectedBoardProvider.notifier).state = null;
                     ref.read(selectedThreadSummaryProvider.notifier).state =
@@ -77,26 +81,28 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 ),
               );
 
-              final syncButton = IconButton.filledTonal(
+              final syncButton = IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: _syncing
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.sync_rounded),
+                    : const Icon(Icons.sync_rounded, size: 22),
                 tooltip: 'Sync from imageboards.net',
                 onPressed: _syncing ? null : _syncSources,
               );
 
-              final addButton = IconButton.filledTonal(
+              final addButton = IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: _registering
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.add_link_rounded),
+                    : const Icon(Icons.add_link_rounded, size: 22),
                 tooltip: 'Register Manual Source',
                 onPressed: _registering ? null : _showAddSourceDialog,
               );
@@ -170,7 +176,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             onChanged: (value) => setState(() => _searchQuery = value),
           ),
         ),
-        const Divider(height: 1),
         if (selectedSource != null)
           Builder(
             builder: (context) {
@@ -201,15 +206,10 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               );
             },
             data: (boards) {
-              final nsfwFiltered = showNsfw
-                  ? boards
-                  : boards.where((b) => !b.isNsfw).toList();
-              if (nsfwFiltered.isEmpty) {
+              if (boards.isEmpty) {
                 return OrbixaStatusView(
                   icon: Icons.forum_outlined,
-                  message: boards.isEmpty
-                      ? 'No boards available.'
-                      : 'No SFW boards available.',
+                  message: 'No boards available.',
                   actionLabel: 'Retry',
                   onAction: () => ref.invalidate(boardsProvider),
                 );
@@ -217,8 +217,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
 
               final q = _searchQuery.trim().toLowerCase();
               final matching = q.isEmpty
-                  ? nsfwFiltered
-                  : nsfwFiltered
+                  ? boards
+                  : boards
                         .where(
                           (b) =>
                               b.boardId.toLowerCase().contains(q) ||
@@ -248,6 +248,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               final visible = [...starred, ...unstarred];
 
               return ListView.builder(
+                cacheExtent: DevicePerformance.current.scrollCacheExtent,
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(context).bottom,
                 ),
@@ -260,6 +261,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   );
                   return ListTile(
                     selected: isSelected,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
                     leading: CircleAvatar(
                       radius: 16,
                       child: Text(
@@ -317,45 +320,13 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                             ),
                           ),
                         IconButton(
-                          icon: Icon(
-                            ref
-                                    .watch(nsfwBlurOverrideBoardsProvider)
-                                    .contains(board.scopedId)
-                                ? Icons.blur_on_rounded
-                                : Icons.blur_off_rounded,
-                            size: 18,
-                            color:
-                                ref
-                                    .watch(nsfwBlurOverrideBoardsProvider)
-                                    .contains(board.scopedId)
-                                ? Theme.of(context).colorScheme.primary
-                                : null,
-                          ),
-                          tooltip: 'Blur thumbnails for /${board.boardId}/',
-                          onPressed: () {
-                            final current = ref.read(
-                              nsfwBlurOverrideBoardsProvider,
-                            );
-                            final next = current.contains(board.scopedId)
-                                ? current
-                                      .where((id) => id != board.scopedId)
-                                      .toList()
-                                : [...current, board.scopedId];
-                            ref
-                                    .read(
-                                      nsfwBlurOverrideBoardsProvider.notifier,
-                                    )
-                                    .state =
-                                next;
-                          },
-                        ),
-                        IconButton(
+                          visualDensity: VisualDensity.compact,
                           icon: Icon(
                             isSubscribed
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,
                             color: isSubscribed
-                                ? OrbixaTheme.celestialGold
+                                ? Theme.of(context).colorScheme.secondary
                                 : null,
                           ),
                           tooltip: isSubscribed

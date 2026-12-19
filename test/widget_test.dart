@@ -48,8 +48,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Orbixa'), findsOneWidget);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.text('Boards'), findsOneWidget);
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
@@ -77,7 +77,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsNothing);
     expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
     expect(
       find.text('Select a thread from the catalog to read.'),
@@ -160,9 +160,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final navBar = find.byType(NavigationBar);
+    final navBar = find.byType(OrbixaTabBar);
     expect(navBar, findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    expect(find.text('Browse'), findsWidgets);
+    expect(find.text('Media'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
 
     Future<void> tapTab(String label) async {
       await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
@@ -266,7 +268,7 @@ void main() {
       expect(find.byTooltip('Remove from Favorites'), findsWidgets);
 
       // 5. Switch to Settings and verify both favorites are listed & clickable.
-      final navBar = find.byType(NavigationBar);
+      final navBar = find.byType(OrbixaTabBar);
       await tester.tap(
         find.descendant(of: navBar, matching: find.text('Settings')),
       );
@@ -296,7 +298,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Should navigate directly back to Browse -> Thread.
-      expect(tester.widget<NavigationBar>(navBar).selectedIndex, 0);
+      expect(tester.widget<OrbixaTabBar>(navBar).selectedIndex, 0);
       expect(find.text('No.9001'), findsOneWidget);
     },
   );
@@ -733,7 +735,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final navBar = find.byType(NavigationBar);
+    final navBar = find.byType(OrbixaTabBar);
     await tester.tap(
       find.descendant(of: navBar, matching: find.text('Settings')),
     );
@@ -850,9 +852,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Uses NavigationRail instead of phone NavigationBar, and auto-collapses Boards.
+    // Uses NavigationRail instead of the phone tab bar, and auto-collapses Boards.
     expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsNothing);
     expect(find.text('/g/ — Technology'), findsNothing);
     expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
 
@@ -924,7 +926,7 @@ void main() {
 
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(OrbixaTabBar),
         matching: find.text('Settings'),
       ),
     );
@@ -964,14 +966,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
 
     tester.view.physicalSize = const Size(600, 900);
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsNothing);
 
     // At 600px viewport (523px inner width), Archives and Downloads still use split-view.
     await tester.tap(
@@ -995,7 +997,7 @@ void main() {
   });
 
   testWidgets(
-    'iPad landscape (1024x768) renders NavigationRail and Settings 720px cap',
+    'iPad landscape (1024x768) renders NavigationRail and a capped Settings column',
     (tester) async {
       final db = OrbixaDatabase.openInMemory();
       addTearDown(db.close);
@@ -1033,7 +1035,7 @@ void main() {
           matching: find.byType(ListView),
         ),
       );
-      expect(listViewBox.width, lessThanOrEqualTo(720));
+      expect(listViewBox.width, lessThanOrEqualTo(880));
     },
   );
 
@@ -1088,7 +1090,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Onboarding fits 320x568 without overflow.
-      expect(find.text('Get Started'), findsOneWidget);
+      expect(find.text('Source'), findsOneWidget);
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
@@ -1108,7 +1110,7 @@ void main() {
       expect(find.text('Small Phone Thread'), findsOneWidget);
 
       // Media (Downloads + Archives) and Settings at 320x568.
-      final navBar = find.byType(NavigationBar);
+      final navBar = find.byType(OrbixaTabBar);
       await tester.tap(
         find.descendant(of: navBar, matching: find.text('Media')),
       );

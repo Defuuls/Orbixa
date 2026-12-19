@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../platform/device_performance.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/linkified_text.dart';
@@ -157,12 +158,17 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
 
     final targetPost = posts[targetIndex];
     final key = _keyForPost(targetPost);
-    if (key.currentContext != null) {
-      await Scrollable.ensureVisible(
-        key.currentContext!,
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-      );
+    final jumpContext = key.currentContext;
+    if (jumpContext != null && jumpContext.mounted) {
+      try {
+        await Scrollable.ensureVisible(
+          jumpContext,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        );
+      } catch (_) {
+        return;
+      }
       if (mounted && epoch == _jumpEpoch) {
         _saveCurrentScrollOffset(thread.scopedId);
       }
@@ -483,7 +489,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       }
 
       final seenCoachMarks = ref.watch(seenCoachMarksProvider);
+      final wideEnoughForHoverTip = MediaQuery.sizeOf(context).width >= 700;
       final showMinimapTip =
+          wideEnoughForHoverTip &&
           allAttachments.isNotEmpty &&
           !seenCoachMarks.contains('thread_minimap');
 
@@ -649,24 +657,29 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             runSpacing: 4,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
+                              if (MediaQuery.sizeOf(context).width >= 700)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.primary.withValues(
+                                      alpha: 0.16,
+                                    ),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '/${thread.boardId}/ #${thread.threadId}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colors.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: colors.primary.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  '/${thread.boardId}/ #${thread.threadId}',
-                                  style: Theme.of(context).textTheme.labelSmall
-                                      ?.copyWith(
-                                        color: colors.primary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                ),
-                              ),
                               statePill,
                               if (isLocallyArchived || thread.isArchived)
                                 Container(
@@ -738,59 +751,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
 
                     final actions = <Widget>[
                       IconButton(
-                        icon: const Icon(Icons.vertical_align_top_rounded),
-                        tooltip: 'Jump to Top',
-                        onPressed: () {
-                          if (_scrollController.hasClients) {
-                            _scrollController.animateTo(
-                              0,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.vertical_align_bottom_rounded),
-                        tooltip: 'Jump to Bottom',
-                        onPressed: () {
-                          if (_scrollController.hasClients) {
-                            _scrollController.animateTo(
-                              _scrollController.position.maxScrollExtent,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          autoRefresh
-                              ? Icons.sync_rounded
-                              : Icons.sync_disabled_rounded,
-                          color: offlineOnly
-                              ? colors.onSurfaceVariant.withValues(alpha: 0.4)
-                              : (autoRefresh ? colors.primary : null),
-                        ),
-                        tooltip: offlineOnly
-                            ? 'Auto-refresh unavailable in Offline Mode'
-                            : (autoRefresh
-                                  ? 'Disable auto-refresh'
-                                  : 'Auto-refresh (45s)'),
-                        onPressed: offlineOnly
-                            ? null
-                            : () {
-                                ref
-                                        .read(
-                                          threadAutoRefreshProvider.notifier,
-                                        )
-                                        .state =
-                                    !autoRefresh;
-                              },
-                      ),
-                      IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           Icons.refresh_rounded,
+                          size: 22,
                           color: offlineOnly
                               ? colors.onSurfaceVariant.withValues(alpha: 0.4)
                               : null,
@@ -803,10 +767,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             : () => ref.invalidate(activeThreadProvider),
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           isFavorited
                               ? Icons.bookmark_rounded
                               : Icons.bookmark_add_outlined,
+                          size: 22,
                           color: isFavorited ? colors.primary : null,
                         ),
                         tooltip: isFavorited
@@ -845,10 +811,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         },
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           isLocallyArchived
                               ? Icons.inventory_2_rounded
                               : Icons.archive_outlined,
+                          size: 22,
                           color: isLocallyArchived ? colors.primary : null,
                         ),
                         tooltip: 'Archive Thread',
@@ -897,24 +865,74 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             ),
                           ],
                         ),
-                      IconButton(
-                        icon: const Icon(Icons.download_for_offline_outlined),
-                        tooltip: 'Download All Media',
-                        onPressed: allAttachments.isEmpty
-                            ? null
-                            : () {
-                                final svc = ref.read(downloadServiceProvider);
-                                final queued = svc.enqueueThreadBatch(thread);
-                                ref.read(downloadsListProvider.notifier).state =
-                                    svc.getQueue();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Queued ${queued.length} attachments',
-                                    ),
-                                  ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Thread tools',
+                        icon: const Icon(Icons.more_horiz_rounded, size: 22),
+                        onSelected: (value) {
+                          switch (value) {
+                            case 'top':
+                              if (_scrollController.hasClients) {
+                                _scrollController.animateTo(
+                                  0,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
                                 );
-                              },
+                              }
+                            case 'bottom':
+                              if (_scrollController.hasClients) {
+                                _scrollController.animateTo(
+                                  _scrollController.position.maxScrollExtent,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                );
+                              }
+                            case 'auto':
+                              if (offlineOnly) return;
+                              ref
+                                      .read(threadAutoRefreshProvider.notifier)
+                                      .state =
+                                  !autoRefresh;
+                            case 'download':
+                              if (allAttachments.isEmpty) return;
+                              final svc = ref.read(downloadServiceProvider);
+                              final queued = svc.enqueueThreadBatch(thread);
+                              ref.read(downloadsListProvider.notifier).state =
+                                  svc.getQueue();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Queued ${queued.length} attachments',
+                                  ),
+                                ),
+                              );
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: 'top',
+                            child: Text('Jump to Top'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'bottom',
+                            child: Text('Jump to Bottom'),
+                          ),
+                          PopupMenuItem(
+                            value: 'auto',
+                            enabled: !offlineOnly,
+                            child: Text(
+                              offlineOnly
+                                  ? 'Auto-refresh unavailable in Offline Mode'
+                                  : (autoRefresh
+                                        ? 'Disable auto-refresh'
+                                        : 'Auto-refresh (45s)'),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'download',
+                            enabled: allAttachments.isNotEmpty,
+                            child: const Text('Download All Media'),
+                          ),
+                        ],
                       ),
                     ];
                     if (headerConstraints.maxWidth >= 640) {
@@ -1021,6 +1039,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                         ),
                                         child: ListView.separated(
                                           controller: _scrollController,
+                                          cacheExtent: DevicePerformance
+                                              .current
+                                              .scrollCacheExtent,
                                           physics:
                                               const AlwaysScrollableScrollPhysics(),
                                           padding: EdgeInsets.fromLTRB(
@@ -1661,10 +1682,16 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                   if (showMinimap)
                                     ThreadMinimapRail(
                                       posts: visiblePosts,
-                                      onJumpToPostIndex: (idx) => _jumpToPost(
-                                        thread,
-                                        visiblePosts[idx].postId,
-                                      ),
+                                      onJumpToPostIndex: (idx) {
+                                        if (idx < 0 ||
+                                            idx >= visiblePosts.length) {
+                                          return;
+                                        }
+                                        _jumpToPost(
+                                          thread,
+                                          visiblePosts[idx].postId,
+                                        );
+                                      },
                                     ),
                                 ],
                               );

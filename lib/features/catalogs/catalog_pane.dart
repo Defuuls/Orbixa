@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../platform/device_performance.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/linkified_text.dart';
@@ -148,7 +149,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
           child: Row(
             children: [
               Expanded(
@@ -180,10 +181,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               ),
               const SizedBox(width: 4),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
                   viewMode == CatalogViewMode.masonryGrid
                       ? Icons.view_list_rounded
                       : Icons.dashboard_rounded,
+                  size: 22,
                 ),
                 tooltip: viewMode == CatalogViewMode.masonryGrid
                     ? 'Switch to Compact List View'
@@ -207,10 +210,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 },
               ),
               IconButton(
+                visualDensity: VisualDensity.compact,
                 icon: Icon(
                   cardStyle == CatalogCardStyle.fullHeightMedia
                       ? Icons.view_agenda_rounded
                       : Icons.view_day_outlined,
+                  size: 22,
                 ),
                 tooltip: cardStyle == CatalogCardStyle.fullHeightMedia
                     ? 'Switch to Compact Card View'
@@ -225,10 +230,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               ),
               if (!showAllStarred)
                 IconButton(
+                  visualDensity: VisualDensity.compact,
                   icon: Icon(
                     usePaged
                         ? Icons.view_list_rounded
                         : Icons.grid_view_rounded,
+                    size: 22,
                   ),
                   tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
                   onPressed: () =>
@@ -236,7 +243,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           !usePaged,
                 ),
               IconButton(
-                icon: const Icon(Icons.refresh_rounded),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.refresh_rounded, size: 22),
                 tooltip: 'Refresh',
                 onPressed: () => _invalidateCatalog(
                   showAllStarred: showAllStarred,
@@ -579,7 +587,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                 ? DismissDirection.endToStart
                                 : DismissDirection.startToEnd);
                       return Dismissible(
-                        key: ValueKey('swipe_${thread.scopedId}'),
+                        key: ValueKey('swipe_${thread.scopedId}_$index'),
                         direction: dir,
                         background: Container(
                           alignment: Alignment.centerLeft,
@@ -588,7 +596,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             color: Theme.of(
                               context,
                             ).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           child: Text(
                             swipeRight.toUpperCase(),
@@ -603,7 +611,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             color: Theme.of(
                               context,
                             ).colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                           ),
                           child: Text(
                             swipeLeft.toUpperCase(),
@@ -665,7 +673,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       Card(
                         clipBehavior: Clip.antiAlias,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(18),
                           side: BorderSide(
                             color: selected
                                 ? Theme.of(context).colorScheme.primary
@@ -676,7 +684,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         child: MouseRegion(
                           cursor: SystemMouseCursors.click,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(18),
                             onTap: onSelect,
                             child: Padding(
                               padding: const EdgeInsets.all(10),
@@ -840,6 +848,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         ? GridView.builder(
                             key: storageKey,
                             controller: _scrollController,
+                            cacheExtent:
+                                DevicePerformance.current.scrollCacheExtent,
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: EdgeInsets.fromLTRB(
                               12,
@@ -860,6 +870,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         : ListView.separated(
                             key: storageKey,
                             controller: _scrollController,
+                            cacheExtent:
+                                DevicePerformance.current.scrollCacheExtent,
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: EdgeInsets.fromLTRB(
                               12,
@@ -1061,14 +1073,14 @@ class _MasonryCatalogCard extends StatelessWidget {
         elevation: selected ? 3 : 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(
             color: selected ? colors.primary : Theme.of(context).dividerColor,
             width: selected ? 1.5 : 1,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1081,15 +1093,7 @@ class _MasonryCatalogCard extends StatelessWidget {
                     if (primaryUrl != null)
                       Consumer(
                         builder: (context, ref, _) {
-                          final stealth = ref.watch(stealthPrivacyModeProvider);
-                          final blurBoards = ref.watch(
-                            nsfwBlurOverrideBoardsProvider,
-                          );
-                          final blurred =
-                              stealth ||
-                              blurBoards.contains(
-                                '${thread.sourceId}:${thread.boardId}',
-                              );
+                          final blurred = ref.watch(stealthPrivacyModeProvider);
                           final animatedThumbs = ref.watch(
                             animatedCatalogThumbnailsProvider,
                           );
@@ -1424,7 +1428,7 @@ class _FullHeightThreadCard extends StatelessWidget {
         elevation: selected ? 4 : 0,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           side: BorderSide(
             color: selected
                 ? Theme.of(context).colorScheme.primary
@@ -1433,7 +1437,7 @@ class _FullHeightThreadCard extends StatelessWidget {
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

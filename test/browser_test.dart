@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/widgets/linkified_text.dart';
 import 'package:orbixa/features/browser/adblocker.dart';
+import 'package:orbixa/features/browser/us_blocklists.dart';
 import 'package:orbixa/features/browser/orbixa_browser_screen.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,7 +15,7 @@ void main() {
   test(
     'AdblockerEngine blocks ad/tracker domains & subdomains and allows normal sites',
     () {
-      const engine = AdblockerEngine();
+      final engine = AdblockerEngine();
 
       expect(
         engine.isBlockedUrl(
@@ -35,6 +38,101 @@ void main() {
 
       final blockers = engine.buildContentBlockers();
       expect(blockers.length, greaterThan(50));
+      expect(engine.listCount, 5);
+
+      engine.applyRemoteLists({
+        'easylist': {'ads.example-network.test'},
+        'easyprivacy': {'tracker.example-network.test'},
+      });
+      expect(
+        engine.isBlockedUrl('https://cdn.ads.example-network.test/banner.js'),
+        isTrue,
+      );
+      expect(
+        engine.isBlockedUrl('https://tracker.example-network.test/pixel.gif'),
+        isTrue,
+      );
+      expect(
+        engine.isBlockedUrl('https://en.wikipedia.org/wiki/Imageboard'),
+        isFalse,
+      );
+    },
+  );
+
+  test('parseBlocklist reads EasyList rules, hosts lines, and exceptions', () {
+    const body = '''
+! Title: sample
+||pagead2.example.net^
+||skip.example.net/ads.js
+@@||allowed.example.net^
+0.0.0.0 metrics.example.net
+127.0.0.1 localhost
+# comment
+plain.example.net
+##.adsbygoogle
+''';
+
+    final parsed = parseBlocklist(body);
+    expect(parsed.blocked, contains('pagead2.example.net'));
+    expect(parsed.blocked, contains('metrics.example.net'));
+    expect(parsed.blocked, contains('plain.example.net'));
+    expect(parsed.blocked, isNot(contains('skip.example.net')));
+    expect(parsed.blocked, isNot(contains('allowed.example.net')));
+    expect(parsed.blocked, isNot(contains('localhost')));
+  });
+
+  test(
+    'AdblockListUpdater merges several US lists and reuses a fresh cache',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('orbixa-blocklists');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final cache = File('${dir.path}/us_blocklists.json');
+      final fetches = <String>[];
+      Future<String> fakeFetch(Uri url) async {
+        fetches.add(url.host);
+        return switch (url.host) {
+          'easylist-downloads.adblockplus.org'
+              when url.path.endsWith('easylist.txt') =>
+            '||from-easylist.example^',
+          'easylist-downloads.adblockplus.org' => '||from-easyprivacy.example^',
+          'pgl.yoyo.org' => '0.0.0.0 from-lowe.example',
+          'adguardteam.github.io' => '||from-adguard.example^',
+          'someonewhocares.org' => '0.0.0.0 from-pollock.example',
+          _ => throw StateError(url.host),
+        };
+      }
+
+      final engine = AdblockerEngine();
+      final updater = AdblockListUpdater(
+        fetcher: fakeFetch,
+        cacheFile: cache,
+        now: () => DateTime.utc(2026, 12, 19),
+      );
+      expect(await updater.refresh(engine), isTrue);
+      expect(fetches, hasLength(5));
+      expect(
+        engine.isBlockedUrl('https://from-easylist.example/ad.js'),
+        isTrue,
+      );
+      expect(
+        engine.isBlockedUrl('https://from-easyprivacy.example/t.js'),
+        isTrue,
+      );
+      expect(engine.isBlockedUrl('https://from-lowe.example/a.js'), isTrue);
+      expect(engine.isBlockedUrl('https://from-adguard.example/a.js'), isTrue);
+      expect(engine.isBlockedUrl('https://from-pollock.example/a.js'), isTrue);
+      expect(engine.isBlockedUrl('https://doubleclick.net/ad'), isTrue);
+
+      fetches.clear();
+      final again = AdblockerEngine();
+      final cached = AdblockListUpdater(
+        fetcher: fakeFetch,
+        cacheFile: cache,
+        now: () => DateTime.utc(2026, 12, 19, 1),
+      );
+      expect(await cached.ensureLoaded(again), isTrue);
+      expect(fetches, isEmpty);
+      expect(again.isBlockedUrl('https://from-pollock.example/a.js'), isTrue);
     },
   );
 

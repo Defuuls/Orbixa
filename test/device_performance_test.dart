@@ -1,0 +1,32 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:orbixa/platform/device_performance.dart';
+
+void main() {
+  test('Apple Silicon keeps a larger decode and scroll budget than Tensor', () {
+    final apple = DevicePerformance.forClass(DeviceClass.appleSilicon);
+    final tensor = DevicePerformance.forClass(DeviceClass.tensorAndroid);
+
+    expect(apple.imageCacheBytes, 256 * 1024 * 1024);
+    expect(apple.scrollCacheExtent, greaterThan(tensor.scrollCacheExtent));
+    expect(apple.maxDecodeEdge, greaterThan(tensor.maxDecodeEdge));
+    expect(tensor.imageCacheBytes, 192 * 1024 * 1024);
+    expect(apple.capDecode(4000), apple.maxDecodeEdge);
+    expect(tensor.capDecode(4000), tensor.maxDecodeEdge);
+    expect(tensor.capDecode(800), 800);
+  });
+
+  test('classify maps Apple and Android separately from other hosts', () {
+    expect(
+      DevicePerformance.classify(apple: true, android: false),
+      DeviceClass.appleSilicon,
+    );
+    expect(
+      DevicePerformance.classify(apple: false, android: true),
+      DeviceClass.tensorAndroid,
+    );
+    expect(
+      DevicePerformance.classify(apple: false, android: false),
+      DeviceClass.other,
+    );
+  });
+}

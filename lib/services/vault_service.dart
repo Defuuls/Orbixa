@@ -81,7 +81,11 @@ class VaultService {
     required OrbixaDatabase database,
     SharedPreferences? prefs,
   }) async {
-    final map = jsonDecode(rawJson) as Map<String, dynamic>;
+    final decoded = jsonDecode(rawJson);
+    if (decoded is! Map) {
+      throw const FormatException('Vault JSON must be an object');
+    }
+    final map = Map<String, dynamic>.from(decoded);
     var prefsRestored = 0;
     if (prefs != null && map['preferences'] is Map<String, dynamic>) {
       final prefMap = map['preferences'] as Map<String, dynamic>;
@@ -112,25 +116,37 @@ class VaultService {
     var favRestored = 0;
     if (map['favorites'] is List) {
       for (final raw in map['favorites'] as List) {
-        if (raw is! Map<String, dynamic>) continue;
-        final kindName = raw['kind'] as String? ?? 'thread';
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        final id = item['id']?.toString();
+        final sourceId = item['sourceId']?.toString();
+        final boardId = item['boardId']?.toString();
+        if (id == null ||
+            id.isEmpty ||
+            sourceId == null ||
+            sourceId.isEmpty ||
+            boardId == null ||
+            boardId.isEmpty) {
+          continue;
+        }
+        final kindName = item['kind'] as String? ?? 'thread';
         final kind = FavoriteKind.values.firstWhere(
           (k) => k.name == kindName,
           orElse: () => FavoriteKind.thread,
         );
         database.upsertFavorite(
           Favorite(
-            id: raw['id'] as String,
+            id: id,
             kind: kind,
-            sourceId: raw['sourceId'] as String,
-            boardId: raw['boardId'] as String,
-            threadId: raw['threadId'] as String?,
-            postId: raw['postId'] as String?,
-            title: raw['title'] as String? ?? '',
-            subtitle: raw['subtitle'] as String? ?? '',
-            thumbnailUrl: raw['thumbnailUrl'] as String?,
+            sourceId: sourceId,
+            boardId: boardId,
+            threadId: item['threadId']?.toString(),
+            postId: item['postId']?.toString(),
+            title: item['title']?.toString() ?? '',
+            subtitle: item['subtitle']?.toString() ?? '',
+            thumbnailUrl: item['thumbnailUrl']?.toString(),
             createdAt:
-                DateTime.tryParse(raw['createdAt'] as String? ?? '') ??
+                DateTime.tryParse(item['createdAt']?.toString() ?? '') ??
                 DateTime.now(),
           ),
         );
@@ -145,29 +161,48 @@ class VaultService {
           .map((s) => s.snapshotId)
           .toSet();
       for (final raw in map['snapshots'] as List) {
-        if (raw is! Map<String, dynamic>) continue;
-        final snapId = raw['snapshotId'] as String?;
-        if (snapId == null || existingIds.contains(snapId)) continue;
-        final sourceId = raw['sourceId'] as String;
-        final boardId = raw['boardId'] as String;
-        final threadId = raw['threadId'] as String;
-        final rawPosts = (raw['posts'] as List?) ?? const [];
-        final posts = rawPosts.whereType<Map<String, dynamic>>().map((pm) {
-          final postId = pm['postId'].toString();
-          return Post(
-            sourceId: sourceId,
-            boardId: boardId,
-            threadId: threadId,
-            postId: postId,
-            timestamp:
-                DateTime.tryParse(pm['timestamp'] as String? ?? '') ??
-                DateTime.now(),
-            author: (pm['author'] as String?) ?? 'Anonymous',
-            subject: pm['subject'] as String?,
-            commentText: (pm['commentText'] as String?) ?? '',
-            isOp: (pm['isOp'] as bool?) ?? (postId == threadId),
-          );
-        }).toList();
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        final snapId = item['snapshotId']?.toString();
+        if (snapId == null || snapId.isEmpty || existingIds.contains(snapId)) {
+          continue;
+        }
+        final sourceId = item['sourceId']?.toString();
+        final boardId = item['boardId']?.toString();
+        final threadId = item['threadId']?.toString();
+        if (sourceId == null ||
+            sourceId.isEmpty ||
+            boardId == null ||
+            boardId.isEmpty ||
+            threadId == null ||
+            threadId.isEmpty) {
+          continue;
+        }
+        final rawPosts = item['posts'] is List
+            ? item['posts'] as List
+            : const [];
+        final posts = rawPosts
+            .whereType<Map>()
+            .map((pm) {
+              final post = Map<String, dynamic>.from(pm);
+              final postId = post['postId']?.toString();
+              if (postId == null || postId.isEmpty) return null;
+              return Post(
+                sourceId: sourceId,
+                boardId: boardId,
+                threadId: threadId,
+                postId: postId,
+                timestamp:
+                    DateTime.tryParse(post['timestamp']?.toString() ?? '') ??
+                    DateTime.now(),
+                author: post['author']?.toString() ?? 'Anonymous',
+                subject: post['subject']?.toString(),
+                commentText: post['commentText']?.toString() ?? '',
+                isOp: post['isOp'] == true || postId == threadId,
+              );
+            })
+            .whereType<Post>()
+            .toList();
         database.insertArchiveSnapshot(
           ArchiveSnapshot(
             snapshotId: snapId,
@@ -175,16 +210,16 @@ class VaultService {
             boardId: boardId,
             threadId: threadId,
             capturedAt:
-                DateTime.tryParse(raw['capturedAt'] as String? ?? '') ??
+                DateTime.tryParse(item['capturedAt']?.toString() ?? '') ??
                 DateTime.now(),
             mode: ArchivePreservationMode.values.firstWhere(
-              (m) => m.name == (raw['mode'] as String? ?? 'threadSnapshot'),
+              (m) => m.name == (item['mode']?.toString() ?? 'threadSnapshot'),
               orElse: () => ArchivePreservationMode.threadSnapshot,
             ),
             postCount: posts.length,
             attachmentCount: 0,
-            sha256Manifest: raw['sha256Manifest'] as String?,
-            title: (raw['title'] as String?) ?? 'Thread #$threadId',
+            sha256Manifest: item['sha256Manifest']?.toString(),
+            title: item['title']?.toString() ?? 'Thread #$threadId',
             posts: posts,
           ),
         );

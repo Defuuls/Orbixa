@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../app/providers.dart';
 import '../../platform/platform_bridge.dart';
 import 'adblocker.dart';
+import 'us_blocklists.dart';
 
 /// Internal Orbixa browser with native adblocking, security guardrails,
 /// universal swipe-back, and persistent URL/scroll/bookmark/history memory.
@@ -23,7 +27,7 @@ class OrbixaBrowserScreen extends ConsumerStatefulWidget {
 }
 
 class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
-  static const AdblockerEngine _adblocker = AdblockerEngine();
+  static final AdblockerEngine _adblocker = AdblockerEngine();
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static const Duration _scrollSaveDebounce = Duration(milliseconds: 350);
 
@@ -48,6 +52,26 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
     final savedLastUrl = ref.read(browserLastUrlProvider);
     _currentUrl = _normalizeInitialUrl(widget.initialUrl ?? savedLastUrl);
     _urlCtrl = TextEditingController(text: _currentUrl);
+    if (ref.read(browserAdblockEnabledProvider)) {
+      unawaited(_refreshBlocklists());
+    }
+  }
+
+  Future<void> _refreshBlocklists() async {
+    try {
+      final supportDir = await getApplicationSupportDirectory();
+      final cacheFile = File(p.join(supportDir.path, 'us_blocklists.json'));
+      final changed = await AdblockListUpdater(
+        cacheFile: cacheFile,
+      ).ensureLoaded(_adblocker);
+      if (!changed || !mounted) return;
+      final ctrl = _webViewController;
+      if (ctrl != null && ref.read(browserAdblockEnabledProvider)) {
+        await ctrl.setSettings(settings: _buildWebViewSettings(true));
+      }
+    } catch (_) {
+      // Seeds still block the common US ad and tracker domains.
+    }
   }
 
   void _scheduleScrollSave(String url, int y) {

@@ -748,10 +748,7 @@ final themeModeProvider =
         defaultValue: OrbixaThemeMode.dark,
         read: (prefs, k) {
           final raw = prefs.getString(k);
-          if (raw == null) return OrbixaThemeMode.dark;
-          for (final mode in OrbixaThemeMode.values) {
-            if (mode.name == raw) return mode;
-          }
+          if (raw == 'light' || raw == 'sepia') return OrbixaThemeMode.light;
           return OrbixaThemeMode.dark;
         },
         write: (prefs, k, v) => prefs.setString(k, v.name),
@@ -1215,10 +1212,10 @@ final stealthLockAuthenticatedProvider = StateProvider<bool>((ref) => false);
 /// Zero-Trace Ephemeral Mode: session-only toggle bypassing SQLite history/search writes.
 final ephemeralModeProvider = StateProvider<bool>((ref) => false);
 
-/// Adult/NSFW boards are hidden by default until explicitly unlocked.
+/// Kept so older installs still load. Adult boards are always shown.
 final nsfwBoardsUnlockedProvider = _persistedBoolProvider(
   'orbixa_nsfw_boards_unlocked',
-  false,
+  true,
 );
 
 /// Per-board scopedIds (`sourceId/boardId`) where thumbnails are force-blurred.

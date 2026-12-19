@@ -88,7 +88,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= 480) {
+        if (constraints.maxWidth >= 440) {
           return Row(
             children: [
               Expanded(

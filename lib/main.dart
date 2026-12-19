@@ -13,10 +13,12 @@ import 'app/providers.dart';
 import 'app/theme.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'platform/device_performance.dart';
 import 'platform/platform_bridge.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  DevicePerformance.applyImageCache();
   MediaKit.ensureInitialized();
 
   final supportDir = await getApplicationSupportDirectory();
@@ -155,11 +157,20 @@ class OrbixaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final theme = OrbixaTheme.forMode(themeMode);
     return MaterialApp.router(
       title: 'Orbixa',
       debugShowCheckedModeBanner: false,
-      theme: OrbixaTheme.forMode(themeMode),
+      theme: theme,
+      scrollBehavior: const OrbixaScrollBehavior(),
       routerConfig: _router,
+      builder: (context, child) {
+        final highContrast = MediaQuery.highContrastOf(context);
+        final resolved = highContrast
+            ? OrbixaTheme.forMode(themeMode, increasedContrast: true)
+            : theme;
+        return Theme(data: resolved, child: child ?? const SizedBox.shrink());
+      },
     );
   }
 }
