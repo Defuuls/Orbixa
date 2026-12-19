@@ -681,60 +681,68 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
 
             return Row(
               children: [
-                OrbixaChrome(
-                  border: Border(
-                    right: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
+                Padding(
+                  padding: OrbixaChrome.glassOf(context)
+                      ? const EdgeInsets.fromLTRB(8, 8, 0, 8)
+                      : EdgeInsets.zero,
+                  child: OrbixaChrome(
+                    radius: OrbixaChrome.glassOf(context)
+                        ? BorderRadius.circular(28)
+                        : null,
+                    border: Border(
+                      right: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                     ),
-                  ),
-                  child: NavigationRail(
-                    minWidth: navRailWidth,
-                    selectedIndex: railIndex < 0 ? 0 : railIndex,
-                    onDestinationSelected: (idx) =>
-                        _setSection(railSections[idx]),
-                    labelType: NavigationRailLabelType.all,
-                    destinations: [
-                      const NavigationRailDestination(
-                        icon: Icon(Icons.view_column_outlined),
-                        selectedIcon: Icon(Icons.view_column_rounded),
-                        label: Text('Browse'),
-                      ),
-                      const NavigationRailDestination(
-                        icon: Icon(Icons.photo_library_outlined),
-                        selectedIcon: Icon(Icons.photo_library),
-                        label: Text('Media'),
-                      ),
-                      if (archivesEnabled)
+                    child: NavigationRail(
+                      minWidth: navRailWidth,
+                      selectedIndex: railIndex < 0 ? 0 : railIndex,
+                      onDestinationSelected: (idx) =>
+                          _setSection(railSections[idx]),
+                      labelType: NavigationRailLabelType.all,
+                      destinations: [
                         const NavigationRailDestination(
-                          icon: Icon(Icons.inventory_2_outlined),
-                          selectedIcon: Icon(Icons.inventory_2),
-                          label: Text('Archives'),
+                          icon: Icon(Icons.view_column_outlined),
+                          selectedIcon: Icon(Icons.view_column_rounded),
+                          label: Text('Browse'),
                         ),
-                      const NavigationRailDestination(
-                        icon: Icon(Icons.download_outlined),
-                        selectedIcon: Icon(Icons.download),
-                        label: Text('Downloads'),
-                      ),
-                      const NavigationRailDestination(
-                        icon: Icon(Icons.settings_outlined),
-                        selectedIcon: Icon(Icons.settings),
-                        label: Text('Settings'),
-                      ),
-                    ],
-                    trailing: Expanded(
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildStealthToggleButton(context),
-                                _buildEphemeralToggleButton(context),
-                                _buildOfflineToggleButton(context),
-                              ],
+                        const NavigationRailDestination(
+                          icon: Icon(Icons.photo_library_outlined),
+                          selectedIcon: Icon(Icons.photo_library),
+                          label: Text('Media'),
+                        ),
+                        if (archivesEnabled)
+                          const NavigationRailDestination(
+                            icon: Icon(Icons.inventory_2_outlined),
+                            selectedIcon: Icon(Icons.inventory_2),
+                            label: Text('Archives'),
+                          ),
+                        const NavigationRailDestination(
+                          icon: Icon(Icons.download_outlined),
+                          selectedIcon: Icon(Icons.download),
+                          label: Text('Downloads'),
+                        ),
+                        const NavigationRailDestination(
+                          icon: Icon(Icons.settings_outlined),
+                          selectedIcon: Icon(Icons.settings),
+                          label: Text('Settings'),
+                        ),
+                      ],
+                      trailing: Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildStealthToggleButton(context),
+                                  _buildEphemeralToggleButton(context),
+                                  _buildOfflineToggleButton(context),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -1074,28 +1082,44 @@ class OrbixaTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final glass = OrbixaChrome.glassOf(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return OrbixaChrome(
-      border: Border(top: BorderSide(color: colors.outlineVariant)),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottom),
-        child: SizedBox(
-          height: 56,
-          child: Row(
-            children: [
-              for (var i = 0; i < _tabs.length; i++)
-                Expanded(
-                  child: _OrbixaTab(
-                    icon: _tabs[i].$1,
-                    selectedIcon: _tabs[i].$2,
-                    label: _tabs[i].$3,
-                    selected: selectedIndex == i,
-                    onTap: () => onSelected(i),
-                  ),
-                ),
-            ],
+    final row = SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          for (var i = 0; i < _tabs.length; i++)
+            Expanded(
+              child: _OrbixaTab(
+                icon: _tabs[i].$1,
+                selectedIcon: _tabs[i].$2,
+                label: _tabs[i].$3,
+                selected: selectedIndex == i,
+                onTap: () => onSelected(i),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!glass) {
+      return OrbixaChrome(
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: bottom),
+          child: row,
+        ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 8),
+      child: OrbixaChrome(
+        radius: BorderRadius.circular(28),
+        border: Border.all(
+          color: Colors.white.withValues(
+            alpha: colors.brightness == Brightness.dark ? 0.22 : 0.65,
           ),
         ),
+        child: row,
       ),
     );
   }
@@ -1120,33 +1144,43 @@ class _OrbixaTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final color = selected ? colors.primary : colors.onSurfaceVariant;
-    return InkWell(
-      onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(selected ? selectedIcon : icon, size: 22, color: color),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: () {
+          if (Theme.of(context).platform == TargetPlatform.android) {
+            HapticFeedback.selectionClick();
+          }
+          onTap();
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(selected ? selectedIcon : icon, size: 22, color: color),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            width: selected ? 16 : 0,
-            height: 2,
-            decoration: BoxDecoration(
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(2),
+            const SizedBox(height: 4),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              width: selected ? 16 : 0,
+              height: 2,
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -71,7 +71,7 @@ class OrbixaThemeColors extends ThemeExtension<OrbixaThemeColors> {
 /// Two color schemes. iOS paints chrome with [OrbixaChrome].
 class OrbixaTheme {
   static const Color orange = Color(0xFFFF7A18);
-  static const Color orangeDeep = Color(0xFFE25E00);
+  static const Color orangeDeep = Color(0xFFA33A00);
   static const Color amoled = Color(0xFF000000);
   static const Color sepiaPaper = Color(0xFFF3E4CC);
   static const Color sepiaCard = Color(0xFFFFF6E8);
@@ -85,11 +85,29 @@ class OrbixaTheme {
   static const Color starlightText = Color(0xFFF6F1E8);
   static const Color lavenderMuted = Color(0xFFB7A89A);
 
-  static ThemeData forMode(OrbixaThemeMode mode) {
-    return switch (mode) {
+  static ThemeData forMode(
+    OrbixaThemeMode mode, {
+    bool increasedContrast = false,
+  }) {
+    final data = switch (mode) {
       OrbixaThemeMode.dark => dark(),
       OrbixaThemeMode.light => light(),
     };
+    if (!increasedContrast) return data;
+    final scheme = data.colorScheme;
+    final boosted = scheme.brightness == Brightness.dark
+        ? scheme.copyWith(
+            onSurface: Colors.white,
+            onSurfaceVariant: const Color(0xFFE7DDD2),
+            outline: const Color(0xFF8A7B6C),
+          )
+        : scheme.copyWith(
+            primary: const Color(0xFF7A2E00),
+            onSurface: const Color(0xFF1A1008),
+            onSurfaceVariant: const Color(0xFF3E2E22),
+            outline: const Color(0xFF6A5340),
+          );
+    return data.copyWith(colorScheme: boosted);
   }
 
   static ThemeData dark() {
@@ -136,8 +154,8 @@ class OrbixaTheme {
   static ThemeData light() {
     const bg = sepiaPaper;
     const card = sepiaCard;
-    const ink = Color(0xFF3B2A1A);
-    const muted = Color(0xFF7A6856);
+    const ink = Color(0xFF2C1E12);
+    const muted = Color(0xFF5C4A3A);
     const border = Color(0xFFE4D2B4);
     final scheme = ColorScheme.light(
       primary: orangeDeep,
@@ -218,6 +236,8 @@ class OrbixaTheme {
         ),
         bodyLarge: baseType.bodyLarge?.copyWith(height: 1.4),
         bodyMedium: baseType.bodyMedium?.copyWith(height: 1.4),
+        bodySmall: baseType.bodySmall?.copyWith(height: 1.35, fontSize: 12),
+        labelSmall: baseType.labelSmall?.copyWith(fontSize: 12),
         labelLarge: baseType.labelLarge?.copyWith(
           fontWeight: FontWeight.w600,
           letterSpacing: 0.1,
@@ -268,6 +288,7 @@ class OrbixaTheme {
         ),
       ),
       listTileTheme: ListTileThemeData(
+        minTileHeight: 48,
         iconColor: scheme.onSurfaceVariant,
         textColor: scheme.onSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -371,12 +392,12 @@ class OrbixaTheme {
         unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
         selectedLabelTextStyle: TextStyle(
           color: scheme.primary,
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
         unselectedLabelTextStyle: TextStyle(
           color: scheme.onSurfaceVariant,
-          fontSize: 11,
+          fontSize: 12,
         ),
       ),
       chipTheme: ChipThemeData(
@@ -390,15 +411,16 @@ class OrbixaTheme {
         backgroundColor: cardBg,
         elevation: 0,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+          borderRadius: BorderRadius.all(Radius.circular(28)),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: cardBg,
         elevation: 0,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
+        modalBarrierColor: Colors.black54,
       ),
       dividerColor: borderColor,
     );
