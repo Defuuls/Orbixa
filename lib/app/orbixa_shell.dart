@@ -1084,8 +1084,9 @@ class OrbixaTabBar extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final glass = OrbixaChrome.glassOf(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final labelHeight = MediaQuery.textScalerOf(context).scale(14);
     final row = SizedBox(
-      height: 48,
+      height: (28 + labelHeight).clamp(48.0, 72.0),
       child: Row(
         children: [
           for (var i = 0; i < _tabs.length; i++)
@@ -1160,15 +1161,18 @@ class _OrbixaTab extends StatelessWidget {
           children: [
             Icon(selected ? selectedIcon : icon, size: 22, color: color),
             const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
-            const SizedBox(height: 4),
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,

@@ -16,6 +16,10 @@ import '../browser/us_blocklists.dart';
 import '../onboarding/onboarding_controller.dart';
 import 'filter_rules_screen.dart';
 
+T _knownValue<T>(T value, List<T> allowed, T fallback) {
+  return allowed.contains(value) ? value : fallback;
+}
+
 /// Settings, Plugin Ecosystem Manager, FTS5 Search, Content Filtering, Favorites, and History.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({
@@ -198,7 +202,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           '${db.indexedPostCount} cached posts • Favorited threads & snapshots are kept',
                         ),
                         trailing: DropdownButton<int>(
-                          value: ref.watch(cacheRetentionDaysProvider),
+                          value: _knownValue(
+                            ref.watch(cacheRetentionDaysProvider),
+                            const [7, 30, 90, 0],
+                            30,
+                          ),
                           underline: const SizedBox.shrink(),
                           items: const [
                             DropdownMenuItem(value: 7, child: Text('7 days')),
@@ -520,7 +528,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           'Protects starred threads; prunes oldest unstarred media.',
                         ),
                         trailing: DropdownButton<int>(
-                          value: ref.watch(storageQuotaMbProvider),
+                          value: _knownValue(
+                            ref.watch(storageQuotaMbProvider),
+                            const [1024, 2048, 5120, 10240, 0],
+                            5120,
+                          ),
                           underline: const SizedBox.shrink(),
                           items: const [
                             DropdownMenuItem(value: 1024, child: Text('1 GB')),
@@ -870,7 +882,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         leading: const Icon(Icons.speed_rounded),
                         title: const Text('Max Simultaneous Downloads'),
                         trailing: DropdownButton<int>(
-                          value: ref.watch(maxConcurrentDownloadsProvider),
+                          value: _knownValue(
+                            ref.watch(maxConcurrentDownloadsProvider),
+                            const [1, 2, 3, 4, 5, 6],
+                            3,
+                          ),
                           underline: const SizedBox.shrink(),
                           items: [1, 2, 3, 4, 5, 6]
                               .map(
@@ -934,7 +950,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             final portCtrl = TextEditingController(
                               text: '${ref.read(proxyPortProvider)}',
                             );
-                            var type = ref.read(proxyTypeProvider);
+                            var type = _knownValue(
+                              ref.read(proxyTypeProvider),
+                              const ['http', 'socks5'],
+                              'http',
+                            );
                             final saved = await showDialog<bool>(
                               context: context,
                               builder: (ctx) => StatefulBuilder(
@@ -1135,7 +1155,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         leading: const Icon(Icons.swipe_left_outlined),
                         title: const Text('Swipe Left on Catalog Card'),
                         trailing: DropdownButton<String>(
-                          value: ref.watch(catalogSwipeLeftActionProvider),
+                          value: _knownValue(
+                            ref.watch(catalogSwipeLeftActionProvider),
+                            const ['archive', 'hide', 'favorite', 'none'],
+                            'archive',
+                          ),
                           underline: const SizedBox.shrink(),
                           items: const [
                             DropdownMenuItem(
@@ -1171,7 +1195,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         leading: const Icon(Icons.swipe_right_outlined),
                         title: const Text('Swipe Right on Catalog Card'),
                         trailing: DropdownButton<String>(
-                          value: ref.watch(catalogSwipeRightActionProvider),
+                          value: _knownValue(
+                            ref.watch(catalogSwipeRightActionProvider),
+                            const ['hide', 'archive', 'favorite', 'none'],
+                            'hide',
+                          ),
                           underline: const SizedBox.shrink(),
                           items: const [
                             DropdownMenuItem(

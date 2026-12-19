@@ -78,7 +78,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 480;
+        final isWide = constraints.maxWidth >= 440;
         final listPane = _buildSnapshotListPane(
           context,
           snapshots: snapshots,

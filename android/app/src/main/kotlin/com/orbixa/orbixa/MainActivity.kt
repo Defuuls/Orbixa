@@ -37,16 +37,20 @@ class MainActivity : FlutterActivity() {
     /// Asks the panel for its fastest mode. Pixel 10 Pro XL is 120 Hz.
     /// This uses the platform display API, so it works on GrapheneOS.
     private fun requestHighestRefreshRate() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        val current: Display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            display ?: return
-        } else {
-            @Suppress("DEPRECATION")
-            windowManager.defaultDisplay
-        }
-        val fastest = current.supportedModes.maxByOrNull { it.refreshRate } ?: return
-        window.attributes = window.attributes.apply {
-            preferredDisplayModeId = fastest.modeId
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+            val current: Display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display ?: return
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            }
+            val fastest = current.supportedModes.maxByOrNull { it.refreshRate } ?: return
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = fastest.modeId
+            }
+        } catch (_: Exception) {
+            // A missing display must not take down launch on GrapheneOS.
         }
     }
 
