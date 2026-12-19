@@ -483,7 +483,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       }
 
       final seenCoachMarks = ref.watch(seenCoachMarksProvider);
+      final wideEnoughForHoverTip = MediaQuery.sizeOf(context).width >= 700;
       final showMinimapTip =
+          wideEnoughForHoverTip &&
           allAttachments.isNotEmpty &&
           !seenCoachMarks.contains('thread_minimap');
 

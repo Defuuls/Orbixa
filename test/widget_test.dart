@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Orbixa'), findsOneWidget);
+    expect(find.text('Boards'), findsOneWidget);
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
