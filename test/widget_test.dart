@@ -1090,7 +1090,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Onboarding fits 320x568 without overflow.
-      expect(find.text('Get Started'), findsOneWidget);
+      expect(find.text('Source'), findsOneWidget);
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 

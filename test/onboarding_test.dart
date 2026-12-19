@@ -35,17 +35,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Initial Welcome screen
     expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(
-      find.text('Chart every board. Preserve every thread.'),
-      findsOneWidget,
-    );
+    expect(find.text('Source'), findsOneWidget);
+    expect(find.text('Keep offline copies'), findsOneWidget);
 
-    // Step through all 6 onboarding pages
-    await tester.tap(find.text('Get Started'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Universal Sources'), findsOneWidget);
+    expect(find.text('Reading'), findsOneWidget);
+    await tester.tap(find.text('OLED'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString('orbixa_theme_mode'), 'oled');
+    await tester.tap(find.text('List'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString('orbixa_catalog_view_mode'), 'compactList');
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
@@ -81,19 +83,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(prefs.getBool('orbixa_browser_adblock_enabled'), isTrue);
 
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Icon & Controls Guide'), findsOneWidget);
-    expect(find.text('Navigation & Panes'), findsOneWidget);
-    expect(find.text('Download All Media'), findsOneWidget);
-
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(find.text('Offline Archiving & Media'), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Start Browsing'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Start Browsing'));
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
     expect(find.byType(OnboardingScreen), findsNothing);
@@ -209,9 +199,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(OnboardingScreen), findsOneWidget);
 
-    // Navigate to page 2 and verify Skip is available there too.
-    await tester.tap(find.text('Get Started'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
+    expect(find.text('Reading'), findsOneWidget);
     expect(find.text('Skip'), findsOneWidget);
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
