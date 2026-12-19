@@ -57,7 +57,9 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+              onboardingCompletedProvider.overrideWith(
+                _CompletedOnboarding.new,
+              ),
               boardsProvider.overrideWith((_) async => const []),
             ],
             child: const OrbixaApp(),
@@ -191,10 +193,7 @@ void main() {
       final root = Directory.systemTemp.createTempSync('orbixa_tpl_');
       addTearDown(() => root.deleteSync(recursive: true));
 
-      final svc = DownloadService(
-        database: db,
-        downloadsDirectory: root.path,
-      );
+      final svc = DownloadService(database: db, downloadsDirectory: root.path);
       const att = Attachment(
         attachmentId: '123',
         sourceId: 'fourchan',
@@ -222,10 +221,7 @@ void main() {
       () async {
         final db = OrbixaDatabase.openInMemory();
         addTearDown(db.close);
-        final svc = ArchiveService(
-          database: db,
-          registry: PluginRegistry(),
-        );
+        final svc = ArchiveService(database: db, registry: PluginRegistry());
 
         const img = Attachment(
           attachmentId: 'i1',
@@ -373,43 +369,46 @@ void main() {
       },
     );
 
-    test('VaultService exports and imports favorites, snapshots, and prefs', () async {
-      SharedPreferences.setMockInitialValues({'orbixa_theme_mode': 'oled'});
-      final prefs1 = await SharedPreferences.getInstance();
-      final db1 = OrbixaDatabase.openInMemory();
-      addTearDown(db1.close);
+    test(
+      'VaultService exports and imports favorites, snapshots, and prefs',
+      () async {
+        SharedPreferences.setMockInitialValues({'orbixa_theme_mode': 'oled'});
+        final prefs1 = await SharedPreferences.getInstance();
+        final db1 = OrbixaDatabase.openInMemory();
+        addTearDown(db1.close);
 
-      db1.upsertFavorite(
-        Favorite(
-          id: 'fourchan:g',
-          kind: FavoriteKind.board,
-          sourceId: 'fourchan',
-          boardId: 'g',
-          title: 'Technology',
-          createdAt: DateTime(2026, 12, 16),
-        ),
-      );
+        db1.upsertFavorite(
+          Favorite(
+            id: 'fourchan:g',
+            kind: FavoriteKind.board,
+            sourceId: 'fourchan',
+            boardId: 'g',
+            title: 'Technology',
+            createdAt: DateTime(2026, 12, 16),
+          ),
+        );
 
-      final jsonStr = const VaultService().exportVaultJson(
-        database: db1,
-        prefs: prefs1,
-      );
+        final jsonStr = const VaultService().exportVaultJson(
+          database: db1,
+          prefs: prefs1,
+        );
 
-      SharedPreferences.setMockInitialValues({});
-      final prefs2 = await SharedPreferences.getInstance();
-      final db2 = OrbixaDatabase.openInMemory();
-      addTearDown(db2.close);
+        SharedPreferences.setMockInitialValues({});
+        final prefs2 = await SharedPreferences.getInstance();
+        final db2 = OrbixaDatabase.openInMemory();
+        addTearDown(db2.close);
 
-      final res = await const VaultService().importVaultJson(
-        jsonStr,
-        database: db2,
-        prefs: prefs2,
-      );
-      expect(res.favoritesRestored, 1);
-      expect(res.prefsRestored, 1);
-      expect(prefs2.getString('orbixa_theme_mode'), 'oled');
-      expect(db2.getFavorites().first.boardId, 'g');
-    });
+        final res = await const VaultService().importVaultJson(
+          jsonStr,
+          database: db2,
+          prefs: prefs2,
+        );
+        expect(res.favoritesRestored, 1);
+        expect(res.prefsRestored, 1);
+        expect(prefs2.getString('orbixa_theme_mode'), 'oled');
+        expect(db2.getFavorites().first.boardId, 'g');
+      },
+    );
 
     testWidgets(
       'ThreadPane shows Live state pill, upfront download cost, and disables Refresh when Offline',

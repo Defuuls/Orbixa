@@ -40,8 +40,7 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
     if (dur != null && dur > 0) {
       final sec = (dur * progress).round();
       final total = dur.round();
-      String fmt(int s) =>
-          '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+      String fmt(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
       return '${fmt(sec)} / ${fmt(total)}';
     }
     final frame = (progress * 9).round() + 1;
@@ -75,8 +74,7 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
             onHorizontalDragUpdate: (details) =>
                 _updateScrub(details.localPosition.dx, effectiveWidth),
             onHorizontalDragEnd: (_) => setState(() => _scrubProgress = null),
-            onHorizontalDragCancel: () =>
-                setState(() => _scrubProgress = null),
+            onHorizontalDragCancel: () => setState(() => _scrubProgress = null),
             child: Stack(
               fit: StackFit.expand,
               children: [

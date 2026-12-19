@@ -127,7 +127,10 @@ void main() {
       );
 
       expect(
-        matchesSmartCollection(ultrawide, SmartMediaCollection.ultrawideDesktop),
+        matchesSmartCollection(
+          ultrawide,
+          SmartMediaCollection.ultrawideDesktop,
+        ),
         isTrue,
       );
       expect(
@@ -181,56 +184,59 @@ void main() {
       expect(bytes.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
     });
 
-    test('BoardThreadService recovers 404 thread via archive fallback chain', () async {
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
-      final registry = PluginRegistry()..registerAdapter(_Fake404Adapter());
-      const source = ImageboardSource(
-        id: 's1',
-        name: 'S1',
-        baseUrl: 'https://example.com',
-        softwareType: SourceSoftwareType.fourChan,
-        pluginId: 'fake404',
-      );
-      const board = Board(sourceId: 's1', boardId: 'g', title: 'Tech');
-      final fallbackThread = Thread(
-        sourceId: 's1',
-        boardId: 'g',
-        threadId: '42',
-        subject: 'Recovered from Archive',
-        replyCount: 0,
-        opPost: Post(
+    test(
+      'BoardThreadService recovers 404 thread via archive fallback chain',
+      () async {
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+        final registry = PluginRegistry()..registerAdapter(_Fake404Adapter());
+        const source = ImageboardSource(
+          id: 's1',
+          name: 'S1',
+          baseUrl: 'https://example.com',
+          softwareType: SourceSoftwareType.fourChan,
+          pluginId: 'fake404',
+        );
+        const board = Board(sourceId: 's1', boardId: 'g', title: 'Tech');
+        final fallbackThread = Thread(
           sourceId: 's1',
           boardId: 'g',
           threadId: '42',
-          postId: '42',
-          timestamp: DateTime(2026, 12, 16),
-          isOp: true,
-        ),
-      );
+          subject: 'Recovered from Archive',
+          replyCount: 0,
+          opPost: Post(
+            sourceId: 's1',
+            boardId: 'g',
+            threadId: '42',
+            postId: '42',
+            timestamp: DateTime(2026, 12, 16),
+            isOp: true,
+          ),
+        );
 
-      final attempted = <String>[];
-      final svc = BoardThreadService(
-        database: db,
-        registry: registry,
-        archiveFallbackUrls: () => const [
+        final attempted = <String>[];
+        final svc = BoardThreadService(
+          database: db,
+          registry: registry,
+          archiveFallbackUrls: () => const [
+            'https://desuarchive.org',
+            'https://archive.4plebs.org',
+          ],
+          fallbackThreadLoader: (src, b, tid, archiveUrl) async {
+            attempted.add(archiveUrl);
+            if (archiveUrl.contains('4plebs')) return fallbackThread;
+            return null;
+          },
+        );
+
+        final res = await svc.loadThreadWithMeta(source, board, '42');
+        expect(res.data.subject, 'Recovered from Archive');
+        expect(attempted, [
           'https://desuarchive.org',
           'https://archive.4plebs.org',
-        ],
-        fallbackThreadLoader: (src, b, tid, archiveUrl) async {
-          attempted.add(archiveUrl);
-          if (archiveUrl.contains('4plebs')) return fallbackThread;
-          return null;
-        },
-      );
-
-      final res = await svc.loadThreadWithMeta(source, board, '42');
-      expect(res.data.subject, 'Recovered from Archive');
-      expect(attempted, [
-        'https://desuarchive.org',
-        'https://archive.4plebs.org',
-      ]);
-    });
+        ]);
+      },
+    );
 
     test('configureDioProxy attaches proxy configuration cleanly', () {
       final dio = Dio();
@@ -291,7 +297,9 @@ void main() {
       expect(find.text('B: after.png'), findsOneWidget);
     });
 
-    testWidgets('CatalogPane persists per-board layout profile', (tester) async {
+    testWidgets('CatalogPane persists per-board layout profile', (
+      tester,
+    ) async {
       final db = OrbixaDatabase.openInMemory();
       addTearDown(db.close);
       const board = Board(sourceId: 'fourchan', boardId: 'wg', title: 'Walls');
@@ -332,40 +340,44 @@ void main() {
       );
     });
 
-    testWidgets('SettingsScreen filters sections via Search Settings and resets', (
-      tester,
-    ) async {
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
+    testWidgets(
+      'SettingsScreen filters sections via Search Settings and resets',
+      (tester) async {
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [databaseProvider.overrideWithValue(db)],
-          child: MaterialApp(
-            theme: OrbixaTheme.dark(),
-            home: const Scaffold(body: SettingsScreen()),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [databaseProvider.overrideWithValue(db)],
+            child: MaterialApp(
+              theme: OrbixaTheme.dark(),
+              home: const Scaffold(body: SettingsScreen()),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      await tester.enterText(
-        find.widgetWithText(
-          TextField,
-          'Search settings (proxy, playback, keybindings, fallback...)',
-        ),
-        'proxy',
-      );
-      await tester.pump();
+        await tester.enterText(
+          find.widgetWithText(
+            TextField,
+            'Search settings (proxy, playback, keybindings, fallback...)',
+          ),
+          'proxy',
+        );
+        await tester.pump();
 
-      await tester.scrollUntilVisible(
-        find.text('Network, Proxy & Fallback Archives'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Network, Proxy & Fallback Archives'), findsOneWidget);
-      expect(find.text('Playback, Keybindings & Swipe Gestures'), findsNothing);
-    });
+        await tester.scrollUntilVisible(
+          find.text('Network, Proxy & Fallback Archives'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Network, Proxy & Fallback Archives'), findsOneWidget);
+        expect(
+          find.text('Playback, Keybindings & Swipe Gestures'),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets('SettingsScreen remaps custom desktop keybindings via dialog', (
       tester,
@@ -395,10 +407,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Remap Keyboard Shortcuts'), findsOneWidget);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'nextPost'),
-        'n',
-      );
+      await tester.enterText(find.widgetWithText(TextField, 'nextPost'), 'n');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
@@ -408,65 +417,66 @@ void main() {
       expect(container.read(customKeybindingsProvider)['nextPost'], 'n');
     });
 
-    testWidgets('CatalogPane swipe-left action hides thread in compact list mode', (
-      tester,
-    ) async {
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
-      const board = Board(sourceId: 'fourchan', boardId: 'g', title: 'Tech');
-      final thread = Thread(
-        sourceId: 'fourchan',
-        boardId: 'g',
-        threadId: '777',
-        subject: 'Swipeable Thread',
-        replyCount: 5,
-        opPost: Post(
+    testWidgets(
+      'CatalogPane swipe-left action hides thread in compact list mode',
+      (tester) async {
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+        const board = Board(sourceId: 'fourchan', boardId: 'g', title: 'Tech');
+        final thread = Thread(
           sourceId: 'fourchan',
           boardId: 'g',
           threadId: '777',
-          postId: '777',
-          timestamp: DateTime(2026, 12, 16),
-          isOp: true,
-        ),
-      );
+          subject: 'Swipeable Thread',
+          replyCount: 5,
+          opPost: Post(
+            sourceId: 'fourchan',
+            boardId: 'g',
+            threadId: '777',
+            postId: '777',
+            timestamp: DateTime(2026, 12, 16),
+            isOp: true,
+          ),
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            catalogProvider.overrideWith((_) async => [thread]),
-          ],
-          child: MaterialApp(
-            theme: OrbixaTheme.dark(),
-            home: Consumer(
-              builder: (context, ref, _) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (ref.read(selectedBoardProvider) == null) {
-                    ref.read(selectedBoardProvider.notifier).state = board;
-                    ref.read(catalogViewModeProvider.notifier).state =
-                        CatalogViewMode.compactList;
-                    ref.read(catalogSwipeLeftActionProvider.notifier).state =
-                        'hide';
-                  }
-                });
-                return const Scaffold(body: CatalogPane());
-              },
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              catalogProvider.overrideWith((_) async => [thread]),
+            ],
+            child: MaterialApp(
+              theme: OrbixaTheme.dark(),
+              home: Consumer(
+                builder: (context, ref, _) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (ref.read(selectedBoardProvider) == null) {
+                      ref.read(selectedBoardProvider.notifier).state = board;
+                      ref.read(catalogViewModeProvider.notifier).state =
+                          CatalogViewMode.compactList;
+                      ref.read(catalogSwipeLeftActionProvider.notifier).state =
+                          'hide';
+                    }
+                  });
+                  return const Scaffold(body: CatalogPane());
+                },
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
+        );
+        await tester.pump();
+        await tester.pump();
 
-      expect(find.text('Swipeable Thread'), findsOneWidget);
-      await tester.fling(
-        find.text('Swipeable Thread'),
-        const Offset(-400, 0),
-        1000,
-      );
-      await tester.pumpAndSettle();
+        expect(find.text('Swipeable Thread'), findsOneWidget);
+        await tester.fling(
+          find.text('Swipeable Thread'),
+          const Offset(-400, 0),
+          1000,
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Swipeable Thread'), findsNothing);
-    });
+        expect(find.text('Swipeable Thread'), findsNothing);
+      },
+    );
   });
 }

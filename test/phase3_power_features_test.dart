@@ -239,58 +239,61 @@ void main() {
       },
     );
 
-    testWidgets('OrbixaShell exposes Offline Mode toggle and / search shortcut', (
-      tester,
-    ) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
+    testWidgets(
+      'OrbixaShell exposes Offline Mode toggle and / search shortcut',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
 
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      const board = Board(
-        sourceId: 'fourchan',
-        boardId: 'g',
-        title: 'Technology',
-      );
+        const board = Board(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          title: 'Technology',
+        );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
-            boardsProvider.overrideWith((_) async => const [board]),
-            catalogProvider.overrideWith((_) async => const []),
-          ],
-          child: const OrbixaApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              onboardingCompletedProvider.overrideWith(
+                _CompletedOnboarding.new,
+              ),
+              boardsProvider.overrideWith((_) async => const [board]),
+              catalogProvider.overrideWith((_) async => const []),
+            ],
+            child: const OrbixaApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byTooltip('Offline Mode: Off'), findsOneWidget);
-      await tester.tap(find.byTooltip('Offline Mode: Off'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Offline Mode: On'), findsOneWidget);
-      expect(prefs.getBool('orbixa_offline_only'), isTrue);
+        expect(find.byTooltip('Offline Mode: Off'), findsOneWidget);
+        await tester.tap(find.byTooltip('Offline Mode: Off'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Offline Mode: On'), findsOneWidget);
+        expect(prefs.getBool('orbixa_offline_only'), isTrue);
 
-      // Select board so CatalogPane renders search field, then press '/'
-      await tester.tap(find.text('/g/ — Technology'));
-      await tester.pumpAndSettle();
+        // Select board so CatalogPane renders search field, then press '/'
+        await tester.tap(find.text('/g/ — Technology'));
+        await tester.pumpAndSettle();
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
-      await tester.pump();
-      final editable = tester.widget<EditableText>(
-        find.descendant(
-          of: find.byType(CatalogPane),
-          matching: find.byType(EditableText),
-        ),
-      );
-      expect(editable.focusNode.hasFocus, isTrue);
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.pump();
+        final editable = tester.widget<EditableText>(
+          find.descendant(
+            of: find.byType(CatalogPane),
+            matching: find.byType(EditableText),
+          ),
+        );
+        expect(editable.focusNode.hasFocus, isTrue);
+      },
+    );
 
     test(
       'FTS5 indexes archived thread titles, post bodies, and original filenames',

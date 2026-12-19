@@ -52,10 +52,7 @@ bool matchesSmartCollection(
 /// Cross-archive media stream stripping away text and displaying all locally
 /// archived images/videos in a responsive aspect-ratio masonry wall.
 class MasonryWallPane extends ConsumerStatefulWidget {
-  const MasonryWallPane({
-    super.key,
-    this.onBrowseBoards,
-  });
+  const MasonryWallPane({super.key, this.onBrowseBoards});
 
   final VoidCallback? onBrowseBoards;
 
@@ -136,12 +133,13 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
     final db = ref.watch(databaseProvider);
     final stealth = ref.watch(stealthPrivacyModeProvider);
     final allMedia = db.getWallMedia();
-    final boards = allMedia
-        .map((e) => e.boardId)
-        .where((b) => b.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final boards =
+        allMedia
+            .map((e) => e.boardId)
+            .where((b) => b.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
 
     final baseFiltered = db.getWallMedia(
       boardId: _boardFilter.isEmpty ? null : _boardFilter,
@@ -172,15 +170,9 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                 underline: const SizedBox.shrink(),
                 isDense: true,
                 items: [
-                  const DropdownMenuItem(
-                    value: '',
-                    child: Text('All Boards'),
-                  ),
+                  const DropdownMenuItem(value: '', child: Text('All Boards')),
                   ...boards.map(
-                    (b) => DropdownMenuItem(
-                      value: b,
-                      child: Text('/$b/'),
-                    ),
+                    (b) => DropdownMenuItem(value: b, child: Text('/$b/')),
                   ),
                 ],
                 onChanged: (v) => setState(() => _boardFilter = v ?? ''),
@@ -207,25 +199,22 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
               ChoiceChip(
                 label: const Text('Portrait'),
                 selected: _orientationFilter == 'portrait',
-                onSelected: (s) => setState(
-                  () => _orientationFilter = s ? 'portrait' : '',
-                ),
+                onSelected: (s) =>
+                    setState(() => _orientationFilter = s ? 'portrait' : ''),
               ),
               const SizedBox(width: 6),
               ChoiceChip(
                 label: const Text('Landscape'),
                 selected: _orientationFilter == 'landscape',
-                onSelected: (s) => setState(
-                  () => _orientationFilter = s ? 'landscape' : '',
-                ),
+                onSelected: (s) =>
+                    setState(() => _orientationFilter = s ? 'landscape' : ''),
               ),
               const SizedBox(width: 6),
               ChoiceChip(
                 label: const Text('Square'),
                 selected: _orientationFilter == 'square',
-                onSelected: (s) => setState(
-                  () => _orientationFilter = s ? 'square' : '',
-                ),
+                onSelected: (s) =>
+                    setState(() => _orientationFilter = s ? 'square' : ''),
               ),
               const SizedBox(width: 8),
               FilterChip(
@@ -335,7 +324,9 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                       : 'Archive a thread or save media locally to build your visual wall.',
                   actionLabel: hasActiveFilters
                       ? 'Reset Filters'
-                      : (widget.onBrowseBoards != null ? 'Browse Boards' : null),
+                      : (widget.onBrowseBoards != null
+                            ? 'Browse Boards'
+                            : null),
                   onAction: hasActiveFilters
                       ? () => setState(() {
                           _boardFilter = '';

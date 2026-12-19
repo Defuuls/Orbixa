@@ -220,7 +220,9 @@ class BoardThreadService {
           isFromCache: true,
         );
       }
-      throw StateError('Offline mode: thread #$threadId is not cached locally.');
+      throw StateError(
+        'Offline mode: thread #$threadId is not cached locally.',
+      );
     }
     final adapter = _requireAdapter(source);
     try {
@@ -243,13 +245,13 @@ class BoardThreadService {
             sourceId: source.id,
             boardId: board.boardId,
             threadId: threadId,
-          title: thread.displayTitle,
-          visitedAt: now,
-          lastReadPostId: thread.posts.isNotEmpty
-              ? thread.posts.last.postId
-              : null,
-        ),
-      );
+            title: thread.displayTitle,
+            visitedAt: now,
+            lastReadPostId: thread.posts.isNotEmpty
+                ? thread.posts.last.postId
+                : null,
+          ),
+        );
       }
       return CachedFetchResult<Thread>(data: thread, fetchedAt: now);
     } catch (e, st) {

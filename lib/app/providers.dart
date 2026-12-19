@@ -727,10 +727,7 @@ const String _prefCatalogViewModeKey = 'orbixa_catalog_view_mode';
 enum CatalogViewMode { masonryGrid, compactList }
 
 final catalogViewModeProvider =
-    NotifierProvider<
-      _PersistedValueNotifier<CatalogViewMode>,
-      CatalogViewMode
-    >(
+    NotifierProvider<_PersistedValueNotifier<CatalogViewMode>, CatalogViewMode>(
       () => _PersistedValueNotifier<CatalogViewMode>(
         key: _prefCatalogViewModeKey,
         defaultValue: CatalogViewMode.masonryGrid,
@@ -745,10 +742,7 @@ final catalogViewModeProvider =
 const String _prefThemeModeKey = 'orbixa_theme_mode';
 
 final themeModeProvider =
-    NotifierProvider<
-      _PersistedValueNotifier<OrbixaThemeMode>,
-      OrbixaThemeMode
-    >(
+    NotifierProvider<_PersistedValueNotifier<OrbixaThemeMode>, OrbixaThemeMode>(
       () => _PersistedValueNotifier<OrbixaThemeMode>(
         key: _prefThemeModeKey,
         defaultValue: OrbixaThemeMode.dark,
@@ -806,7 +800,10 @@ void _updateCacheNotice(
   }
 }
 
-final offlineOnlyProvider = _persistedBoolProvider('orbixa_offline_only', false);
+final offlineOnlyProvider = _persistedBoolProvider(
+  'orbixa_offline_only',
+  false,
+);
 
 final catalogSearchFocusTriggerProvider = StateProvider<int>((ref) => 0);
 
@@ -1447,5 +1444,3 @@ final seenCoachMarksProvider =
         write: (prefs, k, v) => prefs.setStringList(k, v),
       ),
     );
-
-

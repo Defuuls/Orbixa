@@ -114,7 +114,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               TextField(
                 controller: _settingsSearchCtrl,
                 decoration: InputDecoration(
-                  hintText: 'Search settings (proxy, playback, keybindings, fallback...)',
+                  hintText:
+                      'Search settings (proxy, playback, keybindings, fallback...)',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _settingsFilter.isNotEmpty
                       ? IconButton(
@@ -129,7 +130,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
-                onChanged: (v) => setState(() => _settingsFilter = v.trim().toLowerCase()),
+                onChanged: (v) =>
+                    setState(() => _settingsFilter = v.trim().toLowerCase()),
               ),
               const SizedBox(height: 16),
               Text(
@@ -630,9 +632,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         'Blur thumbnails until hovered/tapped & mask app switcher',
                       ),
                       value: ref.watch(stealthPrivacyModeProvider),
-                      onChanged: (v) => ref
-                          .read(stealthPrivacyModeProvider.notifier)
-                          .state = v,
+                      onChanged: (v) =>
+                          ref.read(stealthPrivacyModeProvider.notifier).state =
+                              v,
                     ),
                     SwitchListTile(
                       title: const Text('Zero-Trace Ephemeral Mode'),
@@ -654,9 +656,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         'Dim repeated reaction images using 64-bit dHash',
                       ),
                       value: ref.watch(dimDuplicatesInThreadProvider),
-                      onChanged: (v) => ref
-                          .read(dimDuplicatesInThreadProvider.notifier)
-                          .state = v,
+                      onChanged: (v) =>
+                          ref
+                                  .read(dimDuplicatesInThreadProvider.notifier)
+                                  .state =
+                              v,
                     ),
                     ListTile(
                       leading: const Icon(Icons.lock_outline_rounded),
@@ -672,8 +676,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ? TextButton(
                               onPressed: () {
                                 ref
-                                    .read(stealthPinHashProvider.notifier)
-                                    .state = null;
+                                        .read(stealthPinHashProvider.notifier)
+                                        .state =
+                                    null;
                               },
                               child: const Text('Clear PIN'),
                             )
@@ -710,12 +715,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           final digest = sha256
                               .convert(utf8.encode(pin))
                               .toString();
+                          ref.read(stealthPinHashProvider.notifier).state =
+                              digest;
                           ref
-                              .read(stealthPinHashProvider.notifier)
-                              .state = digest;
-                          ref
-                              .read(stealthLockAuthenticatedProvider.notifier)
-                              .state = true;
+                                  .read(
+                                    stealthLockAuthenticatedProvider.notifier,
+                                  )
+                                  .state =
+                              true;
                         }
                       },
                     ),
@@ -749,12 +756,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ref.watch(thumbnailsOnlyOnCellularProvider) ||
                       ref.watch(proxyEnabledProvider),
                   onReset: () {
-                    ref.read(archiveFallbackChainProvider.notifier).state =
-                        const [
-                          'https://desuarchive.org',
-                          'https://archive.4plebs.org',
-                          'https://warosu.org',
-                        ];
+                    ref
+                        .read(archiveFallbackChainProvider.notifier)
+                        .state = const [
+                      'https://desuarchive.org',
+                      'https://archive.4plebs.org',
+                      'https://warosu.org',
+                    ];
                     ref.read(maxConcurrentDownloadsProvider.notifier).state = 3;
                     ref.read(wifiOnlyArchivingProvider.notifier).state = false;
                     ref.read(thumbnailsOnlyOnCellularProvider.notifier).state =
@@ -838,8 +846,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           onChanged: (v) {
                             if (v != null) {
                               ref
-                                  .read(maxConcurrentDownloadsProvider.notifier)
-                                  .state = v;
+                                      .read(
+                                        maxConcurrentDownloadsProvider.notifier,
+                                      )
+                                      .state =
+                                  v;
                             }
                           },
                         ),
@@ -856,8 +867,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         value: ref.watch(thumbnailsOnlyOnCellularProvider),
                         onChanged: (v) =>
                             ref
-                                .read(thumbnailsOnlyOnCellularProvider.notifier)
-                                .state = v,
+                                    .read(
+                                      thumbnailsOnlyOnCellularProvider.notifier,
+                                    )
+                                    .state =
+                                v,
                       ),
                       const Divider(height: 1),
                       SwitchListTile(
@@ -998,18 +1012,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         value: ref.watch(videoHardwareDecodeProvider),
                         onChanged: (v) =>
                             ref
-                                .read(videoHardwareDecodeProvider.notifier)
-                                .state = v,
+                                    .read(videoHardwareDecodeProvider.notifier)
+                                    .state =
+                                v,
                       ),
                       SwitchListTile(
                         title: const Text('Animated Catalog Thumbnails'),
                         value: ref.watch(animatedCatalogThumbnailsProvider),
                         onChanged: (v) =>
                             ref
-                                .read(
-                                  animatedCatalogThumbnailsProvider.notifier,
-                                )
-                                .state = v,
+                                    .read(
+                                      animatedCatalogThumbnailsProvider
+                                          .notifier,
+                                    )
+                                    .state =
+                                v,
                       ),
                       const Divider(height: 1),
                       ListTile(
@@ -1066,7 +1083,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             ),
                           );
                           if (saved == true) {
-                            ref.read(customKeybindingsProvider.notifier).state = {
+                            ref
+                                .read(customKeybindingsProvider.notifier)
+                                .state = {
                               for (final e in ctrls.entries)
                                 e.key: e.value.text.trim().isEmpty
                                     ? (kDefaultKeybindings[e.key] ?? 'j')
@@ -1102,8 +1121,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           onChanged: (v) {
                             if (v != null) {
                               ref
-                                  .read(catalogSwipeLeftActionProvider.notifier)
-                                  .state = v;
+                                      .read(
+                                        catalogSwipeLeftActionProvider.notifier,
+                                      )
+                                      .state =
+                                  v;
                             }
                           },
                         ),
@@ -1135,10 +1157,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           onChanged: (v) {
                             if (v != null) {
                               ref
-                                  .read(
-                                    catalogSwipeRightActionProvider.notifier,
-                                  )
-                                  .state = v;
+                                      .read(
+                                        catalogSwipeRightActionProvider
+                                            .notifier,
+                                      )
+                                      .state =
+                                  v;
                             }
                           },
                         ),
@@ -1466,9 +1490,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await Clipboard.setData(ClipboardData(text: jsonStr));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Portable Vault JSON copied to clipboard.'),
-      ),
+      const SnackBar(content: Text('Portable Vault JSON copied to clipboard.')),
     );
   }
 
@@ -1518,9 +1540,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Invalid Vault JSON: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Invalid Vault JSON: $e')));
     } finally {
       ctrl.dispose();
     }
@@ -1849,7 +1871,10 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
                               height: 14,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.cleaning_services_outlined, size: 16),
+                          : const Icon(
+                              Icons.cleaning_services_outlined,
+                              size: 16,
+                            ),
                       label: const Text('Prune 30d+'),
                     ),
                   ],
@@ -1879,9 +1904,9 @@ class _StorageMetricTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.45,
-        ),
+        color: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
@@ -1910,9 +1935,9 @@ class _StorageMetricTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             value,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -1937,10 +1962,7 @@ class _SectionHeaderWithReset extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
         ),
         if (isModified)
           Container(
@@ -1958,10 +1980,7 @@ class _SectionHeaderWithReset extends StatelessWidget {
               ),
             ),
           ),
-        TextButton(
-          onPressed: onReset,
-          child: const Text('Reset to Default'),
-        ),
+        TextButton(onPressed: onReset, child: const Text('Reset to Default')),
       ],
     );
   }

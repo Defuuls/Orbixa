@@ -355,9 +355,7 @@ class OrbixaSchema {
   static void _migrateV4(Database db) {
     final mediaCols = db.select('PRAGMA table_info(media_files);');
     if (!mediaCols.any((r) => r['name'] == 'perceptual_hash')) {
-      db.execute(
-        'ALTER TABLE media_files ADD COLUMN perceptual_hash TEXT;',
-      );
+      db.execute('ALTER TABLE media_files ADD COLUMN perceptual_hash TEXT;');
     }
     db.execute(
       'CREATE INDEX IF NOT EXISTS idx_media_files_phash ON media_files(perceptual_hash);',
@@ -365,9 +363,7 @@ class OrbixaSchema {
 
     final attCols = db.select('PRAGMA table_info(attachments);');
     if (!attCols.any((r) => r['name'] == 'perceptual_hash')) {
-      db.execute(
-        'ALTER TABLE attachments ADD COLUMN perceptual_hash TEXT;',
-      );
+      db.execute('ALTER TABLE attachments ADD COLUMN perceptual_hash TEXT;');
     }
     db.execute(
       'CREATE INDEX IF NOT EXISTS idx_attachments_phash ON attachments(perceptual_hash);',

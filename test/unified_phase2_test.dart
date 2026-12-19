@@ -19,147 +19,150 @@ import 'package:orbixa/services/perceptual_hash_service.dart';
 
 void main() {
   group('Unified Roadmap Phase 2', () {
-    test('SQLite v4 perceptual_hash linking, wall query & filter_rules CRUD', () {
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
+    test(
+      'SQLite v4 perceptual_hash linking, wall query & filter_rules CRUD',
+      () {
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
 
-      final post1 = Post(
-        sourceId: 'fourchan',
-        boardId: 'g',
-        threadId: '100',
-        postId: '100',
-        timestamp: DateTime(2026, 12, 16),
-        isOp: true,
-        attachments: const [
-          Attachment(
-            attachmentId: 'att1',
-            sourceId: 'fourchan',
-            boardId: 'g',
-            threadId: '100',
-            postId: '100',
-            filename: 'pic1',
-            extension: 'png',
-            mimeType: 'image/png',
-            mediaUrl: 'https://i.4cdn.org/g/1.png',
-            width: 1920,
-            height: 1080,
-            mediaKind: MediaKind.image,
-          ),
-        ],
-      );
-      final post2 = Post(
-        sourceId: 'fourchan',
-        boardId: 'wg',
-        threadId: '200',
-        postId: '200',
-        timestamp: DateTime(2026, 12, 16),
-        isOp: true,
-        attachments: const [
-          Attachment(
-            attachmentId: 'att2',
-            sourceId: 'fourchan',
-            boardId: 'wg',
-            threadId: '200',
-            postId: '200',
-            filename: 'pic2',
-            extension: 'png',
-            mimeType: 'image/png',
-            mediaUrl: 'https://i.4cdn.org/wg/2.png',
-            width: 1080,
-            height: 1920,
-            mediaKind: MediaKind.image,
-          ),
-        ],
-      );
-
-      db.cacheThread(
-        Thread(
+        final post1 = Post(
           sourceId: 'fourchan',
           boardId: 'g',
           threadId: '100',
-          subject: 'Thread One',
-          replyCount: 0,
-          opPost: post1,
-          posts: [post1],
-        ),
-      );
-      db.cacheThread(
-        Thread(
+          postId: '100',
+          timestamp: DateTime(2026, 12, 16),
+          isOp: true,
+          attachments: const [
+            Attachment(
+              attachmentId: 'att1',
+              sourceId: 'fourchan',
+              boardId: 'g',
+              threadId: '100',
+              postId: '100',
+              filename: 'pic1',
+              extension: 'png',
+              mimeType: 'image/png',
+              mediaUrl: 'https://i.4cdn.org/g/1.png',
+              width: 1920,
+              height: 1080,
+              mediaKind: MediaKind.image,
+            ),
+          ],
+        );
+        final post2 = Post(
           sourceId: 'fourchan',
           boardId: 'wg',
           threadId: '200',
-          subject: 'Thread Two',
-          replyCount: 0,
-          opPost: post2,
-          posts: [post2],
-        ),
-      );
+          postId: '200',
+          timestamp: DateTime(2026, 12, 16),
+          isOp: true,
+          attachments: const [
+            Attachment(
+              attachmentId: 'att2',
+              sourceId: 'fourchan',
+              boardId: 'wg',
+              threadId: '200',
+              postId: '200',
+              filename: 'pic2',
+              extension: 'png',
+              mimeType: 'image/png',
+              mediaUrl: 'https://i.4cdn.org/wg/2.png',
+              width: 1080,
+              height: 1920,
+              mediaKind: MediaKind.image,
+            ),
+          ],
+        );
 
-      db.upsertMediaFile(
-        MediaFile(
-          id: 'm1',
+        db.cacheThread(
+          Thread(
+            sourceId: 'fourchan',
+            boardId: 'g',
+            threadId: '100',
+            subject: 'Thread One',
+            replyCount: 0,
+            opPost: post1,
+            posts: [post1],
+          ),
+        );
+        db.cacheThread(
+          Thread(
+            sourceId: 'fourchan',
+            boardId: 'wg',
+            threadId: '200',
+            subject: 'Thread Two',
+            replyCount: 0,
+            opPost: post2,
+            posts: [post2],
+          ),
+        );
+
+        db.upsertMediaFile(
+          MediaFile(
+            id: 'm1',
+            attachmentId: 'att1',
+            sourceId: 'fourchan',
+            localPath: '/tmp/pic1.png',
+            mimeType: 'image/png',
+            fileSizeBytes: 1024,
+            sha256Hash: 'aaa',
+            createdAt: DateTime(2026, 12, 16),
+          ),
+        );
+        db.upsertMediaFile(
+          MediaFile(
+            id: 'm2',
+            attachmentId: 'att2',
+            sourceId: 'fourchan',
+            localPath: '/tmp/pic2.png',
+            mimeType: 'image/png',
+            fileSizeBytes: 2048,
+            sha256Hash: 'bbb',
+            createdAt: DateTime(2026, 12, 16),
+          ),
+        );
+
+        db.updateMediaPerceptualHash(
           attachmentId: 'att1',
           sourceId: 'fourchan',
-          localPath: '/tmp/pic1.png',
-          mimeType: 'image/png',
-          fileSizeBytes: 1024,
-          sha256Hash: 'aaa',
-          createdAt: DateTime(2026, 12, 16),
-        ),
-      );
-      db.upsertMediaFile(
-        MediaFile(
-          id: 'm2',
+          perceptualHash: 'ffffffffffffffff',
+        );
+        db.updateMediaPerceptualHash(
           attachmentId: 'att2',
           sourceId: 'fourchan',
-          localPath: '/tmp/pic2.png',
-          mimeType: 'image/png',
-          fileSizeBytes: 2048,
-          sha256Hash: 'bbb',
+          perceptualHash: 'fffffffffffffffe', // Hamming distance 1
+        );
+
+        final matches = db.findThreadsWithPerceptualHash(
+          'ffffffffffffffff',
+          excludeThreadScopedId: 'fourchan/g/100',
+        );
+        expect(matches.length, 1);
+        expect(matches.first.threadId, '200');
+        expect(matches.first.hammingDistance, 1);
+
+        final landscape = db.getWallMedia(orientation: 'landscape');
+        expect(landscape.length, 1);
+        expect(landscape.first.boardId, 'g');
+
+        final portrait = db.getWallMedia(orientation: 'portrait');
+        expect(portrait.length, 1);
+        expect(portrait.first.boardId, 'wg');
+
+        final rule = FilterRuleRecord(
+          id: 'r1',
+          pattern: 'spoiler',
+          kind: 'keyword',
+          dimOnly: true,
+          enabled: true,
           createdAt: DateTime(2026, 12, 16),
-        ),
-      );
-
-      db.updateMediaPerceptualHash(
-        attachmentId: 'att1',
-        sourceId: 'fourchan',
-        perceptualHash: 'ffffffffffffffff',
-      );
-      db.updateMediaPerceptualHash(
-        attachmentId: 'att2',
-        sourceId: 'fourchan',
-        perceptualHash: 'fffffffffffffffe', // Hamming distance 1
-      );
-
-      final matches = db.findThreadsWithPerceptualHash(
-        'ffffffffffffffff',
-        excludeThreadScopedId: 'fourchan/g/100',
-      );
-      expect(matches.length, 1);
-      expect(matches.first.threadId, '200');
-      expect(matches.first.hammingDistance, 1);
-
-      final landscape = db.getWallMedia(orientation: 'landscape');
-      expect(landscape.length, 1);
-      expect(landscape.first.boardId, 'g');
-
-      final portrait = db.getWallMedia(orientation: 'portrait');
-      expect(portrait.length, 1);
-      expect(portrait.first.boardId, 'wg');
-
-      final rule = FilterRuleRecord(
-        id: 'r1',
-        pattern: 'spoiler',
-        kind: 'keyword',
-        dimOnly: true,
-        enabled: true,
-        createdAt: DateTime(2026, 12, 16),
-      );
-      db.upsertFilterRule(rule);
-      expect(db.getFilterRules().length, 1);
-      db.deleteFilterRule('r1');
-      expect(db.getFilterRules(), isEmpty);
-    });
+        );
+        db.upsertFilterRule(rule);
+        expect(db.getFilterRules().length, 1);
+        db.deleteFilterRule('r1');
+        expect(db.getFilterRules(), isEmpty);
+      },
+    );
 
     test('PerceptualHashService computes deterministic 64-bit dHash', () {
       final rgba = Uint8List(9 * 8 * 4);
@@ -250,9 +253,7 @@ void main() {
       var browsed = false;
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-          ],
+          overrides: [databaseProvider.overrideWithValue(db)],
           child: MaterialApp(
             theme: OrbixaTheme.dark(),
             home: Scaffold(

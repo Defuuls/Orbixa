@@ -20,71 +20,70 @@ class _CompletedOnboarding extends OnboardingController {
 
 void main() {
   group('Phase 2 Media & Archiving UX', () {
-    testWidgets(
-      'MediaViewerScreen shows filmstrip and toggles Grid Overview',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final db = OrbixaDatabase.openInMemory();
-        addTearDown(db.close);
+    testWidgets('MediaViewerScreen shows filmstrip and toggles Grid Overview', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
 
-        const attachments = [
-          Attachment(
-            attachmentId: 'a1',
-            sourceId: 'fourchan',
-            boardId: 'g',
-            threadId: '10',
-            postId: '10',
-            filename: 'first',
-            extension: 'png',
-            mimeType: 'image/png',
-            mediaUrl: 'https://i.4cdn.org/g/first.png',
-            thumbnailUrl: 'https://i.4cdn.org/g/firsts.jpg',
-            mediaKind: MediaKind.image,
+      const attachments = [
+        Attachment(
+          attachmentId: 'a1',
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '10',
+          postId: '10',
+          filename: 'first',
+          extension: 'png',
+          mimeType: 'image/png',
+          mediaUrl: 'https://i.4cdn.org/g/first.png',
+          thumbnailUrl: 'https://i.4cdn.org/g/firsts.jpg',
+          mediaKind: MediaKind.image,
+        ),
+        Attachment(
+          attachmentId: 'a2',
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '10',
+          postId: '11',
+          filename: 'second',
+          extension: 'jpg',
+          mimeType: 'image/jpeg',
+          mediaUrl: 'https://i.4cdn.org/g/second.jpg',
+          thumbnailUrl: 'https://i.4cdn.org/g/seconds.jpg',
+          mediaKind: MediaKind.image,
+        ),
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: OrbixaTheme.dark(),
+            home: const MediaViewerScreen(attachments: attachments),
           ),
-          Attachment(
-            attachmentId: 'a2',
-            sourceId: 'fourchan',
-            boardId: 'g',
-            threadId: '10',
-            postId: '11',
-            filename: 'second',
-            extension: 'jpg',
-            mimeType: 'image/jpeg',
-            mediaUrl: 'https://i.4cdn.org/g/second.jpg',
-            thumbnailUrl: 'https://i.4cdn.org/g/seconds.jpg',
-            mediaKind: MediaKind.image,
-          ),
-        ];
+        ),
+      );
+      await tester.pump();
 
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [databaseProvider.overrideWithValue(db)],
-            child: MaterialApp(
-              theme: OrbixaTheme.dark(),
-              home: const MediaViewerScreen(attachments: attachments),
-            ),
-          ),
-        );
-        await tester.pump();
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.byTooltip('Grid Overview'), findsOneWidget);
 
-        expect(find.text('1 / 2'), findsOneWidget);
-        expect(find.byTooltip('Grid Overview'), findsOneWidget);
+      await tester.tap(find.byTooltip('Grid Overview'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-        await tester.tap(find.byTooltip('Grid Overview'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(GridView), findsOneWidget);
+      expect(find.byTooltip('Lightbox View'), findsOneWidget);
 
-        expect(find.byType(GridView), findsOneWidget);
-        expect(find.byTooltip('Lightbox View'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Open second.jpg in lightbox'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
-        await tester.tap(find.bySemanticsLabel('Open second.jpg in lightbox'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-
-        expect(find.byType(GridView), findsNothing);
-        expect(find.text('2 / 2'), findsOneWidget);
-      },
-    );
+      expect(find.byType(GridView), findsNothing);
+      expect(find.text('2 / 2'), findsOneWidget);
+    });
 
     test('videoMutedProvider persists mute preference', () async {
       SharedPreferences.setMockInitialValues({});

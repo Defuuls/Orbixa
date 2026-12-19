@@ -84,131 +84,131 @@ class _ThreadMinimapRailState extends State<ThreadMinimapRail> {
       width: 24,
       child: LayoutBuilder(
         builder: (context, constraints) {
-        final railHeight = constraints.maxHeight;
-        final preview = _hoverFraction != null
-            ? _nearestEntry(_hoverFraction!)
-            : null;
+          final railHeight = constraints.maxHeight;
+          final preview = _hoverFraction != null
+              ? _nearestEntry(_hoverFraction!)
+              : null;
 
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Align(
-              alignment: Alignment.center,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                onHover: (event) =>
-                    _handlePointer(event.localPosition.dy, railHeight),
-                onExit: (_) => setState(() => _hoverFraction = null),
-                child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) =>
-                    _jumpAt(details.localPosition.dy, railHeight),
-                onVerticalDragStart: (details) {
-                  _handlePointer(details.localPosition.dy, railHeight);
-                  _jumpAt(details.localPosition.dy, railHeight);
-                },
-                onVerticalDragUpdate: (details) {
-                  _handlePointer(details.localPosition.dy, railHeight);
-                  _jumpAt(details.localPosition.dy, railHeight);
-                },
-                onVerticalDragEnd: (_) =>
-                    setState(() => _hoverFraction = null),
-                child: Container(
-                  width: 20,
-                  height: railHeight,
-                  margin: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest.withValues(
-                      alpha: 0.45,
-                    ),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Stack(
-                    children: entries.map((entry) {
-                      final frac = total <= 1
-                          ? 0.5
-                          : entry.postIndex / (total - 1);
-                      final isVideo =
-                          entry.attachment.mediaKind == MediaKind.video;
-                      final top = (frac * (railHeight - 24)).clamp(
-                        4.0,
-                        (railHeight - 24).clamp(4.0, double.infinity),
-                      );
-                      return Positioned(
-                        top: top,
-                        left: 4,
-                        right: 4,
-                        child: Container(
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: isVideo
-                                ? colors.tertiary
-                                : colors.primary.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ),
-            ),
-            ),
-            if (preview != null && _hoverFraction != null)
-              Positioned(
-                right: 28,
-                top: (_hoverFraction! * (railHeight - 104)).clamp(
-                  8.0,
-                  (railHeight - 104).clamp(8.0, double.infinity),
-                ),
-                child: IgnorePointer(
-                  child: Material(
-                    elevation: 6,
-                    borderRadius: BorderRadius.circular(10),
-                    color: colors.surfaceContainerHigh,
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Align(
+                alignment: Alignment.center,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  onHover: (event) =>
+                      _handlePointer(event.localPosition.dy, railHeight),
+                  onExit: (_) => setState(() => _hoverFraction = null),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: (details) =>
+                        _jumpAt(details.localPosition.dy, railHeight),
+                    onVerticalDragStart: (details) {
+                      _handlePointer(details.localPosition.dy, railHeight);
+                      _jumpAt(details.localPosition.dy, railHeight);
+                    },
+                    onVerticalDragUpdate: (details) {
+                      _handlePointer(details.localPosition.dy, railHeight);
+                      _jumpAt(details.localPosition.dy, railHeight);
+                    },
+                    onVerticalDragEnd: (_) =>
+                        setState(() => _hoverFraction = null),
                     child: Container(
-                      width: 112,
-                      padding: const EdgeInsets.all(6),
+                      width: 20,
+                      height: railHeight,
+                      margin: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: colors.outlineVariant),
+                        color: colors.surfaceContainerHighest.withValues(
+                          alpha: 0.45,
+                        ),
+                        borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: SizedBox(
-                              width: 100,
-                              height: 68,
-                              child: OrbixaCachedImage(
-                                url:
-                                    preview.attachment.thumbnailUrl ??
-                                    preview.attachment.mediaUrl,
-                                fallbackUrl: preview.attachment.mediaUrl,
-                                fit: BoxFit.cover,
+                      child: Stack(
+                        children: entries.map((entry) {
+                          final frac = total <= 1
+                              ? 0.5
+                              : entry.postIndex / (total - 1);
+                          final isVideo =
+                              entry.attachment.mediaKind == MediaKind.video;
+                          final top = (frac * (railHeight - 24)).clamp(
+                            4.0,
+                            (railHeight - 24).clamp(4.0, double.infinity),
+                          );
+                          return Positioned(
+                            top: top,
+                            left: 4,
+                            right: 4,
+                            child: Container(
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: isVideo
+                                    ? colors.tertiary
+                                    : colors.primary.withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(2),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'No.${preview.post.postId}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ],
+                          );
+                        }).toList(),
                       ),
                     ),
                   ),
                 ),
               ),
-          ],
-        );
-      },
-    ),
+              if (preview != null && _hoverFraction != null)
+                Positioned(
+                  right: 28,
+                  top: (_hoverFraction! * (railHeight - 104)).clamp(
+                    8.0,
+                    (railHeight - 104).clamp(8.0, double.infinity),
+                  ),
+                  child: IgnorePointer(
+                    child: Material(
+                      elevation: 6,
+                      borderRadius: BorderRadius.circular(10),
+                      color: colors.surfaceContainerHigh,
+                      child: Container(
+                        width: 112,
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: SizedBox(
+                                width: 100,
+                                height: 68,
+                                child: OrbixaCachedImage(
+                                  url:
+                                      preview.attachment.thumbnailUrl ??
+                                      preview.attachment.mediaUrl,
+                                  fallbackUrl: preview.attachment.mediaUrl,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'No.${preview.post.postId}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
