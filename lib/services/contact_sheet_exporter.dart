@@ -32,7 +32,10 @@ class ContactSheetExporter {
         (rows - 1) * gap;
 
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, totalWidth, totalHeight));
+    final canvas = Canvas(
+      recorder,
+      Rect.fromLTWH(0, 0, totalWidth, totalHeight),
+    );
 
     // Dark moodboard background
     canvas.drawRect(
@@ -107,10 +110,7 @@ class ContactSheetExporter {
         final captionPainter = TextPainter(
           text: TextSpan(
             text: parts.join(' • '),
-            style: const TextStyle(
-              color: Color(0xFF9EA6B2),
-              fontSize: 11.5,
-            ),
+            style: const TextStyle(color: Color(0xFF9EA6B2), fontSize: 11.5),
           ),
           maxLines: 1,
           ellipsis: '...',
@@ -121,7 +121,10 @@ class ContactSheetExporter {
     }
 
     final picture = recorder.endRecording();
-    final image = await picture.toImage(totalWidth.toInt(), totalHeight.toInt());
+    final image = await picture.toImage(
+      totalWidth.toInt(),
+      totalHeight.toInt(),
+    );
     final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     picture.dispose();

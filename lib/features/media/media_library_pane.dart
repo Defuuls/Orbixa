@@ -193,16 +193,14 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
             children: [
               Text(
                 '${mediaFiles.length} files • ${_formatBytes(totalMediaBytes)} (Cache: ${_formatBytes(_cacheSizeBytes)})',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                 overflow: TextOverflow.ellipsis,
               ),
               SegmentedButton<bool>(
                 showSelectedIcon: false,
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                ),
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
                 segments: const [
                   ButtonSegment(
                     value: false,
@@ -238,119 +236,121 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                         'Download images or videos from any thread to manage them here.',
                   )
                 : GridView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                    12,
-                    12,
-                    12,
-                    12 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 200,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 0.85,
-                  ),
-                  itemCount: mediaFiles.length,
-                  itemBuilder: (context, index) {
-                    final item = mediaFiles[index];
-                    final file = File(item.localPath);
-                    final isImage = item.mimeType.startsWith('image/');
-                    final isVideo = item.mimeType.startsWith('video/');
-                    final exists = file.existsSync();
-                    final canPreview = (isImage || isVideo) && exists;
-                    final canShowImageThumb = isImage && exists;
-                    final isExporting = _exportingIds.contains(item.id);
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      12,
+                      12,
+                      12 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 200,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 0.85,
+                        ),
+                    itemCount: mediaFiles.length,
+                    itemBuilder: (context, index) {
+                      final item = mediaFiles[index];
+                      final file = File(item.localPath);
+                      final isImage = item.mimeType.startsWith('image/');
+                      final isVideo = item.mimeType.startsWith('video/');
+                      final exists = file.existsSync();
+                      final canPreview = (isImage || isVideo) && exists;
+                      final canShowImageThumb = isImage && exists;
+                      final isExporting = _exportingIds.contains(item.id);
 
-                    return Card(
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: InkWell(
-                              onTap: canPreview
-                                  ? () => _openMediaViewer(
-                                      context,
-                                      mediaFiles,
-                                      index,
-                                    )
-                                  : null,
-                              child: canShowImageThumb
-                                  ? Image.file(file, fit: BoxFit.cover)
-                                  : Container(
-                                      color: colors.surfaceContainerHighest,
-                                      child: Icon(
-                                        isVideo
-                                            ? Icons.videocam_rounded
-                                            : Icons.insert_drive_file_outlined,
-                                        size: 42,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    item.localPath.split('/').last,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.labelSmall,
-                                  ),
-                                ),
-                                if (isExporting)
-                                  const SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: Center(
-                                      child: SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: canPreview
+                                    ? () => _openMediaViewer(
+                                        context,
+                                        mediaFiles,
+                                        index,
+                                      )
+                                    : null,
+                                child: canShowImageThumb
+                                    ? Image.file(file, fit: BoxFit.cover)
+                                    : Container(
+                                        color: colors.surfaceContainerHighest,
+                                        child: Icon(
+                                          isVideo
+                                              ? Icons.videocam_rounded
+                                              : Icons
+                                                    .insert_drive_file_outlined,
+                                          size: 42,
                                         ),
                                       ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      item.localPath.split('/').last,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.labelSmall,
                                     ),
-                                  )
-                                else
+                                  ),
+                                  if (isExporting)
+                                    const SizedBox(
+                                      width: 44,
+                                      height: 44,
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    IconButton(
+                                      icon: Icon(
+                                        item.exportedToGallery
+                                            ? Icons.check_circle_outline
+                                            : Icons.ios_share_rounded,
+                                        size: 18,
+                                      ),
+                                      tooltip: 'Export to Device Gallery',
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                        minHeight: 44,
+                                      ),
+                                      onPressed: () => _exportItem(item),
+                                    ),
                                   IconButton(
-                                    icon: Icon(
-                                      item.exportedToGallery
-                                          ? Icons.check_circle_outline
-                                          : Icons.ios_share_rounded,
+                                    icon: const Icon(
+                                      Icons.delete_outline_rounded,
                                       size: 18,
                                     ),
-                                    tooltip: 'Export to Device Gallery',
+                                    tooltip: 'Delete',
                                     constraints: const BoxConstraints(
                                       minWidth: 44,
                                       minHeight: 44,
                                     ),
-                                    onPressed: () => _exportItem(item),
+                                    onPressed: () => _deleteItem(item),
                                   ),
-                                IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline_rounded,
-                                    size: 18,
-                                  ),
-                                  tooltip: 'Delete',
-                                  constraints: const BoxConstraints(
-                                    minWidth: 44,
-                                    minHeight: 44,
-                                  ),
-                                  onPressed: () => _deleteItem(item),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
           ),
       ],
     );

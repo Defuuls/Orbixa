@@ -37,11 +37,9 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
         return;
       }
     }
-    ref.read(filterRulesProvider.notifier).addRule(
-          pattern: pattern,
-          kind: _kind,
-          dimOnly: _dimOnly,
-        );
+    ref
+        .read(filterRulesProvider.notifier)
+        .addRule(pattern: pattern, kind: _kind, dimOnly: _dimOnly);
     _patternController.clear();
   }
 

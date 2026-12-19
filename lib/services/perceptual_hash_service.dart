@@ -34,11 +34,7 @@ class PerceptualHashService {
       frame.image.dispose();
       codec.dispose();
       if (byteData == null) return null;
-      return computeDHashFromRgba(
-        byteData.buffer.asUint8List(),
-        9,
-        8,
-      );
+      return computeDHashFromRgba(byteData.buffer.asUint8List(), 9, 8);
     } catch (_) {
       return null;
     }

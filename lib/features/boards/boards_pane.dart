@@ -324,7 +324,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                                 ? Icons.blur_on_rounded
                                 : Icons.blur_off_rounded,
                             size: 18,
-                            color: ref
+                            color:
+                                ref
                                     .watch(nsfwBlurOverrideBoardsProvider)
                                     .contains(board.scopedId)
                                 ? Theme.of(context).colorScheme.primary
@@ -341,8 +342,11 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                                       .toList()
                                 : [...current, board.scopedId];
                             ref
-                                .read(nsfwBlurOverrideBoardsProvider.notifier)
-                                .state = next;
+                                    .read(
+                                      nsfwBlurOverrideBoardsProvider.notifier,
+                                    )
+                                    .state =
+                                next;
                           },
                         ),
                         IconButton(

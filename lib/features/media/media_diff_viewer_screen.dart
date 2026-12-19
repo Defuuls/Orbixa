@@ -101,14 +101,20 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
           ? LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth;
-                final dividerX = (_splitFraction * width).clamp(24.0, width - 24.0);
+                final dividerX = (_splitFraction * width).clamp(
+                  24.0,
+                  width - 24.0,
+                );
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onHorizontalDragUpdate: (details) {
                     if (width <= 0) return;
                     setState(() {
-                      _splitFraction = (_splitFraction + details.delta.dx / width)
-                          .clamp(0.05, 0.95);
+                      _splitFraction =
+                          (_splitFraction + details.delta.dx / width).clamp(
+                            0.05,
+                            0.95,
+                          );
                     });
                   },
                   child: Stack(
@@ -158,12 +164,16 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
                       Positioned(
                         left: 12,
                         bottom: 12,
-                        child: _DiffBadge(label: 'A: ${widget.left.fullFilename}'),
+                        child: _DiffBadge(
+                          label: 'A: ${widget.left.fullFilename}',
+                        ),
                       ),
                       Positioned(
                         right: 12,
                         bottom: 12,
-                        child: _DiffBadge(label: 'B: ${widget.right.fullFilename}'),
+                        child: _DiffBadge(
+                          label: 'B: ${widget.right.fullFilename}',
+                        ),
                       ),
                     ],
                   ),
@@ -185,7 +195,9 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.all(6),
-                        child: _DiffBadge(label: 'A: ${widget.left.fullFilename}'),
+                        child: _DiffBadge(
+                          label: 'A: ${widget.left.fullFilename}',
+                        ),
                       ),
                     ],
                   ),
@@ -204,7 +216,9 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.all(6),
-                        child: _DiffBadge(label: 'B: ${widget.right.fullFilename}'),
+                        child: _DiffBadge(
+                          label: 'B: ${widget.right.fullFilename}',
+                        ),
                       ),
                     ],
                   ),

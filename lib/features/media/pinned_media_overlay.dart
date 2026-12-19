@@ -10,10 +10,7 @@ import 'orbixa_video_player.dart';
 
 /// Draggable floating Picture-in-Picture window for pinned reference media on mobile.
 class PinnedMediaPipWindow extends ConsumerStatefulWidget {
-  const PinnedMediaPipWindow({
-    super.key,
-    required this.attachment,
-  });
+  const PinnedMediaPipWindow({super.key, required this.attachment});
 
   final Attachment attachment;
 
@@ -154,10 +151,7 @@ class _PinnedMediaPipWindowState extends ConsumerState<PinnedMediaPipWindow> {
 
 /// Locked side-pane for pinned reference media on desktop and tablet.
 class PinnedMediaSidePane extends ConsumerWidget {
-  const PinnedMediaSidePane({
-    super.key,
-    required this.attachment,
-  });
+  const PinnedMediaSidePane({super.key, required this.attachment});
 
   final Attachment attachment;
 

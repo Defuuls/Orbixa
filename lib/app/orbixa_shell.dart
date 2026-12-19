@@ -166,7 +166,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final colors = Theme.of(context).colorScheme;
     return IconButton(
       icon: Icon(
-        ephemeral ? Icons.no_encryption_gmailerrorred_rounded : Icons.shield_outlined,
+        ephemeral
+            ? Icons.no_encryption_gmailerrorred_rounded
+            : Icons.shield_outlined,
         color: ephemeral ? colors.tertiary : null,
       ),
       tooltip: ephemeral
@@ -181,7 +183,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Ephemeral session ended · Temporary cache cleared'),
+                content: Text(
+                  'Ephemeral session ended · Temporary cache cleared',
+                ),
               ),
             );
           }
@@ -1072,10 +1076,7 @@ class _StealthPinGateState extends ConsumerState<_StealthPinGate> {
                     onSubmitted: (_) => _verify(),
                   ),
                   const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: _verify,
-                    child: const Text('Unlock'),
-                  ),
+                  FilledButton(onPressed: _verify, child: const Text('Unlock')),
                 ],
               ),
             ),

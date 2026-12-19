@@ -1145,8 +1145,9 @@ class OrbixaDatabase {
     final cutoffMs = (now ?? DateTime.now())
         .subtract(olderThan)
         .millisecondsSinceEpoch;
-    final row = _db.select(
-      '''
+    final row = _db
+        .select(
+          '''
       SELECT COUNT(*) AS cnt, COALESCE(SUM(mf.file_size_bytes), 0) AS total
       FROM media_files mf
       WHERE mf.created_at < ?
@@ -1162,8 +1163,9 @@ class OrbixaDatabase {
             AND a.source_id = mf.source_id
         );
       ''',
-      [cutoffMs],
-    ).first;
+          [cutoffMs],
+        )
+        .first;
     return (
       count: (row['cnt'] as int?) ?? 0,
       totalBytes: (row['total'] as int?) ?? 0,
@@ -1175,9 +1177,11 @@ class OrbixaDatabase {
     required int maxBytes,
   }) {
     if (maxBytes <= 0) return (count: 0, totalBytes: 0);
-    final totalRow = _db.select(
-      'SELECT COALESCE(SUM(file_size_bytes), 0) AS total FROM media_files;',
-    ).first;
+    final totalRow = _db
+        .select(
+          'SELECT COALESCE(SUM(file_size_bytes), 0) AS total FROM media_files;',
+        )
+        .first;
     var currentTotal = (totalRow['total'] as int?) ?? 0;
     if (currentTotal <= maxBytes) return (count: 0, totalBytes: 0);
 
@@ -1215,9 +1219,11 @@ class OrbixaDatabase {
   List<String> enforceStorageQuotaLru({required int maxBytes}) {
     if (maxBytes <= 0) return const <String>[];
     return _inTransaction(() {
-      final totalRow = _db.select(
-        'SELECT COALESCE(SUM(file_size_bytes), 0) AS total FROM media_files;',
-      ).first;
+      final totalRow = _db
+          .select(
+            'SELECT COALESCE(SUM(file_size_bytes), 0) AS total FROM media_files;',
+          )
+          .first;
       var currentTotal = (totalRow['total'] as int?) ?? 0;
       if (currentTotal <= maxBytes) return const <String>[];
 
@@ -1609,7 +1615,8 @@ class OrbixaDatabase {
       if (boardId != null && boardId.isNotEmpty && bId != boardId) continue;
 
       final mime = (r['mime_type'] as String?) ?? '';
-      final kind = (r['media_kind'] as String?) ??
+      final kind =
+          (r['media_kind'] as String?) ??
           (mime.startsWith('video/') ? 'video' : 'image');
       if (mediaKind != null && mediaKind.isNotEmpty && kind != mediaKind) {
         continue;
@@ -1617,7 +1624,10 @@ class OrbixaDatabase {
 
       final w = r['width'] as int?;
       final h = r['height'] as int?;
-      if (orientation != null && orientation.isNotEmpty && w != null && h != null) {
+      if (orientation != null &&
+          orientation.isNotEmpty &&
+          w != null &&
+          h != null) {
         if (orientation == 'portrait' && w >= h) continue;
         if (orientation == 'landscape' && w <= h) continue;
         if (orientation == 'square' && (w - h).abs() > (w * 0.1)) continue;
@@ -1640,7 +1650,9 @@ class OrbixaDatabase {
           width: w,
           height: h,
           perceptualHash: r['perceptual_hash'] as String?,
-          createdAt: DateTime.fromMillisecondsSinceEpoch(r['created_at'] as int),
+          createdAt: DateTime.fromMillisecondsSinceEpoch(
+            r['created_at'] as int,
+          ),
         ),
       );
     }

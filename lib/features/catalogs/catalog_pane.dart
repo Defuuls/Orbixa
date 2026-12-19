@@ -664,161 +664,166 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     return wrapWithSwipe(
                       Card(
                         clipBehavior: Clip.antiAlias,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(
-                          color: selected
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).dividerColor,
-                          width: selected ? 1.5 : 1,
-                        ),
-                      ),
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: InkWell(
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: onSelect,
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: LayoutBuilder(
-                              builder: (context, cardConstraints) {
-                                final isNarrowCard =
-                                    cardConstraints.maxWidth < 380;
-                                final favButton = IconButton(
-                                  icon: Icon(
-                                    isFav
-                                        ? Icons.bookmark_rounded
-                                        : Icons.bookmark_border_rounded,
-                                    color: isFav
-                                        ? Theme.of(context).colorScheme.primary
-                                        : null,
-                                  ),
-                                  tooltip: isFav
-                                      ? 'Remove from Favorites'
-                                      : 'Save to Favorites',
-                                  onPressed: onToggleFav,
-                                );
-                                final optionsButton = PopupMenuButton<String>(
-                                  icon: const Icon(
-                                    Icons.more_vert_rounded,
-                                    size: 20,
-                                  ),
-                                  tooltip: 'Thread options',
-                                  constraints: const BoxConstraints(
-                                    minWidth: 44,
-                                    minHeight: 44,
-                                  ),
-                                  onSelected: (value) {
-                                    if (value == 'hide') {
-                                      onHideThread();
-                                    }
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem<String>(
-                                      value: 'hide',
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.visibility_off_outlined,
-                                            size: 18,
-                                          ),
-                                          SizedBox(width: 8),
-                                          Text('Hide thread'),
-                                        ],
-                                      ),
+                          side: BorderSide(
+                            color: selected
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context).dividerColor,
+                            width: selected ? 1.5 : 1,
+                          ),
+                        ),
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: onSelect,
+                            child: Padding(
+                              padding: const EdgeInsets.all(10),
+                              child: LayoutBuilder(
+                                builder: (context, cardConstraints) {
+                                  final isNarrowCard =
+                                      cardConstraints.maxWidth < 380;
+                                  final favButton = IconButton(
+                                    icon: Icon(
+                                      isFav
+                                          ? Icons.bookmark_rounded
+                                          : Icons.bookmark_border_rounded,
+                                      color: isFav
+                                          ? Theme.of(
+                                              context,
+                                            ).colorScheme.primary
+                                          : null,
                                     ),
-                                  ],
-                                );
+                                    tooltip: isFav
+                                        ? 'Remove from Favorites'
+                                        : 'Save to Favorites',
+                                    onPressed: onToggleFav,
+                                  );
+                                  final optionsButton = PopupMenuButton<String>(
+                                    icon: const Icon(
+                                      Icons.more_vert_rounded,
+                                      size: 20,
+                                    ),
+                                    tooltip: 'Thread options',
+                                    constraints: const BoxConstraints(
+                                      minWidth: 44,
+                                      minHeight: 44,
+                                    ),
+                                    onSelected: (value) {
+                                      if (value == 'hide') {
+                                        onHideThread();
+                                      }
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem<String>(
+                                        value: 'hide',
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.visibility_off_outlined,
+                                              size: 18,
+                                            ),
+                                            SizedBox(width: 8),
+                                            Text('Hide thread'),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  );
 
-                                return Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (thumb != null) ...[
-                                      ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: OrbixaCachedImage(
-                                          url: thumb,
-                                          fallbackUrl:
-                                              opAttachment != null &&
-                                                  opAttachment.mediaKind !=
-                                                      MediaKind.video
-                                              ? opAttachment.mediaUrl
-                                              : null,
-                                          width: 68,
-                                          height: 68,
-                                          fit: BoxFit.cover,
-                                          errorWidget: Container(
+                                  return Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (thumb != null) ...[
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          child: OrbixaCachedImage(
+                                            url: thumb,
+                                            fallbackUrl:
+                                                opAttachment != null &&
+                                                    opAttachment.mediaKind !=
+                                                        MediaKind.video
+                                                ? opAttachment.mediaUrl
+                                                : null,
                                             width: 68,
                                             height: 68,
-                                            color: Colors.black26,
-                                            child: const Icon(
-                                              Icons.image_not_supported,
+                                            fit: BoxFit.cover,
+                                            errorWidget: Container(
+                                              width: 68,
+                                              height: 68,
+                                              color: Colors.black26,
+                                              child: const Icon(
+                                                Icons.image_not_supported,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                    ],
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            thread.displayTitle,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                          if (thread
-                                              .opPost
-                                              .commentText
-                                              .isNotEmpty) ...[
-                                            const SizedBox(height: 3),
-                                            LinkifiedText(
-                                              thread.opPost.commentText,
+                                        const SizedBox(width: 12),
+                                      ],
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              thread.displayTitle,
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
-                                              highlightKeywords:
-                                                  highlightedKeywords,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodySmall,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .titleSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                            if (thread
+                                                .opPost
+                                                .commentText
+                                                .isNotEmpty) ...[
+                                              const SizedBox(height: 3),
+                                              LinkifiedText(
+                                                thread.opPost.commentText,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                highlightKeywords:
+                                                    highlightedKeywords,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.bodySmall,
+                                              ),
+                                            ],
+                                            const SizedBox(height: 6),
+                                            _ThreadStatPills(
+                                              thread: thread,
+                                              showBoardBadge: showAllStarred,
                                             ),
                                           ],
-                                          const SizedBox(height: 6),
-                                          _ThreadStatPills(
-                                            thread: thread,
-                                            showBoardBadge: showAllStarred,
-                                          ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                    if (isNarrowCard)
-                                      Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [favButton, optionsButton],
-                                      )
-                                    else
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [favButton, optionsButton],
-                                      ),
-                                  ],
-                                );
-                              },
+                                      if (isNarrowCard)
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [favButton, optionsButton],
+                                        )
+                                      else
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [favButton, optionsButton],
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                     );
                   }
 
@@ -947,10 +952,7 @@ String _formatRelativeBump(DateTime? dt) {
 }
 
 class _StatPill extends StatelessWidget {
-  const _StatPill({
-    required this.label,
-    this.icon,
-  });
+  const _StatPill({required this.label, this.icon});
 
   final String label;
   final IconData? icon;
@@ -987,10 +989,7 @@ class _StatPill extends StatelessWidget {
 }
 
 class _ThreadStatPills extends StatelessWidget {
-  const _ThreadStatPills({
-    required this.thread,
-    required this.showBoardBadge,
-  });
+  const _ThreadStatPills({required this.thread, required this.showBoardBadge});
 
   final Thread thread;
   final bool showBoardBadge;
@@ -1010,15 +1009,9 @@ class _ThreadStatPills extends StatelessWidget {
           icon: Icons.chat_bubble_outline_rounded,
           label: '${thread.replyCount}',
         ),
-        _StatPill(
-          icon: Icons.image_outlined,
-          label: '${thread.imageCount}',
-        ),
+        _StatPill(icon: Icons.image_outlined, label: '${thread.imageCount}'),
         if (bumpLabel.isNotEmpty)
-          _StatPill(
-            icon: Icons.schedule_rounded,
-            label: bumpLabel,
-          ),
+          _StatPill(icon: Icons.schedule_rounded, label: bumpLabel),
         ..._buildStatusBadges(context, thread),
       ],
     );
