@@ -11,6 +11,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **One palette on both platforms**: Light is sepia paper with orange accents. Dark is AMOLED black with the same orange. iOS and Android bars use those solid colors.
 - **Phone chrome**: One breadcrumb row, a compact Browse / Media / Settings tab bar, and a More menu in the media viewer so the controls fit a narrow screen.
 - **Reading defaults**: Boards, catalogs, and threads are shown without an NSFW switch or blur. Onboarding asks only for the choices a new session needs.
+- **Dependencies**: `go_router` is 18.2.1. CI and release use `subosito/flutter-action` 2.24.0, and Pages uploads use `actions/upload-pages-artifact` 5.0.1.
 
 ### Added
 - **US ad blocking**: The internal browser loads EasyList, EasyPrivacy, Peter Lowe, AdGuard DNS, and Dan Pollock.
