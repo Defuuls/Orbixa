@@ -53,7 +53,7 @@ void main() {
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
-  testWidgets('Tablet layout renders three-panel view', (tester) async {
+  testWidgets('Wide layout uses the same phone chrome', (tester) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
@@ -77,12 +77,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(OrbixaTabBar), findsNothing);
-    expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
-    expect(
-      find.text('Select a thread from the catalog to read.'),
-      findsOneWidget,
-    );
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.text('Boards'), findsOneWidget);
+    expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
   testWidgets('End-to-end board -> catalog flow', (tester) async {
@@ -407,6 +405,32 @@ void main() {
       title: 'Random',
       isNsfw: true,
     );
+    final spoilerOp = Post(
+      sourceId: 'fourchan',
+      boardId: 'b',
+      threadId: '9003',
+      postId: '9003',
+      timestamp: DateTime(2026, 12, 13),
+      subject: 'Uncensored Media',
+      commentText: 'Spoiler attachment on NSFW board.',
+      isOp: true,
+      attachments: const [
+        Attachment(
+          attachmentId: '1700000000001',
+          sourceId: 'fourchan',
+          boardId: 'b',
+          threadId: '9003',
+          postId: '9003',
+          filename: 'spoiler',
+          extension: '.png',
+          mimeType: 'image/png',
+          mediaUrl: 'https://i.4cdn.org/b/1700000000001.png',
+          thumbnailUrl: 'https://i.4cdn.org/b/1700000000001s.jpg',
+          isSpoiler: true,
+          mediaKind: MediaKind.image,
+        ),
+      ],
+    );
     final spoilerThread = Thread(
       sourceId: 'fourchan',
       boardId: 'b',
@@ -414,32 +438,8 @@ void main() {
       subject: 'Uncensored Media',
       replyCount: 1,
       imageCount: 1,
-      opPost: Post(
-        sourceId: 'fourchan',
-        boardId: 'b',
-        threadId: '9003',
-        postId: '9003',
-        timestamp: DateTime(2026, 12, 13),
-        subject: 'Uncensored Media',
-        commentText: 'Spoiler attachment on NSFW board.',
-        isOp: true,
-        attachments: const [
-          Attachment(
-            attachmentId: '1700000000001',
-            sourceId: 'fourchan',
-            boardId: 'b',
-            threadId: '9003',
-            postId: '9003',
-            filename: 'spoiler',
-            extension: '.png',
-            mimeType: 'image/png',
-            mediaUrl: 'https://i.4cdn.org/b/1700000000001.png',
-            thumbnailUrl: 'https://i.4cdn.org/b/1700000000001s.jpg',
-            isSpoiler: true,
-            mediaKind: MediaKind.image,
-          ),
-        ],
-      ),
+      opPost: spoilerOp,
+      posts: [spoilerOp],
     );
 
     tester.view.physicalSize = const Size(1280, 800);
@@ -463,11 +463,18 @@ void main() {
     await tester.tap(find.text('/b/ — Random'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Uncensored Media'), findsOneWidget);
+
+    expect(find.byType(OrbixaCachedImage), findsWidgets);
+    expect(find.text('SPOILER / 18+'), findsNothing);
 
     await tester.tap(find.text('Uncensored Media'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
 
+    expect(find.text('#9003'), findsWidgets);
+    expect(find.text('Spoiler attachment on NSFW board.'), findsOneWidget);
     expect(find.text('SPOILER / 18+'), findsNothing);
     expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
     expect(find.byType(OrbixaCachedImage), findsWidgets);
@@ -574,7 +581,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Even with no board tapped, CatalogPane shows all starred boards.
+    await tester.tap(find.text('Catalog'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
     expect(find.text('All Starred (2)'), findsOneWidget);
     expect(find.text('Starred Tech Thread'), findsOneWidget);
     expect(find.text('Starred Games Thread'), findsOneWidget);
@@ -1668,6 +1678,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Catalog'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
 
       expect(find.text('Healthy Board Thread'), findsOneWidget);
       expect(

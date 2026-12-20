@@ -26,6 +26,9 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final db = OrbixaDatabase.openInMemory();
         addTearDown(db.close);
+        tester.view.physicalSize = const Size(390, 1600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
 
         const att = Attachment(
           attachmentId: 'a1',
@@ -117,10 +120,15 @@ void main() {
         );
         expect(sizedBox.width, 110);
 
-        // All 3 posts visible initially
         expect(find.text('OP post text only.'), findsOneWidget);
         expect(find.text('Post with media.'), findsOneWidget);
-        expect(find.text('Reply to 301.'), findsOneWidget);
+        final reply = find.text('Reply to 301.');
+        final list = find.byType(Scrollable).first;
+        for (var i = 0; i < 8 && reply.evaluate().isEmpty; i++) {
+          await tester.drag(list, const Offset(0, -350));
+          await tester.pump();
+        }
+        expect(reply, findsWidgets);
 
         // Tap Media only filter
         await tester.tap(find.text('Media only'));
