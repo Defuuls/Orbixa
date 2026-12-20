@@ -595,6 +595,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           appBar: _showChrome
               ? AppBar(
                   backgroundColor: Colors.black.withValues(alpha: 0.75),
+                  foregroundColor: Colors.white,
+                  iconTheme: const IconThemeData(color: Colors.white),
+                  actionsIconTheme: const IconThemeData(color: Colors.white),
                   title: Text.rich(
                     TextSpan(
                       children: [
@@ -607,6 +610,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white),
                   ),
                   actions: _viewerActions(context, current),
                 )
@@ -682,6 +686,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                   advanceOnComplete:
                                       splooge && index == _currentIndex,
                                   onCompleted: _advanceToNextVideo,
+                                  onDownload: () => _downloadCurrent(att),
                                 );
                               }
                               final uri = Uri.tryParse(att.mediaUrl);
@@ -773,13 +778,33 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                         ),
                                       ),
                                     ),
-                                    child: Text(
-                                      '${_currentIndex + 1} / ${widget.attachments.length}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '${_currentIndex + 1} / ${widget.attachments.length}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        TextButton.icon(
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: Colors.white,
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                          ),
+                                          onPressed: () =>
+                                              _downloadCurrent(current),
+                                          icon: const Icon(
+                                            Icons.download_rounded,
+                                            size: 18,
+                                          ),
+                                          label: const Text('Download'),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),

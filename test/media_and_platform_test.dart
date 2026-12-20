@@ -217,6 +217,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('diagram.png (1/1)'), findsOneWidget);
+    expect(find.text('Download'), findsOneWidget);
+    final appBar = tester.widget<AppBar>(find.byType(AppBar));
+    expect(appBar.foregroundColor, Colors.white);
     await tester.tap(find.byTooltip('Media Metadata'));
     await tester.pumpAndSettle();
     expect(find.text('MIME Type: image/png'), findsOneWidget);
