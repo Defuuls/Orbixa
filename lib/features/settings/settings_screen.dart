@@ -1030,19 +1030,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
               if (_settingsFilter.isEmpty ||
-                  'playback decoding loop hardware keybindings shortcuts swipe gestures'
+                  'playback decoding loop hardware splooge keybindings shortcuts swipe gestures'
                       .contains(_settingsFilter)) ...[
                 const SizedBox(height: 20),
                 _SectionHeaderWithReset(
                   title: 'Playback, Keybindings & Swipe Gestures',
                   isModified:
                       !ref.watch(videoAutoLoopProvider) ||
+                      ref.watch(sploogeModeProvider) ||
                       !ref.watch(videoHardwareDecodeProvider) ||
                       !ref.watch(animatedCatalogThumbnailsProvider) ||
                       ref.watch(catalogSwipeLeftActionProvider) != 'archive' ||
                       ref.watch(catalogSwipeRightActionProvider) != 'hide',
                   onReset: () {
                     ref.read(videoAutoLoopProvider.notifier).state = true;
+                    ref.read(sploogeModeProvider.notifier).state = false;
                     ref.read(videoHardwareDecodeProvider.notifier).state = true;
                     ref.read(animatedCatalogThumbnailsProvider.notifier).state =
                         true;
@@ -1063,6 +1065,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         value: ref.watch(videoAutoLoopProvider),
                         onChanged: (v) =>
                             ref.read(videoAutoLoopProvider.notifier).state = v,
+                      ),
+                      SwitchListTile(
+                        title: const Text('Splooge Mode'),
+                        subtitle: const Text(
+                          'When a video finishes, scroll to the next video.',
+                        ),
+                        value: ref.watch(sploogeModeProvider),
+                        onChanged: (v) =>
+                            ref.read(sploogeModeProvider.notifier).state = v,
                       ),
                       SwitchListTile(
                         title: const Text('Hardware Video Decoding'),

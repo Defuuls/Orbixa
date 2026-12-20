@@ -360,7 +360,27 @@ class FourChanAdapter extends ImageboardAdapter {
       case 'webm':
         return 'video/webm';
       case 'mp4':
+      case 'm4v':
+      case 'mov':
+      case 'gifv':
         return 'video/mp4';
+      case 'mkv':
+        return 'video/x-matroska';
+      case 'wmv':
+      case 'asf':
+        return 'video/x-ms-wmv';
+      case 'avi':
+        return 'video/x-msvideo';
+      case 'mpeg':
+      case 'mpg':
+        return 'video/mpeg';
+      case 'flv':
+        return 'video/x-flv';
+      case 'ogv':
+        return 'video/ogg';
+      case '3gp':
+      case '3g2':
+        return 'video/3gpp';
       default:
         return 'application/octet-stream';
     }
