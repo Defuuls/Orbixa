@@ -19,13 +19,13 @@
 
 ## Supported Platforms & Distribution
 
-Current source version: **20.2 — Prismatic Pearl**.
+Current source version: **20.3 — Prismatic Pearl**.
 
 - **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS`.
 - **iOS** — Install from TestFlight. Releases do not include an IPA.
 - **Debian and Ubuntu** — Install the `.deb` from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases) with `sudo apt install ./orbixa-<version>-<shade>.deb`. It is the same app, with a large desktop window, image decoding up to 5120 px, and saving a file into a folder you choose. Building from source still needs Flutter 3.50.3, GTK 3, and `libmpv-dev`.
 
-Tag a release as `20.2` (no `v` prefix) only after `pubspec.yaml` is `20.2.0+2002` and `CHANGELOG.md` has a `## [20.2]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
+Tag a release as `20.3` (no `v` prefix) only after `pubspec.yaml` is `20.3.0+2003` and `CHANGELOG.md` has a `## [20.3]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
 
 ## Documentation & Wiki
 

@@ -5,6 +5,13 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [20.3] — Prismatic Pearl (`#E6E2DC`) - 2026-12-20
+
+Point release. The shade stays Prismatic Pearl.
+
+### Added
+- **Plugin and site switches**: Each installed adapter has a switch, and the sites that use it are listed under it. Each site has its own switch. Turning a plugin off disables that adapter. Turning a site off hides it from the source list and from onboarding. 420chan is included under Vichan, with the other sites that match each adapter.
+
 ## [20.2] — Prismatic Pearl (`#E6E2DC`) - 2026-12-20
 
 Point release. The shade stays Prismatic Pearl.
