@@ -5,6 +5,19 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [Unreleased]
+
+### Added
+- **Subscribed boards on the thread**: The thread view has a row of chips for All Starred and each subscribed board.
+- **Status-bar scroll to top**: On iPhone and iPad, tapping the status bar scrolls the catalog or the thread to the top.
+
+### Changed
+- **iPad chrome**: iPad uses the same breadcrumbs, bottom bar, catalog grid, and page drill-down as the phone. Archives, downloads, the thread, and settings use that page.
+
+### Fixed
+- **Thread and media stay together**: Scrolling an image or video walks the thread until that post is on screen.
+- **Clear cache drops thumbnails**: Settings, the Media library, and the end of an ephemeral session delete the cached files and the decoded thumbnails still on screen.
+
 ## [20.1] — Prismatic Pearl (`#E6E2DC`) - 2026-12-19
 
 Point release. The shade stays Prismatic Pearl.
