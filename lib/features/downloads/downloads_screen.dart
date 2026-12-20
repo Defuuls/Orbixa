@@ -204,16 +204,16 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               Expanded(
                 child: Text(
                   downloadLocation != null
-                      ? 'Save to: ${downloadLocation.label}'
-                      : 'Save to: App Storage (Default)',
-                  maxLines: 1,
+                      ? 'Kept in the app. Folder for copies: ${downloadLocation.label}'
+                      : 'Kept in the app',
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
               if (downloadLocation != null)
                 IconButton(
-                  tooltip: 'Reset to Default',
+                  tooltip: 'Clear device folder',
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.restart_alt_rounded, size: 18),
                   onPressed: () {
@@ -229,7 +229,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 onPressed: () {
                   ref.read(downloadLocationProvider.notifier).pickLocation();
                 },
-                child: const Text('Change'),
+                child: const Text('Choose'),
               ),
             ],
           ),

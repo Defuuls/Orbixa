@@ -322,42 +322,68 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         .getMediaFiles();
   }
 
-  Future<void> _exportCurrentToGallery(Attachment current) async {
+  Future<({String path, String filename})?> _ensureLocalCopy(
+    Attachment current,
+  ) async {
     final parsed = Uri.tryParse(current.mediaUrl);
-    String exportPath;
-    String displayFilename = current.filename;
-
     if (parsed != null && parsed.scheme == 'file') {
-      exportPath = File.fromUri(parsed).path;
-    } else {
-      final svc = ref.read(downloadServiceProvider);
-      final item = svc.enqueue(current);
-      displayFilename = item.filename;
-      ref.read(downloadsListProvider.notifier).state = svc.getQueue();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Queued ${item.filename} for export...')),
-        );
-      }
-      final result = await svc.processDownload(item);
-      if (!mounted) return;
-      ref.read(downloadsListProvider.notifier).state = svc.getQueue();
-      ref.read(mediaFilesProvider.notifier).state = ref
-          .read(databaseProvider)
-          .getMediaFiles();
-
-      if (result.status != DownloadStatus.completed) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Export failed: ${result.errorMessage ?? result.status.name}',
-            ),
-          ),
-        );
-        return;
-      }
-      exportPath = result.destinationPath;
+      return (path: File.fromUri(parsed).path, filename: current.filename);
     }
+    final svc = ref.read(downloadServiceProvider);
+    final item = svc.enqueue(current);
+    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saving ${item.filename} in the app...')),
+      );
+    }
+    final result = await svc.processDownload(item);
+    if (!mounted) return null;
+    ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+    ref.read(mediaFilesProvider.notifier).state = ref
+        .read(databaseProvider)
+        .getMediaFiles();
+    if (result.status != DownloadStatus.completed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not keep ${item.filename}: ${result.errorMessage ?? result.status.name}',
+          ),
+        ),
+      );
+      return null;
+    }
+    return (path: result.destinationPath, filename: item.filename);
+  }
+
+  Future<void> _saveCurrentToFolder(Attachment current) async {
+    final local = await _ensureLocalCopy(current);
+    if (!mounted || local == null) return;
+    final result = await ref
+        .read(downloadLocationProvider.notifier)
+        .copyToDeviceFolder(
+          localPath: local.path,
+          filename: local.filename,
+          mimeType: current.mimeType,
+        );
+    if (!mounted) return;
+    final message = switch (result) {
+      DeviceFolderCopy.saved =>
+        'Saved a copy of ${local.filename} to the device folder.',
+      DeviceFolderCopy.cancelled =>
+        'No folder selected. The file stays in the app.',
+      DeviceFolderCopy.failed => 'Could not save a copy of ${local.filename}.',
+    };
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _exportCurrentToGallery(Attachment current) async {
+    final local = await _ensureLocalCopy(current);
+    if (!mounted || local == null) return;
+    final exportPath = local.path;
+    final displayFilename = local.filename;
 
     final ok = await const PlatformBridge().exportToGallery(
       exportPath,
@@ -462,6 +488,12 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         Icons.info_outline,
         'Media Metadata',
         () => _showMetadata(context, current),
+      ),
+      (
+        'save-folder',
+        Icons.folder_copy_outlined,
+        'Save to Folder',
+        () => _saveCurrentToFolder(current),
       ),
       (
         'export',
