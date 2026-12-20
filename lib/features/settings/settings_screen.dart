@@ -1270,11 +1270,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 pluginId: p.id,
                 registered: sources,
               );
-              final selected = ref.watch(selectedSourceProvider);
-              final selectedUrl =
-                  selected != null && sites.any((s) => s.id == selected.id)
-                  ? selected.baseUrl
-                  : null;
               return Card(
                 child: Column(
                   children: [
@@ -1282,56 +1277,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       title: Text('${p.name} (v${p.version})'),
                       subtitle: Text(p.description),
                       value: p.isEnabled,
-                      onChanged: (val) {
-                        setState(() {
-                          registry.setEnabled(p.id, val);
-                        });
-                      },
+                      onChanged: (val) => _setPluginEnabled(p.id, val),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: sites.isEmpty
-                          ? const Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text('No sites use this adapter yet.'),
-                            )
-                          : DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              initialValue: selectedUrl,
-                              decoration: InputDecoration(
-                                labelText: 'Sites (${sites.length})',
+                    if (sites.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('No sites use this adapter yet.'),
+                        ),
+                      )
+                    else
+                      ExpansionTile(
+                        title: Text('Sites (${sites.length})'),
+                        children: [
+                          for (final site in sites)
+                            SwitchListTile(
+                              title: Text(site.name),
+                              subtitle: Text(
+                                Uri.tryParse(site.baseUrl)?.host ??
+                                    site.baseUrl,
                               ),
-                              items: [
-                                for (final site in sites)
-                                  DropdownMenuItem(
-                                    value: site.baseUrl,
-                                    child: Text(
-                                      site.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
+                              value: site.isEnabled,
                               onChanged: p.isEnabled
-                                  ? (url) {
-                                      if (url == null) return;
-                                      final match = sources
-                                          .where(
-                                            (s) =>
-                                                s.pluginId == p.id &&
-                                                s.baseUrl == url,
-                                          )
-                                          .firstOrNull;
-                                      if (match == null) return;
-                                      ref
-                                              .read(
-                                                selectedSourceProvider.notifier,
-                                              )
-                                              .state =
-                                          match;
-                                    }
+                                  ? (val) => _setSiteEnabled(db, site, val)
                                   : null,
                             ),
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               );
@@ -1446,6 +1419,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  void _setPluginEnabled(String pluginId, bool enabled) {
+    final disabled = {...ref.read(disabledPluginIdsProvider)};
+    if (enabled) {
+      disabled.remove(pluginId);
+    } else {
+      disabled.add(pluginId);
+    }
+    ref.read(disabledPluginIdsProvider.notifier).state = disabled.toList();
+  }
+
+  void _setSiteEnabled(OrbixaDatabase db, ImageboardSource site, bool enabled) {
+    db.upsertSource(site.copyWith(isEnabled: enabled));
+    final next = db.getSources();
+    ref.read(sourcesProvider.notifier).state = next;
+    final selected = ref.read(selectedSourceProvider);
+    if (!enabled && selected?.id == site.id) {
+      final registry = ref.read(pluginRegistryProvider);
+      final fallback = next
+          .where((s) => s.isEnabled && registry.isEnabled(s.pluginId))
+          .firstOrNull;
+      ref.read(selectedSourceProvider.notifier).state = fallback;
+    }
   }
 
   bool _showSection(String keywords) {
