@@ -30,6 +30,7 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     this.autoPlay = false,
     this.advanceOnComplete = false,
     this.onCompleted,
+    this.onDownload,
   });
 
   final Attachment attachment;
@@ -38,6 +39,7 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   /// Play this clip once, then call [onCompleted] at the end.
   final bool advanceOnComplete;
   final VoidCallback? onCompleted;
+  final VoidCallback? onDownload;
 
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
@@ -821,6 +823,15 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                   tooltip: _isLooping ? 'Loop On' : 'Loop Off',
                                   onPressed: _toggleLoop,
                                 ),
+                                if (widget.onDownload != null)
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.download_rounded,
+                                      color: Colors.white,
+                                    ),
+                                    tooltip: 'Download',
+                                    onPressed: widget.onDownload,
+                                  ),
                                 const Spacer(),
                                 MouseRegion(
                                   cursor: SystemMouseCursors.click,
