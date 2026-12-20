@@ -756,79 +756,49 @@ void main() {
     );
   });
 
-  testWidgets(
-    'Tablet GUI renders NavigationRail, panel toggles, and split views',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
-      final prefs = await SharedPreferences.getInstance();
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
-
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
-            boardsProvider.overrideWith((_) async => const []),
-          ],
-          child: const OrbixaApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(
-        find.text('Select a board to browse its catalog.'),
-        findsOneWidget,
-      );
-
-      // Collapse and expand Catalog panel.
-      await tester.tap(
-        find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Select a board to browse its catalog.'), findsNothing);
-
-      await tester.tap(
-        find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Select a board to browse its catalog.'),
-        findsOneWidget,
-      );
-
-      // Switch to Archives split view.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Archives'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
-
-      // Switch to Downloads split view (Queue + Local Media side-by-side).
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Downloads'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Queue (0)'), findsOneWidget);
-      expect(find.text('Local Media'), findsOneWidget);
-    },
-  );
-
-  testWidgets('iPad portrait (768x1024) uses 2-pane NavigationRail layout', (
+  testWidgets('iPad uses the same tab bar and crumbs as the phone', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
+    final prefs = await SharedPreferences.getInstance();
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.text('Boards'), findsOneWidget);
+
+    final navBar = find.byType(OrbixaTabBar);
+    await tester.tap(find.descendant(of: navBar, matching: find.text('Media')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archives'));
+    await tester.pumpAndSettle();
+    expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
+
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+    expect(find.text('Queue (0)'), findsOneWidget);
+    expect(find.text('Local Media'), findsOneWidget);
+  });
+
+  testWidgets('iPad portrait (768x1024) uses the phone chrome', (tester) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
@@ -852,9 +822,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Portrait opens on the board list. The catalog waits until a board is chosen.
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(OrbixaTabBar), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.text('Boards'), findsOneWidget);
     expect(find.text('/g/ — Technology'), findsOneWidget);
     expect(find.text('Select a board to browse its catalog.'), findsNothing);
     expect(
@@ -865,11 +835,8 @@ void main() {
     await tester.tap(find.text('/g/ — Technology'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('/g/ — Technology'), findsOneWidget);
-    expect(
-      find.text('Select a thread from the catalog to read.'),
-      findsNothing,
-    );
+    expect(find.text('/g/'), findsWidgets);
+    expect(find.text('Boards'), findsOneWidget);
   });
 
   test(
@@ -945,67 +912,65 @@ void main() {
     tester.view.physicalSize = const Size(820, 1180);
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
     expect(find.text('Privacy & Safety'), findsOneWidget);
   });
 
-  testWidgets('Shell switches between Phone (599px) and Tablet (600px) cleanly', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
-    final prefs = await SharedPreferences.getInstance();
-    final db = OrbixaDatabase.openInMemory();
-    addTearDown(db.close);
+  testWidgets(
+    'Shell switches between Phone (599px) and Tablet (600px) cleanly',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
 
-    tester.view.physicalSize = const Size(599, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+      tester.view.physicalSize = const Size(599, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
-          boardsProvider.overrideWith((_) async => const []),
-        ],
-        child: const OrbixaApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const []),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(OrbixaTabBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(OrbixaTabBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
 
-    tester.view.physicalSize = const Size(600, 900);
-    await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(600, 900);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(OrbixaTabBar), findsNothing);
+      expect(find.byType(OrbixaTabBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
 
-    // At 600px viewport (523px inner width), Archives and Downloads still use split-view.
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Archives'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(OrbixaTabBar),
+          matching: find.text('Media'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archives'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Downloads'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Queue (0)'), findsOneWidget);
-    expect(find.text('Local Media'), findsOneWidget);
-  });
+      await tester.tap(find.text('Downloads'));
+      await tester.pumpAndSettle();
+      expect(find.text('Queue (0)'), findsOneWidget);
+      expect(find.text('Local Media'), findsOneWidget);
+    },
+  );
 
   testWidgets(
-    'iPad landscape (1024x768) renders NavigationRail and a capped Settings column',
+    'iPad landscape (1024x768) uses the phone chrome and a capped Settings column',
     (tester) async {
       final db = OrbixaDatabase.openInMemory();
       addTearDown(db.close);
@@ -1026,10 +991,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(OrbixaTabBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
       await tester.tap(
         find.descendant(
-          of: find.byType(NavigationRail),
+          of: find.byType(OrbixaTabBar),
           matching: find.text('Settings'),
         ),
       );
@@ -1157,10 +1123,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationRail),
+        of: find.byType(OrbixaTabBar),
         matching: find.text('Settings'),
       ),
     );
@@ -1268,20 +1235,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Disabled by default: hidden from NavigationRail and ThreadPane toolbar.
-      expect(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Archives'),
-        ),
-        findsNothing,
-      );
+      expect(find.text('Archives'), findsNothing);
       expect(find.byTooltip('Preserve Thread'), findsNothing);
 
-      // Turn on in Settings.
       await tester.tap(
         find.descendant(
-          of: find.byType(NavigationRail),
+          of: find.byType(OrbixaTabBar),
           matching: find.text('Settings'),
         ),
       );
@@ -1292,21 +1251,24 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(prefs.getBool('orbixa_archives_enabled'), isTrue);
-      expect(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Archives'),
-        ),
-        findsOneWidget,
-      );
 
-      // Return to Browse and verify ThreadPane toolbar now shows Preserve Thread.
       await tester.tap(
         find.descendant(
-          of: find.byType(NavigationRail),
+          of: find.byType(OrbixaTabBar),
+          matching: find.text('Media'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Archives'), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(OrbixaTabBar),
           matching: find.text('Browse'),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('#9501'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Preserve Thread'), findsOneWidget);
     },
