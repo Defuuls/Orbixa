@@ -111,7 +111,11 @@ class _SourcePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sources = ref.watch(sourcesProvider);
+    final registry = ref.watch(pluginRegistryProvider);
+    final sources = ref
+        .watch(sourcesProvider)
+        .where((s) => s.isEnabled && registry.isEnabled(s.pluginId))
+        .toList();
     final selectedSource = ref.watch(selectedSourceProvider);
     final archives = ref.watch(archivesEnabledProvider);
 

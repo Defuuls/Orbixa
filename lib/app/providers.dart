@@ -54,6 +54,16 @@ final videoPlaybackRegistryProvider = Provider<VideoPlaybackRegistry>((ref) {
 
 final videoMutedProvider = _persistedBoolProvider('orbixa_video_muted', false);
 
+final disabledPluginIdsProvider =
+    NotifierProvider<_PersistedValueNotifier<List<String>>, List<String>>(
+      () => _PersistedValueNotifier<List<String>>(
+        key: 'orbixa_disabled_plugin_ids',
+        defaultValue: const [],
+        read: (prefs, k) => prefs.getStringList(k),
+        write: (prefs, k, v) => prefs.setStringList(k, v),
+      ),
+    );
+
 final pluginRegistryProvider = Provider<PluginRegistry>((ref) {
   final registry = PluginRegistry();
   registry.registerAdapter(FourChanAdapter());
@@ -62,6 +72,9 @@ final pluginRegistryProvider = Provider<PluginRegistry>((ref) {
   registry.registerAdapter(FutabaAdapter());
   registry.registerAdapter(TextboardAdapter());
   registry.registerArchiveAdapter(FoolFuukaArchiveAdapter());
+  for (final id in ref.watch(disabledPluginIdsProvider)) {
+    registry.setEnabled(id, false);
+  }
   return registry;
 });
 
@@ -233,15 +246,19 @@ class _PersistedSourceNotifier extends Notifier<ImageboardSource?> {
   @override
   ImageboardSource? build() {
     final sources = ref.watch(sourcesProvider);
-    if (sources.isEmpty) return null;
+    final registry = ref.watch(pluginRegistryProvider);
+    final enabled = sources
+        .where((s) => s.isEnabled && registry.isEnabled(s.pluginId))
+        .toList();
+    if (enabled.isEmpty) return null;
     final savedId = ref
         .watch(sharedPreferencesProvider)
         ?.getString(_prefSelectedSourceKey);
-    return sources.firstWhere(
+    return enabled.firstWhere(
       (s) => s.id == (savedId ?? 'fourchan'),
-      orElse: () => sources.firstWhere(
+      orElse: () => enabled.firstWhere(
         (s) => s.id == 'fourchan',
-        orElse: () => sources.first,
+        orElse: () => enabled.first,
       ),
     );
   }

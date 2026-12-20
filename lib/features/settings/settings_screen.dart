@@ -12,6 +12,7 @@ import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../services/vault_service.dart';
 import '../browser/orbixa_browser_screen.dart';
+import '../discovery/discovery_service.dart';
 import '../browser/us_blocklists.dart';
 import '../media/clear_media_cache.dart';
 import '../onboarding/onboarding_controller.dart';
@@ -61,6 +62,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final registry = ref.watch(pluginRegistryProvider);
     final plugins = registry.allPluginMetadata;
+    final sources = ref.watch(sourcesProvider);
     final db = ref.watch(databaseProvider);
     final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
@@ -1254,27 +1256,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ],
-          if (_showSection('plugin source adapter')) ...[
+          if (_showSection(
+            'plugin source adapter ${sources.map((s) => '${s.name} ${s.baseUrl}').join(' ')} 420chan desuarchive',
+          )) ...[
             const SizedBox(height: 20),
             Text(
               'Installed Plugins (${plugins.length})',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            ...plugins.map(
-              (p) => Card(
-                child: SwitchListTile(
-                  title: Text('${p.name} (v${p.version})'),
-                  subtitle: Text(p.description),
-                  value: p.isEnabled,
-                  onChanged: (val) {
-                    setState(() {
-                      registry.setEnabled(p.id, val);
-                    });
-                  },
+            ...plugins.map((p) {
+              final sites = DiscoveryService.conformingSources(
+                pluginId: p.id,
+                registered: sources,
+              );
+              return Card(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text('${p.name} (v${p.version})'),
+                      subtitle: Text(p.description),
+                      value: p.isEnabled,
+                      onChanged: (val) => _setPluginEnabled(p.id, val),
+                    ),
+                    if (sites.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('No sites use this adapter yet.'),
+                        ),
+                      )
+                    else
+                      ExpansionTile(
+                        title: Text('Sites (${sites.length})'),
+                        children: [
+                          for (final site in sites)
+                            SwitchListTile(
+                              title: Text(site.name),
+                              subtitle: Text(
+                                Uri.tryParse(site.baseUrl)?.host ??
+                                    site.baseUrl,
+                              ),
+                              value: site.isEnabled,
+                              onChanged: p.isEnabled
+                                  ? (val) => _setSiteEnabled(db, site, val)
+                                  : null,
+                            ),
+                        ],
+                      ),
+                  ],
                 ),
-              ),
-            ),
+              );
+            }),
           ],
           if (_showSection('favorites saved bookmark star')) ...[
             const SizedBox(height: 20),
@@ -1385,6 +1419,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  void _setPluginEnabled(String pluginId, bool enabled) {
+    final disabled = {...ref.read(disabledPluginIdsProvider)};
+    if (enabled) {
+      disabled.remove(pluginId);
+    } else {
+      disabled.add(pluginId);
+    }
+    ref.read(disabledPluginIdsProvider.notifier).state = disabled.toList();
+  }
+
+  void _setSiteEnabled(OrbixaDatabase db, ImageboardSource site, bool enabled) {
+    db.upsertSource(site.copyWith(isEnabled: enabled));
+    final next = db.getSources();
+    ref.read(sourcesProvider.notifier).state = next;
+    final selected = ref.read(selectedSourceProvider);
+    if (!enabled && selected?.id == site.id) {
+      final registry = ref.read(pluginRegistryProvider);
+      final fallback = next
+          .where((s) => s.isEnabled && registry.isEnabled(s.pluginId))
+          .firstOrNull;
+      ref.read(selectedSourceProvider.notifier).state = fallback;
+    }
   }
 
   bool _showSection(String keywords) {

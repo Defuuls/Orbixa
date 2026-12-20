@@ -45,6 +45,23 @@ class DiscoveryService {
       supportsArchives: true,
     ),
     const ImageboardSource(
+      id: '420chan',
+      name: '420chan',
+      baseUrl: 'https://420chan.org',
+      softwareType: SourceSoftwareType.vichan,
+      pluginId: 'builtin.vichan',
+      capabilities: {
+        PluginCapability.boardDiscovery,
+        PluginCapability.catalogRetrieval,
+        PluginCapability.threadRetrieval,
+        PluginCapability.postParsing,
+        PluginCapability.attachmentResolution,
+        PluginCapability.pagination,
+      },
+      healthState: SourceHealthState.unknown,
+      supportsArchives: false,
+    ),
+    const ImageboardSource(
       id: '8kun',
       name: '8kun (Vichan)',
       baseUrl: 'https://8kun.top',
@@ -146,6 +163,72 @@ class DiscoveryService {
       }
     }
     return changed ? _db.getSources() : existing;
+  }
+
+  /// Archive sites that use an adapter but are not browsable board sources.
+  static const List<ImageboardSource> knownArchiveSites = [
+    ImageboardSource(
+      id: 'desuarchive',
+      name: 'desuarchive.org',
+      baseUrl: 'https://desuarchive.org',
+      softwareType: SourceSoftwareType.archive,
+      pluginId: 'builtin.foolfuuka',
+      capabilities: {
+        PluginCapability.archiveLookup,
+        PluginCapability.threadRetrieval,
+        PluginCapability.postParsing,
+        PluginCapability.attachmentResolution,
+      },
+    ),
+    ImageboardSource(
+      id: 'archived_moe',
+      name: 'archived.moe',
+      baseUrl: 'https://archived.moe',
+      softwareType: SourceSoftwareType.archive,
+      pluginId: 'builtin.foolfuuka',
+      capabilities: {
+        PluginCapability.archiveLookup,
+        PluginCapability.threadRetrieval,
+      },
+    ),
+    ImageboardSource(
+      id: 'fireden',
+      name: 'fireden.net',
+      baseUrl: 'https://fireden.net',
+      softwareType: SourceSoftwareType.archive,
+      pluginId: 'builtin.foolfuuka',
+      capabilities: {
+        PluginCapability.archiveLookup,
+        PluginCapability.threadRetrieval,
+      },
+    ),
+  ];
+
+  /// Sites that use [pluginId], combining saved sources with the known catalog.
+  static List<ImageboardSource> conformingSources({
+    required String pluginId,
+    required List<ImageboardSource> registered,
+  }) {
+    final byHost = <String, ImageboardSource>{};
+    void add(ImageboardSource source) {
+      if (source.pluginId != pluginId) return;
+      final host = Uri.tryParse(source.baseUrl)?.host.toLowerCase();
+      if (host == null || host.isEmpty) return;
+      byHost[host] = source;
+    }
+
+    for (final source in builtInDirectory) {
+      add(source);
+    }
+    for (final source in knownArchiveSites) {
+      add(source);
+    }
+    for (final source in registered) {
+      add(source);
+    }
+    final sites = byHost.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return sites;
   }
 
   static const String imageboardsNetUrl = 'https://imageboards.net/';
