@@ -1368,6 +1368,12 @@ final videoAutoLoopProvider = _persistedBoolProvider(
   'orbixa_video_auto_loop',
   true,
 );
+
+/// When on, a finished video advances to the next video without a tap.
+final sploogeModeProvider = _persistedBoolProvider(
+  'orbixa_splooge_mode',
+  false,
+);
 final videoHardwareDecodeProvider = _persistedBoolProvider(
   'orbixa_video_hw_decode',
   true,

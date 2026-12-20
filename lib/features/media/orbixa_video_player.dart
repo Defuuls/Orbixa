@@ -28,10 +28,16 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     super.key,
     required this.attachment,
     this.autoPlay = false,
+    this.advanceOnComplete = false,
+    this.onCompleted,
   });
 
   final Attachment attachment;
   final bool autoPlay;
+
+  /// Play this clip once, then call [onCompleted] at the end.
+  final bool advanceOnComplete;
+  final VoidCallback? onCompleted;
 
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
@@ -111,6 +117,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   Duration _duration = Duration.zero;
   Duration _scrubPosition = Duration.zero;
   String? _error;
+  bool _advanceFired = false;
 
   bool _pausedByRouteOrLifecycle = false;
 
@@ -165,6 +172,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     if (oldWidget.attachment.mediaUrl != widget.attachment.mediaUrl) {
       _teardownPlayer(saveAsAttachmentId: oldWidget.attachment.attachmentId);
       _error = null;
+      _advanceFired = false;
       _manualPlayRequested = false;
       _pausedByRouteOrLifecycle = false;
       _position = Duration.zero;
@@ -296,6 +304,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         _positionSub = player.stream.position.listen((pos) {
           if (!mounted || _disposed || _isScrubbing) return;
           setState(() => _position = pos);
+          _notePlaybackEnd(pos);
         });
         _durationSub = player.stream.duration.listen((dur) {
           if (!mounted || _disposed) return;
@@ -305,7 +314,9 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         final saved = registry.getSavedPosition(widget.attachment.attachmentId);
         final shouldAutoPlayImmediately = saved <= Duration.zero;
         await player.setPlaylistMode(
-          _isLooping ? PlaylistMode.loop : PlaylistMode.single,
+          _isLooping && !widget.advanceOnComplete
+              ? PlaylistMode.loop
+              : PlaylistMode.single,
         );
         await player.setVolume(_isMuted ? 0.0 : 100.0);
         await player.setRate(_playbackSpeed);
@@ -471,7 +482,19 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     return '$mm:$ss';
   }
 
+  void _notePlaybackEnd(Duration pos) {
+    if (!widget.advanceOnComplete || _advanceFired || _disposed) return;
+    final dur = _duration > Duration.zero
+        ? _duration
+        : (_player?.state.duration ?? Duration.zero);
+    if (dur < const Duration(milliseconds: 400)) return;
+    if (pos < dur - const Duration(milliseconds: 250)) return;
+    _advanceFired = true;
+    widget.onCompleted?.call();
+  }
+
   void _triggerManualPlay() {
+    _advanceFired = false;
     _teardownPlayer();
     setState(() {
       _error = null;
