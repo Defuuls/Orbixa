@@ -9,6 +9,15 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ### Added
 - **Debian package**: Releases include an amd64 `.deb` for Debian and Ubuntu. It is the same app, opened in a large desktop window. Images decode up to 5120 px. Save to Folder copies one file into a folder you choose, and the viewer can also copy a file into the Downloads folder. In-app downloads stay in the app until you ask for that copy.
+- **Subscribed boards on the thread**: The thread view has a row of chips for All Starred and each subscribed board.
+- **Status-bar scroll to top**: On iPhone and iPad, tapping the status bar scrolls the catalog or the thread to the top.
+
+### Changed
+- **iPad chrome**: iPad uses the same breadcrumbs, bottom bar, catalog grid, and page drill-down as the phone. Archives, downloads, the thread, and settings use that page.
+
+### Fixed
+- **Thread and media stay together**: Scrolling an image or video walks the thread until that post is on screen.
+- **Clear cache drops thumbnails**: Settings, the Media library, and the end of an ephemeral session delete the cached files and the decoded thumbnails still on screen.
 
 ## [20.1] — Prismatic Pearl (`#E6E2DC`) - 2026-12-19
 

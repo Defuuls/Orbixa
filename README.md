@@ -19,7 +19,7 @@
 
 ## Supported Platforms & Distribution
 
-Current source version: **20.1 — Prismatic Pearl**.
+Current source version: **20.1 — Prismatic Pearl**. `main` also includes the iPad phone chrome, subscribed-board chips, status-bar scroll, thread alignment, and thumbnail cache clear that follow that tag. They ship in the next release.
 
 - **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS`.
 - **iOS** — Install from TestFlight. Releases do not include an IPA.

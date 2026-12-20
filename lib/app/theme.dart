@@ -383,21 +383,6 @@ class OrbixaTheme {
           return TextStyle(color: scheme.onSurfaceVariant, fontSize: 12);
         }),
       ),
-      navigationRailTheme: NavigationRailThemeData(
-        backgroundColor: Colors.transparent,
-        indicatorColor: scheme.primary,
-        selectedIconTheme: IconThemeData(color: scheme.onPrimary),
-        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
-        selectedLabelTextStyle: TextStyle(
-          color: scheme.primary,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-        unselectedLabelTextStyle: TextStyle(
-          color: scheme.onSurfaceVariant,
-          fontSize: 12,
-        ),
-      ),
       chipTheme: ChipThemeData(
         backgroundColor: cardBg,
         selectedColor: scheme.primary.withValues(alpha: 0.22),
