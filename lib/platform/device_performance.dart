@@ -86,6 +86,11 @@ class DevicePerformance {
 
   static DeviceClass? _applied;
 
+  /// A Debian desktop window, not a phone-sized test surface.
+  static bool isDebianDesktopViewport(Size logicalSize) {
+    return logicalSize.longestSide >= 1400 && logicalSize.shortestSide >= 900;
+  }
+
   static DevicePerformance get current {
     final applied = _applied;
     if (applied != null) return forClass(applied);
@@ -93,7 +98,6 @@ class DevicePerformance {
       classify(
         apple: Platform.isIOS || Platform.isMacOS,
         android: Platform.isAndroid,
-        linux: Platform.isLinux,
       ),
     );
   }
@@ -110,7 +114,7 @@ class DevicePerformance {
       apple: apple,
       android: Platform.isAndroid,
       pad: pad,
-      linux: Platform.isLinux,
+      linux: Platform.isLinux && isDebianDesktopViewport(logicalSize),
     );
     if (_applied == next) return;
     _applied = next;

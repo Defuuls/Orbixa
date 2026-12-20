@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbixa/platform/device_performance.dart';
 
@@ -44,6 +45,14 @@ void main() {
     expect(
       DevicePerformance.classify(apple: false, android: false, linux: true),
       DeviceClass.debianDesktop,
+    );
+    expect(
+      DevicePerformance.isDebianDesktopViewport(const Size(1600, 1000)),
+      isTrue,
+    );
+    expect(
+      DevicePerformance.isDebianDesktopViewport(const Size(420, 800)),
+      isFalse,
     );
   });
 }
