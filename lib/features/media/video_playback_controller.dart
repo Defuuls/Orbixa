@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 /// Playback state and position restoration registry for inline & fullscreen video.
@@ -23,16 +24,13 @@ class VideoPlaybackRegistry {
     return 'libmpv Desktop';
   }
 
-  /// Checks whether the attachment extension/MIME is supported by device capabilities.
+  /// True when libmpv can try this container. A later track probe confirms
+  /// that a video stream actually decoded.
   bool isFormatSupported(Attachment attachment) {
     final ext = attachment.extension.toLowerCase().replaceAll('.', '');
-    return ext == 'mp4' ||
-        ext == 'm4v' ||
-        ext == 'mov' ||
-        ext == 'm3u8' ||
-        ext == 'webm' ||
-        ext == 'mkv' ||
-        ext == 'gifv';
+    if (MediaInspector.imageExtensions.contains(ext)) return false;
+    if (MediaInspector.videoExtensions.contains(ext)) return true;
+    return attachment.mimeType.toLowerCase().startsWith('video/');
   }
 }
 
@@ -53,4 +51,13 @@ class PlaybackTurnQueue {
     });
     return done.future;
   }
+}
+
+/// libmpv reports placeholder ids `auto` and `no` until a real track exists.
+bool hasDecodableVideoTrack(Iterable<String> trackIds) {
+  for (final id in trackIds) {
+    if (id.isEmpty || id == 'auto' || id == 'no') continue;
+    return true;
+  }
+  return false;
 }

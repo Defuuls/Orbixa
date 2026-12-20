@@ -91,6 +91,23 @@ void main() {
         media.detectFileSignature(Uint8List.fromList([0x1A, 0x45, 0xDF, 0xA3])),
         'video/webm',
       );
+      expect(
+        media.detectFileSignature(Uint8List.fromList([0x30, 0x26, 0xB2, 0x75])),
+        'video/x-ms-wmv',
+      );
+      expect(
+        media.detectFileSignature(Uint8List.fromList([0x46, 0x4C, 0x56, 0x01])),
+        'video/x-flv',
+      );
+      expect(
+        media.detectFileSignature(
+          Uint8List.fromList([
+            0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, //
+            0x41, 0x56, 0x49, 0x20,
+          ]),
+        ),
+        'video/x-msvideo',
+      );
     });
 
     test(
