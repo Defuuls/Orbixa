@@ -114,7 +114,7 @@ class _SourcePage extends ConsumerWidget {
     final registry = ref.watch(pluginRegistryProvider);
     final sources = ref
         .watch(sourcesProvider)
-        .where((s) => s.isEnabled && registry.isEnabled(s.pluginId))
+        .where((s) => registry.isEnabled(s.pluginId))
         .toList();
     final selectedSource = ref.watch(selectedSourceProvider);
     final archives = ref.watch(archivesEnabledProvider);
@@ -125,8 +125,8 @@ class _SourcePage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _PageHeader(
-            title: 'Source',
-            subtitle: 'Which source opens first.',
+            title: 'Sources',
+            subtitle: 'Select every site to set up. They all stay available.',
           ),
           const SizedBox(height: 16),
           if (sources.isEmpty)
@@ -138,15 +138,14 @@ class _SourcePage extends ConsumerWidget {
             )
           else
             ...sources.map((source) {
-              final isSelected = selectedSource?.id == source.id;
+              final isOpener = selectedSource?.id == source.id;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _SourceOptionTile(
                   source: source,
-                  isSelected: isSelected,
-                  onTap: () {
-                    ref.read(selectedSourceProvider.notifier).state = source;
-                  },
+                  isSelected: source.isEnabled,
+                  opensFirst: isOpener && source.isEnabled,
+                  onTap: () => _toggleSource(ref, source),
                 ),
               );
             }),
@@ -171,15 +170,37 @@ class _SourcePage extends ConsumerWidget {
   }
 }
 
+void _toggleSource(WidgetRef ref, ImageboardSource source) {
+  final db = ref.read(databaseProvider);
+  final enabled = !source.isEnabled;
+  db.upsertSource(source.copyWith(isEnabled: enabled));
+  final next = db.getSources();
+  ref.read(sourcesProvider.notifier).state = next;
+  final registry = ref.read(pluginRegistryProvider);
+  final usable = next
+      .where((s) => s.isEnabled && registry.isEnabled(s.pluginId))
+      .toList();
+  final selected = ref.read(selectedSourceProvider);
+  if (usable.isEmpty) {
+    ref.read(selectedSourceProvider.notifier).state = null;
+    return;
+  }
+  if (selected == null || !usable.any((s) => s.id == selected.id)) {
+    ref.read(selectedSourceProvider.notifier).state = usable.first;
+  }
+}
+
 class _SourceOptionTile extends StatelessWidget {
   const _SourceOptionTile({
     required this.source,
     required this.isSelected,
+    required this.opensFirst,
     required this.onTap,
   });
 
   final ImageboardSource source;
   final bool isSelected;
+  final bool opensFirst;
   final VoidCallback onTap;
 
   @override
@@ -207,8 +228,8 @@ class _SourceOptionTile extends StatelessWidget {
             children: [
               Icon(
                 isSelected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
+                    ? Icons.check_box_rounded
+                    : Icons.check_box_outline_blank_rounded,
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
                     : Theme.of(context).colorScheme.onSurfaceVariant,
@@ -228,7 +249,9 @@ class _SourceOptionTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      source.baseUrl,
+                      opensFirst
+                          ? '${source.baseUrl} · Opens first'
+                          : source.baseUrl,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

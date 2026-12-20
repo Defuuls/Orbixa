@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(find.text('Source'), findsOneWidget);
+    expect(find.text('Sources'), findsOneWidget);
     expect(find.text('Keep offline copies'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
@@ -89,6 +89,50 @@ void main() {
     expect(find.byType(OnboardingScreen), findsNothing);
     expect(find.byType(OrbixaShell), findsOneWidget);
     expect(prefs.getBool(onboardingCompletedKey), isTrue);
+  });
+
+  testWidgets('Onboarding can set up more than one site', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          boardsProvider.overrideWith((ref) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sources'), findsOneWidget);
+    expect(db.getSources().where((s) => s.isEnabled).length, greaterThan(1));
+
+    Future<void> tapSource(String name) async {
+      final finder = find.text(name, skipOffstage: false);
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tapSource('420chan');
+    await tapSource('8kun (Vichan)');
+
+    final afterOff = {for (final s in db.getSources()) s.id: s.isEnabled};
+    expect(afterOff['420chan'], isFalse);
+    expect(afterOff['8kun'], isFalse);
+    expect(afterOff['fourchan'], isTrue);
+
+    await tapSource('420chan');
+    final afterOn = {for (final s in db.getSources()) s.id: s.isEnabled};
+    expect(afterOn['420chan'], isTrue);
+    expect(afterOn['fourchan'], isTrue);
+    expect(afterOn['8kun'], isFalse);
   });
 
   testWidgets('Skip button completes onboarding immediately', (tester) async {
