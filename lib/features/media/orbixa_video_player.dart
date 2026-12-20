@@ -12,8 +12,12 @@ import '../../core/errors/orbixa_error.dart';
 import 'orbixa_cached_image.dart';
 import 'video_playback_controller.dart';
 
-/// Cross-platform video player powered by libmpv (`media_kit`), supporting
-/// WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS and Android.
+/// Cross-platform video player powered by libmpv (`media_kit`).
+///
+/// It opens MP4, MOV, WebM, MKV, AVI, WMV, MPEG, FLV, and the other containers
+/// in [MediaInspector.videoExtensions], then waits until libmpv reports a real
+/// video track. A container that demuxes without a decodable picture fails
+/// with an explicit codec error instead of a blank frame.
 ///
 /// Only the currently active video allocates a native `libmpv` [Player] and
 /// [VideoController] (serialized through [_nativeLifecycleQueue] with a short
@@ -24,27 +28,25 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     super.key,
     required this.attachment,
     this.autoPlay = false,
+    this.advanceOnComplete = false,
+    this.onCompleted,
   });
 
   final Attachment attachment;
   final bool autoPlay;
 
+  /// Play this clip once, then call [onCompleted] at the end.
+  final bool advanceOnComplete;
+  final VoidCallback? onCompleted;
+
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
       <String, ({Uri uri, DateTime cachedAt})>{};
   static const Duration _cacheTtl = Duration(seconds: 60);
-  static Future<void> _nativeLifecycleQueue = Future<void>.value();
+  static final PlaybackTurnQueue _nativeLifecycleQueue = PlaybackTurnQueue();
 
   static Future<T> _runSerialized<T>(Future<T> Function() action) {
-    final completer = Completer<T>();
-    _nativeLifecycleQueue = _nativeLifecycleQueue.then((_) async {
-      try {
-        completer.complete(await action());
-      } catch (e, st) {
-        completer.completeError(e, st);
-      }
-    });
-    return completer.future;
+    return _nativeLifecycleQueue.run(action);
   }
 
   /// Pre-validates and caches the HTTPS URI and DNS resolution (60s TTL)
@@ -81,6 +83,11 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   ConsumerState<OrbixaVideoPlayer> createState() => _OrbixaVideoPlayerState();
 }
 
+class _VideoCodecException implements Exception {
+  const _VideoCodecException(this.message);
+  final String message;
+}
+
 class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     with WidgetsBindingObserver {
   static const List<double> _speedOptions = <double>[0.5, 1.0, 1.5, 2.0];
@@ -110,6 +117,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   Duration _duration = Duration.zero;
   Duration _scrubPosition = Duration.zero;
   String? _error;
+  bool _advanceFired = false;
 
   bool _pausedByRouteOrLifecycle = false;
 
@@ -164,6 +172,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     if (oldWidget.attachment.mediaUrl != widget.attachment.mediaUrl) {
       _teardownPlayer(saveAsAttachmentId: oldWidget.attachment.attachmentId);
       _error = null;
+      _advanceFired = false;
       _manualPlayRequested = false;
       _pausedByRouteOrLifecycle = false;
       _position = Duration.zero;
@@ -295,6 +304,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         _positionSub = player.stream.position.listen((pos) {
           if (!mounted || _disposed || _isScrubbing) return;
           setState(() => _position = pos);
+          _notePlaybackEnd(pos);
         });
         _durationSub = player.stream.duration.listen((dur) {
           if (!mounted || _disposed) return;
@@ -304,7 +314,9 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         final saved = registry.getSavedPosition(widget.attachment.attachmentId);
         final shouldAutoPlayImmediately = saved <= Duration.zero;
         await player.setPlaylistMode(
-          _isLooping ? PlaylistMode.loop : PlaylistMode.single,
+          _isLooping && !widget.advanceOnComplete
+              ? PlaylistMode.loop
+              : PlaylistMode.single,
         );
         await player.setVolume(_isMuted ? 0.0 : 100.0);
         await player.setRate(_playbackSpeed);
@@ -312,6 +324,10 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           Media(safeUri.toString()),
           play: shouldAutoPlayImmediately,
         );
+        final codecError = await _waitForDecodableVideo(player);
+        if (codecError != null) {
+          throw _VideoCodecException(codecError);
+        }
         if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           await _cancelSubs();
           _player = null;
@@ -341,6 +357,14 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           _resetHudTimer();
         }
       });
+    } on _VideoCodecException catch (e) {
+      if (epoch == _initEpoch) {
+        _teardownPlayer(preserveError: true);
+      }
+      if (mounted && !_disposed && epoch == _initEpoch) {
+        setState(() => _error = e.message);
+      }
+      return;
     } catch (e, st) {
       logOrbixaError('OrbixaVideoPlayer.init', e, st);
       if (epoch == _initEpoch) {
@@ -350,6 +374,38 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         final userError = describeOrbixaError(e, resource: 'video');
         setState(() => _error = userError.message);
       }
+    }
+  }
+
+  /// Resolves when libmpv publishes a real video track, or when it reports
+  /// that the file has none.
+  Future<String?> _waitForDecodableVideo(Player player) async {
+    final ids = player.state.tracks.video.map((track) => track.id);
+    if (hasDecodableVideoTrack(ids)) return null;
+
+    final completer = Completer<String?>();
+    final errorSub = player.stream.error.listen((message) {
+      if (message.isEmpty || completer.isCompleted) return;
+      completer.complete(message);
+    });
+    final trackSub = player.stream.tracks.listen((tracks) {
+      if (!hasDecodableVideoTrack(tracks.video.map((track) => track.id))) {
+        return;
+      }
+      if (!completer.isCompleted) completer.complete(null);
+    });
+    try {
+      return await completer.future.timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      if (hasDecodableVideoTrack(player.state.tracks.video.map((t) => t.id))) {
+        return null;
+      }
+      if (player.state.duration > Duration.zero) return null;
+      final ext = widget.attachment.extension;
+      return 'No playable video track in .$ext after the codec probe.';
+    } finally {
+      await errorSub.cancel();
+      await trackSub.cancel();
     }
   }
 
@@ -426,7 +482,19 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     return '$mm:$ss';
   }
 
+  void _notePlaybackEnd(Duration pos) {
+    if (!widget.advanceOnComplete || _advanceFired || _disposed) return;
+    final dur = _duration > Duration.zero
+        ? _duration
+        : (_player?.state.duration ?? Duration.zero);
+    if (dur < const Duration(milliseconds: 400)) return;
+    if (pos < dur - const Duration(milliseconds: 250)) return;
+    _advanceFired = true;
+    widget.onCompleted?.call();
+  }
+
   void _triggerManualPlay() {
+    _advanceFired = false;
     _teardownPlayer();
     setState(() {
       _error = null;

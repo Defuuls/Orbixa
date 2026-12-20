@@ -23,7 +23,20 @@ void main() {
     expect(registry.getSavedPosition('att1'), const Duration(seconds: 12));
     expect(registry.nativeBackendName, isNotEmpty);
 
-    for (final ext in ['mp4', 'm4v', 'mov', 'm3u8', 'webm', 'mkv']) {
+    for (final ext in [
+      'mp4',
+      'm4v',
+      'mov',
+      'm3u8',
+      'webm',
+      'mkv',
+      'wmv',
+      'avi',
+      'mpeg',
+      'flv',
+      'ogv',
+      '3gp',
+    ]) {
       final att = Attachment(
         attachmentId: 'a_$ext',
         sourceId: 'fourchan',
@@ -37,6 +50,37 @@ void main() {
       );
       expect(registry.isFormatSupported(att), isTrue, reason: '.$ext');
     }
+
+    final wmvByMime = Attachment(
+      attachmentId: 'wmv-mime',
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '1',
+      postId: '1',
+      filename: 'clip',
+      extension: 'bin',
+      mimeType: 'video/x-ms-wmv',
+      mediaUrl: 'https://i.4cdn.org/g/1.bin',
+    );
+    expect(registry.isFormatSupported(wmvByMime), isTrue);
+    expect(
+      registry.isFormatSupported(
+        Attachment(
+          attachmentId: 'png',
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '1',
+          postId: '1',
+          filename: 'still',
+          extension: 'png',
+          mimeType: 'image/png',
+          mediaUrl: 'https://i.4cdn.org/g/1.png',
+        ),
+      ),
+      isFalse,
+    );
+    expect(hasDecodableVideoTrack(const ['auto', 'no']), isFalse);
+    expect(hasDecodableVideoTrack(const ['auto', '1']), isTrue);
   });
 
   test('MediaInspector rejects SVG, XML, and UTF-8 BOM HTML payloads', () {

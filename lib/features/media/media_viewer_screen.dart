@@ -15,6 +15,14 @@ import 'media_diff_viewer_screen.dart';
 import 'orbixa_cached_image.dart';
 import 'orbixa_video_player.dart';
 
+/// Index of the next video after [current], skipping still images.
+int? nextVideoIndex(List<Attachment> items, int current) {
+  for (var i = current + 1; i < items.length; i++) {
+    if (items[i].mediaKind == MediaKind.video) return i;
+  }
+  return null;
+}
+
 /// Fullscreen media viewer with pinch-to-zoom, swipe navigation, disk cache, and native video playback.
 class MediaViewerScreen extends ConsumerStatefulWidget {
   const MediaViewerScreen({
@@ -226,6 +234,18 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       )
       ..scaleByDouble(targetScale, targetScale, 1, 1);
     _transformationController.value = matrix;
+  }
+
+  void _advanceToNextVideo() {
+    final next = nextVideoIndex(widget.attachments, _currentIndex);
+    if (next == null || !_pageController.hasClients) return;
+    unawaited(
+      _pageController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+      ),
+    );
   }
 
   void _jumpToMedia(int index) {
@@ -655,9 +675,13 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                             itemBuilder: (context, index) {
                               final att = widget.attachments[index];
                               if (att.mediaKind == MediaKind.video) {
+                                final splooge = ref.watch(sploogeModeProvider);
                                 return OrbixaVideoPlayer(
                                   attachment: att,
                                   autoPlay: index == _currentIndex,
+                                  advanceOnComplete:
+                                      splooge && index == _currentIndex,
+                                  onCompleted: _advanceToNextVideo,
                                 );
                               }
                               final uri = Uri.tryParse(att.mediaUrl);
@@ -688,6 +712,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             ? Image.file(
                                                 File.fromUri(uri),
                                                 fit: BoxFit.contain,
+                                                gaplessPlayback: true,
                                                 errorBuilder: (_, _, _) =>
                                                     const Icon(
                                                       Icons

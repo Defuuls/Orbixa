@@ -16,14 +16,29 @@ class MediaInspector {
     'avif',
   };
 
+  /// Containers libmpv (media_kit) can demux. Playback still waits for a
+  /// decoded video track, so an unrecognized codec fails closed.
   static const Set<String> videoExtensions = {
     'mp4',
-    'webm',
     'm4v',
     'mov',
+    'webm',
     'mkv',
     'm3u8',
     'gifv',
+    'avi',
+    'wmv',
+    'asf',
+    'mpeg',
+    'mpg',
+    'ts',
+    'm2ts',
+    'mts',
+    'flv',
+    'ogv',
+    '3gp',
+    '3g2',
+    'vob',
   };
 
   static const Set<String> audioExtensions = {
@@ -87,6 +102,36 @@ class MediaInspector {
         bytes[2] == 0xDF &&
         bytes[3] == 0xA3) {
       return 'video/webm';
+    }
+    // ASF / WMV: 30 26 B2 75
+    if (bytes[0] == 0x30 &&
+        bytes[1] == 0x26 &&
+        bytes[2] == 0xB2 &&
+        bytes[3] == 0x75) {
+      return 'video/x-ms-wmv';
+    }
+    // FLV: 46 4C 56
+    if (bytes[0] == 0x46 && bytes[1] == 0x4C && bytes[2] == 0x56) {
+      return 'video/x-flv';
+    }
+    // MPEG program stream: 00 00 01 BA
+    if (bytes[0] == 0x00 &&
+        bytes[1] == 0x00 &&
+        bytes[2] == 0x01 &&
+        bytes[3] == 0xBA) {
+      return 'video/mpeg';
+    }
+    // AVI: RIFF....AVI
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x41 &&
+        bytes[9] == 0x56 &&
+        bytes[10] == 0x49 &&
+        bytes[11] == 0x20) {
+      return 'video/x-msvideo';
     }
     // MP4 / ISO BMFF: ....ftyp
     if (bytes.length >= 8 &&
