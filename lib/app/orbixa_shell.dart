@@ -500,7 +500,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       children: [
         BoardsPane(onBoardSelected: () => setState(() => _browseStep = 1)),
         CatalogPane(onThreadSelected: () => setState(() => _browseStep = 2)),
-        const ThreadPane(),
+        ThreadPane(
+          onBrowseSubscribedBoard: () => setState(() => _browseStep = 1),
+        ),
       ],
     );
   }
