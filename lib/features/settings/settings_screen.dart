@@ -13,6 +13,7 @@ import '../../core/errors/orbixa_error.dart';
 import '../../services/vault_service.dart';
 import '../browser/orbixa_browser_screen.dart';
 import '../browser/us_blocklists.dart';
+import '../media/clear_media_cache.dart';
 import '../onboarding/onboarding_controller.dart';
 import 'filter_rules_screen.dart';
 
@@ -649,7 +650,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ref.read(ephemeralModeProvider.notifier).state = v;
                       if (!v) {
                         ref.read(databaseProvider).clearHistoryAndSearch();
-                        await ref.read(diskMediaCacheProvider).clear();
+                        await clearOrbixaMediaCache(ref);
                       }
                     },
                   ),
@@ -1642,7 +1643,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Clear Disk Media Cache?'),
         content: const Text(
-          'Cached images and videos will be deleted from disk and re-fetched when viewed.',
+          'Cached images, thumbnails, and videos will be deleted and re-fetched when viewed.',
         ),
         actions: [
           TextButton(
@@ -1660,7 +1661,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     setState(() => _isClearingCache = true);
     try {
-      await ref.read(diskMediaCacheProvider).clear();
+      await clearOrbixaMediaCache(ref);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Cleared disk media cache')),
