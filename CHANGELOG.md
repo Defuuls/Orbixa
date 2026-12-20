@@ -5,6 +5,11 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [Unreleased]
+
+### Added
+- **Debian package**: Releases include an amd64 `.deb` for Debian and Ubuntu. It is the same app, opened in a large desktop window. Images decode up to 5120 px. Save to Folder copies one file into a folder you choose, and the viewer can also copy a file into the Downloads folder. In-app downloads stay in the app until you ask for that copy.
+
 ## [20.1] — Prismatic Pearl (`#E6E2DC`) - 2026-12-19
 
 Point release. The shade stays Prismatic Pearl.

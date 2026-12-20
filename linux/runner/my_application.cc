@@ -3,10 +3,12 @@
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "platform_channel.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* platform_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -22,7 +24,25 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  // Desktop monitors are far larger than a phone. Open near the full
+  // screen, and never smaller than a comfortable reading window.
+  int width = 1920;
+  int height = 1080;
+  GdkDisplay* display = gdk_display_get_default();
+  if (display != nullptr && gdk_display_get_n_monitors(display) > 0) {
+    GdkMonitor* monitor = gdk_display_get_monitor(display, 0);
+    if (monitor != nullptr) {
+      GdkRectangle geometry;
+      gdk_monitor_get_geometry(monitor, &geometry);
+      if (geometry.width > 200 && geometry.height > 200) {
+        width = geometry.width * 9 / 10;
+        height = geometry.height * 9 / 10;
+      }
+    }
+  }
+  if (width < 1600) width = 1600;
+  if (height < 1000) height = 1000;
+  gtk_window_set_default_size(window, width, height);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
@@ -33,7 +53,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "orbixa");
+  gtk_window_set_title(window, "Orbixa");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -55,6 +75,8 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  g_clear_object(&self->platform_channel);
+  self->platform_channel = orbixa_platform_channel_new(view, window);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -101,6 +123,7 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  g_clear_object(&self->platform_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

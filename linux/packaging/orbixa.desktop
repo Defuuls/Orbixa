@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Orbixa
+GenericName=Imageboard browser
+Comment=Read-only imageboard browser and media archiver
+Exec=orbixa
+Icon=orbixa
+Terminal=false
+Categories=Network;AudioVideo;
+StartupWMClass=com.orbixa.orbixa
+Keywords=imageboard;archive;media;

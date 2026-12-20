@@ -17,6 +17,11 @@ void main() {
     expect(apple.capDecode(4000), apple.maxDecodeEdge);
     expect(tensor.capDecode(4000), tensor.maxDecodeEdge);
     expect(tensor.capDecode(800), 800);
+    final debian = DevicePerformance.forClass(DeviceClass.debianDesktop);
+    expect(debian.maxDecodeEdge, greaterThan(pad.maxDecodeEdge));
+    expect(debian.maxDecodeEdge, 5120);
+    expect(debian.imageCacheBytes, greaterThan(pad.imageCacheBytes));
+    expect(debian.capDecode(8000), 5120);
   });
 
   test('classify maps Apple and Android separately from other hosts', () {
@@ -35,6 +40,10 @@ void main() {
     expect(
       DevicePerformance.classify(apple: false, android: false),
       DeviceClass.other,
+    );
+    expect(
+      DevicePerformance.classify(apple: false, android: false, linux: true),
+      DeviceClass.debianDesktop,
     );
   });
 }

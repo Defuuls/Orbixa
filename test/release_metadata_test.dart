@@ -16,6 +16,7 @@ void main() {
     expect(v1.name, 'Obsidian Plum');
     expect(v1.releaseTitle, 'Orbixa 1.0 — Obsidian Plum');
     expect(v1.apkFilename, 'orbixa-1.0-obsidian-plum.apk');
+    expect(v1.debFilename, 'orbixa-1.0-obsidian-plum.deb');
 
     expect(v2.version, '2.0');
     expect(v2.name, 'Celestial Amber');

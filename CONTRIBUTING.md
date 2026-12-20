@@ -38,6 +38,6 @@ Versions are `major.minor`. `20.0` is major 20. `20.1` is a point release and ke
 3. Add a non-empty `## [20.1]` section to `CHANGELOG.md`. A point release keeps the major's shade.
 4. Merge that change to `main`.
 5. Tag the merge commit `20.1` and push the tag. Do not prefix it with `v`.
-6. The release workflow runs tests first, then the signed Android APK and the iOS TestFlight upload. The GitHub Release is published only after both succeed, and it includes `SHA256SUMS`.
+6. The release workflow runs tests first, then the signed Android APK, the Debian `.deb`, and the iOS TestFlight upload. The GitHub Release is published only after all three succeed, and it includes `SHA256SUMS` for the APK and the `.deb`.
 
 `workflow_dispatch` can build the same version without a new tag. Leave TestFlight enabled unless you are diagnosing a signing failure. Tags `16.0` and `18.0` have no GitHub Release assets because their Android jobs failed.
