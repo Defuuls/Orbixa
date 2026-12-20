@@ -852,16 +852,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Uses NavigationRail instead of the phone tab bar, and auto-collapses Boards.
+    // Portrait opens on the board list. The catalog waits until a board is chosen.
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(OrbixaTabBar), findsNothing);
-    expect(find.text('/g/ — Technology'), findsNothing);
-    expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
-
-    // Explicitly toggling Boards opens it in 2-pane mode.
-    await tester.tap(find.byTooltip('Toggle Boards Panel (Ctrl+B / Cmd+B)'));
-    await tester.pumpAndSettle();
     expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('Select a board to browse its catalog.'), findsNothing);
+    expect(
+      find.text('Select a thread from the catalog to read.'),
+      findsNothing,
+    );
+
+    await tester.tap(find.text('/g/ — Technology'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(
+      find.text('Select a thread from the catalog to read.'),
+      findsNothing,
+    );
   });
 
   test(
