@@ -6,9 +6,9 @@
     <title>Design System &amp; UI Shell — Orbixa Wiki</title>
     <meta
       name="description"
-      content="Orbixa visual theme, Golden Celestial Compass palette, release color shades, and responsive Phone/Tablet shell layout."
+      content="Orbixa sepia and AMOLED themes, release color shades, and the phone and tablet shell."
     />
-    <meta name="theme-color" content="#9E2A4B" />
+    <meta name="theme-color" content="#FF7A18" />
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
     <link rel="stylesheet" href="../styles.css" />
     <link rel="stylesheet" href="wiki.css" />
@@ -55,59 +55,59 @@
         <article class="wiki-article">
           <h1>Design System &amp; UI Shell</h1>
           <p class="wiki-lead">
-            Orbixa uses a dark-first Material 3 theme inspired by its Golden
-            Celestial Compass icon, paired with an adaptive shell that scales
-            from a 4-tab phone layout to a 3-panel tablet workspace.
+            Orbixa uses the same sepia-and-orange light theme and AMOLED-and-orange
+            dark theme on iOS and Android. The shell is a phone tab bar below
+            600px and a tablet workspace from 600px up.
           </p>
 
-          <h2>Golden Celestial Compass Palette</h2>
+          <h2>Sepia and AMOLED palette</h2>
           <p>
-            Defined in <code>lib/app/theme.dart</code> (<code>OrbixaTheme</code>),
-            the in-app palette pairs deep plum-void surfaces with warm celestial
-            gold highlights for low-glare reading:
+            Defined in <code>lib/app/theme.dart</code> (<code>OrbixaTheme</code>).
+            Light mode uses sepia paper. Dark mode uses black. Both use orange
+            accents, and the bars are the same solid colors on every platform.
           </p>
 
           <div class="swatch-grid">
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #0e0818"></div>
+              <div class="swatch-chip" style="background: #000000"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">deepVoid</div>
-                <div class="swatch-hex">#0E0818</div>
+                <div class="swatch-name">amoled</div>
+                <div class="swatch-hex">#000000</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #1a102b"></div>
+              <div class="swatch-chip" style="background: #141210"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">plumSurface</div>
-                <div class="swatch-hex">#1A102B</div>
+                <div class="swatch-name">dark card</div>
+                <div class="swatch-hex">#141210</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #24173b"></div>
+              <div class="swatch-chip" style="background: #f3e4cc"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">plumCard</div>
-                <div class="swatch-hex">#24173B</div>
+                <div class="swatch-name">sepia paper</div>
+                <div class="swatch-hex">#F3E4CC</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #f2c57c"></div>
+              <div class="swatch-chip" style="background: #ff7a18"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">celestialGold</div>
-                <div class="swatch-hex">#F2C57C</div>
+                <div class="swatch-name">orange</div>
+                <div class="swatch-hex">#FF7A18</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #f6f1e7"></div>
+              <div class="swatch-chip" style="background: #f6f1e8"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">starlightText</div>
-                <div class="swatch-hex">#F6F1E7</div>
+                <div class="swatch-name">dark text</div>
+                <div class="swatch-hex">#F6F1E8</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #b3a5cc"></div>
+              <div class="swatch-chip" style="background: #b7a89a"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">lavenderMuted</div>
-                <div class="swatch-hex">#B3A5CC</div>
+                <div class="swatch-name">muted</div>
+                <div class="swatch-hex">#B7A89A</div>
               </div>
             </div>
           </div>
@@ -126,29 +126,25 @@
 
           <h2>Release Color Shades</h2>
           <p>
-            Major releases follow a numeric versioning scheme (<code>1.0</code>,
-            <code>2.0</code>, ..., <code>17.0</code>), where each major is
-            paired with a unique curated color shade in
-            <code>tool/release_metadata.dart</code> (such as
-            <strong>17.0 — Midnight Teal</strong>, <code>#0E4D57</code>), and
-            point releases (<code>17.1</code>, <code>17.2</code>) inherit their
-            major's shade.
+            Versions are <code>major.minor</code>. Each major has one shade in
+            <code>tool/release_metadata.dart</code>. The current major is
+            <strong>20.0 — Prismatic Pearl</strong> (<code>#E6E2DC</code>).
+            A point release such as <code>20.1</code> keeps that shade. The
+            version code is <code>major * 100 + minor</code>.
           </p>
 
           <h2>Responsive Shell (<code>OrbixaShell</code>)</h2>
           <p>
             <code>lib/app/orbixa_shell.dart</code> switches layouts at a
-            <code>900px</code> width breakpoint via <code>LayoutBuilder</code>:
+            <code>600px</code> width breakpoint via <code>LayoutBuilder</code>:
           </p>
 
-          <h3>Phone Layout (&lt; 900px)</h3>
+          <h3>Phone Layout (&lt; 600px)</h3>
           <ul>
             <li>
               <strong>Browse</strong> — Progressive drill-down across
-              <em>Boards &rarr; Catalog &rarr; Thread</em> without losing
-              scroll state. All boards display by default without an NSFW gate,
-              and favorited boards stay in their natural order with a purple
-              star indicator.
+              <em>Boards &rarr; Catalog &rarr; Thread</em> in one breadcrumb
+              row. Every board is shown. There is no NSFW switch.
             </li>
             <li>
               <strong>Media</strong> — Consolidated hub for <em>Library</em>,
@@ -160,13 +156,12 @@
             </li>
           </ul>
 
-          <h3>Tablet &amp; Wide Layout (&ge; 900px)</h3>
+          <h3>Tablet (&ge; 600px) and wide (&ge; 1100px)</h3>
           <ul>
             <li>
-              Three-panel workspace with resizable left
-              (<code>_leftPanelWidth = 280</code>) and center
-              (<code>_centerPanelWidth = 360</code>) panes plus collapsible
-              board navigation.
+              A navigation rail with resizable panes. Below 1100px the side
+              panels start collapsed. At 1100px and wider the three panes open
+              together.
             </li>
             <li>
               Section switcher covering Browse, Media, Archives, Downloads, and

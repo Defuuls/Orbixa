@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 17.0, 17.1, 18.0)'
+        description: 'Release version (for example 20.0 or 20.1). Use the same major.minor value as pubspec.yaml.'
         required: true
-        default: '17.1'
+        default: '20.0'
       testflight:
         description: 'Upload the iOS build to TestFlight (App Store builds only)'
         type: boolean
@@ -44,6 +44,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
+          flutter-version: '3.50.3'
 
       - name: Resolve Release Version & Color Shade Codename
         id: meta
@@ -64,10 +65,48 @@ jobs:
           echo "TESTFLIGHT_NOTES_BASE64=$(base64 -w0 "${{ runner.temp }}/testflight_notes.txt")" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------------
+  # Tests must pass before either platform build starts.
+  # ---------------------------------------------------------------------------
+  verify:
+    needs: meta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Require pubspec.yaml to match this release
+        run: |
+          set -euo pipefail
+          PUBSPEC_VERSION="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          EXPECTED="${{ needs.meta.outputs.BUILD_NAME }}+${{ needs.meta.outputs.BUILD_NUMBER }}"
+          if [ "$PUBSPEC_VERSION" != "$EXPECTED" ]; then
+            echo "::error::pubspec.yaml is $PUBSPEC_VERSION, but this release requires $EXPECTED."
+            exit 1
+          fi
+
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test packages integration_test
+
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run tests
+        run: flutter test
+
+  # ---------------------------------------------------------------------------
   # Android — signed with the release keystore.
   # ---------------------------------------------------------------------------
   android:
-    needs: meta
+    needs: [meta, verify]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -82,12 +121,10 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
+          flutter-version: '3.50.3'
 
       - name: Install dependencies
         run: flutter pub get
-
-      - name: Verify tests
-        run: flutter test
 
       # Release APKs must be signed with the real upload key — never fall back
       # to the debug key. Validate the keystore up front so a bad secret fails
@@ -124,6 +161,7 @@ jobs:
             --build-name="${{ needs.meta.outputs.BUILD_NAME }}" \
             --build-number="${{ needs.meta.outputs.BUILD_NUMBER }}"
           cp build/app/outputs/flutter-apk/app-release.apk "${{ needs.meta.outputs.APK_FILENAME }}"
+          sha256sum "${{ needs.meta.outputs.APK_FILENAME }}" > SHA256SUMS
 
       - name: Remove keystore
         if: always()
@@ -132,7 +170,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-release
-          path: ${{ needs.meta.outputs.APK_FILENAME }}
+          path: |
+            ${{ needs.meta.outputs.APK_FILENAME }}
+            SHA256SUMS
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
@@ -149,7 +189,7 @@ jobs:
   #               Requires an API key with the Admin role.
   # ---------------------------------------------------------------------------
   ios:
-    needs: meta
+    needs: [meta, verify]
     runs-on: xcode-27
     env:
       IOS_BUNDLE_ID: com.orbixa.orbixa
@@ -165,6 +205,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
+          flutter-version: '3.50.3'
 
       - name: Install dependencies
         run: flutter pub get
@@ -383,7 +424,7 @@ jobs:
   # The iOS build is distributed via TestFlight only (never as a public IPA).
   # ---------------------------------------------------------------------------
   publish:
-    needs: [meta, android]
+    needs: [meta, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -403,14 +444,23 @@ jobs:
             echo "**Color Shade**: \`${{ needs.meta.outputs.CODENAME }}\` (\`${{ needs.meta.outputs.HEX }}\`)"
             echo ""
             printf '%s' "$RELEASE_NOTES_BASE64" | base64 --decode
+            echo ""
+            echo "## Verify the APK"
+            echo ""
+            echo '```text'
+            cat dist/SHA256SUMS
+            echo '```'
+            echo ""
+            echo "iOS for this version is on TestFlight. This release does not include an IPA."
           } > "${{ runner.temp }}/release_notes.md"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
         with:
-          tag_name: "${{ needs.meta.outputs.VERSION }}"
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || needs.meta.outputs.VERSION }}
           name: "${{ needs.meta.outputs.TITLE }}"
-          files: dist/*.apk
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS
           fail_on_unmatched_files: true
-          generate_release_notes: true
           body_path: "${{ runner.temp }}/release_notes.md"
