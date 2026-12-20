@@ -75,6 +75,25 @@ void main() {
     );
   });
 
+  test('Debian adopts the iPhone theme platform', () {
+    final linuxTheme = ThemeData(platform: TargetPlatform.linux);
+    final hosted = OrbixaTheme.forHost(linuxTheme, host: TargetPlatform.linux);
+    expect(hosted.platform, TargetPlatform.iOS);
+
+    final androidTheme = ThemeData(platform: TargetPlatform.android);
+    expect(
+      OrbixaTheme.forHost(androidTheme, host: TargetPlatform.android).platform,
+      TargetPlatform.android,
+    );
+    expect(
+      OrbixaTheme.forHost(
+        ThemeData(platform: TargetPlatform.iOS),
+        host: TargetPlatform.iOS,
+      ).platform,
+      TargetPlatform.iOS,
+    );
+  });
+
   test('Debian video decode uses the GPU and can fall back', () {
     expect(videoHardwareDecoder(linux: true, enabled: true), 'auto-safe');
     expect(videoHardwareDecoder(linux: true, enabled: false), 'no');

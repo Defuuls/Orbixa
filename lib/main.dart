@@ -157,7 +157,7 @@ class OrbixaApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
-    final theme = OrbixaTheme.forMode(themeMode);
+    final theme = OrbixaTheme.forHost(OrbixaTheme.forMode(themeMode));
     return MaterialApp.router(
       title: 'Orbixa',
       debugShowCheckedModeBanner: false,
@@ -167,7 +167,9 @@ class OrbixaApp extends ConsumerWidget {
       builder: (context, child) {
         final highContrast = MediaQuery.highContrastOf(context);
         final resolved = highContrast
-            ? OrbixaTheme.forMode(themeMode, increasedContrast: true)
+            ? OrbixaTheme.forHost(
+                OrbixaTheme.forMode(themeMode, increasedContrast: true),
+              )
             : theme;
         return Theme(data: resolved, child: child ?? const SizedBox.shrink());
       },
