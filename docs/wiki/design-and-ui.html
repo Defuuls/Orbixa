@@ -56,8 +56,8 @@
           <h1>Design System &amp; UI Shell</h1>
           <p class="wiki-lead">
             Orbixa uses the same sepia-and-orange light theme and AMOLED-and-orange
-            dark theme on iOS and Android. The shell is a phone tab bar below
-            600px and a tablet workspace from 600px up.
+            dark theme on iOS and Android. iPhone and iPad share one shell:
+            a breadcrumb row and a Browse, Media, and Settings bar.
           </p>
 
           <h2>Sepia and AMOLED palette</h2>
@@ -127,7 +127,7 @@
           <h2>Release Color Shades</h2>
           <p>
             Versions are <code>major.minor</code>. Each major has one shade in
-            <code>tool/release_metadata.dart</code>. The current major is
+            <code>tool/release_metadata.dart</code>. The current release is
             <strong>20.1 — Prismatic Pearl</strong> (<code>#E6E2DC</code>).
             A point release such as <code>20.1</code> keeps that shade. The
             version code is <code>major * 100 + minor</code>.
@@ -135,11 +135,11 @@
 
           <h2>Responsive Shell (<code>OrbixaShell</code>)</h2>
           <p>
-            <code>lib/app/orbixa_shell.dart</code> switches layouts at a
-            <code>600px</code> width breakpoint via <code>LayoutBuilder</code>:
+            <code>lib/app/orbixa_shell.dart</code> uses the same pages on
+            every screen size:
           </p>
 
-          <h3>Phone Layout (&lt; 600px)</h3>
+          <h3>Phone and iPad</h3>
           <ul>
             <li>
               <strong>Browse</strong> — Progressive drill-down across
@@ -156,12 +156,11 @@
             </li>
           </ul>
 
-          <h3>Tablet (&ge; 600px) and wide (&ge; 1100px)</h3>
+          <h3>Wide pages</h3>
           <ul>
             <li>
-              The same top breadcrumb row and bottom Browse, Media, and
-              Settings bar as the phone. Lists use the wider page. An iPad
-              keeps a 384 MB image cache and decodes images up to 2560 px.
+              Lists use the wider page. An iPad keeps a 384 MB image cache and
+              decodes images up to 2560 px.
             </li>
             <li>
               Archives and Downloads stay inside Media, behind the same

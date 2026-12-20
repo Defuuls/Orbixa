@@ -16,4 +16,4 @@
 
 ## Your Controls
 
-- **Wipe Local Data**: Clear browsing history, FTS5 search indexes, and disk media cache at any time from **Settings**.
+- **Wipe Local Data**: Clear browsing history, FTS5 search indexes, and the disk media cache at any time from **Settings**. Clearing the cache also drops thumbnails that are still on screen. Nothing from that cache is uploaded.
