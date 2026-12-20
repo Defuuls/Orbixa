@@ -17,14 +17,6 @@ add_executable(${BINARY_NAME}
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
-# Schedule release code for current CPUs without requiring AVX2, so older
-# Debian machines still run the package.
-if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
-  if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
-    target_compile_options(${BINARY_NAME} PRIVATE -mtune=x86-64-v3)
-  endif()
-endif()
-
 # Add preprocessor definitions for the application ID.
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 
