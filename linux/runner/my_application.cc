@@ -58,6 +58,11 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
+  // Impeller draws on the GPU. A separate UI thread keeps frames off the
+  // GTK thread so a multi-core CPU can render while the window handles input.
+  fl_dart_project_set_enable_impeller(project, TRUE);
+  fl_dart_project_set_ui_thread_policy(
+      project, FL_UI_THREAD_POLICY_RUN_ON_SEPARATE_THREAD);
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;

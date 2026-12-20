@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,14 @@ import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
 import 'orbixa_cached_image.dart';
 import 'video_playback_controller.dart';
+
+/// Linux libmpv decoder. Other platforms keep media_kit's own default.
+/// `auto-safe` uses VA-API, NVDEC, or Vulkan on a dedicated GPU and falls
+/// back to the CPU when that GPU cannot decode the clip.
+String? videoHardwareDecoder({required bool linux, required bool enabled}) {
+  if (!linux) return null;
+  return enabled ? 'auto-safe' : 'no';
+}
 
 /// Cross-platform video player powered by libmpv (`media_kit`).
 ///
@@ -272,6 +282,10 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           player,
           configuration: VideoControllerConfiguration(
             enableHardwareAcceleration: hwDecode,
+            hwdec: videoHardwareDecoder(
+              linux: Platform.isLinux,
+              enabled: hwDecode,
+            ),
           ),
         );
 

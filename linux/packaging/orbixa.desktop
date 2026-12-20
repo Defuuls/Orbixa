@@ -8,4 +8,6 @@ Icon=orbixa
 Terminal=false
 Categories=Network;AudioVideo;
 StartupWMClass=com.orbixa.orbixa
+# Use the dedicated GPU when the machine has one. A single-GPU desktop ignores this.
+PrefersNonDefaultGPU=true
 Keywords=imageboard;archive;media;

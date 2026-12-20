@@ -418,10 +418,13 @@ class OrbixaChrome extends StatelessWidget {
   final Border? border;
   final BorderRadius? radius;
 
-  /// iPhone and iPad keep a floating bar. The colors stay the same as Android.
+  /// iPhone, iPad, and Debian use the floating bar. Android keeps the same
+  /// colors on a bar that sits on the bottom edge.
   static bool floats(BuildContext context) {
     final platform = Theme.of(context).platform;
-    return platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+    return platform == TargetPlatform.iOS ||
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.linux;
   }
 
   @override
@@ -441,6 +444,16 @@ class OrbixaChrome extends StatelessWidget {
 /// Platform motion: bounce on iPhone and iPad, stretch on Android.
 class OrbixaScrollBehavior extends MaterialScrollBehavior {
   const OrbixaScrollBehavior();
+
+  /// Phone lists have no persistent scrollbar. Debian should not grow one.
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
+  }
 
   @override
   Widget buildOverscrollIndicator(

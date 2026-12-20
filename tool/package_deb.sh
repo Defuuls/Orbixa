@@ -76,6 +76,7 @@ Architecture: ${ARCH}
 Maintainer: Orbixa <orbixa@users.noreply.github.com>
 Homepage: https://github.com/Defuuls/Orbixa
 Depends: libgtk-3-0 | libgtk-3-0t64, libblkid1, liblzma5, libstdc++6, libc6 (>= 2.35), libmpv2 | libmpv1
+Recommends: libva2, libva-drm2, mesa-va-drivers
 Description: Read-only imageboard browser and media archiver
  Orbixa for Debian and Ubuntu. It is the same app as the mobile builds,
  with a large desktop window, higher image resolutions, and saving a
