@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Light is sepia with orange. Dark is AMOLED black with orange.
@@ -106,6 +107,14 @@ class OrbixaTheme {
             outline: const Color(0xFF6A5340),
           );
     return data.copyWith(colorScheme: boosted);
+  }
+
+  /// Debian uses the iPhone and iPad theme platform so scroll, pages, and
+  /// controls match that GUI. Android and iOS keep their own platforms.
+  static ThemeData forHost(ThemeData theme, {TargetPlatform? host}) {
+    final current = host ?? defaultTargetPlatform;
+    if (current != TargetPlatform.linux) return theme;
+    return theme.copyWith(platform: TargetPlatform.iOS);
   }
 
   static ThemeData dark() {
@@ -251,6 +260,8 @@ class OrbixaTheme {
           TargetPlatform.android: ZoomPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
         },
       ),
       appBarTheme: AppBarTheme(
@@ -455,6 +466,21 @@ class OrbixaScrollBehavior extends MaterialScrollBehavior {
     return child;
   }
 
+  /// Debian scrolls like iPhone and iPad. Android keeps its own stretch.
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    switch (getPlatform(context)) {
+      case TargetPlatform.iOS:
+      case TargetPlatform.macOS:
+      case TargetPlatform.linux:
+        return const BouncingScrollPhysics();
+      case TargetPlatform.android:
+      case TargetPlatform.fuchsia:
+      case TargetPlatform.windows:
+        return super.getScrollPhysics(context);
+    }
+  }
+
   @override
   Widget buildOverscrollIndicator(
     BuildContext context,
@@ -464,10 +490,10 @@ class OrbixaScrollBehavior extends MaterialScrollBehavior {
     switch (getPlatform(context)) {
       case TargetPlatform.iOS:
       case TargetPlatform.macOS:
+      case TargetPlatform.linux:
         return child;
       case TargetPlatform.android:
       case TargetPlatform.fuchsia:
-      case TargetPlatform.linux:
       case TargetPlatform.windows:
         return StretchingOverscrollIndicator(
           axisDirection: details.direction,
