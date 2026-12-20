@@ -76,30 +76,12 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
           }).toList();
     final selectedSnapshot = _findSelectedSnapshot(snapshots);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 440;
-        final listPane = _buildSnapshotListPane(
-          context,
-          snapshots: snapshots,
-          filtered: filtered,
-          isWide: isWide,
-          selectedSnapshotId: selectedSnapshot?.snapshotId,
-        );
-
-        if (!isWide) {
-          return listPane;
-        }
-
-        final listWidth = (constraints.maxWidth * 0.42).clamp(220.0, 340.0);
-        return Row(
-          children: [
-            SizedBox(width: listWidth, child: listPane),
-            const VerticalDivider(width: 1),
-            Expanded(child: _buildReaderPane(context, selectedSnapshot)),
-          ],
-        );
-      },
+    return _buildSnapshotListPane(
+      context,
+      snapshots: snapshots,
+      filtered: filtered,
+      isWide: false,
+      selectedSnapshotId: selectedSnapshot?.snapshotId,
     );
   }
 
@@ -258,75 +240,6 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                   },
                 ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildReaderPane(BuildContext context, ArchiveSnapshot? snap) {
-    if (snap == null) {
-      return const OrbixaStatusView(
-        icon: Icons.menu_book_outlined,
-        title: 'Offline Snapshot Reader',
-        message: 'Select a snapshot to read offline.',
-      );
-    }
-
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final title = snap.title.isNotEmpty
-        ? snap.title
-        : 'Thread #${snap.threadId}';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          color: colors.surface,
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media • Captured ${_formatTimestamp(snap.capturedAt)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.copy_all_outlined),
-                tooltip: 'Export JSON Snapshot',
-                onPressed: () {
-                  final json = ref
-                      .read(archiveServiceProvider)
-                      .exportSnapshotJson(snap);
-                  Clipboard.setData(ClipboardData(text: json));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Snapshot JSON copied to clipboard'),
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(child: _buildSnapshotPostsList(context, snap)),
       ],
     );
   }

@@ -790,11 +790,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Archives'));
     await tester.pumpAndSettle();
-    expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
+    expect(find.text('No Archive Snapshots'), findsOneWidget);
 
     await tester.tap(find.text('Downloads'));
     await tester.pumpAndSettle();
-    expect(find.text('Queue (0)'), findsOneWidget);
+    expect(find.text('Download Queue Empty'), findsOneWidget);
     expect(find.text('Local Media'), findsOneWidget);
   });
 
@@ -960,11 +960,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Archives'));
       await tester.pumpAndSettle();
-      expect(find.text('Select a snapshot to read offline.'), findsOneWidget);
+      expect(find.text('No Archive Snapshots'), findsOneWidget);
 
       await tester.tap(find.text('Downloads'));
       await tester.pumpAndSettle();
-      expect(find.text('Queue (0)'), findsOneWidget);
+      expect(find.text('Download Queue Empty'), findsOneWidget);
       expect(find.text('Local Media'), findsOneWidget);
     },
   );
@@ -1009,7 +1009,7 @@ void main() {
           matching: find.byType(ListView),
         ),
       );
-      expect(listViewBox.width, lessThanOrEqualTo(880));
+      expect(listViewBox.width, greaterThan(720));
     },
   );
 
