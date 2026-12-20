@@ -1859,6 +1859,100 @@ void main() {
       expect(find.text('Showing 2 muted posts'), findsOneWidget);
     },
   );
+
+  testWidgets('Thread view can open every subscribed board', (tester) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+    final thread = Thread(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '42',
+      subject: 'Current thread',
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '42',
+        postId: '42',
+        timestamp: DateTime(2026, 12, 20),
+        subject: 'Current thread',
+        commentText: 'Reading now.',
+        isOp: true,
+      ),
+      posts: [
+        Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '42',
+          postId: '42',
+          timestamp: DateTime(2026, 12, 20),
+          subject: 'Current thread',
+          commentText: 'Reading now.',
+          isOp: true,
+        ),
+      ],
+    );
+    var leftThread = false;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          activeThreadProvider.overrideWith((_) async => thread),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ThreadPane(onBrowseSubscribedBoard: () => leftThread = true),
+          ),
+        ),
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ThreadPane)),
+    );
+    container.read(favoritesListProvider.notifier).state = [
+      Favorite(
+        id: 'board:fourchan:g',
+        kind: FavoriteKind.board,
+        sourceId: 'fourchan',
+        boardId: 'g',
+        title: '/g/ — Technology',
+        createdAt: DateTime(2026, 12, 20),
+      ),
+      Favorite(
+        id: 'board:fourchan:v',
+        kind: FavoriteKind.board,
+        sourceId: 'fourchan',
+        boardId: 'v',
+        title: '/v/ — Video Games',
+        createdAt: DateTime(2026, 12, 20),
+      ),
+    ];
+    container.read(selectedBoardProvider.notifier).state = const Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
+    container.read(selectedThreadSummaryProvider.notifier).state = thread;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('All Starred (2)'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, '/g/'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, '/v/'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, '/v/'));
+    await tester.pump();
+
+    expect(leftThread, isTrue);
+    expect(container.read(selectedBoardProvider)?.boardId, 'v');
+    expect(container.read(selectedThreadSummaryProvider), isNull);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'All Starred (2)'));
+    await tester.pump();
+
+    expect(container.read(selectedBoardProvider), isNull);
+    expect(container.read(selectedThreadSummaryProvider), isNull);
+  });
 }
 
 class _PartialFailBoardThreadService extends BoardThreadService {

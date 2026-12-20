@@ -19,7 +19,10 @@ import 'thread_minimap_rail.dart';
 
 /// Read-only thread reader with quote links, backlinks, inline media, archiving, and batch downloads.
 class ThreadPane extends ConsumerStatefulWidget {
-  const ThreadPane({super.key});
+  const ThreadPane({super.key, this.onBrowseSubscribedBoard});
+
+  /// Called after a subscribed-board chip selects a board and leaves this thread.
+  final VoidCallback? onBrowseSubscribedBoard;
 
   @override
   ConsumerState<ThreadPane> createState() => _ThreadPaneState();
@@ -228,6 +231,71 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     }
   }
 
+  void _browseSubscribedBoard(Favorite? favorite) {
+    if (favorite == null) {
+      ref.read(selectedBoardProvider.notifier).state = null;
+    } else {
+      final loaded = ref.read(boardsProvider).asData?.value ?? const <Board>[];
+      final match = loaded.where(
+        (board) =>
+            board.sourceId == favorite.sourceId &&
+            board.boardId == favorite.boardId,
+      );
+      ref.read(selectedBoardProvider.notifier).state = match.isNotEmpty
+          ? match.first
+          : Board(
+              sourceId: favorite.sourceId,
+              boardId: favorite.boardId,
+              title: favorite.title,
+            );
+      ref.read(boardPageNumberProvider.notifier).state = 1;
+    }
+    ref.read(catalogFilterProvider.notifier).state = '';
+    ref.read(selectedThreadSummaryProvider.notifier).state = null;
+    widget.onBrowseSubscribedBoard?.call();
+  }
+
+  Widget _withSubscribedBoards(Widget child) {
+    final starred = ref.watch(starredBoardsProvider);
+    if (starred.isEmpty) return child;
+    final board = ref.watch(selectedBoardProvider);
+    return Column(
+      children: [
+        Material(
+          color: Theme.of(context).colorScheme.surface,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: Text('All Starred (${starred.length})'),
+                    selected: board == null,
+                    tooltip: 'Browse all subscribed boards',
+                    onSelected: (_) => _browseSubscribedBoard(null),
+                  ),
+                  for (final favorite in starred) ...[
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: Text('/${favorite.boardId}/'),
+                      selected:
+                          board?.scopedId ==
+                          '${favorite.sourceId}:${favorite.boardId}',
+                      tooltip: 'Browse /${favorite.boardId}/',
+                      onSelected: (_) => _browseSubscribedBoard(favorite),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final threadAsync = ref.watch(activeThreadProvider);
@@ -241,9 +309,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     });
 
     if (summary == null) {
-      return const OrbixaStatusView(
-        icon: Icons.forum_outlined,
-        message: 'Select a thread from the catalog to read.',
+      return _withSubscribedBoards(
+        const OrbixaStatusView(
+          icon: Icons.forum_outlined,
+          message: 'Select a thread from the catalog to read.',
+        ),
       );
     }
 
@@ -1797,42 +1867,44 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     }
 
     if (_overrideThread != null) {
-      return buildThreadBody(_overrideThread!);
+      return _withSubscribedBoards(buildThreadBody(_overrideThread!));
     }
 
-    return threadAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) {
-        final userError = describeOrbixaError(err, resource: 'thread');
-        if (userError.kind == OrbixaErrorKind.notFound) {
-          return _buildPrunedThreadView(context, summary, userError);
-        }
-        return OrbixaStatusView(
-          icon: userError.kind == OrbixaErrorKind.rateLimited
-              ? Icons.hourglass_top_rounded
-              : Icons.cloud_off_rounded,
-          title: userError.title,
-          message: userError.message,
-          actionLabel: userError.canRetry ? 'Retry' : null,
-          onAction: userError.canRetry
-              ? () => ref.invalidate(activeThreadProvider)
-              : null,
-        );
-      },
-      data: (thread) {
-        if (thread == null) {
+    return _withSubscribedBoards(
+      threadAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) {
+          final userError = describeOrbixaError(err, resource: 'thread');
+          if (userError.kind == OrbixaErrorKind.notFound) {
+            return _buildPrunedThreadView(context, summary, userError);
+          }
           return OrbixaStatusView(
-            icon: Icons.search_off_rounded,
-            message: 'Thread not found.',
-            actionLabel: 'Retry',
-            onAction: () => ref.invalidate(activeThreadProvider),
+            icon: userError.kind == OrbixaErrorKind.rateLimited
+                ? Icons.hourglass_top_rounded
+                : Icons.cloud_off_rounded,
+            title: userError.title,
+            message: userError.message,
+            actionLabel: userError.canRetry ? 'Retry' : null,
+            onAction: userError.canRetry
+                ? () => ref.invalidate(activeThreadProvider)
+                : null,
           );
-        }
-        final notice = ref.watch(
-          cacheNoticesProvider,
-        )[threadCacheKey(thread.sourceId, thread.boardId, thread.threadId)];
-        return buildThreadBody(thread, cacheNotice: notice);
-      },
+        },
+        data: (thread) {
+          if (thread == null) {
+            return OrbixaStatusView(
+              icon: Icons.search_off_rounded,
+              message: 'Thread not found.',
+              actionLabel: 'Retry',
+              onAction: () => ref.invalidate(activeThreadProvider),
+            );
+          }
+          final notice = ref.watch(
+            cacheNoticesProvider,
+          )[threadCacheKey(thread.sourceId, thread.boardId, thread.threadId)];
+          return buildThreadBody(thread, cacheNotice: notice);
+        },
+      ),
     );
   }
 
