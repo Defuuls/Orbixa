@@ -10,7 +10,7 @@ on:
       version:
         description: 'Release version (for example 20.0 or 20.1). Use the same major.minor value as pubspec.yaml.'
         required: true
-        default: '20.0'
+        default: '20.1'
       testflight:
         description: 'Upload the iOS build to TestFlight (App Store builds only)'
         type: boolean

@@ -105,11 +105,12 @@ void main() {
     );
   });
 
-  test('pubspec, the in-app default, and CHANGELOG agree on 20.0', () {
-    const shade = '20.0';
+  test('pubspec, the in-app default, and CHANGELOG agree on 20.1', () {
+    const shade = '20.1';
     final release = resolveReleaseShade(shade);
     final expected = '${release.buildName}+${release.buildNumber}';
-    expect(expected, '20.0.0+2000');
+    expect(expected, '20.1.0+2001');
+    expect(release.name, 'Prismatic Pearl');
     expect(kDefaultAppVersion, expected);
 
     final pubspec = File('pubspec.yaml').readAsStringSync();
@@ -125,8 +126,7 @@ void main() {
       File('CHANGELOG.md').readAsStringSync(),
       shade,
     );
-    expect(notes, contains('EasyList'));
-    expect(notes, contains('orange'));
-    expect(notes, contains('Splooge Mode'));
+    expect(notes, contains('Download control'));
+    expect(notes, contains('stays in the app'));
   });
 }

@@ -5,6 +5,16 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [20.1] — Prismatic Pearl (`#E6E2DC`) - 2026-12-19
+
+Point release. The shade stays Prismatic Pearl.
+
+### Added
+- **Download control**: The media viewer uses white controls on its black bar. Still images have a labeled Download button beside the page count. Video controls include Download once the clip is ready.
+
+### Changed
+- **In-app downloads**: A download stays in the app. Choosing a device folder does not copy every file there. Save to Folder copies one item and leaves the in-app file in place.
+
 ## [20.0] — Prismatic Pearl (`#E6E2DC`) - 2026-12-19
 
 ### Changed

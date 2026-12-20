@@ -19,13 +19,13 @@
 
 ## Supported Platforms & Distribution
 
-Current source version: **20.0 — Prismatic Pearl**.
+Current source version: **20.1 — Prismatic Pearl**.
 
 - **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS` for that APK.
 - **iOS** — Install from TestFlight. Releases do not include an IPA.
 - **Linux Desktop** — Build from source with Flutter 3.50.3, GTK 3, and `libmpv-dev`.
 
-Tag a release as `20.0` (no `v` prefix) only after `pubspec.yaml` is `20.0.0+2000` and `CHANGELOG.md` has a `## [20.0]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
+Tag a release as `20.1` (no `v` prefix) only after `pubspec.yaml` is `20.1.0+2001` and `CHANGELOG.md` has a `## [20.1]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
 
 ## Documentation & Wiki
 
