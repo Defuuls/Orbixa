@@ -7,7 +7,7 @@ import 'package:flutter/painting.dart';
 /// Apple Silicon covers an iPhone 18 Pro Max and an 11-inch iPad with an M4.
 /// Android covers a Pixel 10 Pro XL, including GrapheneOS, which has no Play
 /// services and a stricter allocator, so its cache is a step smaller.
-enum DeviceClass { appleSilicon, tensorAndroid, other }
+enum DeviceClass { appleSilicon, applePad, tensorAndroid, other }
 
 class DevicePerformance {
   const DevicePerformance({
@@ -29,7 +29,12 @@ class DevicePerformance {
   /// Longest edge, in pixels, used when decoding a list or thread image.
   final int maxDecodeEdge;
 
-  static DeviceClass classify({required bool apple, required bool android}) {
+  static DeviceClass classify({
+    required bool apple,
+    required bool android,
+    bool pad = false,
+  }) {
+    if (apple && pad) return DeviceClass.applePad;
     if (apple) return DeviceClass.appleSilicon;
     if (android) return DeviceClass.tensorAndroid;
     return DeviceClass.other;
@@ -43,6 +48,14 @@ class DevicePerformance {
         imageCacheCount: 400,
         scrollCacheExtent: 1200,
         maxDecodeEdge: 2048,
+      ),
+      // 11-inch M4 iPad: more RAM and a wider, taller viewport than the phone.
+      DeviceClass.applePad => const DevicePerformance(
+        deviceClass: DeviceClass.applePad,
+        imageCacheBytes: 384 * 1024 * 1024,
+        imageCacheCount: 700,
+        scrollCacheExtent: 1800,
+        maxDecodeEdge: 2560,
       ),
       DeviceClass.tensorAndroid => const DevicePerformance(
         deviceClass: DeviceClass.tensorAndroid,
@@ -61,7 +74,11 @@ class DevicePerformance {
     };
   }
 
+  static DeviceClass? _applied;
+
   static DevicePerformance get current {
+    final applied = _applied;
+    if (applied != null) return forClass(applied);
     return forClass(
       classify(
         apple: Platform.isIOS || Platform.isMacOS,
@@ -71,7 +88,20 @@ class DevicePerformance {
   }
 
   static void applyImageCache() {
-    final profile = current;
+    _install(current);
+  }
+
+  /// Raises the cache when the window is an iPad or a large Apple window.
+  static void applyForViewport(Size logicalSize) {
+    final apple = Platform.isIOS || Platform.isMacOS;
+    final pad = apple && logicalSize.shortestSide >= 600;
+    final next = classify(apple: apple, android: Platform.isAndroid, pad: pad);
+    if (_applied == next) return;
+    _applied = next;
+    _install(forClass(next));
+  }
+
+  static void _install(DevicePerformance profile) {
     final cache = PaintingBinding.instance.imageCache;
     cache.maximumSize = profile.imageCacheCount;
     cache.maximumSizeBytes = profile.imageCacheBytes;

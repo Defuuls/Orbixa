@@ -10,6 +10,10 @@ void main() {
     expect(apple.scrollCacheExtent, greaterThan(tensor.scrollCacheExtent));
     expect(apple.maxDecodeEdge, greaterThan(tensor.maxDecodeEdge));
     expect(tensor.imageCacheBytes, 192 * 1024 * 1024);
+    final pad = DevicePerformance.forClass(DeviceClass.applePad);
+    expect(pad.imageCacheBytes, greaterThan(apple.imageCacheBytes));
+    expect(pad.scrollCacheExtent, greaterThan(apple.scrollCacheExtent));
+    expect(pad.maxDecodeEdge, greaterThan(apple.maxDecodeEdge));
     expect(apple.capDecode(4000), apple.maxDecodeEdge);
     expect(tensor.capDecode(4000), tensor.maxDecodeEdge);
     expect(tensor.capDecode(800), 800);
@@ -19,6 +23,10 @@ void main() {
     expect(
       DevicePerformance.classify(apple: true, android: false),
       DeviceClass.appleSilicon,
+    );
+    expect(
+      DevicePerformance.classify(apple: true, android: false, pad: true),
+      DeviceClass.applePad,
     );
     expect(
       DevicePerformance.classify(apple: false, android: true),
