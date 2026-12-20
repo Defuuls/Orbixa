@@ -127,5 +127,6 @@ void main() {
     );
     expect(notes, contains('EasyList'));
     expect(notes, contains('orange'));
+    expect(notes, contains('Splooge Mode'));
   });
 }

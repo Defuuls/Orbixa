@@ -11,13 +11,18 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **One palette on both platforms**: Light is sepia paper with orange accents. Dark is AMOLED black with the same orange. iOS and Android bars use those solid colors.
 - **Phone chrome**: One breadcrumb row, a compact Browse / Media / Settings tab bar, and a More menu in the media viewer so the controls fit a narrow screen.
 - **Reading defaults**: Boards, catalogs, and threads are shown without an NSFW switch or blur. Onboarding asks only for the choices a new session needs.
+- **Dependencies**: `go_router` is 18.2.1. CI and release use `subosito/flutter-action` 2.24.0, and Pages uploads use `actions/upload-pages-artifact` 5.0.1.
 
 ### Added
 - **US ad blocking**: The internal browser loads EasyList, EasyPrivacy, Peter Lowe, AdGuard DNS, and Dan Pollock.
-- **Device budgets**: Apple phones and iPads keep a larger image cache and prefetch window. Tensor and GrapheneOS phones use a smaller decode cap and request 120 Hz.
+- **Device budgets**: Apple phones and iPads keep a larger image cache and prefetch window. An iPad uses a 384 MB cache, 700 decoded images, and a 2560 px decode edge. Tensor and GrapheneOS phones use a smaller decode cap and request 120 Hz.
+- **iPad reading**: The tablet browse row is resizable boards, catalog, and thread panes.
+- **Splooge Mode**: In Settings → Playback, finishing a video moves the viewer to the next video.
+- **Video containers**: Playback accepts MP4, MOV, WebM, MKV, AVI, WMV, MPEG, FLV, and the other containers the inspector recognizes, and waits until a real video track is present.
 
 ### Fixed
 - **Downloads**: Simultaneous downloads stay within the configured cap. Files that share a name each get their own copy instead of deleting one shared temporary file.
+- **Fast playback**: A clip that fails to decode does not cancel the next clip in a quick swipe.
 - **Crashes**: Corrupt settings, missing boards, duplicate catalog rows, bad vault imports, and jumps off a disposed thread no longer take the app down.
 
 ## [19.0] — Garnet Shadow (`#631D2D`) - 2026-12-17
