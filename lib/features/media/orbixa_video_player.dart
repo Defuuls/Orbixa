@@ -12,8 +12,12 @@ import '../../core/errors/orbixa_error.dart';
 import 'orbixa_cached_image.dart';
 import 'video_playback_controller.dart';
 
-/// Cross-platform video player powered by libmpv (`media_kit`), supporting
-/// WebM (VP8/VP9/AV1), MP4, MKV, and HLS on both iOS and Android.
+/// Cross-platform video player powered by libmpv (`media_kit`).
+///
+/// It opens MP4, MOV, WebM, MKV, AVI, WMV, MPEG, FLV, and the other containers
+/// in [MediaInspector.videoExtensions], then waits until libmpv reports a real
+/// video track. A container that demuxes without a decodable picture fails
+/// with an explicit codec error instead of a blank frame.
 ///
 /// Only the currently active video allocates a native `libmpv` [Player] and
 /// [VideoController] (serialized through [_nativeLifecycleQueue] with a short
@@ -85,6 +89,11 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<OrbixaVideoPlayer> createState() => _OrbixaVideoPlayerState();
+}
+
+class _VideoCodecException implements Exception {
+  const _VideoCodecException(this.message);
+  final String message;
 }
 
 class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
@@ -323,6 +332,10 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           Media(safeUri.toString()),
           play: shouldAutoPlayImmediately,
         );
+        final codecError = await _waitForDecodableVideo(player);
+        if (codecError != null) {
+          throw _VideoCodecException(codecError);
+        }
         if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           await _cancelSubs();
           _player = null;
@@ -352,6 +365,14 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           _resetHudTimer();
         }
       });
+    } on _VideoCodecException catch (e) {
+      if (epoch == _initEpoch) {
+        _teardownPlayer(preserveError: true);
+      }
+      if (mounted && !_disposed && epoch == _initEpoch) {
+        setState(() => _error = e.message);
+      }
+      return;
     } catch (e, st) {
       logOrbixaError('OrbixaVideoPlayer.init', e, st);
       if (epoch == _initEpoch) {
@@ -361,6 +382,38 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         final userError = describeOrbixaError(e, resource: 'video');
         setState(() => _error = userError.message);
       }
+    }
+  }
+
+  /// Resolves when libmpv publishes a real video track, or when it reports
+  /// that the file has none.
+  Future<String?> _waitForDecodableVideo(Player player) async {
+    final ids = player.state.tracks.video.map((track) => track.id);
+    if (hasDecodableVideoTrack(ids)) return null;
+
+    final completer = Completer<String?>();
+    final errorSub = player.stream.error.listen((message) {
+      if (message.isEmpty || completer.isCompleted) return;
+      completer.complete(message);
+    });
+    final trackSub = player.stream.tracks.listen((tracks) {
+      if (!hasDecodableVideoTrack(tracks.video.map((track) => track.id))) {
+        return;
+      }
+      if (!completer.isCompleted) completer.complete(null);
+    });
+    try {
+      return await completer.future.timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      if (hasDecodableVideoTrack(player.state.tracks.video.map((t) => t.id))) {
+        return null;
+      }
+      if (player.state.duration > Duration.zero) return null;
+      final ext = widget.attachment.extension;
+      return 'No playable video track in .$ext after the codec probe.';
+    } finally {
+      await errorSub.cancel();
+      await trackSub.cancel();
     }
   }
 
