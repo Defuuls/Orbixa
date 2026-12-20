@@ -12,6 +12,7 @@ import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../services/vault_service.dart';
 import '../browser/orbixa_browser_screen.dart';
+import '../discovery/discovery_service.dart';
 import '../browser/us_blocklists.dart';
 import '../media/clear_media_cache.dart';
 import '../onboarding/onboarding_controller.dart';
@@ -61,6 +62,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final registry = ref.watch(pluginRegistryProvider);
     final plugins = registry.allPluginMetadata;
+    final sources = ref.watch(sourcesProvider);
     final db = ref.watch(databaseProvider);
     final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
@@ -1254,27 +1256,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ],
-          if (_showSection('plugin source adapter')) ...[
+          if (_showSection(
+            'plugin source adapter ${sources.map((s) => '${s.name} ${s.baseUrl}').join(' ')} 420chan desuarchive',
+          )) ...[
             const SizedBox(height: 20),
             Text(
               'Installed Plugins (${plugins.length})',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            ...plugins.map(
-              (p) => Card(
-                child: SwitchListTile(
-                  title: Text('${p.name} (v${p.version})'),
-                  subtitle: Text(p.description),
-                  value: p.isEnabled,
-                  onChanged: (val) {
-                    setState(() {
-                      registry.setEnabled(p.id, val);
-                    });
-                  },
+            ...plugins.map((p) {
+              final sites = DiscoveryService.conformingSources(
+                pluginId: p.id,
+                registered: sources,
+              );
+              final selected = ref.watch(selectedSourceProvider);
+              final selectedUrl =
+                  selected != null && sites.any((s) => s.id == selected.id)
+                  ? selected.baseUrl
+                  : null;
+              return Card(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text('${p.name} (v${p.version})'),
+                      subtitle: Text(p.description),
+                      value: p.isEnabled,
+                      onChanged: (val) {
+                        setState(() {
+                          registry.setEnabled(p.id, val);
+                        });
+                      },
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: sites.isEmpty
+                          ? const Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text('No sites use this adapter yet.'),
+                            )
+                          : DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue: selectedUrl,
+                              decoration: InputDecoration(
+                                labelText: 'Sites (${sites.length})',
+                              ),
+                              items: [
+                                for (final site in sites)
+                                  DropdownMenuItem(
+                                    value: site.baseUrl,
+                                    child: Text(
+                                      site.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: p.isEnabled
+                                  ? (url) {
+                                      if (url == null) return;
+                                      final match = sources
+                                          .where(
+                                            (s) =>
+                                                s.pluginId == p.id &&
+                                                s.baseUrl == url,
+                                          )
+                                          .firstOrNull;
+                                      if (match == null) return;
+                                      ref
+                                              .read(
+                                                selectedSourceProvider.notifier,
+                                              )
+                                              .state =
+                                          match;
+                                    }
+                                  : null,
+                            ),
+                    ),
+                  ],
                 ),
-              ),
-            ),
+              );
+            }),
           ],
           if (_showSection('favorites saved bookmark star')) ...[
             const SizedBox(height: 20),
