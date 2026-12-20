@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 
 import '../tool/release_changelog.dart';
 import '../tool/release_metadata.dart';
@@ -100,5 +103,29 @@ void main() {
       () => extractChangelogForVersion(sample, '5.0'),
       throwsFormatException,
     );
+  });
+
+  test('pubspec, the in-app default, and CHANGELOG agree on 20.0', () {
+    const shade = '20.0';
+    final release = resolveReleaseShade(shade);
+    final expected = '${release.buildName}+${release.buildNumber}';
+    expect(expected, '20.0.0+2000');
+    expect(kDefaultAppVersion, expected);
+
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(
+      RegExp(
+        r'^version:\s*(\S+)',
+        multiLine: true,
+      ).firstMatch(pubspec)?.group(1),
+      expected,
+    );
+
+    final notes = extractChangelogForVersion(
+      File('CHANGELOG.md').readAsStringSync(),
+      shade,
+    );
+    expect(notes, contains('EasyList'));
+    expect(notes, contains('orange'));
   });
 }

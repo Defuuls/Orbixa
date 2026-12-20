@@ -28,3 +28,16 @@ dart format lib test packages integration_test
 2. Register the adapter in `lib/app/providers.dart` (`pluginRegistryProvider`).
 3. Add a contract test entry using `runImageboardAdapterContractTests` in `test/plugin_contracts_test.dart`.
 4. Verify `flutter test` passes all contract tests.
+
+## Cutting a release
+
+Versions are `major.minor`. `20.0` is major 20. `20.1` is a point release and keeps the Prismatic Pearl shade. The version code is `major * 100 + minor`.
+
+1. Set `pubspec.yaml` to `major.minor.0+<version code>` (20.0 is `20.0.0+2000`).
+2. Set `kDefaultAppVersion` in `lib/features/onboarding/onboarding_controller.dart` to that same string.
+3. Add a non-empty `## [20.0]` section to `CHANGELOG.md`.
+4. Merge that change to `main`.
+5. Tag the merge commit `20.0` and push the tag. Do not prefix it with `v`.
+6. The release workflow runs tests first, then the signed Android APK and the iOS TestFlight upload. The GitHub Release is published only after both succeed, and it includes `SHA256SUMS`.
+
+`workflow_dispatch` can build the same version without a new tag. Leave TestFlight enabled unless you are diagnosing a signing failure. Tags `16.0` and `18.0` have no GitHub Release assets because their Android jobs failed.
