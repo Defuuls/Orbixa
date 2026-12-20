@@ -712,6 +712,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             ? Image.file(
                                                 File.fromUri(uri),
                                                 fit: BoxFit.contain,
+                                                gaplessPlayback: true,
                                                 errorBuilder: (_, _, _) =>
                                                     const Icon(
                                                       Icons
