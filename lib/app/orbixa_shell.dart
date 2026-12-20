@@ -7,6 +7,7 @@ import '../features/archives/archives_screen.dart';
 import '../features/boards/boards_pane.dart';
 import '../features/catalogs/catalog_pane.dart';
 import '../features/downloads/downloads_screen.dart';
+import '../features/media/clear_media_cache.dart';
 import '../features/media/media_library_pane.dart';
 import '../features/media/pinned_media_overlay.dart';
 import '../features/onboarding/onboarding_controller.dart';
@@ -328,7 +329,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           ref.read(ephemeralModeProvider.notifier).state = next;
           if (!next) {
             ref.read(databaseProvider).clearHistoryAndSearch();
-            await ref.read(diskMediaCacheProvider).clear();
+            await clearOrbixaMediaCache(ref);
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(

@@ -5,6 +5,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../platform/platform_bridge.dart';
+import 'clear_media_cache.dart';
 import 'masonry_wall_pane.dart';
 import 'media_viewer_screen.dart';
 
@@ -43,7 +44,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
   }
 
   Future<void> _clearCache() async {
-    await ref.read(diskMediaCacheProvider).clear();
+    await clearOrbixaMediaCache(ref);
     if (!mounted) return;
     setState(() => _cacheSizeBytes = 0);
     ref.read(mediaFilesProvider.notifier).state = ref

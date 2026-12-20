@@ -45,6 +45,9 @@ final diskMediaCacheProvider = Provider<DiskMediaCache>((ref) {
   return DiskMediaCache(cacheDirectory: ref.watch(cacheDirectoryProvider));
 });
 
+/// Bumped when the disk media cache is cleared so visible thumbnails drop.
+final mediaCacheGenerationProvider = StateProvider<int>((ref) => 0);
+
 final videoPlaybackRegistryProvider = Provider<VideoPlaybackRegistry>((ref) {
   return VideoPlaybackRegistry();
 });

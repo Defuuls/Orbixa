@@ -201,6 +201,21 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(mediaCacheGenerationProvider, (previous, next) {
+      if (previous == next) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _cachedFile = null;
+          _blockedOrFailed = false;
+          _triedFallback = false;
+          _disableResize = false;
+          _activeUrl = widget.url;
+        });
+        _resolveCache();
+      });
+    });
+
     if (_blockedOrFailed) {
       return _fallback(context);
     }
