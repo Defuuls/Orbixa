@@ -462,32 +462,53 @@ jobs:
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
-  # Publish — attach the signed Android APK and the Debian package.
-  # The iOS build is distributed via TestFlight only (never as a public IPA).
+  # Publish — attach each platform that finished. Android and Debian use
+  # separate directories and filenames, so one cannot replace the other.
+  # iOS stays on TestFlight and never adds an IPA.
   # ---------------------------------------------------------------------------
   publish:
-    needs: [meta, android, ios, debian]
+    needs: [meta, verify, android, ios, debian]
+    if: >-
+      always() &&
+      needs.verify.result == 'success' &&
+      (needs.android.result == 'success' || needs.ios.result == 'success' || needs.debian.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - name: Download Android release
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: '*-release'
-          path: dist
-          merge-multiple: true
+          name: android-release
+          path: dist/android
+
+      - name: Download Debian release
+        if: needs.debian.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: debian-release
+          path: dist/debian
 
       - name: Prepare GitHub Release Notes
         env:
           RELEASE_NOTES_BASE64: ${{ needs.meta.outputs.RELEASE_NOTES_BASE64 }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          DEBIAN_RESULT: ${{ needs.debian.result }}
         run: |
           set -euo pipefail
+          mkdir -p dist/out
+          if [ "$ANDROID_RESULT" = "success" ] && compgen -G "dist/android/*.apk" > /dev/null; then
+            cp dist/android/*.apk dist/out/
+          fi
+          if [ "$DEBIAN_RESULT" = "success" ] && compgen -G "dist/debian/*.deb" > /dev/null; then
+            cp dist/debian/*.deb dist/out/
+          fi
           (
-            cd dist
-            rm -f SHA256SUMS
-            sha256sum *.apk *.deb > SHA256SUMS
+            cd dist/out
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%P\n' | sort | xargs -r sha256sum > SHA256SUMS
           )
-          DEB_NAME="$(basename dist/*.deb)"
           {
             echo "**Release**: \`${{ needs.meta.outputs.VERSION }}\`"
             echo "**Color Shade**: \`${{ needs.meta.outputs.CODENAME }}\` (\`${{ needs.meta.outputs.HEX }}\`)"
@@ -497,11 +518,25 @@ jobs:
             echo "## Verify the downloads"
             echo ""
             echo '```text'
-            cat dist/SHA256SUMS
+            cat dist/out/SHA256SUMS
             echo '```'
             echo ""
-            echo "Install the Debian package with \`sudo apt install ./$DEB_NAME\`."
-            echo "iOS for this version is on TestFlight. This release does not include an IPA."
+            if [ "$ANDROID_RESULT" = "success" ]; then
+              echo "Android: install the attached APK."
+            else
+              echo "Android did not publish on this run."
+            fi
+            if [ "$DEBIAN_RESULT" = "success" ]; then
+              DEB_NAME="$(basename dist/out/*.deb)"
+              echo "Debian: \`sudo apt install ./$DEB_NAME\`."
+            else
+              echo "Debian did not publish on this run."
+            fi
+            if [ "$IOS_RESULT" = "success" ]; then
+              echo "iOS for this version is on TestFlight. This release does not include an IPA."
+            else
+              echo "iOS did not publish on this run."
+            fi
           } > "${{ runner.temp }}/release_notes.md"
 
       - name: Publish GitHub Release
@@ -509,9 +544,12 @@ jobs:
         with:
           tag_name: ${{ github.event_name == 'push' && github.ref_name || needs.meta.outputs.VERSION }}
           name: "${{ needs.meta.outputs.TITLE }}"
-          files: |
-            dist/*.apk
-            dist/*.deb
-            dist/SHA256SUMS
-          fail_on_unmatched_files: true
+          files: dist/out/*
+          fail_on_unmatched_files: false
           body_path: "${{ runner.temp }}/release_notes.md"
+
+      - name: Report a platform that did not finish
+        if: needs.android.result != 'success' || needs.ios.result != 'success' || needs.debian.result != 'success'
+        run: |
+          echo "::error::Android=${{ needs.android.result }} iOS=${{ needs.ios.result }} Debian=${{ needs.debian.result }}. Finished platforms stay on the release."
+          exit 1

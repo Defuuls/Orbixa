@@ -31,6 +31,50 @@ void main() {
     );
   });
 
+  testWidgets('iPhone uses the floating tab bar', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.iOS),
+        home: Scaffold(
+          body: const SizedBox.expand(),
+          bottomNavigationBar: OrbixaTabBar(
+            selectedIndex: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      OrbixaChrome.floats(tester.element(find.byType(OrbixaTabBar))),
+      isTrue,
+    );
+  });
+
+  testWidgets('Android keeps the edge tab bar', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
+        home: Scaffold(
+          body: const SizedBox.expand(),
+          bottomNavigationBar: OrbixaTabBar(
+            selectedIndex: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(
+      OrbixaChrome.floats(tester.element(find.byType(OrbixaTabBar))),
+      isFalse,
+    );
+    expect(
+      tester.widget<OrbixaChrome>(find.byType(OrbixaChrome)).radius,
+      isNull,
+    );
+  });
+
   test('Debian video decode uses the GPU and can fall back', () {
     expect(videoHardwareDecoder(linux: true, enabled: true), 'auto-safe');
     expect(videoHardwareDecoder(linux: true, enabled: false), 'no');

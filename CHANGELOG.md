@@ -8,7 +8,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 ## [Unreleased]
 
 ### Added
-- **Debian package**: Releases include an amd64 `.deb` for Debian and Ubuntu. The window, colors, tab bar, and lists match the iPhone and iPad. Images decode up to 5120 px. Frames render with Impeller on the GPU, on a separate thread from the window, and the session prefers a dedicated GPU when the machine has one. Video uses that GPU when it can decode the clip. Save to Folder copies one file into a folder you choose, and the viewer can also copy a file into the Downloads folder. In-app downloads stay in the app until you ask for that copy.
+- **Debian package**: Releases include an amd64 `.deb` for Debian and Ubuntu, built beside the Android APK and the iOS TestFlight upload. The APK and the `.deb` stay separate files. The window, colors, tab bar, and lists match the iPhone and iPad. Images decode up to 5120 px. Frames render with Impeller on the GPU, on a separate thread from the window, and the session prefers a dedicated GPU when the machine has one. Video uses that GPU when it can decode the clip. Save to Folder copies one file into a folder you choose, and the viewer can also copy a file into the Downloads folder. In-app downloads stay in the app until you ask for that copy.
 - **Subscribed boards on the thread**: The thread view has a row of chips for All Starred and each subscribed board.
 - **Status-bar scroll to top**: On iPhone and iPad, tapping the status bar scrolls the catalog or the thread to the top.
 
