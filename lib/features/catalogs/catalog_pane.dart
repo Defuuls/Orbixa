@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../platform/device_performance.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
@@ -809,53 +810,56 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
                   final bottomPadding =
                       12.0 + MediaQuery.paddingOf(context).bottom;
-                  return RefreshIndicator(
-                    onRefresh: () => _refreshCatalog(
-                      showAllStarred: showAllStarred,
-                      usePaged: usePaged,
+                  return AppleStatusBarScroll(
+                    controller: _scrollController,
+                    child: RefreshIndicator(
+                      onRefresh: () => _refreshCatalog(
+                        showAllStarred: showAllStarred,
+                        usePaged: usePaged,
+                      ),
+                      child:
+                          cardStyle != CatalogCardStyle.fullHeightMedia &&
+                              viewMode == CatalogViewMode.masonryGrid
+                          ? GridView.builder(
+                              key: storageKey,
+                              controller: _scrollController,
+                              cacheExtent:
+                                  DevicePerformance.current.scrollCacheExtent,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(
+                                12,
+                                0,
+                                12,
+                                bottomPadding,
+                              ),
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: gridColumns,
+                                    mainAxisExtent: 252,
+                                    crossAxisSpacing: 10,
+                                    mainAxisSpacing: 10,
+                                  ),
+                              itemCount: filtered.length,
+                              itemBuilder: buildThreadItem,
+                            )
+                          : ListView.separated(
+                              key: storageKey,
+                              controller: _scrollController,
+                              cacheExtent:
+                                  DevicePerformance.current.scrollCacheExtent,
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: EdgeInsets.fromLTRB(
+                                12,
+                                0,
+                                12,
+                                bottomPadding,
+                              ),
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: buildThreadItem,
+                            ),
                     ),
-                    child:
-                        cardStyle != CatalogCardStyle.fullHeightMedia &&
-                            viewMode == CatalogViewMode.masonryGrid
-                        ? GridView.builder(
-                            key: storageKey,
-                            controller: _scrollController,
-                            cacheExtent:
-                                DevicePerformance.current.scrollCacheExtent,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(
-                              12,
-                              0,
-                              12,
-                              bottomPadding,
-                            ),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: gridColumns,
-                                  mainAxisExtent: 252,
-                                  crossAxisSpacing: 10,
-                                  mainAxisSpacing: 10,
-                                ),
-                            itemCount: filtered.length,
-                            itemBuilder: buildThreadItem,
-                          )
-                        : ListView.separated(
-                            key: storageKey,
-                            controller: _scrollController,
-                            cacheExtent:
-                                DevicePerformance.current.scrollCacheExtent,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(
-                              12,
-                              0,
-                              12,
-                              bottomPadding,
-                            ),
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: buildThreadItem,
-                          ),
                   );
                 },
               );
