@@ -19,9 +19,13 @@
 
 ## Supported Platforms & Distribution
 
-- **Android** — Sideload signed APKs from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases).
-- **iOS** — TestFlight and sideloaded IPAs from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases).
-- **Linux Desktop** — Build from source with Flutter + GTK 3 + `libmpv-dev`.
+Current source version: **20.0 — Prismatic Pearl**.
+
+- **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS` for that APK.
+- **iOS** — Install from TestFlight. Releases do not include an IPA.
+- **Linux Desktop** — Build from source with Flutter 3.50.3, GTK 3, and `libmpv-dev`.
+
+Tag a release as `20.0` (no `v` prefix) only after `pubspec.yaml` is `20.0.0+2000` and `CHANGELOG.md` has a `## [20.0]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
 
 ## Documentation & Wiki
 
@@ -32,7 +36,7 @@
 
 ## Building from Source
 
-Requires Flutter 3.x (stable), Dart SDK 3.10+, and JDK 17 + Android SDK for Android builds.
+Requires Flutter 3.50.3, Dart SDK 3.10+, and JDK 17 + Android SDK for Android builds.
 
 ```bash
 flutter pub get

@@ -1420,22 +1420,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
               ],
-              if (_showSection('about onboarding welcome replay')) ...[
+              if (_showSection(
+                'about version release testflight android onboarding welcome replay',
+              )) ...[
                 const SizedBox(height: 20),
                 Text('About', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.rocket_launch_outlined),
-                    title: const Text('Replay Welcome & Onboarding'),
-                    subtitle: const Text(
-                      'Walk through the first-run setup again',
-                    ),
-                    onTap: () {
-                      ref
-                          .read(onboardingCompletedProvider.notifier)
-                          .resetOnboarding();
-                    },
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.info_outline),
+                        title: Text('Orbixa ${ref.watch(appVersionProvider)}'),
+                        subtitle: const Text(
+                          'Light is sepia with orange. Dark is black with orange, on iOS and Android. Android installs from the signed GitHub Release APK and its SHA-256 file. iOS installs from TestFlight.',
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.rocket_launch_outlined),
+                        title: const Text('Replay Welcome & Onboarding'),
+                        subtitle: const Text(
+                          'Walk through the first-run setup again',
+                        ),
+                        onTap: () {
+                          ref
+                              .read(onboardingCompletedProvider.notifier)
+                              .resetOnboarding();
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -1,14 +1,14 @@
 :root {
-  --bg: #0b0a10;
-  --surface: #13111c;
-  --surface-elevated: #1b1827;
-  --border: rgba(255, 255, 255, 0.09);
-  --text: #f3f1f8;
-  --text-muted: #aba4be;
-  --accent: #9e2a4b;
-  --accent-bright: #c44167;
-  --accent-glow: rgba(158, 42, 75, 0.34);
-  --secondary: #7c5cff;
+  --bg: #000000;
+  --surface: #141210;
+  --surface-elevated: #1c1916;
+  --border: rgba(255, 122, 24, 0.22);
+  --text: #f6f1e8;
+  --text-muted: #b7a89a;
+  --accent: #ff7a18;
+  --accent-bright: #ffb067;
+  --accent-glow: rgba(255, 122, 24, 0.28);
+  --secondary: #c46a1a;
   --radius: 16px;
   --max-width: 1080px;
 }
@@ -118,9 +118,9 @@ button:focus-visible {
   gap: 0.55rem;
   padding: 0.35rem 0.9rem;
   border-radius: 999px;
-  background: rgba(158, 42, 75, 0.16);
-  border: 1px solid rgba(196, 65, 103, 0.42);
-  color: #f8d2dd;
+  background: rgba(255, 122, 24, 0.14);
+  border: 1px solid rgba(255, 176, 103, 0.45);
+  color: #ffd7b0;
   font-size: 0.85rem;
   font-weight: 600;
   margin-bottom: 1.1rem;

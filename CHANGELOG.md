@@ -2,8 +2,23 @@
 
 All notable changes to **Orbixa** will be documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
+
+## [20.0] — Prismatic Pearl (`#E6E2DC`) - 2026-12-19
+
+### Changed
+- **One palette on both platforms**: Light is sepia paper with orange accents. Dark is AMOLED black with the same orange. iOS and Android bars use those solid colors.
+- **Phone chrome**: One breadcrumb row, a compact Browse / Media / Settings tab bar, and a More menu in the media viewer so the controls fit a narrow screen.
+- **Reading defaults**: Boards, catalogs, and threads are shown without an NSFW switch or blur. Onboarding asks only for the choices a new session needs.
+
+### Added
+- **US ad blocking**: The internal browser loads EasyList, EasyPrivacy, Peter Lowe, AdGuard DNS, and Dan Pollock.
+- **Device budgets**: Apple phones and iPads keep a larger image cache and prefetch window. Tensor and GrapheneOS phones use a smaller decode cap and request 120 Hz.
+
+### Fixed
+- **Downloads**: Simultaneous downloads stay within the configured cap. Files that share a name each get their own copy instead of deleting one shared temporary file.
+- **Crashes**: Corrupt settings, missing boards, duplicate catalog rows, bad vault imports, and jumps off a disposed thread no longer take the app down.
 
 ## [19.0] — Garnet Shadow (`#631D2D`) - 2026-12-17
 
@@ -14,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Curation, Resilience & Ergonomics**: Added Smart Aspect-Ratio Collections, `MediaDiffViewerScreen` (split slider + sync pan/zoom), `ContactSheetExporter` PNG moodboards, dead-thread archive fallback chain, download concurrency & built-in HTTP/SOCKS5 proxy settings, per-board layout profiles, custom desktop keybindings, catalog card swipe actions, one-time coach marks, and Settings search + `"Modified"` badges + per-section reset.
 
 ## [18.0] — Saffron Glow (`#E0A43B`) - 2026-12-14
+
+The `18.0` tag is in git. GitHub Releases has no 18.0 assets because the Android job failed and publishing was skipped.
 
 ### Added
 - **HTTP Coordinator & Resilient Networking**: Added `HttpCoordinator` with per-host concurrency caps, rate-limit backoff, circuit breaking, and `OrbixaError` typed error mapping across `AppHttpClient` and `BoardThreadService`.
@@ -27,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Keyword Highlighting**: Added `highlightedKeywordsProvider` (`SharedPreferences`-backed) with onboarding setup on **Privacy & Safety**, Settings management (`SettingsScreen`), and case-insensitive gold text highlighting across `LinkifiedText`, `ThreadPane`, and `CatalogPane`.
 
 ## [16.0] — Orchid Dusk (`#8A4E7D`) - 2026-12-14
+
+The `16.0` tag is in git. GitHub Releases has no 16.0 assets because the Android job failed and publishing was skipped.
 
 ### Fixed
 - **Image Caching & Format Inspection**: Switched `DiskMediaCache` keys to UTF-8, added atomic temp-file writes and re-entrant eviction, distinguished `ftypavif`/`ftypavis` and `heic` brands from MP4 in `MediaInspector`, added `file://` support and corrupt cache cleanup in `OrbixaCachedImage`, and added `gifv` support across `MediaInspector` and `VideoPlaybackRegistry`.
