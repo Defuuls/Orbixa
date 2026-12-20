@@ -103,15 +103,25 @@
               <code>SHA256SUMS</code>.
             </li>
             <li>
+              <strong><code>debian</code></strong> — Builds the Linux app and
+              packs <code>orbixa-&lt;version&gt;-&lt;shade&gt;.deb</code> for
+              Debian and Ubuntu. The package is the same app, with a large
+              desktop window, image decoding up to 5120 px, and saving into a
+              folder you choose.
+            </li>
+            <li>
               <strong><code>ios</code></strong> — Runs on <code>xcode-27</code>,
               signs the archive, uploads it to TestFlight, and syncs "What to
               Test" notes. The IPA is not attached to the GitHub Release.
             </li>
             <li>
-              <strong><code>publish</code></strong> — Runs only after Android
-              and iOS succeed. The release tag is the tag that was pushed
-              (<code>20.1</code>, not <code>v20.1</code>). The body includes the
-              changelog and the checksum.
+              <strong><code>publish</code></strong> — Android, Debian, and iOS
+              build in parallel after tests. The release tag is the tag that
+              was pushed (<code>20.1</code>, not <code>v20.1</code>). The APK
+              and the <code>.deb</code> are copied from separate artifact
+              folders, so one cannot replace the other. iOS stays on
+              TestFlight. <code>SHA256SUMS</code> lists only the files that
+              finished.
             </li>
           </ol>
 

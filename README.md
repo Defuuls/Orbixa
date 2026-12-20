@@ -21,9 +21,9 @@
 
 Current source version: **20.1 — Prismatic Pearl**. `main` also includes the iPad phone chrome, subscribed-board chips, status-bar scroll, thread alignment, and thumbnail cache clear that follow that tag. They ship in the next release.
 
-- **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS` for that APK.
+- **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS`.
 - **iOS** — Install from TestFlight. Releases do not include an IPA.
-- **Linux Desktop** — Build from source with Flutter 3.50.3, GTK 3, and `libmpv-dev`.
+- **Debian and Ubuntu** — Install the `.deb` from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases) with `sudo apt install ./orbixa-<version>-<shade>.deb`. It is the same app, with a large desktop window, image decoding up to 5120 px, and saving a file into a folder you choose. Building from source still needs Flutter 3.50.3, GTK 3, and `libmpv-dev`.
 
 Tag a release as `20.1` (no `v` prefix) only after `pubspec.yaml` is `20.1.0+2001` and `CHANGELOG.md` has a `## [20.1]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
 

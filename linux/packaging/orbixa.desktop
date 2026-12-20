@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Orbixa
+GenericName=Imageboard browser
+Comment=Read-only imageboard browser and media archiver
+Exec=orbixa
+Icon=orbixa
+Terminal=false
+Categories=Network;AudioVideo;
+StartupWMClass=com.orbixa.orbixa
+# Use the dedicated GPU when the machine has one. A single-GPU desktop ignores this.
+PrefersNonDefaultGPU=true
+Keywords=imageboard;archive;media;

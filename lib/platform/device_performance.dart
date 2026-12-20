@@ -7,7 +7,7 @@ import 'package:flutter/painting.dart';
 /// Apple Silicon covers an iPhone 18 Pro Max and an 11-inch iPad with an M4.
 /// Android covers a Pixel 10 Pro XL, including GrapheneOS, which has no Play
 /// services and a stricter allocator, so its cache is a step smaller.
-enum DeviceClass { appleSilicon, applePad, tensorAndroid, other }
+enum DeviceClass { appleSilicon, applePad, tensorAndroid, debianDesktop, other }
 
 class DevicePerformance {
   const DevicePerformance({
@@ -33,10 +33,12 @@ class DevicePerformance {
     required bool apple,
     required bool android,
     bool pad = false,
+    bool linux = false,
   }) {
     if (apple && pad) return DeviceClass.applePad;
     if (apple) return DeviceClass.appleSilicon;
     if (android) return DeviceClass.tensorAndroid;
+    if (linux) return DeviceClass.debianDesktop;
     return DeviceClass.other;
   }
 
@@ -64,6 +66,14 @@ class DevicePerformance {
         scrollCacheExtent: 900,
         maxDecodeEdge: 1600,
       ),
+      // Debian desktop monitors, including 4K and 5K, decode far past a phone.
+      DeviceClass.debianDesktop => const DevicePerformance(
+        deviceClass: DeviceClass.debianDesktop,
+        imageCacheBytes: 768 * 1024 * 1024,
+        imageCacheCount: 800,
+        scrollCacheExtent: 1600,
+        maxDecodeEdge: 5120,
+      ),
       DeviceClass.other => const DevicePerformance(
         deviceClass: DeviceClass.other,
         imageCacheBytes: 100 * 1024 * 1024,
@@ -75,6 +85,11 @@ class DevicePerformance {
   }
 
   static DeviceClass? _applied;
+
+  /// A Debian desktop window, not a phone-sized test surface.
+  static bool isDebianDesktopViewport(Size logicalSize) {
+    return logicalSize.longestSide >= 1400 && logicalSize.shortestSide >= 900;
+  }
 
   static DevicePerformance get current {
     final applied = _applied;
@@ -95,7 +110,12 @@ class DevicePerformance {
   static void applyForViewport(Size logicalSize) {
     final apple = Platform.isIOS || Platform.isMacOS;
     final pad = apple && logicalSize.shortestSide >= 600;
-    final next = classify(apple: apple, android: Platform.isAndroid, pad: pad);
+    final next = classify(
+      apple: apple,
+      android: Platform.isAndroid,
+      pad: pad,
+      linux: Platform.isLinux && isDebianDesktopViewport(logicalSize),
+    );
     if (_applied == next) return;
     _applied = next;
     _install(forClass(next));

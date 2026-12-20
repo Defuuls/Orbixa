@@ -27,6 +27,7 @@ class ReleaseShade {
   String get slug => name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-');
   String get releaseTitle => 'Orbixa $version — $name';
   String get apkFilename => 'orbixa-$version-$slug.apk';
+  String get debFilename => 'orbixa-$version-$slug.deb';
 }
 
 const List<ReleaseShade> kReleaseShades = [
@@ -202,4 +203,5 @@ void main(List<String> args) {
   stdout.writeln('SLUG=${shade.slug}');
   stdout.writeln('TITLE=${shade.releaseTitle}');
   stdout.writeln('APK_FILENAME=${shade.apkFilename}');
+  stdout.writeln('DEB_FILENAME=${shade.debFilename}');
 }
