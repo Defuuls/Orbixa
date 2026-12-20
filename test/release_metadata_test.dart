@@ -106,11 +106,11 @@ void main() {
     );
   });
 
-  test('pubspec, the in-app default, and CHANGELOG agree on 20.1', () {
-    const shade = '20.1';
+  test('pubspec, the in-app default, and CHANGELOG agree on 20.2', () {
+    const shade = '20.2';
     final release = resolveReleaseShade(shade);
     final expected = '${release.buildName}+${release.buildNumber}';
-    expect(expected, '20.1.0+2001');
+    expect(expected, '20.2.0+2002');
     expect(release.name, 'Prismatic Pearl');
     expect(kDefaultAppVersion, expected);
 
@@ -127,7 +127,7 @@ void main() {
       File('CHANGELOG.md').readAsStringSync(),
       shade,
     );
-    expect(notes, contains('Download control'));
-    expect(notes, contains('stays in the app'));
+    expect(notes, contains('Debian package'));
+    expect(notes, contains('stay in the app'));
   });
 }
