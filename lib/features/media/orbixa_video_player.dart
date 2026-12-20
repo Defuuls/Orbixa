@@ -37,18 +37,10 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
       <String, ({Uri uri, DateTime cachedAt})>{};
   static const Duration _cacheTtl = Duration(seconds: 60);
-  static Future<void> _nativeLifecycleQueue = Future<void>.value();
+  static final PlaybackTurnQueue _nativeLifecycleQueue = PlaybackTurnQueue();
 
   static Future<T> _runSerialized<T>(Future<T> Function() action) {
-    final completer = Completer<T>();
-    _nativeLifecycleQueue = _nativeLifecycleQueue.then((_) async {
-      try {
-        completer.complete(await action());
-      } catch (e, st) {
-        completer.completeError(e, st);
-      }
-    });
-    return completer.future;
+    return _nativeLifecycleQueue.run(action);
   }
 
   /// Pre-validates and caches the HTTPS URI and DNS resolution (60s TTL)
