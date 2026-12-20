@@ -17,6 +17,32 @@ import '../media/media_viewer_screen.dart';
 import '../media/orbixa_cached_image.dart';
 import 'thread_minimap_rail.dart';
 
+/// Next offset to try while revealing post [targetIndex].
+///
+/// A custom list only builds the posts near the current offset, so a single
+/// fraction of the scroll range misses posts of uneven height. Each step walks
+/// about one viewport toward the nearest built post until the target exists.
+double nextPostRevealOffset({
+  required double pixels,
+  required double minExtent,
+  required double maxExtent,
+  required double viewport,
+  required int targetIndex,
+  required int itemCount,
+  required int? nearestBuiltIndex,
+}) {
+  final span = (maxExtent - minExtent).clamp(0.0, double.infinity);
+  if (nearestBuiltIndex == null) {
+    final denom = itemCount > 1 ? itemCount - 1 : 1;
+    final fraction = (targetIndex / denom).clamp(0.0, 1.0);
+    return minExtent + span * fraction;
+  }
+  if (nearestBuiltIndex == targetIndex) return pixels;
+  final step = viewport > 1 ? viewport * 0.8 : 48.0;
+  final direction = targetIndex > nearestBuiltIndex ? 1.0 : -1.0;
+  return (pixels + direction * step).clamp(minExtent, maxExtent);
+}
+
 /// Read-only thread reader with quote links, backlinks, inline media, archiving, and batch downloads.
 class ThreadPane extends ConsumerStatefulWidget {
   const ThreadPane({super.key, this.onBrowseSubscribedBoard});
@@ -168,6 +194,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           jumpContext,
           duration: const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
+          alignment: 0.12,
         );
       } catch (_) {
         return;
@@ -179,22 +206,53 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     }
 
     if (!_scrollController.hasClients || posts.isEmpty) return;
-    final maxExtent = _scrollController.position.maxScrollExtent;
-    final denominator = posts.length > 1 ? posts.length - 1 : 1;
-    final fraction = (targetIndex / denominator).clamp(0.0, 1.0);
-    final estimatedOffset = (maxExtent * fraction).clamp(0.0, maxExtent);
-    _scrollController.jumpTo(estimatedOffset);
-    await WidgetsBinding.instance.endOfFrame;
-    if (!mounted || epoch != _jumpEpoch) return;
-    if (key.currentContext != null) {
-      await Scrollable.ensureVisible(
-        key.currentContext!,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
+    final attempts = posts.length.clamp(4, 24);
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      if (!mounted || epoch != _jumpEpoch || !_scrollController.hasClients) {
+        return;
+      }
+      final currentContext = key.currentContext;
+      if (currentContext != null && currentContext.mounted) {
+        try {
+          await Scrollable.ensureVisible(
+            currentContext,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: 0.12,
+          );
+        } catch (_) {
+          return;
+        }
+        if (mounted && epoch == _jumpEpoch) {
+          _saveCurrentScrollOffset(thread.scopedId);
+        }
+        return;
+      }
+
+      final position = _scrollController.position;
+      int? nearestBuilt;
+      var nearestDistance = 1 << 30;
+      for (var i = 0; i < posts.length; i++) {
+        final built = _keyForPost(posts[i]).currentContext;
+        if (built == null) continue;
+        final distance = (i - targetIndex).abs();
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearestBuilt = i;
+        }
+      }
+      final next = nextPostRevealOffset(
+        pixels: position.pixels,
+        minExtent: position.minScrollExtent,
+        maxExtent: position.maxScrollExtent,
+        viewport: position.viewportDimension,
+        targetIndex: targetIndex,
+        itemCount: posts.length,
+        nearestBuiltIndex: attempt == 0 ? null : nearestBuilt,
       );
-    }
-    if (mounted && epoch == _jumpEpoch) {
-      _saveCurrentScrollOffset(thread.scopedId);
+      if ((next - position.pixels).abs() < 1) return;
+      position.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
     }
   }
 
