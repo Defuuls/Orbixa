@@ -14,10 +14,14 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ### Added
 - **US ad blocking**: The internal browser loads EasyList, EasyPrivacy, Peter Lowe, AdGuard DNS, and Dan Pollock.
-- **Device budgets**: Apple phones and iPads keep a larger image cache and prefetch window. Tensor and GrapheneOS phones use a smaller decode cap and request 120 Hz.
+- **Device budgets**: Apple phones and iPads keep a larger image cache and prefetch window. An iPad uses a 384 MB cache, 700 decoded images, and a 2560 px decode edge. Tensor and GrapheneOS phones use a smaller decode cap and request 120 Hz.
+- **iPad reading**: The tablet browse row is resizable boards, catalog, and thread panes.
+- **Splooge Mode**: In Settings → Playback, finishing a video moves the viewer to the next video.
+- **Video containers**: Playback accepts MP4, MOV, WebM, MKV, AVI, WMV, MPEG, FLV, and the other containers the inspector recognizes, and waits until a real video track is present.
 
 ### Fixed
 - **Downloads**: Simultaneous downloads stay within the configured cap. Files that share a name each get their own copy instead of deleting one shared temporary file.
+- **Fast playback**: A clip that fails to decode does not cancel the next clip in a quick swipe.
 - **Crashes**: Corrupt settings, missing boards, duplicate catalog rows, bad vault imports, and jumps off a disposed thread no longer take the app down.
 
 ## [19.0] — Garnet Shadow (`#631D2D`) - 2026-12-17
