@@ -934,13 +934,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   Widget _buildGridOverview(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     return SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 900
-              ? 6
-              : constraints.maxWidth >= 600
-              ? 4
-              : 3;
+      child: Builder(
+        builder: (context) {
+          const columns = 3;
           return GridView.builder(
             padding: const EdgeInsets.all(12),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

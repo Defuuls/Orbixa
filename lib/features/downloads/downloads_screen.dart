@@ -86,95 +86,32 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   Widget build(BuildContext context) {
     final downloads = ref.watch(downloadsListProvider);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= 440) {
-          return Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildPaneHeader(
-                      context,
-                      icon: Icons.downloading_rounded,
-                      title: 'Queue (${downloads.length})',
-                    ),
-                    const Divider(height: 1),
-                    Expanded(child: _buildQueuePane(context, ref, downloads)),
-                  ],
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          TabBar(
+            tabs: [
+              Tab(
+                icon: Badge.count(
+                  count: downloads.length,
+                  isLabelVisible: downloads.isNotEmpty,
+                  child: const Icon(Icons.downloading_rounded),
                 ),
+                text: 'Queue',
               ),
-              const VerticalDivider(width: 1),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildPaneHeader(
-                      context,
-                      icon: Icons.photo_library_outlined,
-                      title: 'Local Media',
-                    ),
-                    const Divider(height: 1),
-                    const Expanded(child: MediaLibraryPane()),
-                  ],
-                ),
-              ),
-            ],
-          );
-        }
-
-        return DefaultTabController(
-          length: 2,
-          child: Column(
-            children: [
-              TabBar(
-                tabs: [
-                  Tab(
-                    icon: Badge.count(
-                      count: downloads.length,
-                      isLabelVisible: downloads.isNotEmpty,
-                      child: const Icon(Icons.downloading_rounded),
-                    ),
-                    text: 'Queue',
-                  ),
-                  const Tab(
-                    icon: Icon(Icons.photo_library_outlined),
-                    text: 'Local Media',
-                  ),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _buildQueuePane(context, ref, downloads),
-                    const MediaLibraryPane(),
-                  ],
-                ),
+              const Tab(
+                icon: Icon(Icons.photo_library_outlined),
+                text: 'Local Media',
               ),
             ],
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildPaneHeader(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-  }) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: theme.colorScheme.primary),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: TabBarView(
+              children: [
+                _buildQueuePane(context, ref, downloads),
+                const MediaLibraryPane(),
+              ],
             ),
           ),
         ],

@@ -557,7 +557,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   ),
                 ),
                 child: LayoutBuilder(
-                  builder: (context, headerConstraints) {
+                  builder: (context, _) {
                     final offlineOnly = ref.watch(offlineOnlyProvider);
                     final matchingSnap = snapshots
                         .where(
@@ -935,14 +935,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         ],
                       ),
                     ];
-                    if (headerConstraints.maxWidth >= 640) {
-                      return Row(
-                        children: [
-                          Expanded(child: titleRow),
-                          ...actions,
-                        ],
-                      );
-                    }
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
@@ -1016,8 +1008,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         children: [
                           LayoutBuilder(
                             builder: (context, constraints) {
-                              final constrainWidth =
-                                  constraints.maxWidth >= 820;
                               final showMinimap =
                                   visiblePosts.length >= 2 &&
                                   visiblePosts.any(
@@ -1657,20 +1647,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                   ),
                                                   renderedCard,
                                                 ],
-                                              );
-                                            }
-                                            if (constrainWidth) {
-                                              return Center(
-                                                child: ConstrainedBox(
-                                                  constraints:
-                                                      const BoxConstraints(
-                                                        maxWidth: 820,
-                                                      ),
-                                                  child: SizedBox(
-                                                    width: double.infinity,
-                                                    child: renderedCard,
-                                                  ),
-                                                ),
                                               );
                                             }
                                             return renderedCard;

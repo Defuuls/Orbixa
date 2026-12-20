@@ -489,16 +489,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  final constrainFullHeight =
-                      constraints.maxWidth >= 640 &&
-                      cardStyle == CatalogCardStyle.fullHeightMedia;
-                  final gridColumns = constraints.maxWidth >= 880
-                      ? 4
-                      : constraints.maxWidth >= 560
-                      ? 3
-                      : constraints.maxWidth >= 320
-                      ? 2
-                      : 1;
+                  const gridColumns = 2;
 
                   Widget buildThreadItem(BuildContext context, int index) {
                     final thread = filtered[index];
@@ -640,17 +631,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         onToggleFavorite: onToggleFav,
                         onHide: onHideThread,
                       );
-                      if (constrainFullHeight) {
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 640),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: wrapWithSwipe(card),
-                            ),
-                          ),
-                        );
-                      }
                       return wrapWithSwipe(card);
                     }
 
@@ -690,8 +670,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                               padding: const EdgeInsets.all(10),
                               child: LayoutBuilder(
                                 builder: (context, cardConstraints) {
-                                  final isNarrowCard =
-                                      cardConstraints.maxWidth < 380;
                                   final favButton = IconButton(
                                     icon: Icon(
                                       isFav
@@ -814,16 +792,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                           ],
                                         ),
                                       ),
-                                      if (isNarrowCard)
-                                        Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [favButton, optionsButton],
-                                        )
-                                      else
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [favButton, optionsButton],
-                                        ),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [favButton, optionsButton],
+                                      ),
                                     ],
                                   );
                                 },
