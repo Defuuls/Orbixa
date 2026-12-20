@@ -138,7 +138,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     setState(() => _settingsFilter = v.trim().toLowerCase()),
               ),
               if (_showSection(
-                'privacy safety archive adblock easylist easyprivacy browser cache history download retention',
+                'privacy safety archive adblock easylist easyprivacy browser cache history download retention folder',
               )) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -249,18 +249,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       const Divider(height: 1),
                       ListTile(
                         leading: const Icon(Icons.folder_open_outlined),
-                        title: const Text('Download Location'),
+                        title: const Text('Device folder'),
                         subtitle: Text(
                           downloadLocation != null
-                              ? 'Custom folder: ${downloadLocation.label}'
-                              : 'App Storage (Default)',
+                              ? 'Optional copies go to ${downloadLocation.label}. Downloads stay in the app.'
+                              : 'Downloads stay in the app.',
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (downloadLocation != null)
                               IconButton(
-                                tooltip: 'Reset to Default',
+                                tooltip: 'Clear device folder',
                                 icon: const Icon(Icons.restart_alt_rounded),
                                 onPressed: () async {
                                   await ref
@@ -270,7 +270,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text(
-                                        'Download location reset to App Storage.',
+                                        'Device folder cleared. Downloads stay in the app.',
                                       ),
                                     ),
                                   );
@@ -285,7 +285,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Downloads will also save to "${picked.label}".',
+                                      'Folder set to "${picked.label}". Downloads stay in the app until you save a copy.',
                                     ),
                                   ),
                                 );

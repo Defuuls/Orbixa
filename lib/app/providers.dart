@@ -149,7 +149,34 @@ class DownloadLocationController extends Notifier<DownloadLocation?> {
   }
 
   Future<void> resetToDefault() => setLocation(null);
+
+  /// Copies one in-app file into the designated device folder.
+  ///
+  /// Downloads themselves stay in app storage. This runs only when the user
+  /// asks for a copy. If no folder is set yet, the picker opens first.
+  Future<DeviceFolderCopy> copyToDeviceFolder({
+    required String localPath,
+    required String filename,
+    required String mimeType,
+  }) async {
+    var location = state;
+    if (location == null) {
+      location = await pickLocation();
+      if (location == null) return DeviceFolderCopy.cancelled;
+    }
+    final saved = await ref
+        .read(platformBridgeProvider)
+        .saveToCustomLocation(
+          localPath: localPath,
+          filename: filename,
+          mimeType: mimeType,
+          destinationUri: location.uri,
+        );
+    return saved ? DeviceFolderCopy.saved : DeviceFolderCopy.failed;
+  }
 }
+
+enum DeviceFolderCopy { saved, cancelled, failed }
 
 final downloadLocationProvider =
     NotifierProvider<DownloadLocationController, DownloadLocation?>(
@@ -175,18 +202,6 @@ final downloadServiceProvider = Provider<DownloadService>((ref) {
     downloadsDirectory: ref.watch(downloadsDirectoryProvider),
     dio: dio,
     maxConcurrentDownloads: maxConcurrent.clamp(1, 6),
-    onFileCompleted: (localPath, filename, mimeType) async {
-      final location = ref.read(downloadLocationProvider);
-      if (location == null) return;
-      await ref
-          .read(platformBridgeProvider)
-          .saveToCustomLocation(
-            localPath: localPath,
-            filename: filename,
-            mimeType: mimeType,
-            destinationUri: location.uri,
-          );
-    },
   );
 });
 

@@ -54,6 +54,34 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
     ).showSnackBar(const SnackBar(content: Text('Media cache cleared')));
   }
 
+  Future<void> _saveItemToFolder(MediaFile item) async {
+    final file = File(item.localPath);
+    if (!await file.exists()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That file is no longer in the app.')),
+        );
+      }
+      return;
+    }
+    final result = await ref
+        .read(downloadLocationProvider.notifier)
+        .copyToDeviceFolder(
+          localPath: item.localPath,
+          filename: item.localPath.split('/').last,
+          mimeType: item.mimeType,
+        );
+    if (!mounted) return;
+    final message = switch (result) {
+      DeviceFolderCopy.saved => 'Saved a copy to the device folder.',
+      DeviceFolderCopy.cancelled => 'No folder selected.',
+      DeviceFolderCopy.failed => 'Could not save a copy to that folder.',
+    };
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _exportItem(MediaFile item) async {
     if (_exportingIds.contains(item.id)) return;
     setState(() => _exportingIds.add(item.id));
@@ -316,7 +344,19 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                         ),
                                       ),
                                     )
-                                  else
+                                  else ...[
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.folder_copy_outlined,
+                                        size: 18,
+                                      ),
+                                      tooltip: 'Save to folder',
+                                      constraints: const BoxConstraints(
+                                        minWidth: 44,
+                                        minHeight: 44,
+                                      ),
+                                      onPressed: () => _saveItemToFolder(item),
+                                    ),
                                     IconButton(
                                       icon: Icon(
                                         item.exportedToGallery
@@ -331,6 +371,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                       ),
                                       onPressed: () => _exportItem(item),
                                     ),
+                                  ],
                                   IconButton(
                                     icon: const Icon(
                                       Icons.delete_outline_rounded,

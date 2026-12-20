@@ -1194,23 +1194,28 @@ void main() {
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Download Location'), findsOneWidget);
-      expect(find.text('App Storage (Default)'), findsOneWidget);
+      expect(find.text('Device folder'), findsOneWidget);
+      expect(find.text('Downloads stay in the app.'), findsOneWidget);
 
       await tester.ensureVisible(find.text('Choose'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Custom folder: Orbixa Saves'), findsOneWidget);
-      expect(find.byTooltip('Reset to Default'), findsOneWidget);
+      expect(
+        find.text(
+          'Optional copies go to Orbixa Saves. Downloads stay in the app.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('Clear device folder'), findsOneWidget);
 
-      await tester.ensureVisible(find.byTooltip('Reset to Default'));
+      await tester.ensureVisible(find.byTooltip('Clear device folder'));
       await tester.pumpAndSettle(const Duration(seconds: 5));
-      await tester.tap(find.byTooltip('Reset to Default'));
+      await tester.tap(find.byTooltip('Clear device folder'));
       await tester.pumpAndSettle();
 
-      expect(find.text('App Storage (Default)'), findsOneWidget);
+      expect(find.text('Downloads stay in the app.'), findsOneWidget);
     },
   );
 
