@@ -356,18 +356,6 @@ void main() {
   );
 }
 
-class _StubDnsGuard extends PluginSecurityGuard {
-  const _StubDnsGuard(this._lookup);
-
-  final Future<List<InternetAddress>> Function(String host) _lookup;
-
-  @override
-  Future<List<InternetAddress>> validateResolvedHost(
-    Uri uri, {
-    Future<List<InternetAddress>> Function(String host)? lookup,
-  }) => super.validateResolvedHost(uri, lookup: lookup ?? _lookup);
-}
-
 class _CallbackAdapter implements HttpClientAdapter {
   _CallbackAdapter(this._handler);
 
