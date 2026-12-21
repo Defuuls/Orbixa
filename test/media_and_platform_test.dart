@@ -12,8 +12,10 @@ import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/media/media_viewer_screen.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/media/video_playback_controller.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/platform/platform_bridge.dart';
 import 'package:orbixa/plugins/built_in/vichan_adapter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('VideoPlaybackRegistry tracks positions and supports WebM/MP4', () {
@@ -187,6 +189,51 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('blocked'), findsOneWidget);
+      // Custom error widgets still get a visible retry affordance.
+      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      expect(find.byTooltip('Tap to retry'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'MediaViewerScreen shows Thumbnail · Load full when cellular thumbs-only',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'orbixa_thumbnails_only_cellular': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      const att = Attachment(
+        attachmentId: 'cell1',
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '1',
+        postId: '1',
+        filename: 'pic',
+        extension: 'png',
+        mimeType: 'image/png',
+        mediaUrl: 'http://127.0.0.1/full.png',
+        thumbnailUrl: 'http://127.0.0.1/thumb.png',
+        width: 800,
+        height: 600,
+        mediaKind: MediaKind.image,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            cacheDirectoryProvider.overrideWithValue('/tmp/orbixa_cell'),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: const MaterialApp(home: MediaViewerScreen(attachments: [att])),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Thumbnail · Load full'), findsOneWidget);
+      await tester.tap(find.text('Thumbnail · Load full'));
+      await tester.pump();
+      expect(find.text('Thumbnail · Load full'), findsNothing);
     },
   );
 

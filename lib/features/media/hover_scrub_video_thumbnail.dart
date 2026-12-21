@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'orbixa_cached_image.dart';
 
-/// Video thumbnail that supports horizontal cursor hover (desktop) or
-/// horizontal touch drag (mobile) to silently scrub through keyframes
-/// without opening the full player.
+/// Static video thumbnail with an optional duration/position *preview* overlay.
+///
+/// On wide layouts, hover or horizontal drag moves a progress HUD over the
+/// board thumb only — it does **not** seek the video or swap keyframe sprites.
+/// On narrow layouts the preview is disabled so it does not fight catalog scroll.
 class HoverScrubVideoThumbnail extends StatefulWidget {
   const HoverScrubVideoThumbnail({
     super.key,
@@ -12,12 +14,14 @@ class HoverScrubVideoThumbnail extends StatefulWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
+    this.onFailedChanged,
   });
 
   final Attachment attachment;
   final double? width;
   final double? height;
   final BoxFit fit;
+  final ValueChanged<bool>? onFailedChanged;
 
   @override
   State<HoverScrubVideoThumbnail> createState() =>
@@ -25,6 +29,8 @@ class HoverScrubVideoThumbnail extends StatefulWidget {
 }
 
 class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
+  static const double _wideLayoutMinWidth = 600;
+
   double? _scrubProgress;
 
   void _updateScrub(double localDx, double totalWidth) {
@@ -35,7 +41,7 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
     }
   }
 
-  String _formatScrubLabel(double progress) {
+  String _formatPreviewLabel(double progress) {
     final dur = widget.attachment.durationSeconds;
     if (dur != null && dur > 0) {
       final sec = (dur * progress).round();
@@ -43,8 +49,8 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
       String fmt(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
       return '${fmt(sec)} / ${fmt(total)}';
     }
-    final frame = (progress * 9).round() + 1;
-    return 'Keyframe $frame/10';
+    // No duration metadata and no real keyframe strip — stay honest.
+    return 'Preview';
   }
 
   @override
@@ -52,6 +58,9 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
     final thumbUrl =
         widget.attachment.thumbnailUrl ?? widget.attachment.mediaUrl;
     final colors = Theme.of(context).colorScheme;
+    // Narrow phone/catalog layouts: no drag (fights scroll) and no hover HUD.
+    final allowScrubPreview =
+        MediaQuery.sizeOf(context).width >= _wideLayoutMinWidth;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -60,21 +69,32 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
         final progress = _scrubProgress ?? 0.0;
 
         return MouseRegion(
-          onHover: (event) =>
-              _updateScrub(event.localPosition.dx, effectiveWidth),
-          onExit: (_) {
-            if (_scrubProgress != null) {
-              setState(() => _scrubProgress = null);
-            }
-          },
+          onHover: allowScrubPreview
+              ? (event) => _updateScrub(event.localPosition.dx, effectiveWidth)
+              : null,
+          onExit: allowScrubPreview
+              ? (_) {
+                  if (_scrubProgress != null) {
+                    setState(() => _scrubProgress = null);
+                  }
+                }
+              : null,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: (details) =>
-                _updateScrub(details.localPosition.dx, effectiveWidth),
-            onHorizontalDragUpdate: (details) =>
-                _updateScrub(details.localPosition.dx, effectiveWidth),
-            onHorizontalDragEnd: (_) => setState(() => _scrubProgress = null),
-            onHorizontalDragCancel: () => setState(() => _scrubProgress = null),
+            onHorizontalDragStart: allowScrubPreview
+                ? (details) =>
+                      _updateScrub(details.localPosition.dx, effectiveWidth)
+                : null,
+            onHorizontalDragUpdate: allowScrubPreview
+                ? (details) =>
+                      _updateScrub(details.localPosition.dx, effectiveWidth)
+                : null,
+            onHorizontalDragEnd: allowScrubPreview
+                ? (_) => setState(() => _scrubProgress = null)
+                : null,
+            onHorizontalDragCancel: allowScrubPreview
+                ? () => setState(() => _scrubProgress = null)
+                : null,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -84,6 +104,7 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
                   width: widget.width,
                   height: widget.height,
                   fit: widget.fit,
+                  onFailedChanged: widget.onFailedChanged,
                   errorWidget: Container(
                     width: widget.width,
                     height: widget.height,
@@ -106,7 +127,7 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
                           vertical: 2,
                         ),
                         child: Text(
-                          _formatScrubLabel(progress),
+                          _formatPreviewLabel(progress),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10.5,
