@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
-import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 
-/// Choice-only setup: source, reading, privacy, and the in-app browser.
+/// Choice-only setup: source, reading, privacy, and a slim browser toggle.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key, this.onCompleted});
 
@@ -496,71 +495,13 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
   }
 }
 
-class _BrowserSetupPage extends ConsumerStatefulWidget {
+class _BrowserSetupPage extends ConsumerWidget {
   const _BrowserSetupPage();
 
   @override
-  ConsumerState<_BrowserSetupPage> createState() => _BrowserSetupPageState();
-}
-
-class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
-  static const PluginSecurityGuard _guard = PluginSecurityGuard();
-  static const List<({String label, String url})> _presets = [
-    (label: 'DuckDuckGo', url: 'https://duckduckgo.com'),
-    (label: 'Wikipedia', url: 'https://en.wikipedia.org'),
-    (label: '4chan', url: 'https://www.4chan.org'),
-    (label: 'GitHub', url: 'https://github.com'),
-  ];
-
-  late final TextEditingController _urlController;
-  String? _urlError;
-
-  @override
-  void initState() {
-    super.initState();
-    _urlController = TextEditingController(
-      text: ref.read(browserLastUrlProvider) ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    _urlController.dispose();
-    super.dispose();
-  }
-
-  void _selectStartUrl(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) {
-      ref.read(browserLastUrlProvider.notifier).state = null;
-      setState(() => _urlError = null);
-      return;
-    }
-    final normalized = trimmed.startsWith('https://')
-        ? trimmed
-        : trimmed.startsWith('http://')
-        ? 'https://${trimmed.substring(7)}'
-        : 'https://$trimmed';
-    final uri = Uri.tryParse(normalized);
-    if (uri == null) {
-      setState(() => _urlError = 'Enter a valid HTTPS URL.');
-      return;
-    }
-    try {
-      _guard.validateRemoteUri(uri);
-    } on PluginSecurityException {
-      setState(() => _urlError = 'Only public HTTPS URLs are allowed.');
-      return;
-    }
-    ref.read(browserLastUrlProvider.notifier).state = uri.toString();
-    _urlController.text = uri.toString();
-    setState(() => _urlError = null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final adblockEnabled = ref.watch(browserAdblockEnabledProvider);
-    final currentStartUrl = ref.watch(browserLastUrlProvider);
+    final colors = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
@@ -568,18 +509,22 @@ class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _PageHeader(
-            title: 'Internal Browser',
-            subtitle: 'Blocker and start page.',
+            title: 'Browser',
+            subtitle:
+                'Optional. Boards and archives come first — the in-app browser is secondary.',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(
               'Ad & Tracker Blocker',
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
+                color: colors.onSurface,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+            subtitle: const Text(
+              'On by default for the internal browser. Change later in Settings.',
             ),
             value: adblockEnabled,
             onChanged: (value) {
@@ -587,43 +532,13 @@ class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
             },
           ),
           const SizedBox(height: 8),
-          const _ChoiceLabel('Default Start Page'),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _presets.map((preset) {
-              final selected = currentStartUrl == preset.url;
-              return ChoiceChip(
-                label: Text(preset.label),
-                selected: selected,
-                onSelected: (_) => _selectStartUrl(preset.url),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _urlController,
-                  keyboardType: TextInputType.url,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'https://duckduckgo.com',
-                    errorText: _urlError,
-                    border: const OutlineInputBorder(),
-                  ),
-                  onSubmitted: _selectStartUrl,
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                onPressed: () => _selectStartUrl(_urlController.text),
-                child: Text('Set'),
-              ),
-            ],
+          Text(
+            'Start page, bookmarks, and history stay in Settings → Open Internal Browser.',
+            style: TextStyle(
+              color: colors.onSurfaceVariant,
+              fontSize: 13,
+              height: 1.35,
+            ),
           ),
         ],
       ),

@@ -44,6 +44,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - CHANGELOG.md
     - assets/icons/orbixa_compass_icon.png
     - assets/icons/orbixa-192.png
     - assets/icons/orbixa-512.png

@@ -11,6 +11,7 @@ import '../features/media/clear_media_cache.dart';
 import '../features/media/media_library_pane.dart';
 import '../features/media/pinned_media_overlay.dart';
 import '../features/onboarding/onboarding_controller.dart';
+import '../features/onboarding/whats_new_sheet.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import '../platform/device_performance.dart';
@@ -289,9 +290,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Updated to Orbixa $displayVersion — see Settings for help & guides.',
+                'Updated to Orbixa $displayVersion',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+            ),
+            TextButton(
+              onPressed: () => showWhatsNewSheet(context, ref: ref),
+              child: const Text("What's New"),
             ),
             TextButton(
               onPressed: () =>

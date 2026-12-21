@@ -18,6 +18,7 @@ import '../discovery/source_management_actions.dart';
 import '../browser/us_blocklists.dart';
 import '../media/clear_media_cache.dart';
 import '../onboarding/onboarding_controller.dart';
+import '../onboarding/whats_new_sheet.dart';
 import 'filter_rules_screen.dart';
 
 T _knownValue<T>(T value, List<T> allowed, T fallback) {
@@ -1687,7 +1688,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.about) &&
             _showSection(
-              'about version release testflight android onboarding welcome replay',
+              'about version release testflight android onboarding welcome replay what\'s new changelog notes',
             )) ...[
           const SizedBox(height: 20),
           Text('About', style: Theme.of(context).textTheme.titleMedium),
@@ -1701,6 +1702,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: const Text(
                     'Light is sepia with orange. Dark is black with orange, on iOS and Android. Android installs from the signed GitHub Release APK and its SHA-256 file. iOS installs from TestFlight.',
                   ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.auto_awesome_outlined),
+                  title: const Text("What's New"),
+                  subtitle: const Text(
+                    'Release notes from CHANGELOG for this version',
+                  ),
+                  onTap: () => showWhatsNewSheet(context, ref: ref),
                 ),
                 const Divider(height: 1),
                 ListTile(
