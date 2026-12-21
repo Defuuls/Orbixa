@@ -7,12 +7,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../services/vault_service.dart';
 import '../browser/orbixa_browser_screen.dart';
 import '../discovery/discovery_service.dart';
+import '../discovery/source_management_actions.dart';
 import '../browser/us_blocklists.dart';
 import '../media/clear_media_cache.dart';
 import '../onboarding/onboarding_controller.dart';
@@ -43,6 +45,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isClearingHistory = false;
   bool _isClearingCache = false;
   bool _isPruningMedia = false;
+  bool _isSyncingSources = false;
+  bool _isRegisteringSource = false;
   int _storageRefreshTick = 0;
   final TextEditingController _settingsSearchCtrl = TextEditingController();
   final TextEditingController _searchCtrl = TextEditingController();
@@ -445,9 +449,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               },
             ),
           ],
-          if (_showSection(
-            'archives filename quota vault lru auto-archive video backup',
-          )) ...[
+          if (archivesEnabled &&
+              _showSection(
+                'archives filename quota vault lru auto-archive video backup',
+              )) ...[
             const SizedBox(height: 16),
             Text('Archives', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
@@ -945,14 +950,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: const Text('Built-In HTTP / SOCKS5 Proxy'),
                     subtitle: Text(
                       ref.watch(proxyEnabledProvider)
-                          ? '${ref.watch(proxyTypeProvider).toUpperCase()} • ${ref.watch(proxyHostProvider)}:${ref.watch(proxyPortProvider)}'
-                          : 'Direct connection (disabled)',
+                          ? '${ref.watch(proxyTypeProvider).toUpperCase()} • ${ref.watch(proxyHostProvider)}:${ref.watch(proxyPortProvider)} — DNS pinning skipped; this proxy is trusted'
+                          : 'Direct connection (DNS-pinned; system proxies bypassed)',
                     ),
                     value: ref.watch(proxyEnabledProvider),
                     onChanged: (v) =>
                         ref.read(proxyEnabledProvider.notifier).state = v,
                   ),
-                  if (ref.watch(proxyEnabledProvider))
+                  if (ref.watch(proxyEnabledProvider)) ...[
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'API and downloads use this proxy instead of DNS-pinned sockets. DoH still goes direct to resolver IPs; WebView and video resolve outside Dart DoH after preflight.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ),
                     ListTile(
                       leading: const Icon(Icons.settings_ethernet_rounded),
                       title: const Text('Configure Proxy Host & Port'),
@@ -1038,6 +1053,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         }
                       },
                     ),
+                  ],
                 ],
               ),
             ),
@@ -1331,9 +1347,73 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ],
           if (_showSection(
-            'plugin source adapter ${sources.map((s) => '${s.name} ${s.baseUrl}').join(' ')} 420chan desuarchive',
+            'plugin source adapter sources imageboards sync add manual https ${sources.map((s) => '${s.name} ${s.baseUrl}').join(' ')} 420chan desuarchive',
           )) ...[
             const SizedBox(height: 20),
+            Text('Sources', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: _isRegisteringSource
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add_link_rounded),
+                    title: const Text('Add Manual HTTPS Source'),
+                    subtitle: const Text(
+                      'Verify and register a custom imageboard base URL',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _isRegisteringSource
+                        ? null
+                        : () => showRegisterManualSourceDialog(
+                            context: context,
+                            ref: ref,
+                            onBusy: (busy) {
+                              if (mounted) {
+                                setState(() => _isRegisteringSource = busy);
+                              }
+                            },
+                          ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: _isSyncingSources
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync_rounded),
+                    title: const Text('Sync from imageboards.net'),
+                    subtitle: Text(
+                      '${sources.length} registered source${sources.length == 1 ? '' : 's'}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: _isSyncingSources
+                        ? null
+                        : () async {
+                            setState(() => _isSyncingSources = true);
+                            try {
+                              await syncSourcesFromImageboardsNet(
+                                context: context,
+                                ref: ref,
+                              );
+                            } finally {
+                              if (mounted) {
+                                setState(() => _isSyncingSources = false);
+                              }
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               'Installed Plugins (${plugins.length})',
               style: Theme.of(context).textTheme.titleMedium,
@@ -1354,11 +1434,59 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       onChanged: (val) => _setPluginEnabled(p.id, val),
                     ),
                     if (sites.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: Text('No sites use this adapter yet.'),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                'No sites use this adapter yet.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              TextButton(
+                                onPressed: _isRegisteringSource
+                                    ? null
+                                    : () => showRegisterManualSourceDialog(
+                                        context: context,
+                                        ref: ref,
+                                        onBusy: (busy) {
+                                          if (mounted) {
+                                            setState(
+                                              () => _isRegisteringSource = busy,
+                                            );
+                                          }
+                                        },
+                                      ),
+                                child: const Text('Add source'),
+                              ),
+                              TextButton(
+                                onPressed: _isSyncingSources
+                                    ? null
+                                    : () async {
+                                        setState(
+                                          () => _isSyncingSources = true,
+                                        );
+                                        try {
+                                          await syncSourcesFromImageboardsNet(
+                                            context: context,
+                                            ref: ref,
+                                          );
+                                        } finally {
+                                          if (mounted) {
+                                            setState(
+                                              () => _isSyncingSources = false,
+                                            );
+                                          }
+                                        }
+                                      },
+                                child: const Text('Sync directory'),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     else

@@ -52,4 +52,4 @@ flutter build apk --debug
 - **"Source is busy" (HTTP 429):** Orbixa enforces per-host rate limits (1 req/s on 4chan API hosts) and honors `Retry-After`. Wait a few seconds and tap **Retry**.
 - **"Blocked by security guard":** Custom sources must use `https://` and resolve to public IP addresses (loopback and private LAN addresses are blocked).
 - **Offline or flaky connection:** Previously viewed boards, catalogs, and threads fall back to SQLite cache with a staleness banner so you can keep reading offline.
-- **Corporate proxy / VPN:** Direct DNS-pinned sockets currently bypass HTTP proxies; switch to direct HTTPS connectivity if your network requires an HTTP proxy.
+- **Corporate proxy / VPN:** DNS-pinned sockets bypass system HTTP proxies by default. Enable **Settings → Network → Built-In HTTP / SOCKS5 Proxy** so API and download traffic use your proxy (DNS pinning is skipped on that path; treat the proxy as trusted). DoH still contacts hardcoded resolver IPs; the in-app WebView and video playback resolve outside Dart DoH after preflight.

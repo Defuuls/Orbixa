@@ -193,6 +193,8 @@ void main() {
   testWidgets('MediaViewerScreen renders attachments and metadata sheet', (
     tester,
   ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
     const att = Attachment(
       attachmentId: 'm1',
       sourceId: 'fourchan',
@@ -210,20 +212,27 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [cacheDirectoryProvider.overrideWithValue('/tmp/orbixa_t2')],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          cacheDirectoryProvider.overrideWithValue('/tmp/orbixa_t2'),
+        ],
         child: const MaterialApp(home: MediaViewerScreen(attachments: [att])),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('diagram.png (1/1)'), findsOneWidget);
     expect(find.text('Download'), findsOneWidget);
     final appBar = tester.widget<AppBar>(find.byType(AppBar));
     expect(appBar.foregroundColor, Colors.white);
     await tester.tap(find.byTooltip('Media Metadata'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('MIME Type: image/png'), findsOneWidget);
     expect(find.text('Dimensions: 800 x 600'), findsOneWidget);
+    expect(find.text('Perceptual Hash (dHash)'), findsOneWidget);
+    expect(find.text('Not computed yet'), findsOneWidget);
   });
 
   testWidgets(
