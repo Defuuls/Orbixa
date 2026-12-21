@@ -86,5 +86,9 @@ jobs:
           chmod +x tool/package_deb.sh
           tool/package_deb.sh 20.1 orbixa-ci.deb 20.1.0+2001
           dpkg-deb --info orbixa-ci.deb
-          dpkg-deb -c orbixa-ci.deb | grep -q './usr/share/applications/orbixa.desktop'
-          dpkg-deb -c orbixa-ci.deb | grep -q './opt/orbixa/orbixa'
+          # List once to a file — `dpkg-deb -c | grep -q` under pipefail races
+          # SIGPIPE (tar: stdout: write error) when grep exits early on a hit.
+          dpkg-deb -c orbixa-ci.deb > "${RUNNER_TEMP}/orbixa-deb-contents.txt"
+          grep -q './usr/share/applications/orbixa.desktop' \
+            "${RUNNER_TEMP}/orbixa-deb-contents.txt"
+          grep -q './opt/orbixa/orbixa' "${RUNNER_TEMP}/orbixa-deb-contents.txt"
