@@ -13,12 +13,13 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **dHash → filter bridge**: Media metadata and long-press expose **Copy dHash** and **Add filter rule** for perceptual-hash Filter Manager rules.
 - **Discoverable image retry**: Failed `OrbixaCachedImage` loads always show a refresh badge and “Tap to retry” tooltip, even when a custom `errorWidget` is supplied. Thread attachment strips report “N thumbs failed” with Retry all.
 - **Cellular thumbnail honesty**: When Thumbnails-Only on Cellular is serving a board thumb in the fullscreen viewer, a persistent “Thumbnail · Load full” chip upgrades the current item.
+- **Real hover keyframe scrub**: On wide layouts, catalog/Reels video thumbs lazily seek with media_kit, capture a short JPEG strip, and scrub real frames on hover (cached in memory + disk). “Keyframe n/N” is shown only when frames exist.
 
 ### Changed
 - **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.
 - **Archive settings gating**: Auto-archive, quota, filename template, and Portable Vault settings appear only when **Enable Archive Feature** is on.
 - **Proxy honesty**: README troubleshooting points at Settings → Built-In HTTP/SOCKS5 Proxy; the in-app proxy switch explains that DNS pinning is skipped and the proxy is trusted.
-- **Hover scrub honesty**: Catalog/thread video thumbs no longer claim “Keyframe n/10”. The HUD is a duration/position preview over a static thumb; touch drag scrub is disabled on narrow layouts.
+- **Hover scrub honesty**: Until real frames are ready, the HUD stays a duration/position preview (or “Preview”) — never a fake “Keyframe n/10”. Touch drag scrub stays disabled on narrow layouts.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 

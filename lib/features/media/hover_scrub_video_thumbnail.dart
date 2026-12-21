@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+
+import '../../app/providers.dart';
+import 'hover_scrub_frame_cache.dart';
 import 'orbixa_cached_image.dart';
 
-/// Static video thumbnail with an optional duration/position *preview* overlay.
+/// Video thumbnail that scrubs real keyframe stills on hover (wide layouts).
 ///
-/// On wide layouts, hover or horizontal drag moves a progress HUD over the
-/// board thumb only — it does **not** seek the video or swap keyframe sprites.
-/// On narrow layouts the preview is disabled so it does not fight catalog scroll.
-class HoverScrubVideoThumbnail extends StatefulWidget {
+/// On first hover/drag, Orbixa lazily seeks the media with media_kit, captures
+/// a short JPEG strip, and caches it. Until frames exist the HUD stays honest
+/// (duration preview or "Preview") — never a fake "Keyframe n/10". Narrow
+/// layouts keep scrub disabled so it does not fight catalog scroll.
+class HoverScrubVideoThumbnail extends ConsumerStatefulWidget {
   const HoverScrubVideoThumbnail({
     super.key,
     required this.attachment,
@@ -24,14 +31,31 @@ class HoverScrubVideoThumbnail extends StatefulWidget {
   final ValueChanged<bool>? onFailedChanged;
 
   @override
-  State<HoverScrubVideoThumbnail> createState() =>
+  ConsumerState<HoverScrubVideoThumbnail> createState() =>
       _HoverScrubVideoThumbnailState();
 }
 
-class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
+class _HoverScrubVideoThumbnailState
+    extends ConsumerState<HoverScrubVideoThumbnail> {
   static const double _wideLayoutMinWidth = 600;
 
   double? _scrubProgress;
+  ScrubFrameStrip? _strip;
+  bool _loadingFrames = false;
+  bool _requestFailed = false;
+  int _requestEpoch = 0;
+
+  @override
+  void didUpdateWidget(covariant HoverScrubVideoThumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.attachment.mediaUrl != widget.attachment.mediaUrl) {
+      _requestEpoch++;
+      _strip = null;
+      _loadingFrames = false;
+      _requestFailed = false;
+      _scrubProgress = null;
+    }
+  }
 
   void _updateScrub(double localDx, double totalWidth) {
     if (totalWidth <= 0) return;
@@ -39,9 +63,54 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
     if (_scrubProgress != next) {
       setState(() => _scrubProgress = next);
     }
+    _ensureFrames();
   }
 
-  String _formatPreviewLabel(double progress) {
+  void _ensureFrames() {
+    if (_loadingFrames || _requestFailed) return;
+    final cached = ref
+        .read(hoverScrubFrameCacheProvider)
+        .peek(widget.attachment.mediaUrl);
+    if (cached != null && cached.complete) {
+      if (!identical(_strip, cached)) {
+        setState(() => _strip = cached);
+      }
+      return;
+    }
+    if (cached != null && cached.hasFrames && _strip == null) {
+      setState(() => _strip = cached);
+    }
+
+    final epoch = ++_requestEpoch;
+    setState(() => _loadingFrames = true);
+    unawaited(() async {
+      final strip = await ref
+          .read(hoverScrubFrameCacheProvider)
+          .ensureFrames(
+            widget.attachment,
+            onPartial: (partial) {
+              if (!mounted || epoch != _requestEpoch) return;
+              setState(() => _strip = partial);
+            },
+          );
+      if (!mounted || epoch != _requestEpoch) return;
+      setState(() {
+        _loadingFrames = false;
+        if (strip != null && strip.hasFrames) {
+          _strip = strip;
+          _requestFailed = false;
+        } else if (_strip == null || !_strip!.hasFrames) {
+          _requestFailed = true;
+        }
+      });
+    }());
+  }
+
+  String _formatPreviewLabel(double progress, ScrubFrameStrip? strip) {
+    // Only claim keyframes when real stills exist — never while loading.
+    if (strip != null && strip.hasFrames) {
+      return 'Keyframe ${strip.keyframeIndex(progress)}/${strip.frameCount}';
+    }
     final dur = widget.attachment.durationSeconds;
     if (dur != null && dur > 0) {
       final sec = (dur * progress).round();
@@ -49,7 +118,6 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
       String fmt(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
       return '${fmt(sec)} / ${fmt(total)}';
     }
-    // No duration metadata and no real keyframe strip — stay honest.
     return 'Preview';
   }
 
@@ -62,11 +130,18 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
     final allowScrubPreview =
         MediaQuery.sizeOf(context).width >= _wideLayoutMinWidth;
 
+    // Rebuild when the shared strip cache updates (partial → complete).
+    final peeked = ref
+        .watch(hoverScrubFrameCacheProvider)
+        .peek(widget.attachment.mediaUrl);
+    final strip = (peeked != null && peeked.hasFrames) ? peeked : _strip;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final effectiveWidth = widget.width ?? constraints.maxWidth;
         final isScrubbing = _scrubProgress != null;
         final progress = _scrubProgress ?? 0.0;
+        final scrubFrame = isScrubbing ? strip?.frameAt(progress) : null;
 
         return MouseRegion(
           onHover: allowScrubPreview
@@ -98,20 +173,30 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                OrbixaCachedImage(
-                  url: thumbUrl,
-                  fallbackUrl: null,
-                  width: widget.width,
-                  height: widget.height,
-                  fit: widget.fit,
-                  onFailedChanged: widget.onFailedChanged,
-                  errorWidget: Container(
+                if (scrubFrame != null)
+                  Image.memory(
+                    scrubFrame,
                     width: widget.width,
                     height: widget.height,
-                    color: Colors.black26,
-                    child: const Icon(Icons.videocam_outlined),
+                    fit: widget.fit,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.low,
+                  )
+                else
+                  OrbixaCachedImage(
+                    url: thumbUrl,
+                    fallbackUrl: null,
+                    width: widget.width,
+                    height: widget.height,
+                    fit: widget.fit,
+                    onFailedChanged: widget.onFailedChanged,
+                    errorWidget: Container(
+                      width: widget.width,
+                      height: widget.height,
+                      color: Colors.black26,
+                      child: const Icon(Icons.videocam_outlined),
+                    ),
                   ),
-                ),
                 if (isScrubbing) ...[
                   Positioned(
                     top: 6,
@@ -127,7 +212,7 @@ class _HoverScrubVideoThumbnailState extends State<HoverScrubVideoThumbnail> {
                           vertical: 2,
                         ),
                         child: Text(
-                          _formatPreviewLabel(progress),
+                          _formatPreviewLabel(progress, strip),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10.5,
