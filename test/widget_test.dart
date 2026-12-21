@@ -414,9 +414,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.byTooltip('Switch to Compact Card View'), findsOneWidget);
-    expect(find.byType(AspectRatio), findsOneWidget);
-    final aspectRatio = tester.widget<AspectRatio>(find.byType(AspectRatio));
-    expect(aspectRatio.aspectRatio, closeTo(1200 / 1600, 0.001));
+    expect(find.byType(AspectRatio), findsNothing);
+    final frame = tester.getRect(find.byType(OrbixaCachedImage));
+    expect(frame.height / frame.width, closeTo(1600 / 1200, 0.02));
+    final card = tester.getRect(
+      find.ancestor(
+        of: find.byType(OrbixaCachedImage),
+        matching: find.byType(Card),
+      ),
+    );
+    expect((frame.center.dx - card.center.dx).abs(), lessThan(12));
+    expect(frame.left - card.left, greaterThan(40));
+    expect(card.right - frame.right, greaterThan(40));
     expect(find.text('Orbixa Full Height'), findsOneWidget);
 
     // Toggle back to compact card view.
@@ -426,6 +435,98 @@ void main() {
 
     expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
     expect(find.byType(AspectRatio), findsNothing);
+  });
+
+  testWidgets('Full-height portrait video stays centered on a landscape iPad', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'gif',
+      title: 'Adult GIF',
+    );
+    final sampleThread = Thread(
+      sourceId: 'fourchan',
+      boardId: 'gif',
+      threadId: '31573615',
+      subject: 'India thread',
+      replyCount: 292,
+      imageCount: 136,
+      opPost: Post(
+        sourceId: 'fourchan',
+        boardId: 'gif',
+        threadId: '31573615',
+        postId: '31573615',
+        timestamp: DateTime(2026, 12, 18),
+        subject: 'India thread',
+        commentText: 'SAAAAAAAAR!!! Poop must flow',
+        isOp: true,
+        attachments: const [
+          Attachment(
+            attachmentId: '1797556953633683',
+            sourceId: 'fourchan',
+            boardId: 'gif',
+            threadId: '31573615',
+            postId: '31573615',
+            filename: 'clip',
+            extension: 'mp4',
+            mimeType: 'video/mp4',
+            mediaUrl: 'https://i.4cdn.org/gif/1797556953633683.mp4',
+            thumbnailUrl: 'https://i.4cdn.org/gif/1797556953633683s.jpg',
+            width: 320,
+            height: 568,
+            mediaKind: MediaKind.video,
+          ),
+        ],
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1194, 834);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const [board]),
+          catalogProvider.overrideWith((_) async => [sampleThread]),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('/gif/ — Adult GIF'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final toFullHeight = find.byTooltip('Switch to Full-Height Card View');
+    if (toFullHeight.evaluate().isNotEmpty) {
+      await tester.tap(toFullHeight);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    final frame = tester.getRect(find.byType(OrbixaCachedImage));
+    final card = tester.getRect(
+      find.ancestor(
+        of: find.byType(OrbixaCachedImage),
+        matching: find.byType(Card),
+      ),
+    );
+    expect(frame.height / frame.width, closeTo(568 / 320, 0.02));
+    expect(frame.height, lessThanOrEqualTo(460));
+    expect((frame.center.dx - card.center.dx).abs(), lessThan(12));
+    expect(frame.left - card.left, greaterThan(80));
+    expect(card.right - frame.right, greaterThan(80));
+    final badge = tester.getRect(find.text('Video'));
+    expect(badge.right, lessThanOrEqualTo(frame.right));
+    expect(badge.left, greaterThanOrEqualTo(frame.left));
   });
 
   testWidgets('ThreadPane displays spoiler and NSFW attachments uncensored', (
