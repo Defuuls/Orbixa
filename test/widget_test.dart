@@ -1117,59 +1117,60 @@ void main() {
     expect(find.text('Destinations'), findsOneWidget);
   });
 
-  testWidgets('Shell switches between Phone (599px) and Tablet (600px) cleanly', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
-    final prefs = await SharedPreferences.getInstance();
-    final db = OrbixaDatabase.openInMemory();
-    addTearDown(db.close);
+  testWidgets(
+    'Shell switches between Phone (599px) and Tablet (600px) cleanly',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
 
-    tester.view.physicalSize = const Size(599, 900);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+      tester.view.physicalSize = const Size(599, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
-          boardsProvider.overrideWith((_) async => const []),
-        ],
-        child: const OrbixaApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const []),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byType(OrbixaTabBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(OrbixaTabBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
 
-    tester.view.physicalSize = const Size(600, 900);
-    await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(600, 900);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(OrbixaTabBar), findsNothing);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(OrbixaTabBar), findsNothing);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Archives'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('No Archive Snapshots'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Archives'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No Archive Snapshots'), findsOneWidget);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Downloads'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Download Queue Empty'), findsOneWidget);
-    expect(find.text('Local Media'), findsOneWidget);
-  });
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Downloads'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Download Queue Empty'), findsOneWidget);
+      expect(find.text('Local Media'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'iPad landscape (1024x768) renders NavigationRail and a capped Settings column',
