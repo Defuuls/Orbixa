@@ -59,6 +59,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   double _swipeBackDeltaX = 0;
   TapDownDetails? _doubleTapDetails;
   final Set<String> _prefetchingUrls = <String>{};
+
+  /// Attachment ids the user explicitly upgraded past cellular thumb-only.
+  final Set<String> _forceFullMediaIds = <String>{};
   Color _ambientColor = Colors.black;
   List<Color> _paletteColors = const <Color>[];
   int _ambientEpoch = 0;
@@ -264,6 +267,26 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     _preloadAdjacent(target);
     widget.onAttachmentChanged?.call(widget.attachments[target]);
     _scrollFilmstripTo(target);
+  }
+
+  /// True when Thumbnails-Only on Cellular is serving the board thumb instead
+  /// of the full file for [att], and the user has not upgraded this item.
+  bool _servingCellularThumb(Attachment att) {
+    if (att.mediaKind == MediaKind.video) return false;
+    if (!ref.watch(thumbnailsOnlyOnCellularProvider)) return false;
+    final thumb = att.thumbnailUrl;
+    if (thumb == null || thumb.isEmpty) return false;
+    if (_forceFullMediaIds.contains(att.attachmentId)) return false;
+    return true;
+  }
+
+  String _viewerImageUrl(Attachment att) {
+    if (_servingCellularThumb(att)) return att.thumbnailUrl!;
+    return att.mediaUrl;
+  }
+
+  void _loadFullForCurrent(Attachment att) {
+    setState(() => _forceFullMediaIds.add(att.attachmentId));
   }
 
   void _scrollFilmstripTo(int index) {
@@ -763,17 +786,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                                     ),
                                               )
                                             : OrbixaCachedImage(
-                                                url:
-                                                    (ref.watch(
-                                                          thumbnailsOnlyOnCellularProvider,
-                                                        ) &&
-                                                        att.thumbnailUrl !=
-                                                            null &&
-                                                        att
-                                                            .thumbnailUrl!
-                                                            .isNotEmpty)
-                                                    ? att.thumbnailUrl!
-                                                    : att.mediaUrl,
+                                                url: _viewerImageUrl(att),
                                                 fallbackUrl: att.thumbnailUrl,
                                                 fit: BoxFit.contain,
                                                 errorWidget: const Icon(
@@ -789,6 +802,40 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                               );
                             },
                           ),
+                          if (_servingCellularThumb(current))
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: _showChrome ? 56 : 8,
+                              child: SafeArea(
+                                bottom: false,
+                                child: Center(
+                                  child: ActionChip(
+                                    avatar: const Icon(
+                                      Icons.signal_cellular_alt_rounded,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                    label: const Text('Thumbnail · Load full'),
+                                    labelStyle: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    backgroundColor: Colors.black.withValues(
+                                      alpha: 0.72,
+                                    ),
+                                    side: BorderSide(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.2,
+                                      ),
+                                    ),
+                                    onPressed: () =>
+                                        _loadFullForCurrent(current),
+                                  ),
+                                ),
+                              ),
+                            ),
                           if (_showChrome &&
                               current.mediaKind != MediaKind.video)
                             Positioned(

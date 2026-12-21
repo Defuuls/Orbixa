@@ -11,10 +11,13 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Encrypted DNS (DoH)**: API, image, download, and video preflight lookups use DNS-over-HTTPS by default (Cloudflare, with Quad9 and Google as options). Resolver IPs are hardcoded; SSRF checks and DNS IP pinning still run on the answers. Settings can disable DoH or fall back to system DNS.
 - **Sources hub**: Settings → Sources adds **Add Manual HTTPS Source** and **Sync from imageboards.net**, with the same CTAs when a plugin has no conforming sites yet.
 - **dHash → filter bridge**: Media metadata and long-press expose **Copy dHash** and **Add filter rule** for perceptual-hash Filter Manager rules.
+- **Discoverable image retry**: Failed `OrbixaCachedImage` loads always show a refresh badge and “Tap to retry” tooltip, even when a custom `errorWidget` is supplied. Thread attachment strips report “N thumbs failed” with Retry all.
+- **Cellular thumbnail honesty**: When Thumbnails-Only on Cellular is serving a board thumb in the fullscreen viewer, a persistent “Thumbnail · Load full” chip upgrades the current item.
 
 ### Changed
 - **Archive settings gating**: Auto-archive, quota, filename template, and Portable Vault settings appear only when **Enable Archive Feature** is on.
 - **Proxy honesty**: README troubleshooting points at Settings → Built-In HTTP/SOCKS5 Proxy; the in-app proxy switch explains that DNS pinning is skipped and the proxy is trusted.
+- **Hover scrub honesty**: Catalog/thread video thumbs no longer claim “Keyframe n/10”. The HUD is a duration/position preview over a static thumb; touch drag scrub is disabled on narrow layouts.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 

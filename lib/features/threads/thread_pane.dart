@@ -72,6 +72,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   bool _isSearchingArchive = false;
   Timer? _autoRefreshTimer;
   final Set<String> _autoArchivedThreadIds = <String>{};
+  final Set<String> _failedThumbKeys = <String>{};
+  int _thumbRetryGeneration = 0;
 
   @override
   void initState() {
@@ -90,6 +92,26 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       _autoRefreshTimer?.cancel();
       _autoRefreshTimer = null;
     }
+  }
+
+  String _thumbFailureKey(Attachment att) =>
+      '${att.postId}:${att.attachmentId}';
+
+  void _reportThumbFailure(String key, bool failed) {
+    final changed = failed
+        ? _failedThumbKeys.add(key)
+        : _failedThumbKeys.remove(key);
+    if (changed && mounted) {
+      setState(() {});
+    }
+  }
+
+  void _retryAllFailedThumbs() {
+    if (!mounted) return;
+    setState(() {
+      _failedThumbKeys.clear();
+      _thumbRetryGeneration++;
+    });
   }
 
   void _saveCurrentScrollOffset([String? scopedId]) {
@@ -391,6 +413,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       _overrideThread = null;
       _overrideBannerLabel = null;
       _isSearchingArchive = false;
+      _failedThumbKeys.clear();
+      _thumbRetryGeneration = 0;
     }
 
     Set<String> collectReplyChainIds(
@@ -1124,6 +1148,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                     ],
                   ),
                 ),
+              if (_failedThumbKeys.isNotEmpty)
+                CacheStatusBanner(
+                  icon: Icons.broken_image_outlined,
+                  message:
+                      '${_failedThumbKeys.length} ${_failedThumbKeys.length == 1 ? 'thumb' : 'thumbs'} failed',
+                  actionLabel: 'Retry all',
+                  onAction: _retryAllFailedThumbs,
+                ),
               Expanded(
                 child: visiblePosts.isEmpty && mutedPostCount > 0
                     ? OrbixaStatusView(
@@ -1568,11 +1600,23 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                                     PerceptualMatch
                                                                   >[];
                                                             return _PostAttachmentTile(
+                                                              key: ValueKey(
+                                                                'thumb-$_thumbRetryGeneration-${_thumbFailureKey(att)}',
+                                                              ),
                                                               attachment: att,
                                                               isDuplicate:
                                                                   isDup,
                                                               otherThreadMatches:
                                                                   crossMatches,
+                                                              onFailedChanged:
+                                                                  (
+                                                                    failed,
+                                                                  ) => _reportThumbFailure(
+                                                                    _thumbFailureKey(
+                                                                      att,
+                                                                    ),
+                                                                    failed,
+                                                                  ),
                                                               onTap: () => unawaited(
                                                                 _openMediaViewer(
                                                                   context,
@@ -2244,8 +2288,13 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                       a.postId == att.postId,
                 );
                 return _PostAttachmentTile(
+                  key: ValueKey(
+                    'preview-thumb-$_thumbRetryGeneration-${_thumbFailureKey(att)}',
+                  ),
                   attachment: att,
                   size: 88,
+                  onFailedChanged: (failed) =>
+                      _reportThumbFailure(_thumbFailureKey(att), failed),
                   onTap: () {
                     Navigator.pop(ctx);
                     unawaited(
@@ -2686,11 +2735,13 @@ class _QuotePillState extends State<_QuotePill> {
 
 class _PostAttachmentTile extends StatelessWidget {
   const _PostAttachmentTile({
+    super.key,
     required this.attachment,
     required this.onTap,
     this.size = 110,
     this.isDuplicate = false,
     this.otherThreadMatches = const <PerceptualMatch>[],
+    this.onFailedChanged,
   });
 
   final Attachment attachment;
@@ -2698,6 +2749,7 @@ class _PostAttachmentTile extends StatelessWidget {
   final double size;
   final bool isDuplicate;
   final List<PerceptualMatch> otherThreadMatches;
+  final ValueChanged<bool>? onFailedChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -2725,6 +2777,7 @@ class _PostAttachmentTile extends StatelessWidget {
               width: size,
               height: tileHeight,
               fit: BoxFit.cover,
+              onFailedChanged: onFailedChanged,
             )
           : OrbixaCachedImage(
               url: attachment.thumbnailUrl ?? attachment.mediaUrl,
@@ -2732,6 +2785,7 @@ class _PostAttachmentTile extends StatelessWidget {
               width: size,
               height: tileHeight,
               fit: BoxFit.cover,
+              onFailedChanged: onFailedChanged,
               errorWidget: Container(
                 width: size,
                 height: tileHeight,

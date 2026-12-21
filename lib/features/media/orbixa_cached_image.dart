@@ -22,6 +22,7 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.errorWidget,
+    this.onFailedChanged,
   });
 
   final String url;
@@ -30,6 +31,10 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
   final double? height;
   final BoxFit fit;
   final Widget? errorWidget;
+
+  /// Reports settled load outcome: `true` when showing the failed/retry UI,
+  /// `false` when a decoded image is available or a retry was requested.
+  final ValueChanged<bool>? onFailedChanged;
 
   @override
   ConsumerState<OrbixaCachedImage> createState() => _OrbixaCachedImageState();
@@ -49,6 +54,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   bool _disableResize = false;
   late String _activeUrl;
   int _resolveEpoch = 0;
+  bool? _lastReportedFailed;
 
   @override
   void initState() {
@@ -67,8 +73,15 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       _triedFallback = false;
       _disableResize = false;
       _activeUrl = widget.url;
+      _reportFailed(false);
       _resolveCache();
     }
+  }
+
+  void _reportFailed(bool failed) {
+    if (_lastReportedFailed == failed) return;
+    _lastReportedFailed = failed;
+    widget.onFailedChanged?.call(failed);
   }
 
   void _handleFailure() {
@@ -87,6 +100,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       return;
     }
     setState(() => _blockedOrFailed = true);
+    _reportFailed(true);
   }
 
   bool _isValidImagePayload(Uint8List bytes) {
@@ -123,6 +137,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         if (!mounted || epoch != _resolveEpoch) return;
         if (exists) {
           setState(() => _cachedFile = localFile);
+          _reportFailed(false);
         } else {
           _handleFailure();
         }
@@ -146,6 +161,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     if (!mounted || epoch != _resolveEpoch) return;
     if (existing != null) {
       setState(() => _cachedFile = existing);
+      _reportFailed(false);
       return;
     }
 
@@ -171,6 +187,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       final stored = await cache.putBytes(url, bytes);
       if (mounted && epoch == _resolveEpoch) {
         setState(() => _cachedFile = stored);
+        _reportFailed(false);
       }
     } catch (_) {
       if (mounted && epoch == _resolveEpoch) {
@@ -189,6 +206,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   void _retry() {
     if (!mounted) return;
     _deleteCachedIfRemote(_cachedFile, _activeUrl);
+    _reportFailed(false);
     setState(() {
       _cachedFile = null;
       _triedFallback = false;
@@ -205,6 +223,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       if (previous == next) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        _reportFailed(false);
         setState(() {
           _cachedFile = null;
           _blockedOrFailed = false;
@@ -320,6 +339,15 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
                   ),
                 );
               }
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && failedEpoch == _resolveEpoch) {
+                  setState(() {
+                    _cachedFile = null;
+                    _blockedOrFailed = true;
+                  });
+                  _reportFailed(true);
+                }
+              });
               return _fallback(context);
             },
           );
@@ -341,6 +369,16 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   }
 
   Widget _fallback(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final base =
+        widget.errorWidget ??
+        Container(
+          width: widget.width,
+          height: widget.height,
+          color: colors.surfaceContainerHighest,
+          child: const Icon(Icons.broken_image_outlined),
+        );
+
     return Semantics(
       button: true,
       label: 'Retry loading image',
@@ -348,22 +386,40 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         cursor: SystemMouseCursors.click,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _retry,
-            child:
-                widget.errorWidget ??
-                Tooltip(
-                  message: 'Tap to retry',
-                  child: Container(
+          child: Tooltip(
+            message: 'Tap to retry',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _retry,
+              onLongPress: _retry,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
                     width: widget.width,
                     height: widget.height,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                    child: const Icon(Icons.broken_image_outlined),
+                    child: base,
                   ),
-                ),
+                  Positioned(
+                    right: 4,
+                    bottom: 4,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.surface.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: colors.outline.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.all(3),
+                        child: Icon(Icons.refresh_rounded, size: 14),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

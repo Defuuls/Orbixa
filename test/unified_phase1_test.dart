@@ -107,6 +107,12 @@ void main() {
           mediaKind: MediaKind.video,
         );
 
+        // Wide surface so touch drag scrub remains enabled.
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
         await tester.pumpWidget(
           const ProviderScope(
             child: MaterialApp(
@@ -137,6 +143,113 @@ void main() {
         await gesture.moveBy(const Offset(50, 0));
         await tester.pump();
         expect(find.textContaining('/ 0:20'), findsOneWidget);
+        expect(find.textContaining('Keyframe'), findsNothing);
+        await gesture.up();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'HoverScrubVideoThumbnail shows Preview not Keyframe without duration',
+      (tester) async {
+        const att = Attachment(
+          attachmentId: 'vid2',
+          sourceId: 'fourchan',
+          boardId: 'wsg',
+          threadId: '56',
+          postId: '56',
+          filename: 'clip',
+          extension: 'webm',
+          mimeType: 'video/webm',
+          mediaUrl: 'https://i.4cdn.org/wsg/clip2.webm',
+          thumbnailUrl: 'https://i.4cdn.org/wsg/clip2s.jpg',
+          mediaKind: MediaKind.video,
+        );
+
+        tester.view.physicalSize = const Size(800, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: SizedBox(
+                  width: 200,
+                  height: 120,
+                  child: HoverScrubVideoThumbnail(
+                    attachment: att,
+                    width: 200,
+                    height: 120,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(HoverScrubVideoThumbnail)),
+        );
+        await gesture.moveBy(const Offset(60, 0));
+        await tester.pump();
+        expect(find.text('Preview'), findsOneWidget);
+        expect(find.textContaining('Keyframe'), findsNothing);
+        await gesture.up();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'HoverScrubVideoThumbnail disables touch drag scrub on narrow layouts',
+      (tester) async {
+        const att = Attachment(
+          attachmentId: 'vid3',
+          sourceId: 'fourchan',
+          boardId: 'wsg',
+          threadId: '57',
+          postId: '57',
+          filename: 'clip',
+          extension: 'webm',
+          mimeType: 'video/webm',
+          mediaUrl: 'https://i.4cdn.org/wsg/clip3.webm',
+          thumbnailUrl: 'https://i.4cdn.org/wsg/clip3s.jpg',
+          durationSeconds: 12,
+          mediaKind: MediaKind.video,
+        );
+
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: SizedBox(
+                  width: 200,
+                  height: 120,
+                  child: HoverScrubVideoThumbnail(
+                    attachment: att,
+                    width: 200,
+                    height: 120,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(HoverScrubVideoThumbnail)),
+        );
+        await gesture.moveBy(const Offset(80, 0));
+        await tester.pump();
+        expect(find.textContaining('/ 0:12'), findsNothing);
         await gesture.up();
         await tester.pump();
       },
