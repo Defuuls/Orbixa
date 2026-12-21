@@ -13,11 +13,13 @@ import 'package:orbixa/core/networking/proxy_config.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/media/masonry_wall_pane.dart';
 import 'package:orbixa/features/media/media_diff_viewer_screen.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/plugins/registry/plugin_registry.dart';
 import 'package:orbixa/services/board_thread_service.dart';
 import 'package:orbixa/services/contact_sheet_exporter.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Fake404Adapter extends ImageboardAdapter {
   @override
@@ -476,6 +478,109 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Swipeable Thread'), findsNothing);
+      },
+    );
+
+    testWidgets('SettingsScreen hides Archives/Vault until archivesEnabled', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp(
+            theme: OrbixaTheme.dark(),
+            home: const Scaffold(body: SettingsScreen()),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Drag through the list; gated controls must never appear.
+      final scrollable = find.byType(Scrollable).first;
+      for (var i = 0; i < 25; i++) {
+        expect(find.text('Portable Vault Backup'), findsNothing);
+        expect(find.text('Auto-Archive Watched Threads'), findsNothing);
+        await tester.drag(scrollable, const Offset(0, -400));
+        await tester.pump();
+      }
+    });
+
+    testWidgets(
+      'SettingsScreen shows Sources hub, Archives when enabled, and proxy honesty',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'orbixa_archives_enabled': true,
+          'orbixa_proxy_enabled': true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+            ],
+            child: MaterialApp(
+              theme: OrbixaTheme.dark(),
+              home: const Scaffold(body: SettingsScreen()),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.enterText(
+          find.widgetWithText(
+            TextField,
+            'Search settings (proxy, playback, keybindings, fallback...)',
+          ),
+          'proxy',
+        );
+        await tester.pump();
+
+        expect(
+          find.textContaining('DNS pinning skipped; this proxy is trusted'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining(
+            'API and downloads use this proxy instead of DNS-pinned sockets',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.enterText(
+          find.widgetWithText(
+            TextField,
+            'Search settings (proxy, playback, keybindings, fallback...)',
+          ),
+          '',
+        );
+        await tester.pump();
+
+        await tester.scrollUntilVisible(
+          find.text('Portable Vault Backup'),
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Auto-Archive Watched Threads'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('Add Manual HTTPS Source'),
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Sources'), findsOneWidget);
+        expect(find.text('Sync from imageboards.net'), findsOneWidget);
       },
     );
   });

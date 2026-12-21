@@ -7,10 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/networking/app_http_client.dart';
 import '../../platform/platform_bridge.dart';
+import '../../services/perceptual_hash_service.dart';
 import 'media_diff_viewer_screen.dart';
 import 'orbixa_cached_image.dart';
 import 'orbixa_video_player.dart';
@@ -733,6 +735,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                     onTap: () => setState(
                                       () => _showChrome = !_showChrome,
                                     ),
+                                    onLongPress: () =>
+                                        _showDHashActions(context, att),
                                     onDoubleTapDown: (details) =>
                                         _doubleTapDetails = details,
                                     onDoubleTap: _handleDoubleTap,
@@ -1029,6 +1033,117 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     return '#${r.toUpperCase()}${g.toUpperCase()}${b.toUpperCase()}';
   }
 
+  Future<String?> _resolveDHash(Attachment att) async {
+    final db = ref.read(databaseProvider);
+    final existing = db.getMediaPerceptualHash(
+      attachmentId: att.attachmentId,
+      sourceId: att.sourceId,
+    );
+    if (existing != null && existing.isNotEmpty) return existing;
+    if (att.mediaKind == MediaKind.video) return null;
+
+    Uint8List? bytes;
+    final uri = Uri.tryParse(att.mediaUrl);
+    if (uri != null && uri.scheme == 'file') {
+      final file = File.fromUri(uri);
+      if (file.existsSync()) {
+        bytes = await file.readAsBytes();
+      }
+    } else {
+      final cached = await ref
+          .read(diskMediaCacheProvider)
+          .getFile(att.mediaUrl);
+      if (cached != null && cached.existsSync()) {
+        bytes = await cached.readAsBytes();
+      } else if (att.thumbnailUrl != null) {
+        final thumb = await ref
+            .read(diskMediaCacheProvider)
+            .getFile(att.thumbnailUrl!);
+        if (thumb != null && thumb.existsSync()) {
+          bytes = await thumb.readAsBytes();
+        }
+      }
+    }
+    if (bytes == null || bytes.isEmpty) return null;
+    final hash = await PerceptualHashService.computeDHashFromBytes(bytes);
+    if (hash == null || hash.isEmpty) return null;
+    db.updateMediaPerceptualHash(
+      attachmentId: att.attachmentId,
+      sourceId: att.sourceId,
+      perceptualHash: hash,
+    );
+    return hash;
+  }
+
+  void _copyDHash(BuildContext context, String hash) {
+    unawaited(Clipboard.setData(ClipboardData(text: hash)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Copied dHash $hash to clipboard')));
+  }
+
+  void _addDHashFilterRule(BuildContext context, String hash) {
+    ref
+        .read(filterRulesProvider.notifier)
+        .addRule(pattern: hash, kind: 'phash', dimOnly: true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Added dHash filter rule for $hash')),
+    );
+  }
+
+  Future<void> _showDHashActions(BuildContext context, Attachment att) async {
+    final hash = await _resolveDHash(att);
+    if (!context.mounted) return;
+    if (hash == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'dHash unavailable — download or cache the image first',
+          ),
+        ),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                'dHash $hash',
+                style: const TextStyle(fontFamily: 'monospace'),
+              ),
+              subtitle: const Text('64-bit perceptual media hash'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: const Text('Copy dHash'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _copyDHash(context, hash);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.filter_alt_outlined),
+              title: const Text('Add filter rule'),
+              subtitle: const Text('Dim matching media via Filter Manager'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                _addDHashFilterRule(context, hash);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showMetadata(BuildContext context, Attachment att) {
     final hasDims =
         att.width != null &&
@@ -1038,6 +1153,12 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     final aspectLabel = hasDims
         ? (att.width! / att.height!).toStringAsFixed(2)
         : null;
+    final knownHash = ref
+        .read(databaseProvider)
+        .getMediaPerceptualHash(
+          attachmentId: att.attachmentId,
+          sourceId: att.sourceId,
+        );
 
     showModalBottomSheet<void>(
       context: context,
@@ -1066,6 +1187,20 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
               ],
               Text('Size: ${_formatBytes(att.fileSizeBytes)}'),
               Text('Logical ID: ${att.attachmentId}'),
+              const SizedBox(height: 14),
+              Text(
+                'Perceptual Hash (dHash)',
+                style: Theme.of(ctx).textTheme.labelMedium?.copyWith(
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _DHashActionsRow(
+                initialHash: knownHash,
+                resolveHash: () => _resolveDHash(att),
+                onCopy: (hash) => _copyDHash(context, hash),
+                onAddFilter: (hash) => _addDHashFilterRule(context, hash),
+              ),
               if (_paletteColors.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Text(
@@ -1105,6 +1240,101 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DHashActionsRow extends StatefulWidget {
+  const _DHashActionsRow({
+    required this.initialHash,
+    required this.resolveHash,
+    required this.onCopy,
+    required this.onAddFilter,
+  });
+
+  final String? initialHash;
+  final Future<String?> Function() resolveHash;
+  final ValueChanged<String> onCopy;
+  final ValueChanged<String> onAddFilter;
+
+  @override
+  State<_DHashActionsRow> createState() => _DHashActionsRowState();
+}
+
+class _DHashActionsRowState extends State<_DHashActionsRow> {
+  String? _hash;
+  bool _resolving = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hash = widget.initialHash;
+    if (_hash == null || _hash!.isEmpty) {
+      unawaited(_ensureHash());
+    }
+  }
+
+  Future<void> _ensureHash() async {
+    if (_resolving) return;
+    setState(() {
+      _resolving = true;
+      _failed = false;
+    });
+    final hash = await widget.resolveHash();
+    if (!mounted) return;
+    setState(() {
+      _resolving = false;
+      _hash = hash;
+      _failed = hash == null || hash.isEmpty;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_resolving) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    if (_hash == null || _hash!.isEmpty) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            _failed
+                ? 'Unavailable until the image is cached or downloaded'
+                : 'Not computed yet',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          TextButton(onPressed: _ensureHash, child: const Text('Compute')),
+        ],
+      );
+    }
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SelectableText(_hash!, style: const TextStyle(fontFamily: 'monospace')),
+        ActionChip(
+          avatar: const Icon(Icons.copy_rounded, size: 16),
+          label: const Text('Copy dHash'),
+          onPressed: () => widget.onCopy(_hash!),
+        ),
+        ActionChip(
+          avatar: const Icon(Icons.filter_alt_outlined, size: 16),
+          label: const Text('Add filter rule'),
+          onPressed: () => widget.onAddFilter(_hash!),
+        ),
+      ],
     );
   }
 }

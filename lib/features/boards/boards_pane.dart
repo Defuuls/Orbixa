@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+
 import '../../app/providers.dart';
 import '../../platform/device_performance.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
+import '../discovery/source_management_actions.dart';
 
 /// Source & Board discovery panel (left column on tablet, tab on phone).
 class BoardsPane extends ConsumerStatefulWidget {
@@ -382,29 +384,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
   Future<void> _syncSources() async {
     setState(() => _syncing = true);
     try {
-      final result = await ref
-          .read(discoveryServiceProvider)
-          .syncFromImageboardsNet();
-      ref.read(sourcesProvider.notifier).state = result.sources;
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              result.addedCount == 0
-                  ? 'Directory up to date (${result.sources.length} sources)'
-                  : 'Added ${result.addedCount} imageboards from imageboards.net',
-            ),
-          ),
-        );
-      }
-    } catch (e, st) {
-      logOrbixaError('BoardsPane.syncDirectory', e, st);
-      if (mounted) {
-        final userError = describeOrbixaError(e, resource: 'directory');
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sync failed: ${userError.message}')),
-        );
-      }
+      await syncSourcesFromImageboardsNet(context: context, ref: ref);
     } finally {
       if (mounted) {
         setState(() => _syncing = false);
@@ -413,108 +393,13 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
   }
 
   Future<void> _showAddSourceDialog() async {
-    final urlController = TextEditingController();
-    final nameController = TextEditingController();
-    String? urlError;
-
-    try {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            scrollable: true,
-            title: const Text('Register Imageboard Source'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: urlController,
-                    keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: 'Base URL (HTTPS)',
-                      hintText: 'https://example-board.org',
-                      errorText: urlError,
-                    ),
-                    onChanged: (_) {
-                      if (urlError != null) {
-                        setDialogState(() => urlError = null);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Display Name (optional)',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final raw = urlController.text.trim();
-                  final uri = Uri.tryParse(raw);
-                  if (raw.isEmpty ||
-                      uri == null ||
-                      uri.scheme.toLowerCase() != 'https' ||
-                      uri.host.isEmpty) {
-                    setDialogState(
-                      () => urlError = 'Enter a valid https:// URL',
-                    );
-                    return;
-                  }
-                  Navigator.pop(ctx, true);
-                },
-                child: const Text('Verify & Add'),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (confirmed != true) return;
-
-      final rawUrl = urlController.text.trim();
-      final customName = nameController.text.trim();
-
-      setState(() => _registering = true);
-      try {
-        final source = await ref
-            .read(discoveryServiceProvider)
-            .registerManualSource(rawUrl, customName: customName);
-        final updated = ref.read(databaseProvider).getSources();
-        ref.read(sourcesProvider.notifier).state = updated;
-        ref.read(selectedSourceProvider.notifier).state = source;
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Added source: ${source.name}')),
-          );
-        }
-      } catch (e, st) {
-        logOrbixaError('BoardsPane.registerManualSource', e, st);
-        if (mounted) {
-          final userError = describeOrbixaError(e, resource: 'source');
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Could not add source: ${userError.message}'),
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() => _registering = false);
-        }
-      }
-    } finally {
-      urlController.dispose();
-      nameController.dispose();
-    }
+    await showRegisterManualSourceDialog(
+      context: context,
+      ref: ref,
+      onBusy: (busy) {
+        if (mounted) setState(() => _registering = busy);
+      },
+    );
   }
 }
 
