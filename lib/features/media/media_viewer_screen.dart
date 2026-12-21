@@ -1270,9 +1270,6 @@ class _DHashActionsRowState extends State<_DHashActionsRow> {
   void initState() {
     super.initState();
     _hash = widget.initialHash;
-    if (_hash == null || _hash!.isEmpty) {
-      unawaited(_ensureHash());
-    }
   }
 
   Future<void> _ensureHash() async {
@@ -1292,14 +1289,12 @@ class _DHashActionsRowState extends State<_DHashActionsRow> {
 
   @override
   Widget build(BuildContext context) {
+    // Avoid CircularProgressIndicator here — its infinite animation makes
+    // widget tests that call pumpAndSettle hang.
     if (_resolving) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+      return Text(
+        'Computing dHash…',
+        style: Theme.of(context).textTheme.bodyMedium,
       );
     }
     if (_hash == null || _hash!.isEmpty) {
