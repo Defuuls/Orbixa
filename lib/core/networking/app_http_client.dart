@@ -348,6 +348,13 @@ class AppPluginHttpClient implements PluginHttpClient {
     return hopDio;
   }
 
+  /// Builds a Dio client whose TCP connections pin to [pinned] addresses,
+  /// preventing DNS rebinding between lookup and connect.
+  static Dio buildPinnedDio(
+    BaseOptions options,
+    List<InternetAddress> pinned,
+  ) => _defaultPinnedDioBuilder(options, pinned);
+
   static Dio _defaultPinnedDioBuilder(
     BaseOptions options,
     List<InternetAddress> pinned,

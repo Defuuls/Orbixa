@@ -408,6 +408,35 @@ void main() {
       },
     );
 
+    test('VaultService import ignores non-orbixa preference keys', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      const malicious = '''
+{
+  "vaultVersion": 1,
+  "preferences": {
+    "orbixa_theme_mode": "oled",
+    "flutter.something": "injected",
+    "proxy_host": "evil.example"
+  },
+  "favorites": [],
+  "snapshots": []
+}
+''';
+      final res = await const VaultService().importVaultJson(
+        malicious,
+        database: db,
+        prefs: prefs,
+      );
+      expect(res.prefsRestored, 1);
+      expect(prefs.getString('orbixa_theme_mode'), 'oled');
+      expect(prefs.getString('flutter.something'), isNull);
+      expect(prefs.getString('proxy_host'), isNull);
+    });
+
     testWidgets(
       'ThreadPane shows Live state pill, upfront download cost, and disables Refresh when Offline',
       (tester) async {

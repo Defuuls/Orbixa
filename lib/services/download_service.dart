@@ -8,6 +8,7 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:path/path.dart' as p;
+import '../core/networking/app_http_client.dart';
 import '../core/networking/http_coordinator.dart';
 import 'perceptual_hash_service.dart';
 
@@ -19,12 +20,14 @@ class DownloadService {
     Dio? dio,
     PluginSecurityGuard securityGuard = const PluginSecurityGuard(),
     MediaInspector mediaInspector = const MediaInspector(),
+    OrbixaHttpCoordinator? coordinator,
     this.maxConcurrentDownloads = 3,
     this.maxFileBytes = 250 * 1024 * 1024,
     this.resolveDns = true,
     this.onFileCompleted,
   }) : _db = database,
        _downloadsDir = downloadsDirectory,
+       _customDio = dio != null,
        _dio =
            dio ??
            Dio(
@@ -34,12 +37,15 @@ class DownloadService {
                headers: const {'User-Agent': kOrbixaUserAgent},
              ),
            ),
+       _coordinator = coordinator ?? OrbixaHttpCoordinator.shared,
        _guard = securityGuard,
        _media = mediaInspector;
 
   final OrbixaDatabase _db;
   final String _downloadsDir;
   final Dio _dio;
+  final bool _customDio;
+  final OrbixaHttpCoordinator _coordinator;
   final PluginSecurityGuard _guard;
   final MediaInspector _media;
   final int maxConcurrentDownloads;
@@ -296,6 +302,22 @@ class DownloadService {
     return Duration(seconds: 2 * (attempt + 1));
   }
 
+  /// Returns a Dio that pins TCP to validated DNS IPs when rebinding
+  /// protection is enabled. Custom/test Dio adapters stay unpinned.
+  Future<Dio> _clientForHop(Uri uri) async {
+    if (_customDio || !resolveDns) {
+      return _dio;
+    }
+    final pooled = _coordinator.getPinnedClient(uri);
+    if (pooled != null) {
+      return pooled.dio;
+    }
+    final pinned = await _guard.validateResolvedHost(uri);
+    final hopDio = AppPluginHttpClient.buildPinnedDio(_dio.options, pinned);
+    _coordinator.putPinnedClient(uri, dio: hopDio, pinnedAddresses: pinned);
+    return hopDio;
+  }
+
   Future<bool> _headAcceptRangesWithRedirects(
     Uri initial,
     CancelToken cancelToken,
@@ -303,10 +325,8 @@ class DownloadService {
     var current = initial;
     for (var hop = 0; hop <= _maxRedirects; hop++) {
       _guard.validateRemoteUri(current);
-      if (resolveDns) {
-        await _guard.validateResolvedHost(current);
-      }
-      final resp = await _dio.head<dynamic>(
+      final client = await _clientForHop(current);
+      final resp = await client.head<dynamic>(
         current.toString(),
         cancelToken: cancelToken,
         options: Options(
@@ -339,11 +359,9 @@ class DownloadService {
       var current = initial;
       for (var hop = 0; hop <= _maxRedirects; hop++) {
         _guard.validateRemoteUri(current);
-        if (resolveDns) {
-          await _guard.validateResolvedHost(current);
-        }
+        final client = await _clientForHop(current);
 
-        final resp = await _dio.get<ResponseBody>(
+        final resp = await client.get<ResponseBody>(
           current.toString(),
           cancelToken: cancelToken,
           options: Options(

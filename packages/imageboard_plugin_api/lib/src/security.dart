@@ -167,6 +167,16 @@ class PluginSecurityGuard {
       return false;
     }
 
+    final alternate = _tryParseAlternateIpv4(normalized);
+    if (alternate != null) {
+      return _isBlockedIpv4Bytes(
+        alternate[0],
+        alternate[1],
+        alternate[2],
+        alternate[3],
+      );
+    }
+
     final match = _ipv4Regex.firstMatch(normalized);
     if (match != null) {
       final a = int.tryParse(match.group(1)!) ?? -1;
@@ -178,14 +188,72 @@ class PluginSecurityGuard {
     return false;
   }
 
+  /// Parses non-canonical IPv4 forms some stacks accept as loopback/private
+  /// literals (decimal dword, octal/hex octets, and short dotted forms).
+  static List<int>? _tryParseAlternateIpv4(String host) {
+    if (host.isEmpty || host.contains(':')) return null;
+
+    // Decimal / hex / octal dword form: 2130706433, 0x7f000001, 017700000001
+    if (!host.contains('.')) {
+      final dword = _parseIpv4Component(host, max: 0xffffffff);
+      if (dword == null) return null;
+      return [
+        (dword >> 24) & 0xff,
+        (dword >> 16) & 0xff,
+        (dword >> 8) & 0xff,
+        dword & 0xff,
+      ];
+    }
+
+    final parts = host.split('.');
+    if (parts.length < 2 || parts.length > 4) return null;
+    final values = <int>[];
+    for (final part in parts) {
+      final parsed = _parseIpv4Component(part, max: 255);
+      if (parsed == null) return null;
+      values.add(parsed);
+    }
+
+    // Expand abbreviated forms the way many URL parsers do:
+    // a.b -> a.0.0.b, a.b.c -> a.b.0.c
+    while (values.length < 4) {
+      values.insert(values.length - 1, 0);
+    }
+    return values;
+  }
+
+  static int? _parseIpv4Component(String raw, {required int max}) {
+    if (raw.isEmpty) return null;
+    final lower = raw.toLowerCase();
+    int? value;
+    if (lower.startsWith('0x')) {
+      value = int.tryParse(lower.substring(2), radix: 16);
+    } else if (lower.length > 1 && lower.startsWith('0') && _isOctal(lower)) {
+      value = int.tryParse(lower, radix: 8);
+    } else {
+      value = int.tryParse(lower, radix: 10);
+    }
+    if (value == null || value < 0 || value > max) return null;
+    return value;
+  }
+
+  static bool _isOctal(String value) {
+    for (var i = 0; i < value.length; i++) {
+      final c = value.codeUnitAt(i);
+      if (c < 0x30 || c > 0x37) return false;
+    }
+    return true;
+  }
+
   static bool _isBlockedIpv4Bytes(int a, int b, int c, int d) {
     if (a == 0 || a == 10 || a == 127) return true;
     if (a == 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
     if (a == 169 && b == 254) return true; // Link-local
     if (a == 172 && b >= 16 && b <= 31) return true; // RFC1918
     if (a == 192 && b == 168) return true; // RFC1918
-    if (a >= 224)
+    if (a >= 224) {
       return true; // Multicast & broadcast (224.0.0.0 - 255.255.255.255)
+    }
     return false;
   }
 }
