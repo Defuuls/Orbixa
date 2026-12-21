@@ -219,7 +219,8 @@ void main() {
     expect(find.text('Downloads'), findsOneWidget);
 
     await tapTab('Settings');
-    expect(find.text('Privacy & Safety'), findsOneWidget);
+    expect(find.text('Privacy'), findsOneWidget);
+    expect(find.text('Destinations'), findsOneWidget);
 
     await tapTab('Browse');
     await tester.tap(find.text('Boards'));
@@ -300,11 +301,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Remove from Favorites'), findsWidgets);
 
-      // 5. Switch to Settings and verify both favorites are listed & clickable.
+      // 5. Switch to Settings → About and verify both favorites are listed & clickable.
       final navBar = find.byType(OrbixaTabBar);
       await tester.tap(
         find.descendant(of: navBar, matching: find.text('Settings')),
       );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('About'));
       await tester.pumpAndSettle();
 
       // Scroll down to Favorites and tap the saved thread favorite.
@@ -313,7 +317,7 @@ void main() {
             of: find.byType(SettingsScreen),
             matching: find.byType(Scrollable),
           )
-          .first;
+          .last;
       await tester.scrollUntilVisible(
         find.text('Favorites (2)'),
         200,
@@ -321,7 +325,7 @@ void main() {
       );
       expect(find.text('Favorites (2)'), findsOneWidget);
       final favItem = find.descendant(
-        of: find.byType(SettingsScreen),
+        of: find.byType(SettingsScreen).last,
         matching: find.text('Orbixa Fav Test'),
       );
       await tester.scrollUntilVisible(favItem, 200, scrollable: settingsList);
@@ -887,6 +891,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Privacy'));
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.text('Clear History & Search Index'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear History & Search Index'));
@@ -1052,7 +1059,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Privacy & Safety'), findsOneWidget);
+    expect(find.text('Privacy'), findsOneWidget);
+    expect(find.text('Destinations'), findsOneWidget);
 
     // Rotate / resize to iPad portrait (820x1180).
     tester.view.physicalSize = const Size(820, 1180);
@@ -1060,7 +1068,8 @@ void main() {
 
     expect(find.byType(OrbixaTabBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
-    expect(find.text('Privacy & Safety'), findsOneWidget);
+    expect(find.text('Privacy'), findsOneWidget);
+    expect(find.text('Destinations'), findsOneWidget);
   });
 
   testWidgets(
@@ -1243,7 +1252,8 @@ void main() {
         find.descendant(of: navBar, matching: find.text('Settings')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Privacy & Safety'), findsOneWidget);
+      expect(find.text('Privacy'), findsOneWidget);
+      expect(find.text('Destinations'), findsOneWidget);
     },
   );
 
@@ -1278,7 +1288,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Privacy & Safety'), findsOneWidget);
+    expect(find.text('Privacy'), findsOneWidget);
+    expect(find.text('Destinations'), findsOneWidget);
   });
 
   testWidgets(
@@ -1305,6 +1316,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Privacy'));
       await tester.pumpAndSettle();
 
       expect(find.text('Device folder'), findsOneWidget);
@@ -1392,11 +1406,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('Privacy'));
+      await tester.pumpAndSettle();
+
       expect(find.text('Enable Archive Feature'), findsOneWidget);
       await tester.tap(find.text('Enable Archive Feature'));
       await tester.pumpAndSettle();
 
       expect(prefs.getBool('orbixa_archives_enabled'), isTrue);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
 
       await tester.tap(
         find.descendant(

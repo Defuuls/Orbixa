@@ -15,6 +15,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Cellular thumbnail honesty**: When Thumbnails-Only on Cellular is serving a board thumb in the fullscreen viewer, a persistent “Thumbnail · Load full” chip upgrades the current item.
 
 ### Changed
+- **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.
 - **Archive settings gating**: Auto-archive, quota, filename template, and Portable Vault settings appear only when **Enable Archive Feature** is on.
 - **Proxy honesty**: README troubleshooting points at Settings → Built-In HTTP/SOCKS5 Proxy; the in-app proxy switch explains that DNS pinning is skipped and the proxy is trusted.
 - **Hover scrub honesty**: Catalog/thread video thumbs no longer claim “Keyframe n/10”. The HUD is a duration/position preview over a static thumb; touch drag scrub is disabled on narrow layouts.

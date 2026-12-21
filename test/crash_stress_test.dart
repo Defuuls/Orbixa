@@ -74,9 +74,16 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Privacy'));
+    await tester.pumpAndSettle();
     expect(find.text('Cache & Search Retention'), findsOneWidget);
     expect(find.text('30 days'), findsWidgets);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Network'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Max Simultaneous Downloads'),
       300,

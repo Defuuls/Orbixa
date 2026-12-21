@@ -371,6 +371,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('Privacy'));
+      await tester.pumpAndSettle();
+
       await tester.scrollUntilVisible(
         find.text('Storage Dashboard'),
         200,
