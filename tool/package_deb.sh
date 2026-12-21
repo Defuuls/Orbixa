@@ -38,6 +38,14 @@ if [[ ! -x "$BUNDLE/orbixa" ]]; then
   exit 1
 fi
 
+# The CMake object tree sits next to the bundle and is no longer needed.
+# dpkg-deb writes a second copy of the bundle, and that write fails when
+# the runner disk is full.
+parent="$(dirname "$BUNDLE")"
+if [[ -d "$parent" ]]; then
+  find "$parent" -mindepth 1 -maxdepth 1 ! -name "$(basename "$BUNDLE")" -exec rm -rf {} +
+fi
+
 if ! command -v dpkg-deb >/dev/null 2>&1; then
   echo "dpkg-deb is required to build the package." >&2
   exit 1
