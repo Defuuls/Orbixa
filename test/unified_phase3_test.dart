@@ -398,6 +398,9 @@ void main() {
       );
       await tester.pump();
 
+      await tester.tap(find.text('Playback'));
+      await tester.pumpAndSettle();
+
       await tester.scrollUntilVisible(
         find.text('Custom Desktop Keybindings'),
         300,
@@ -414,7 +417,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final container = ProviderScope.containerOf(
-        tester.element(find.byType(SettingsScreen)),
+        tester.element(find.byType(SettingsScreen).last),
       );
       expect(container.read(customKeybindingsProvider)['nextPost'], 'n');
     });
@@ -503,19 +506,30 @@ void main() {
       );
       await tester.pump();
 
-      // Drag through the list; gated controls must never appear.
-      final scrollable = find.byType(Scrollable).first;
-      for (var i = 0; i < 25; i++) {
-        expect(find.text('Portable Vault Backup'), findsNothing);
-        expect(find.text('Auto-Archive Watched Threads'), findsNothing);
-        await tester.drag(scrollable, const Offset(0, -400));
-        await tester.pump();
-      }
+      expect(find.text('Archives & Backup'), findsNothing);
+      expect(find.text('Portable Vault Backup'), findsNothing);
+      expect(find.text('Auto-Archive Watched Threads'), findsNothing);
+
+      // Search must not surface gated archive controls either.
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'Search settings (proxy, playback, keybindings, fallback...)',
+        ),
+        'vault',
+      );
+      await tester.pump();
+      expect(find.text('Portable Vault Backup'), findsNothing);
+      expect(find.text('Auto-Archive Watched Threads'), findsNothing);
     });
 
     testWidgets(
       'SettingsScreen shows Sources hub, Archives when enabled, and proxy honesty',
       (tester) async {
+        tester.view.physicalSize = const Size(420, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
         SharedPreferences.setMockInitialValues({
           'orbixa_archives_enabled': true,
           'orbixa_proxy_enabled': true,
@@ -567,21 +581,69 @@ void main() {
         );
         await tester.pump();
 
+        final hubScrollable = find.byType(Scrollable).first;
         await tester.scrollUntilVisible(
-          find.text('Portable Vault Backup'),
-          400,
-          scrollable: find.byType(Scrollable).first,
+          find.text('Archives & Backup'),
+          300,
+          scrollable: hubScrollable,
         );
+        await tester.tap(find.text('Archives & Backup'));
+        await tester.pumpAndSettle();
+        expect(find.text('Portable Vault Backup'), findsOneWidget);
         expect(find.text('Auto-Archive Watched Threads'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
-          find.text('Add Manual HTTPS Source'),
-          400,
+          find.text('Sources'),
+          300,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Sources'), findsOneWidget);
+        await tester.tap(find.text('Sources'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add Manual HTTPS Source'), findsOneWidget);
         expect(find.text('Sync from imageboards.net'), findsOneWidget);
       },
     );
+
+    testWidgets('Settings hub lists destinations and opens Privacy', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(420, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            theme: OrbixaTheme.dark(),
+            home: const Scaffold(body: SettingsScreen()),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Destinations'), findsOneWidget);
+      expect(find.text('Privacy'), findsOneWidget);
+      expect(find.text('Network'), findsOneWidget);
+      expect(find.text('Sources'), findsOneWidget);
+      expect(find.text('Playback'), findsOneWidget);
+      expect(find.text('About'), findsOneWidget);
+      expect(find.text('Archives & Backup'), findsNothing);
+
+      await tester.tap(find.text('Privacy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Privacy & Safety'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Discretion & Filtering'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Discretion & Filtering'), findsOneWidget);
+    });
   });
 }

@@ -55,6 +55,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('About'));
+      await tester.pumpAndSettle();
+
       await tester.scrollUntilVisible(
         find.text('Dark • AMOLED'),
         200,
