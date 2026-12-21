@@ -11,6 +11,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
+import '../../core/networking/http_coordinator.dart';
 import 'orbixa_cached_image.dart';
 import 'video_playback_controller.dart';
 
@@ -75,7 +76,10 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     }
 
     _guard.validateRemoteUri(initial);
-    await _guard.validateResolvedHost(initial);
+    await _guard.validateResolvedHost(
+      initial,
+      lookup: OrbixaHttpCoordinator.shared.resolveHost,
+    );
 
     if (_resolvedUriCache.length >= 128) {
       _resolvedUriCache.remove(_resolvedUriCache.keys.first);

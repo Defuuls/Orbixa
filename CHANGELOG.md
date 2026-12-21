@@ -5,6 +5,11 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [Unreleased]
+
+### Added
+- **Encrypted DNS (DoH)**: API, image, download, and video preflight lookups use DNS-over-HTTPS by default (Cloudflare, with Quad9 and Google as options). Resolver IPs are hardcoded; SSRF checks and DNS IP pinning still run on the answers. Settings can disable DoH or fall back to system DNS.
+
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 
 Point release. The shade stays Prismatic Pearl.

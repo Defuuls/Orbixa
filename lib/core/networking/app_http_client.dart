@@ -342,7 +342,10 @@ class AppPluginHttpClient implements PluginHttpClient {
     if (pooled != null) {
       return pooled.dio;
     }
-    final pinned = await _guard.validateResolvedHost(uri);
+    final pinned = await _guard.validateResolvedHost(
+      uri,
+      lookup: _coordinator.resolveHost,
+    );
     final hopDio = _pinnedDioBuilder(_dio.options, pinned);
     _coordinator.putPinnedClient(uri, dio: hopDio, pinnedAddresses: pinned);
     return hopDio;

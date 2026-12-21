@@ -312,7 +312,10 @@ class DownloadService {
     if (pooled != null) {
       return pooled.dio;
     }
-    final pinned = await _guard.validateResolvedHost(uri);
+    final pinned = await _guard.validateResolvedHost(
+      uri,
+      lookup: _coordinator.resolveHost,
+    );
     final hopDio = AppPluginHttpClient.buildPinnedDio(_dio.options, pinned);
     _coordinator.putPinnedClient(uri, dio: hopDio, pinnedAddresses: pinned);
     return hopDio;
@@ -462,7 +465,10 @@ class DownloadService {
       final uri = Uri.parse(item.url);
       _guard.validateRemoteUri(uri);
       if (resolveDns) {
-        await _guard.validateResolvedHost(uri);
+        await _guard.validateResolvedHost(
+          uri,
+          lookup: _coordinator.resolveHost,
+        );
       }
 
       final destFile = File(canonicalDest);

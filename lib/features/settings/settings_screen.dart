@@ -746,7 +746,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ],
           if (_settingsFilter.isEmpty ||
-              'network proxy fallback archives downloads bandwidth wifi cellular'
+              'network proxy dns doh encrypted fallback archives downloads bandwidth wifi cellular'
                   .contains(_settingsFilter)) ...[
             const SizedBox(height: 20),
             _SectionHeaderWithReset(
@@ -755,7 +755,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ref.watch(maxConcurrentDownloadsProvider) != 3 ||
                   ref.watch(wifiOnlyArchivingProvider) ||
                   ref.watch(thumbnailsOnlyOnCellularProvider) ||
-                  ref.watch(proxyEnabledProvider),
+                  ref.watch(proxyEnabledProvider) ||
+                  !ref.watch(encryptedDnsEnabledProvider) ||
+                  ref.watch(encryptedDnsProviderIdProvider) != 'cloudflare' ||
+                  !ref.watch(encryptedDnsFallbackProvider),
               onReset: () {
                 ref.read(archiveFallbackChainProvider.notifier).state = const [
                   'https://desuarchive.org',
@@ -770,6 +773,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ref.read(proxyTypeProvider.notifier).state = 'http';
                 ref.read(proxyHostProvider.notifier).state = '';
                 ref.read(proxyPortProvider.notifier).state = 8080;
+                ref.read(encryptedDnsEnabledProvider.notifier).state = true;
+                ref.read(encryptedDnsProviderIdProvider.notifier).state =
+                    'cloudflare';
+                ref.read(encryptedDnsFallbackProvider.notifier).state = true;
               },
             ),
             const SizedBox(height: 8),
@@ -824,6 +831,73 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       }
                     },
                   ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.dns_outlined),
+                    title: const Text('Encrypted DNS (DoH)'),
+                    subtitle: Text(
+                      ref.watch(encryptedDnsEnabledProvider)
+                          ? 'Lookups use ${ref.watch(encryptedDnsProviderIdProvider)} over HTTPS before IP pinning'
+                          : 'Uses the OS DNS resolver (plaintext on most networks)',
+                    ),
+                    value: ref.watch(encryptedDnsEnabledProvider),
+                    onChanged: (v) =>
+                        ref.read(encryptedDnsEnabledProvider.notifier).state =
+                            v,
+                  ),
+                  if (ref.watch(encryptedDnsEnabledProvider)) ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.cloud_outlined),
+                      title: const Text('DoH Provider'),
+                      trailing: DropdownButton<String>(
+                        value: _knownValue(
+                          ref.watch(encryptedDnsProviderIdProvider),
+                          const ['cloudflare', 'quad9', 'google'],
+                          'cloudflare',
+                        ),
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'cloudflare',
+                            child: Text('Cloudflare'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'quad9',
+                            child: Text('Quad9'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'google',
+                            child: Text('Google'),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            ref
+                                    .read(
+                                      encryptedDnsProviderIdProvider.notifier,
+                                    )
+                                    .state =
+                                v;
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.restore_outlined),
+                      title: const Text('Fall Back to System DNS'),
+                      subtitle: const Text(
+                        'If DoH fails, use the OS resolver so boards still load',
+                      ),
+                      value: ref.watch(encryptedDnsFallbackProvider),
+                      onChanged: (v) =>
+                          ref
+                                  .read(encryptedDnsFallbackProvider.notifier)
+                                  .state =
+                              v,
+                    ),
+                  ],
                   const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.speed_rounded),

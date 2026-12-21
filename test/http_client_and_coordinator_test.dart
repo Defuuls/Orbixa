@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:orbixa/core/networking/app_http_client.dart';
+import 'package:orbixa/core/networking/encrypted_dns.dart';
 import 'package:orbixa/core/networking/http_coordinator.dart';
 
 void main() {
@@ -143,17 +144,21 @@ void main() {
         var builtDios = 0;
         var shouldFailConnection = false;
 
-        final guard = _StubDnsGuard((host) async {
-          dnsLookups++;
-          return [InternetAddress('93.184.216.34')];
-        });
         final coordinator = OrbixaHttpCoordinator(
           clock: () => now,
           defaultApiInterval: Duration.zero,
           hostIntervals: const <String, Duration>{},
           dnsPoolTtl: const Duration(seconds: 60),
+          dnsResolver: EncryptedDnsResolver(
+            enabled: false,
+            systemLookup: (host) async {
+              dnsLookups++;
+              return [InternetAddress('93.184.216.34')];
+            },
+          ),
         );
         addTearDown(coordinator.clear);
+        const guard = PluginSecurityGuard();
 
         Dio buildFakePinnedDio(
           BaseOptions options,
