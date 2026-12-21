@@ -15,7 +15,7 @@
 - **Browse & Reels:** Read-only board, catalog, thread, and vertical Reels media browsing across 4chan, 8kun, Endchan, Kohlchan, BBW-chan, 2chan, FoolFuuka archives, and custom HTTPS sources.
 - **Offline & Resilience:** SQLite WAL-backed catalog/thread/attachment caching with staleness banners, pruned-thread recovery (saved snapshots, local cached copy, and FoolFuuka archive lookup), and honest partial-failure reporting for starred feeds.
 - **Media & Archiving:** Cross-platform image/WebM/video playback (`libmpv`), local SQLite + FTS5 full-text search with configurable retention, immutable thread snapshots, and offline media downloads.
-- **Privacy & Security:** Local-only storage with zero telemetry, HTTPS-only networking, DNS-pinned SSRF blocking with 60 s connection pooling, per-host rate limiting (`If-Modified-Since` / `304`), and an internal browser with ad/tracker blocking.
+- **Privacy & Security:** Local-only storage with zero telemetry, HTTPS-only networking, DNS-over-HTTPS lookups (Cloudflare / Quad9 / Google) before DNS-pinned SSRF blocking with 60 s connection pooling, per-host rate limiting (`If-Modified-Since` / `304`), and an internal browser with ad/tracker blocking.
 
 ## Supported Platforms & Distribution
 

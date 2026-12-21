@@ -5,7 +5,7 @@
 ## Data Collection
 
 - **No Telemetry or Analytics**: Orbixa does not include any analytics SDKs, crash-reporting trackers, or advertising frameworks.
-- **No Central Servers**: Orbixa connects only to the imageboard and archive sources you explicitly select or register.
+- **No Central Servers**: Orbixa connects only to the imageboard and archive sources you explicitly select or register, plus the DNS-over-HTTPS resolver you choose in Settings (Cloudflare, Quad9, or Google) for encrypted hostname lookups.
 
 ## Local Storage
 

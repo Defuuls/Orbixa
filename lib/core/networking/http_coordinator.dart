@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import 'encrypted_dns.dart';
+
 /// Shared User-Agent header sent by Orbixa HTTP and download clients.
 const String kOrbixaUserAgent = 'Orbixa/20.5 (Read-Only Imageboard Browser)';
 
@@ -55,6 +57,7 @@ class OrbixaHttpCoordinator {
   OrbixaHttpCoordinator({
     DateTime Function()? clock,
     Future<void> Function(Duration)? delay,
+    EncryptedDnsResolver? dnsResolver,
     this.defaultApiInterval = const Duration(milliseconds: 250),
     this.dnsPoolTtl = const Duration(seconds: 60),
     this.maxConditionalCacheEntries = 128,
@@ -63,6 +66,7 @@ class OrbixaHttpCoordinator {
     Map<String, Duration>? hostIntervals,
   }) : _clock = clock ?? DateTime.now,
        _delay = delay ?? Future<void>.delayed,
+       dnsResolver = dnsResolver ?? EncryptedDnsResolver.shared,
        _hostIntervals = <String, Duration>{
          // 4chan API guidelines: <= 1 request per second.
          'a.4cdn.org': const Duration(seconds: 1),
@@ -88,6 +92,13 @@ class OrbixaHttpCoordinator {
   final int maxConditionalCacheEntryBytes;
   final int maxPooledHosts;
   final Map<String, Duration> _hostIntervals;
+
+  /// Encrypted (DoH) or system DNS resolver used before IP pinning.
+  EncryptedDnsResolver dnsResolver;
+
+  /// Resolves [host] through [dnsResolver] for SSRF validation + pinning.
+  Future<List<InternetAddress>> resolveHost(String host) =>
+      dnsResolver.lookup(host);
 
   final Map<String, DateTime> _nextSlotByHost = <String, DateTime>{};
   final LinkedHashMap<String, ConditionalCacheEntry> _conditionalCache =
@@ -266,5 +277,6 @@ class OrbixaHttpCoordinator {
     _pinnedPool.clear();
     _conditionalCache.clear();
     _nextSlotByHost.clear();
+    dnsResolver.clearCache();
   }
 }

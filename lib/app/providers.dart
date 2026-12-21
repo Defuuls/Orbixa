@@ -9,6 +9,8 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/networking/app_http_client.dart';
+import '../core/networking/encrypted_dns.dart';
+import '../core/networking/http_coordinator.dart';
 import '../core/networking/proxy_config.dart';
 import '../features/discovery/discovery_service.dart';
 import '../features/media/video_playback_controller.dart';
@@ -1350,6 +1352,48 @@ final thumbnailsOnlyOnCellularProvider = _persistedBoolProvider(
   'orbixa_thumbnails_only_cellular',
   false,
 );
+
+/// DNS-over-HTTPS (encrypted DNS) settings.
+///
+/// When enabled, hostname lookups for API/media pinning use DoH against a
+/// hardcoded resolver IP (no plaintext DNS bootstrap). SSRF checks and DNS
+/// IP pinning still run on the answers.
+final encryptedDnsEnabledProvider = _persistedBoolProvider(
+  'orbixa_encrypted_dns_enabled',
+  true,
+);
+final encryptedDnsFallbackProvider = _persistedBoolProvider(
+  'orbixa_encrypted_dns_fallback',
+  true,
+);
+final encryptedDnsProviderIdProvider =
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: 'orbixa_encrypted_dns_provider',
+        defaultValue: EncryptedDnsProvider.cloudflare.id,
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );
+
+/// Keeps [EncryptedDnsResolver.shared] in sync with Settings. Watch from the
+/// app shell so toggles apply without restarting.
+final encryptedDnsSyncProvider = Provider<EncryptedDnsResolver>((ref) {
+  final enabled = ref.watch(encryptedDnsEnabledProvider);
+  final providerId = ref.watch(encryptedDnsProviderIdProvider);
+  final fallback = ref.watch(encryptedDnsFallbackProvider);
+  final provider =
+      EncryptedDnsProvider.tryParse(providerId) ??
+      EncryptedDnsProvider.cloudflare;
+  final resolver = EncryptedDnsResolver.shared;
+  resolver.configure(
+    enabled: enabled,
+    provider: provider,
+    fallbackToSystem: fallback,
+  );
+  OrbixaHttpCoordinator.shared.dnsResolver = resolver;
+  return resolver;
+});
 
 /// Built-in HTTP/SOCKS5 proxy settings.
 final proxyEnabledProvider = _persistedBoolProvider(

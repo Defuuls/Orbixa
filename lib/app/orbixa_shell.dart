@@ -186,6 +186,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(encryptedDnsSyncProvider);
     final size = MediaQuery.sizeOf(context);
     DevicePerformance.applyForViewport(size);
     final isCompactTablet = size.width < 1100;

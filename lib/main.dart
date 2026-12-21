@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/orbixa_shell.dart';
 import 'app/providers.dart';
 import 'app/theme.dart';
+import 'core/networking/encrypted_dns.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'platform/device_performance.dart';
@@ -31,6 +32,15 @@ Future<void> main() async {
 
   final db = OrbixaDatabase.openFile(dbPath);
   final prefs = await SharedPreferences.getInstance();
+  EncryptedDnsResolver.shared.configure(
+    enabled: prefs.getBool('orbixa_encrypted_dns_enabled') ?? true,
+    provider:
+        EncryptedDnsProvider.tryParse(
+          prefs.getString('orbixa_encrypted_dns_provider'),
+        ) ??
+        EncryptedDnsProvider.cloudflare,
+    fallbackToSystem: prefs.getBool('orbixa_encrypted_dns_fallback') ?? true,
+  );
   final retentionDays = prefs.getInt(kCacheRetentionDaysPrefKey) ?? 30;
   if (retentionDays > 0) {
     db.pruneOldCachedData(retention: Duration(days: retentionDays));
