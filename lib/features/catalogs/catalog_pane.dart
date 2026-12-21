@@ -1342,60 +1342,90 @@ class _FullHeightThreadCard extends StatelessWidget {
 
     Widget? mediaSection;
     if (primaryUrl != null && primaryUrl.isNotEmpty) {
-      final image = OrbixaCachedImage(
-        url: primaryUrl,
-        fallbackUrl: thumbnailUrl,
-        width: double.infinity,
-        fit: BoxFit.fitWidth,
-        errorWidget: Container(
-          width: double.infinity,
-          height: 180,
-          color: Colors.black26,
-          alignment: Alignment.center,
-          child: const Icon(Icons.image_not_supported),
-        ),
-      );
-      final sizedMedia = ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 460),
-        child: hasDimensions
-            ? AspectRatio(aspectRatio: width / height, child: image)
-            : image,
-      );
-      mediaSection = isVideo
-          ? Stack(
-              alignment: Alignment.bottomRight,
-              children: [
-                sizedMedia,
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.play_arrow_rounded,
-                            size: 16,
-                            color: Colors.white,
+      // A portrait clip (phone video) used to shrink to its aspect ratio and
+      // then sit on the trailing edge, because the card stretches the stack
+      // and the stack aligned its child bottom-right. Keep the file's
+      // orientation and center that frame in the card.
+      mediaSection = LayoutBuilder(
+        builder: (context, constraints) {
+          const maxMediaHeight = 460.0;
+          final maxWidth =
+              constraints.maxWidth.isFinite && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : 320.0;
+          final aspect = hasDimensions
+              ? (width / height).clamp(0.45, 2.4)
+              : 16 / 9;
+          var frameWidth = maxWidth;
+          var frameHeight = frameWidth / aspect;
+          if (frameHeight > maxMediaHeight) {
+            frameHeight = maxMediaHeight;
+            frameWidth = frameHeight * aspect;
+          }
+          final image = OrbixaCachedImage(
+            url: primaryUrl,
+            fallbackUrl: thumbnailUrl != primaryUrl ? thumbnailUrl : null,
+            width: frameWidth,
+            height: frameHeight,
+            fit: BoxFit.cover,
+            errorWidget: Container(
+              width: frameWidth,
+              height: frameHeight,
+              color: Colors.black26,
+              alignment: Alignment.center,
+              child: const Icon(Icons.image_not_supported),
+            ),
+          );
+          return Align(
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: frameWidth,
+              height: frameHeight,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  image,
+                  if (isVideo)
+                    const Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xA6000000),
+                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
                           ),
-                          SizedBox(width: 2),
-                          Text(
-                            'Video',
-                            style: TextStyle(color: Colors.white, fontSize: 12),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.play_arrow_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              SizedBox(width: 2),
+                              Text(
+                                'Video',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ],
-            )
-          : sizedMedia;
+                ],
+              ),
+            ),
+          );
+        },
+      );
     }
 
     return MouseRegion(

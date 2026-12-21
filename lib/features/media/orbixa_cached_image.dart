@@ -223,35 +223,52 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       return LayoutBuilder(
         builder: (context, constraints) {
-          final effectiveWidth =
+          final layoutWidth =
               (widget.width != null &&
                   widget.width!.isFinite &&
                   widget.width! > 0)
-              ? widget.width!
-              : (constraints.maxWidth.isFinite && constraints.maxWidth > 0
-                    ? constraints.maxWidth
-                    : null);
-          final rawCacheWidth = !_disableResize && effectiveWidth != null
-              ? (effectiveWidth * dpr).round()
+              ? widget.width
               : null;
-          final profile = DevicePerformance.current;
-          final cacheWidth = (rawCacheWidth != null && rawCacheWidth > 0)
-              ? profile.capDecode(rawCacheWidth)
-              : null;
-          final rawCacheHeight =
-              !_disableResize &&
-                  widget.height != null &&
+          final layoutHeight =
+              (widget.height != null &&
                   widget.height!.isFinite &&
-                  widget.height! > 0
-              ? (widget.height! * dpr).round()
+                  widget.height! > 0)
+              ? widget.height
               : null;
-          final cacheHeight = (rawCacheHeight != null && rawCacheHeight > 0)
-              ? profile.capDecode(rawCacheHeight)
-              : null;
+          final effectiveWidth =
+              layoutWidth ??
+              (constraints.maxWidth.isFinite && constraints.maxWidth > 0
+                  ? constraints.maxWidth
+                  : null);
+          // Image.file's default resize policy is exact. Passing both axes
+          // stretches a portrait thumbnail into the widget box (and the iOS
+          // codec often rejects that size). One edge keeps the file's
+          // orientation and lets BoxFit crop or letterbox it.
+          int? cacheWidth;
+          int? cacheHeight;
+          if (!_disableResize) {
+            final profile = DevicePerformance.current;
+            final rawWidth = effectiveWidth != null
+                ? profile.capDecode((effectiveWidth * dpr).round())
+                : 0;
+            final rawHeight = layoutHeight != null
+                ? profile.capDecode((layoutHeight * dpr).round())
+                : 0;
+            if (rawWidth > 0 && (rawHeight <= 0 || rawWidth <= rawHeight)) {
+              cacheWidth = rawWidth;
+            } else if (rawHeight > 0) {
+              cacheHeight = rawHeight;
+            }
+          }
           return Image.file(
             _cachedFile!,
-            width: widget.width,
-            height: widget.height,
+            // A new state when the decode size changes, so a failed resized
+            // attempt cannot reuse its error and skip the unscaled retry.
+            key: ValueKey(
+              '${_cachedFile!.path}:$_disableResize:$_resolveEpoch',
+            ),
+            width: layoutWidth,
+            height: layoutHeight,
             cacheWidth: cacheWidth,
             cacheHeight: cacheHeight,
             fit: widget.fit,
@@ -267,8 +284,8 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
                   }
                 });
                 return SizedBox(
-                  width: widget.width,
-                  height: widget.height,
+                  width: layoutWidth,
+                  height: layoutHeight,
                   child: const Center(
                     child: SizedBox(
                       width: 18,
@@ -292,8 +309,8 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
                   }
                 });
                 return SizedBox(
-                  width: widget.width,
-                  height: widget.height,
+                  width: layoutWidth,
+                  height: layoutHeight,
                   child: const Center(
                     child: SizedBox(
                       width: 18,

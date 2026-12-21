@@ -12,6 +12,9 @@ Point release. The shade stays Prismatic Pearl.
 ### Added
 - **Several sites in onboarding**: The first setup step is a checklist. Every site left checked stays available together. Unchecking one turns only that site off. One of the checked sites opens first.
 
+### Fixed
+- **Thumbnails keep their orientation**: Catalog and thread pictures decode on one edge, so a portrait clip is no longer stretched into the card. On iPad, a tall video sits in the center of a full-height card instead of a strip on the right. A failed resized decode retries once without that resize before the broken-image icon is shown.
+
 ## [20.3] — Prismatic Pearl (`#E6E2DC`) - 2026-12-20
 
 Point release. The shade stays Prismatic Pearl.
