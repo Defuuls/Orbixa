@@ -5,6 +5,16 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [Unreleased]
+
+### Fixed
+- **Vault import key isolation**: Imported preference maps only restore `orbixa_*` keys, matching export filtering.
+- **Blocklist fetch redirects**: Remote EasyList-style updates no longer follow HTTP redirects off the allowlisted hosts.
+- **Browser/onboarding start URLs**: Initial and onboarding browser URLs are validated against the security guard before the first load; HTTP is upgraded to HTTPS.
+- **Download DNS pinning**: Media downloads reuse the same DNS-pinned socket path as API requests when DNS resolution is enabled.
+- **Alternate private IP literals**: Decimal, octal, hex, and abbreviated IPv4 host forms that map to loopback or private ranges are blocked.
+- **User-Agent version**: HTTP clients identify as `Orbixa/20.4`.
+
 ## [20.4] — Prismatic Pearl (`#E6E2DC`) - 2026-12-20
 
 Point release. The shade stays Prismatic Pearl.

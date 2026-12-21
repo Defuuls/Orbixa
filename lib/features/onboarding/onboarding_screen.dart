@@ -536,19 +536,20 @@ class _BrowserSetupPageState extends ConsumerState<_BrowserSetupPage> {
       setState(() => _urlError = null);
       return;
     }
-    final normalized =
-        trimmed.startsWith('http://') || trimmed.startsWith('https://')
+    final normalized = trimmed.startsWith('https://')
         ? trimmed
+        : trimmed.startsWith('http://')
+        ? 'https://${trimmed.substring(7)}'
         : 'https://$trimmed';
     final uri = Uri.tryParse(normalized);
     if (uri == null) {
-      setState(() => _urlError = 'Enter a valid HTTP or HTTPS URL.');
+      setState(() => _urlError = 'Enter a valid HTTPS URL.');
       return;
     }
     try {
-      _guard.validateRemoteUri(uri, allowHttp: true);
+      _guard.validateRemoteUri(uri);
     } on PluginSecurityException {
-      setState(() => _urlError = 'Only public HTTP/HTTPS URLs are allowed.');
+      setState(() => _urlError = 'Only public HTTPS URLs are allowed.');
       return;
     }
     ref.read(browserLastUrlProvider.notifier).state = uri.toString();

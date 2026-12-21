@@ -46,6 +46,28 @@ void main() {
       }
     });
 
+    test('blocks alternate IPv4 literal forms that map to private ranges', () {
+      const blocked = [
+        'https://2130706433/boards.json', // 127.0.0.1 dword
+        'https://0x7f000001/boards.json', // 127.0.0.1 hex dword
+        'https://0177.0.0.1/boards.json', // octal first octet
+        'https://0x7f.0.0.1/boards.json', // hex first octet
+        'https://127.1/boards.json', // abbreviated loopback
+        'https://10.1/boards.json', // abbreviated RFC1918
+      ];
+      for (final raw in blocked) {
+        expect(
+          () => guard.validateRemoteUri(Uri.parse(raw)),
+          throwsA(isA<PluginSecurityException>()),
+          reason: 'Expected $raw to be blocked',
+        );
+      }
+      expect(
+        guard.validateRemoteUri(Uri.parse('https://8.8.8.8/ok')).host,
+        '8.8.8.8',
+      );
+    });
+
     test('enforces plugin domain isolation and capability checks', () {
       const plugin = Plugin(
         id: 'test.plugin',

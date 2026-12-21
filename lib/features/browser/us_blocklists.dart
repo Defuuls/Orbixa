@@ -387,13 +387,16 @@ Future<String> _defaultFetch(Uri url) async {
     BaseOptions(
       connectTimeout: const Duration(seconds: 12),
       receiveTimeout: const Duration(seconds: 30),
-      followRedirects: true,
-      maxRedirects: 3,
+      // Do not follow redirects: the initial host is allowlisted, but a
+      // redirected hop could leave that set and become an SSRF vector.
+      followRedirects: false,
+      maxRedirects: 0,
       responseType: ResponseType.plain,
       headers: const {
         'User-Agent': kOrbixaUserAgent,
         'Accept': 'text/plain, */*',
       },
+      validateStatus: (status) => status != null && status < 400,
     ),
   );
   try {

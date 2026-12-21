@@ -87,9 +87,14 @@ class VaultService {
     }
     final map = Map<String, dynamic>.from(decoded);
     var prefsRestored = 0;
-    if (prefs != null && map['preferences'] is Map<String, dynamic>) {
-      final prefMap = map['preferences'] as Map<String, dynamic>;
+    if (prefs != null && map['preferences'] is Map) {
+      final prefMap = Map<String, dynamic>.from(map['preferences'] as Map);
       for (final entry in prefMap.entries) {
+        // Mirror export: only restore Orbixa-owned keys so a malicious vault
+        // cannot inject arbitrary SharedPreferences entries (proxy, paths, etc.).
+        if (!entry.key.startsWith('orbixa_')) {
+          continue;
+        }
         final v = entry.value;
         if (v is bool) {
           await prefs.setBool(entry.key, v);

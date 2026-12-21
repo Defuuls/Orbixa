@@ -100,15 +100,19 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
   }
 
   String _normalizeInitialUrl(String? raw) {
+    const fallback = 'https://example.com';
     final trimmed = raw?.trim() ?? '';
-    if (trimmed.isEmpty) return 'https://example.com';
-    if (trimmed.startsWith('https://')) {
-      return trimmed;
+    if (trimmed.isEmpty) return fallback;
+    final candidate = trimmed.startsWith('https://')
+        ? trimmed
+        : trimmed.startsWith('http://')
+        ? 'https://${trimmed.substring(7)}'
+        : 'https://$trimmed';
+    final uri = Uri.tryParse(candidate);
+    if (uri == null || !_isAllowedNavigationUri(uri)) {
+      return fallback;
     }
-    if (trimmed.startsWith('http://')) {
-      return 'https://${trimmed.substring(7)}';
-    }
-    return 'https://$trimmed';
+    return uri.toString();
   }
 
   bool _isAllowedNavigationUri(Uri uri) {

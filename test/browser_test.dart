@@ -180,6 +180,27 @@ plain.example.net
   );
 
   testWidgets(
+    'OrbixaBrowserScreen rejects private initial URLs before first load',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'orbixa_browser_last_url': 'https://127.0.0.1/admin',
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: const MaterialApp(home: OrbixaBrowserScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('https://example.com'), findsWidgets);
+      expect(find.textContaining('127.0.0.1'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'OrbixaBrowserScreen restores last URL, toggles adblock & bookmarks',
     (tester) async {
       SharedPreferences.setMockInitialValues({

@@ -10,6 +10,8 @@ Orbixa is a **strictly read-only** cross-platform imageboard browser and media a
 - **Known Scope Boundaries**:
   - **Video playback (`media_kit` / `libmpv`)**: Orbixa performs pre-flight URI and DNS validation before opening a stream, after which `libmpv` opens the HTTPS stream directly (it does not route video bytes through a local Dart proxy).
   - **Direct Pinned Sockets**: DNS-pinned connections connect directly to validated origin IPs and do not currently tunnel through system HTTP proxies.
+  - **User HTTP proxy**: When a custom proxy Dio client is configured, DNS pinning is skipped for that client; host-literal SSRF checks still apply. Treat a configured proxy as trusted.
+  - **In-app WebView**: Navigation is HTTPS-only with host-literal private-network blocking. Subresource loads are not DNS-pinned; prefer the system browser for untrusted destinations when stronger isolation is required.
 - **Download Safety**: Filenames are sanitized against path traversal, payloads are size-capped, and executable/script magic bytes (ELF, PE/MZ, Mach-O, HTML) are rejected before saving.
 - **Isolated Credentials**: Per-source credentials are stored encrypted at rest using Android Keystore (AES-GCM) and iOS Keychain, keyed by `sourceId`.
 
