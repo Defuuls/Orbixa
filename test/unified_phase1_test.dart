@@ -28,7 +28,7 @@ class _CompletedOnboarding extends OnboardingController {
 void main() {
   group('Unified Roadmap Phase 1', () {
     testWidgets(
-      'Pinned Reference Media renders the phone PiP on phone and iPad',
+      'Pinned Reference Media renders side-pane on wide and PiP on phone',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final db = OrbixaDatabase.openInMemory();
@@ -74,9 +74,10 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.byType(PinnedMediaPipWindow), findsOneWidget);
-        expect(find.text('ref_sheet.png'), findsOneWidget);
+        expect(find.byType(PinnedMediaSidePane), findsOneWidget);
+        expect(find.text('Pinned Reference'), findsOneWidget);
 
+        // Mobile: PiP Window
         tester.view.physicalSize = const Size(400, 800);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));

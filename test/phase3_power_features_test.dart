@@ -281,10 +281,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byTooltip('Privacy and connection'));
+        expect(find.byTooltip('Offline Mode: Off'), findsOneWidget);
+        await tester.tap(find.byTooltip('Offline Mode: Off'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Offline Mode').last);
-        await tester.pumpAndSettle();
+        expect(find.byTooltip('Offline Mode: On'), findsOneWidget);
         expect(prefs.getBool('orbixa_offline_only'), isTrue);
 
         // Select board so CatalogPane renders search field, then press '/'
