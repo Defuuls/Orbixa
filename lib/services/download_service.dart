@@ -8,10 +8,17 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:path/path.dart' as p;
+import '../core/errors/orbixa_error.dart';
 import '../core/networking/app_http_client.dart';
 import '../core/networking/http_coordinator.dart';
 import '../features/media/library_video_poster.dart';
 import 'perceptual_hash_service.dart';
+
+/// Shown while a partial is discarded because the host rejects Range resume.
+const String kRestartingNoResumeMessage = 'Restarting (no resume)';
+
+/// Minimum gap between mid-transfer progress upserts.
+const Duration _progressUpsertInterval = Duration(milliseconds: 250);
 
 /// Persistent, UI-independent download manager with resume, retry, and deduplication.
 class DownloadService {
@@ -485,12 +492,15 @@ class DownloadService {
       if (existingBytes > 0) {
         useResume = await _headAcceptRangesWithRedirects(uri, cancelToken);
       }
+      final discardingPartial = existingBytes > 0 && !useResume;
 
       var current = item.copyWith(
         status: DownloadStatus.downloading,
         updatedAt: DateTime.now(),
         supportsRange: useResume,
         bytesReceived: useResume ? existingBytes : 0,
+        // Clear prior failure copy; surface restart notice when Range is unavailable.
+        errorMessage: discardingPartial ? kRestartingNoResumeMessage : '',
       );
       _db.upsertDownload(current);
 
@@ -518,12 +528,21 @@ class DownloadService {
         );
       }
 
+      final knownTotal = contentLength != null
+          ? baseBytes + contentLength
+          : current.totalBytes;
+      if (knownTotal != null && knownTotal != current.totalBytes) {
+        current = current.copyWith(totalBytes: knownTotal);
+        _db.upsertDownload(current);
+      }
+
       final appendMode =
           useResume && response.statusCode == 206 && await partialFile.exists();
       final raf = await partialFile.open(
         mode: appendMode ? FileMode.append : FileMode.write,
       );
       var receivedNow = 0;
+      var lastProgressWrite = DateTime.fromMillisecondsSinceEpoch(0);
       try {
         final stream = response.data?.stream;
         if (stream != null) {
@@ -535,6 +554,16 @@ class DownloadService {
               );
             }
             await raf.writeFrom(chunk);
+            final now = DateTime.now();
+            if (now.difference(lastProgressWrite) >= _progressUpsertInterval) {
+              lastProgressWrite = now;
+              current = current.copyWith(
+                bytesReceived: baseBytes + receivedNow,
+                totalBytes: knownTotal ?? current.totalBytes,
+                updatedAt: now,
+              );
+              _db.upsertDownload(current);
+            }
           }
         }
       } catch (e) {
@@ -627,6 +656,7 @@ class DownloadService {
         bytesReceived: totalLength,
         totalBytes: totalLength,
         sha256Hash: hash,
+        errorMessage: '',
       );
       _db.upsertDownload(current);
       if (onFileCompleted != null) {
@@ -660,7 +690,7 @@ class DownloadService {
         status: DownloadStatus.failed,
         updatedAt: DateTime.now(),
         retryCount: item.retryCount + 1,
-        errorMessage: e.toString(),
+        errorMessage: describeOrbixaError(e, resource: 'download').summary,
       );
       _db.upsertDownload(failed);
       return failed;
@@ -669,7 +699,7 @@ class DownloadService {
         status: DownloadStatus.failed,
         updatedAt: DateTime.now(),
         retryCount: item.retryCount + 1,
-        errorMessage: e.toString(),
+        errorMessage: describeOrbixaError(e, resource: 'download').summary,
       );
       _db.upsertDownload(failed);
       return failed;

@@ -16,6 +16,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Real hover keyframe scrub**: On wide layouts, catalog/Reels video thumbs lazily seek with media_kit, capture a short JPEG strip, and scrub real frames on hover (cached in memory + disk). “Keyframe n/N” is shown only when frames exist.
 - **What's New notes**: The update banner and Settings → About → What's New open the bundled `CHANGELOG.md` notes for the installed version (and Unreleased when present), instead of a vague Settings dead end.
 - **Portable Vault file backup**: With Archives enabled, Vault export uses a desktop save dialog or the mobile share sheet, and import picks a JSON file — no clipboard-only path.
+- **Live download progress**: Queue rows update `bytesReceived` during transfer (not only at start/end). Non-range hosts that discard a partial show **Restarting (no resume)**.
 
 ### Changed
 - **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.
@@ -25,6 +26,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Slim first-run browser page**: Onboarding keeps a short optional Browser step (adblocker only). Start page presets and custom URL setup stay in Settings so archive-first users are not buried in browser chrome.
 - **Library media parity**: Local library images use the same decode-budget and visible retry affordance as remote `OrbixaCachedImage`. Downloaded videos store a board-thumb sidecar poster for grid/wall previews.
 - **macOS decode budgets**: Large Apple windows (≥ 1400×900) share the Debian desktop image-cache and decode caps instead of phone/pad limits.
+- **Resume All**: Fans work through `maxConcurrentDownloads` instead of a serial 350 ms loop.
+- **Download errors**: Failures use `describeOrbixaError` / `OrbixaError` copy instead of raw exception strings.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 

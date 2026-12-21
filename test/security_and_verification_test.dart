@@ -308,7 +308,7 @@ void main() {
         );
         final result = await svc.processDownload(escapedItem);
         expect(result.status, DownloadStatus.failed);
-        expect(result.errorMessage, contains('outside downloads directory'));
+        expect(result.errorMessage, contains('Blocked by security'));
       },
     );
 
