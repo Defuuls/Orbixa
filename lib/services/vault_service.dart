@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,15 @@ class VaultService {
   const VaultService();
 
   static const int currentVaultVersion = 1;
+
+  /// Suggested filename for a Portable Vault JSON export (UTC stamp).
+  static String suggestedExportFilename([DateTime? at]) {
+    final stamp = (at ?? DateTime.now().toUtc())
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .replaceAll('.', '-');
+    return 'orbixa-vault-$stamp.json';
+  }
 
   String exportVaultJson({
     required OrbixaDatabase database,

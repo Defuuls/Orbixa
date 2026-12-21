@@ -15,6 +15,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Cellular thumbnail honesty**: When Thumbnails-Only on Cellular is serving a board thumb in the fullscreen viewer, a persistent “Thumbnail · Load full” chip upgrades the current item.
 - **Real hover keyframe scrub**: On wide layouts, catalog/Reels video thumbs lazily seek with media_kit, capture a short JPEG strip, and scrub real frames on hover (cached in memory + disk). “Keyframe n/N” is shown only when frames exist.
 - **What's New notes**: The update banner and Settings → About → What's New open the bundled `CHANGELOG.md` notes for the installed version (and Unreleased when present), instead of a vague Settings dead end.
+- **Portable Vault file backup**: With Archives enabled, Vault export uses a desktop save dialog or the mobile share sheet, and import picks a JSON file — no clipboard-only path.
 
 ### Changed
 - **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.

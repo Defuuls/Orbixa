@@ -15,6 +15,7 @@ import 'package:orbixa/features/media/masonry_wall_pane.dart';
 import 'package:orbixa/features/media/media_diff_viewer_screen.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
+import 'package:orbixa/platform/platform_bridge.dart';
 import 'package:orbixa/plugins/registry/plugin_registry.dart';
 import 'package:orbixa/services/board_thread_service.dart';
 import 'package:orbixa/services/contact_sheet_exporter.dart';
@@ -591,6 +592,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Portable Vault Backup'), findsOneWidget);
         expect(find.text('Auto-Archive Watched Threads'), findsOneWidget);
+        expect(find.textContaining('Vault JSON file'), findsOneWidget);
+        expect(
+          find.text(
+            PlatformBridge.prefersSaveDialogForTextExport ? 'Save' : 'Share',
+          ),
+          findsWidgets,
+        );
+        expect(find.text('Import'), findsWidgets);
         await tester.pageBack();
         await tester.pumpAndSettle();
 
@@ -645,5 +654,125 @@ void main() {
       );
       expect(find.text('Discretion & Filtering'), findsOneWidget);
     });
+
+    testWidgets(
+      'Portable Vault Save/Share and Import use PlatformBridge files',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(900, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        SharedPreferences.setMockInitialValues({
+          'orbixa_archives_enabled': true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+
+        final bridge = _FakeVaultPlatformBridge(
+          exportResult: TextFileExportResult.saved,
+          importJson: '''
+{
+  "vaultVersion": 1,
+  "preferences": {},
+  "favorites": [
+    {
+      "id": "fourchan:g",
+      "kind": "board",
+      "sourceId": "fourchan",
+      "boardId": "g",
+      "title": "Technology",
+      "createdAt": "2026-12-21T00:00:00.000Z"
+    }
+  ],
+  "snapshots": []
+}
+''',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              platformBridgeProvider.overrideWithValue(bridge),
+            ],
+            child: MaterialApp(
+              theme: OrbixaTheme.dark(),
+              home: const Scaffold(body: SettingsScreen()),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.enterText(
+          find.widgetWithText(
+            TextField,
+            'Search settings (proxy, playback, keybindings, fallback...)',
+          ),
+          'vault',
+        );
+        await tester.pumpAndSettle();
+
+        final exportLabel = PlatformBridge.prefersSaveDialogForTextExport
+            ? 'Save'
+            : 'Share';
+        final exportButton = find.widgetWithText(TextButton, exportLabel);
+        expect(exportButton, findsOneWidget);
+        await tester.ensureVisible(exportButton);
+        await tester.tap(exportButton);
+        await tester.pumpAndSettle();
+        expect(bridge.exportCalls, 1);
+        expect(find.text('Portable Vault saved to file.'), findsOneWidget);
+
+        // Dismiss the export snackbar so it does not intercept the Import tap.
+        ScaffoldMessenger.of(
+          tester.element(find.byType(SettingsScreen)),
+        ).hideCurrentSnackBar();
+        await tester.pumpAndSettle();
+
+        final importButton = find.widgetWithText(TextButton, 'Import');
+        expect(importButton, findsOneWidget);
+        await tester.ensureVisible(importButton);
+        await tester.tap(importButton);
+        await tester.pumpAndSettle();
+        expect(bridge.importCalls, 1);
+        expect(db.getFavorites(), hasLength(1));
+        expect(find.textContaining('Imported 1 favorites'), findsOneWidget);
+      },
+    );
   });
+}
+
+class _FakeVaultPlatformBridge extends PlatformBridge {
+  _FakeVaultPlatformBridge({
+    required this.exportResult,
+    required this.importJson,
+  });
+
+  final TextFileExportResult exportResult;
+  final String importJson;
+  int exportCalls = 0;
+  int importCalls = 0;
+
+  @override
+  Future<TextFileExportResult> exportTextFile({
+    required String filename,
+    required String contents,
+    String mimeType = 'application/json',
+  }) async {
+    exportCalls++;
+    expect(filename, startsWith('orbixa-vault-'));
+    expect(filename, endsWith('.json'));
+    expect(contents, contains('"vaultVersion"'));
+    return exportResult;
+  }
+
+  @override
+  Future<String?> importTextFile({
+    String mimeType = 'application/json',
+    List<String> extensions = const ['json'],
+  }) async {
+    importCalls++;
+    return importJson;
+  }
 }

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -502,6 +503,10 @@ void main() {
         final jsonStr = const VaultService().exportVaultJson(
           database: db1,
           prefs: prefs1,
+        );
+        expect(
+          VaultService.suggestedExportFilename(DateTime.utc(2026, 12, 21, 12)),
+          'orbixa-vault-2026-12-21T12-00-00-000Z.json',
         );
 
         SharedPreferences.setMockInitialValues({});

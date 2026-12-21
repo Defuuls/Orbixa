@@ -9,6 +9,14 @@ import UniformTypeIdentifiers
   private let channelName = "com.orbixa/platform"
   private let downloadBookmarkKey = "orbixa_custom_download_bookmark"
   private var pendingPickResult: FlutterResult?
+  private var pendingImportResult: FlutterResult?
+  private var pendingExportResult: FlutterResult?
+  private var documentPickerMode: DocumentPickerMode = .folder
+
+  private enum DocumentPickerMode {
+    case folder
+    case importText
+  }
 
   override func application(
     _ application: UIApplication,
@@ -50,6 +58,16 @@ import UniformTypeIdentifiers
         self?.exportToPhotos(localPath: localPath, mimeType: mimeType, result: result)
       case "pickDownloadLocation":
         self?.presentFolderPicker(result: result)
+      case "exportTextFile":
+        guard let args = call.arguments as? [String: Any],
+              let filename = args["filename"] as? String,
+              let contents = args["contents"] as? String else {
+          result("failed")
+          return
+        }
+        self?.shareTextFile(filename: filename, contents: contents, result: result)
+      case "importTextFile":
+        self?.presentTextFileImporter(result: result)
       case "saveToCustomLocation":
         guard let args = call.arguments as? [String: Any],
               let localPath = args["localPath"] as? String,
@@ -125,11 +143,90 @@ import UniformTypeIdentifiers
         result(nil)
         return
       }
+      self.documentPickerMode = .folder
       self.pendingPickResult = result
       let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
       picker.delegate = self
       picker.allowsMultipleSelection = false
       presenter.present(picker, animated: true)
+    }
+  }
+
+  private func presentTextFileImporter(result: @escaping FlutterResult) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      if let previous = self.pendingImportResult {
+        previous(nil)
+        self.pendingImportResult = nil
+      }
+      guard let presenter = self.topViewController() else {
+        result(nil)
+        return
+      }
+      self.documentPickerMode = .importText
+      self.pendingImportResult = result
+      var types: [UTType] = [.json, .plainText, .data]
+      if let json = UTType(filenameExtension: "json") {
+        types.insert(json, at: 0)
+      }
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
+      picker.delegate = self
+      picker.allowsMultipleSelection = false
+      presenter.present(picker, animated: true)
+    }
+  }
+
+  private func shareTextFile(
+    filename: String,
+    contents: String,
+    result: @escaping FlutterResult
+  ) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else {
+        result("failed")
+        return
+      }
+      guard let presenter = self.topViewController() else {
+        result("failed")
+        return
+      }
+      let safeName = URL(fileURLWithPath: filename).lastPathComponent
+      let baseName = safeName.isEmpty ? "orbixa-vault.json" : safeName
+      let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(baseName)
+      do {
+        if FileManager.default.fileExists(atPath: tempURL.path) {
+          try FileManager.default.removeItem(at: tempURL)
+        }
+        try contents.write(to: tempURL, atomically: true, encoding: .utf8)
+      } catch {
+        result("failed")
+        return
+      }
+      if let previous = self.pendingExportResult {
+        previous("cancelled")
+        self.pendingExportResult = nil
+      }
+      self.pendingExportResult = result
+      let activity = UIActivityViewController(activityItems: [tempURL], applicationActivities: nil)
+      activity.completionWithItemsHandler = { [weak self] _, completed, _, _ in
+        let callback = self?.pendingExportResult
+        self?.pendingExportResult = nil
+        callback?(completed ? "shared" : "cancelled")
+      }
+      if let popover = activity.popoverPresentationController {
+        popover.sourceView = presenter.view
+        popover.sourceRect = CGRect(
+          x: presenter.view.bounds.midX,
+          y: presenter.view.bounds.midY,
+          width: 1,
+          height: 1
+        )
+        popover.permittedArrowDirections = []
+      }
+      presenter.present(activity, animated: true)
     }
   }
 
@@ -145,31 +242,53 @@ import UniformTypeIdentifiers
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    let callback = pendingPickResult
-    pendingPickResult = nil
-    guard let url = urls.first else {
-      callback?(nil)
-      return
+    switch documentPickerMode {
+    case .importText:
+      let callback = pendingImportResult
+      pendingImportResult = nil
+      guard let url = urls.first else {
+        callback?(nil)
+        return
+      }
+      let accessed = url.startAccessingSecurityScopedResource()
+      defer {
+        if accessed { url.stopAccessingSecurityScopedResource() }
+      }
+      callback?(try? String(contentsOf: url, encoding: .utf8))
+    case .folder:
+      let callback = pendingPickResult
+      pendingPickResult = nil
+      guard let url = urls.first else {
+        callback?(nil)
+        return
+      }
+      let accessed = url.startAccessingSecurityScopedResource()
+      defer {
+        if accessed { url.stopAccessingSecurityScopedResource() }
+      }
+      if let bookmark = try? url.bookmarkData(
+        options: .minimalBookmark,
+        includingResourceValuesForKeys: nil,
+        relativeTo: nil
+      ) {
+        UserDefaults.standard.set(bookmark, forKey: downloadBookmarkKey)
+      }
+      let label = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
+      callback?(["uri": url.path, "label": label])
     }
-    let accessed = url.startAccessingSecurityScopedResource()
-    defer {
-      if accessed { url.stopAccessingSecurityScopedResource() }
-    }
-    if let bookmark = try? url.bookmarkData(
-      options: .minimalBookmark,
-      includingResourceValuesForKeys: nil,
-      relativeTo: nil
-    ) {
-      UserDefaults.standard.set(bookmark, forKey: downloadBookmarkKey)
-    }
-    let label = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
-    callback?(["uri": url.path, "label": label])
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-    let callback = pendingPickResult
-    pendingPickResult = nil
-    callback?(nil)
+    switch documentPickerMode {
+    case .importText:
+      let callback = pendingImportResult
+      pendingImportResult = nil
+      callback?(nil)
+    case .folder:
+      let callback = pendingPickResult
+      pendingPickResult = nil
+      callback?(nil)
+    }
   }
 
   private func saveFileToCustomFolder(

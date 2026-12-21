@@ -13,10 +13,14 @@ import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.BufferedReader
 import java.io.File
+import java.io.InputStreamReader
+import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -27,7 +31,9 @@ class MainActivity : FlutterActivity() {
     private val channelName = "com.orbixa/platform"
     private val keystoreAlias = "com.orbixa.credentials.aes"
     private val requestPickDirectory = 4107
+    private val requestOpenTextFile = 4109
     private var pendingPickResult: MethodChannel.Result? = null
+    private var pendingImportResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +89,31 @@ class MainActivity : FlutterActivity() {
                             )
                         }
                         startActivityForResult(intent, requestPickDirectory)
+                    }
+                    "exportTextFile" -> {
+                        val filename = call.argument<String>("filename")
+                        val contents = call.argument<String>("contents")
+                        val mimeType = call.argument<String>("mimeType") ?: "application/json"
+                        if (filename.isNullOrBlank() || contents == null) {
+                            result.success("failed")
+                            return@setMethodCallHandler
+                        }
+                        result.success(shareTextFile(filename, contents, mimeType))
+                    }
+                    "importTextFile" -> {
+                        if (pendingImportResult != null) {
+                            pendingImportResult?.success(null)
+                            pendingImportResult = null
+                        }
+                        pendingImportResult = result
+                        val mimeType = call.argument<String>("mimeType") ?: "application/json"
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(mimeType, "text/plain", "application/octet-stream"))
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivityForResult(intent, requestOpenTextFile)
                     }
                     "saveToCustomLocation" -> {
                         val localPath = call.argument<String>("localPath")
@@ -176,6 +207,58 @@ class MainActivity : FlutterActivity() {
 
             val label = extractTreeLabel(uri)
             callback.success(mapOf("uri" to uri.toString(), "label" to label))
+            return
+        }
+
+        if (requestCode == requestOpenTextFile) {
+            val callback = pendingImportResult
+            pendingImportResult = null
+            if (callback == null) return
+            if (resultCode != Activity.RESULT_OK) {
+                callback.success(null)
+                return
+            }
+            val uri = data?.data
+            if (uri == null) {
+                callback.success(null)
+                return
+            }
+            callback.success(readTextUri(uri))
+        }
+    }
+
+    private fun shareTextFile(filename: String, contents: String, mimeType: String): String {
+        return try {
+            val safeName = File(filename).name.ifEmpty { "orbixa-vault.json" }
+            val outFile = File(cacheDir, safeName)
+            outFile.writeText(contents, StandardCharsets.UTF_8)
+            val uri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                outFile
+            )
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, safeName)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, "Share Portable Vault"))
+            "shared"
+        } catch (_: Exception) {
+            "failed"
+        }
+    }
+
+    private fun readTextUri(uri: Uri): String? {
+        return try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                BufferedReader(InputStreamReader(input, StandardCharsets.UTF_8)).use { reader ->
+                    reader.readText()
+                }
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
