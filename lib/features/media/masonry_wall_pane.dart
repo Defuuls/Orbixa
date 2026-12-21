@@ -9,9 +9,18 @@ import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../services/contact_sheet_exporter.dart';
 import 'hover_scrub_video_thumbnail.dart';
+import 'library_video_poster.dart';
 import 'media_diff_viewer_screen.dart';
 import 'media_viewer_screen.dart';
+import 'orbixa_local_image.dart';
 import 'stealth_image_wrapper.dart';
+
+String? _wallThumbnailUrl(WallMediaEntry entry) {
+  if (entry.mediaKind != 'video') return null;
+  final poster = libraryVideoPosterFile(entry.localPath);
+  if (poster != null) return Uri.file(poster.path).toString();
+  return entry.thumbnailUrl;
+}
 
 /// Dynamic SQLite-backed collections based on aspect ratio, resolution, and media type.
 enum SmartMediaCollection {
@@ -272,8 +281,8 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                   filename: e.filename,
                                   extension: e.extension,
                                   mimeType: e.mimeType,
-                                  mediaUrl: e.localPath,
-                                  thumbnailUrl: e.localPath,
+                                  mediaUrl: Uri.file(e.localPath).toString(),
+                                  thumbnailUrl: _wallThumbnailUrl(e),
                                   fileSizeBytes: e.fileSizeBytes,
                                   width: e.width,
                                   height: e.height,
@@ -372,8 +381,8 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                             filename: e.filename,
                             extension: e.extension,
                             mimeType: e.mimeType,
-                            mediaUrl: e.localPath,
-                            thumbnailUrl: e.localPath,
+                            mediaUrl: Uri.file(e.localPath).toString(),
+                            thumbnailUrl: _wallThumbnailUrl(e),
                             fileSizeBytes: e.fileSizeBytes,
                             width: e.width,
                             height: e.height,
@@ -407,23 +416,30 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                   final file = File(entry.localPath);
                                   final attachmentObj = attachments[pair.index];
                                   final Widget thumb = isVideo
-                                      ? HoverScrubVideoThumbnail(
-                                          attachment: attachmentObj,
-                                          width: double.infinity,
-                                          height: double.infinity,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : (file.existsSync()
-                                            ? Image.file(
-                                                file,
+                                      ? (attachmentObj.thumbnailUrl != null &&
+                                                attachmentObj
+                                                    .thumbnailUrl!
+                                                    .isNotEmpty
+                                            ? HoverScrubVideoThumbnail(
+                                                attachment: attachmentObj,
+                                                width: double.infinity,
+                                                height: double.infinity,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (_, _, _) =>
-                                                    const Center(
-                                                      child: Icon(
-                                                        Icons
-                                                            .broken_image_outlined,
-                                                      ),
-                                                    ),
+                                              )
+                                            : const Center(
+                                                child: Icon(
+                                                  Icons.videocam_rounded,
+                                                ),
+                                              ))
+                                      : (file.existsSync()
+                                            ? OrbixaLocalImage(
+                                                file: file,
+                                                fit: BoxFit.cover,
+                                                errorWidget: const Center(
+                                                  child: Icon(
+                                                    Icons.broken_image_outlined,
+                                                  ),
+                                                ),
                                               )
                                             : const Center(
                                                 child: Icon(

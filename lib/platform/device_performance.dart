@@ -34,11 +34,13 @@ class DevicePerformance {
     required bool android,
     bool pad = false,
     bool linux = false,
+    bool appleDesktop = false,
   }) {
+    // Large macOS windows share Debian desktop decode/cache budgets.
+    if (linux || appleDesktop) return DeviceClass.debianDesktop;
     if (apple && pad) return DeviceClass.applePad;
     if (apple) return DeviceClass.appleSilicon;
     if (android) return DeviceClass.tensorAndroid;
-    if (linux) return DeviceClass.debianDesktop;
     return DeviceClass.other;
   }
 
@@ -86,7 +88,7 @@ class DevicePerformance {
 
   static DeviceClass? _applied;
 
-  /// A Debian desktop window, not a phone-sized test surface.
+  /// A large desktop window (Debian or macOS), not a phone/pad test surface.
   static bool isDebianDesktopViewport(Size logicalSize) {
     return logicalSize.longestSide >= 1400 && logicalSize.shortestSide >= 900;
   }
@@ -106,15 +108,19 @@ class DevicePerformance {
     _install(current);
   }
 
-  /// Raises the cache when the window is an iPad or a large Apple window.
+  /// Raises the cache for iPad, large macOS, or Debian desktop viewports.
+  ///
+  /// Large Apple windows use the same budgets as [DeviceClass.debianDesktop]
+  /// so a full-size Mac monitor is not stuck on phone/pad decode caps.
   static void applyForViewport(Size logicalSize) {
     final apple = Platform.isIOS || Platform.isMacOS;
-    final pad = apple && logicalSize.shortestSide >= 600;
+    final desktop = isDebianDesktopViewport(logicalSize);
     final next = classify(
       apple: apple,
       android: Platform.isAndroid,
-      pad: pad,
-      linux: Platform.isLinux && isDebianDesktopViewport(logicalSize),
+      pad: apple && logicalSize.shortestSide >= 600,
+      linux: Platform.isLinux && desktop,
+      appleDesktop: Platform.isMacOS && desktop,
     );
     if (_applied == next) return;
     _applied = next;

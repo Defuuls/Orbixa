@@ -10,6 +10,7 @@ import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../../app/providers.dart';
 import '../../core/networking/app_http_client.dart';
 import '../../platform/device_performance.dart';
+import 'orbixa_image_retry_affordance.dart';
 
 /// Image widget backed by [DiskMediaCache] with bounded LRU eviction,
 /// pre-flight redirect/DNS SSRF validation, and payload safety checks.
@@ -379,50 +380,11 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
           child: const Icon(Icons.broken_image_outlined),
         );
 
-    return Semantics(
-      button: true,
-      label: 'Retry loading image',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Tooltip(
-            message: 'Tap to retry',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _retry,
-              onLongPress: _retry,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: widget.width,
-                    height: widget.height,
-                    child: base,
-                  ),
-                  Positioned(
-                    right: 4,
-                    bottom: 4,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: colors.surface.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: colors.outline.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(3),
-                        child: Icon(Icons.refresh_rounded, size: 14),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    return OrbixaImageRetryAffordance(
+      onRetry: _retry,
+      width: widget.width,
+      height: widget.height,
+      child: base,
     );
   }
 }

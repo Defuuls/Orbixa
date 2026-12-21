@@ -55,4 +55,20 @@ void main() {
       isFalse,
     );
   });
+
+  test('large macOS windows classify as Debian desktop budgets', () {
+    expect(
+      DevicePerformance.classify(
+        apple: true,
+        android: false,
+        pad: true,
+        appleDesktop: true,
+      ),
+      DeviceClass.debianDesktop,
+    );
+    final desktop = DevicePerformance.forClass(DeviceClass.debianDesktop);
+    final pad = DevicePerformance.forClass(DeviceClass.applePad);
+    expect(desktop.maxDecodeEdge, greaterThan(pad.maxDecodeEdge));
+    expect(desktop.imageCacheBytes, greaterThan(pad.imageCacheBytes));
+  });
 }

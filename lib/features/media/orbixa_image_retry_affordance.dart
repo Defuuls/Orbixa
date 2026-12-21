@@ -1,0 +1,66 @@
+import 'package:flutter/material.dart';
+
+/// Discoverable retry chrome shared by remote and local image failure UIs.
+///
+/// Always shows a refresh badge plus “Tap to retry” tooltip / long-press, even
+/// when [child] is a custom broken-image placeholder.
+class OrbixaImageRetryAffordance extends StatelessWidget {
+  const OrbixaImageRetryAffordance({
+    super.key,
+    required this.onRetry,
+    required this.child,
+    this.width,
+    this.height,
+  });
+
+  final VoidCallback onRetry;
+  final Widget child;
+  final double? width;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Retry loading image',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Tooltip(
+            message: 'Tap to retry',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onRetry,
+              onLongPress: onRetry,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(width: width, height: height, child: child),
+                  Positioned(
+                    right: 4,
+                    bottom: 4,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.surface.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: colors.outline.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Padding(
+                        padding: EdgeInsets.all(3),
+                        child: Icon(Icons.refresh_rounded, size: 14),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

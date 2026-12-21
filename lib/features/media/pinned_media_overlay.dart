@@ -6,6 +6,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import 'media_viewer_screen.dart';
 import 'orbixa_cached_image.dart';
+import 'orbixa_local_image.dart';
 import 'orbixa_video_player.dart';
 
 /// Draggable floating Picture-in-Picture window for pinned reference media on mobile.
@@ -161,10 +162,10 @@ class _PinnedMediaContent extends StatelessWidget {
     }
     final uri = Uri.tryParse(attachment.mediaUrl);
     if (uri != null && uri.scheme == 'file') {
-      return Image.file(
-        File.fromUri(uri),
+      return OrbixaLocalImage(
+        file: File.fromUri(uri),
         fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const Center(
+        errorWidget: const Center(
           child: Icon(Icons.broken_image_outlined, color: Colors.white54),
         ),
       );

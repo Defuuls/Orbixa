@@ -23,6 +23,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Proxy honesty**: README troubleshooting points at Settings → Built-In HTTP/SOCKS5 Proxy; the in-app proxy switch explains that DNS pinning is skipped and the proxy is trusted.
 - **Hover scrub honesty**: Until real frames are ready, the HUD stays a duration/position preview (or “Preview”) — never a fake “Keyframe n/10”. Touch drag scrub stays disabled on narrow layouts.
 - **Slim first-run browser page**: Onboarding keeps a short optional Browser step (adblocker only). Start page presets and custom URL setup stay in Settings so archive-first users are not buried in browser chrome.
+- **Library media parity**: Local library images use the same decode-budget and visible retry affordance as remote `OrbixaCachedImage`. Downloaded videos store a board-thumb sidecar poster for grid/wall previews.
+- **macOS decode budgets**: Large Apple windows (≥ 1400×900) share the Debian desktop image-cache and decode caps instead of phone/pad limits.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 

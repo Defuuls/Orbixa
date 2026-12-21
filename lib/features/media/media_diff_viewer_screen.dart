@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import 'orbixa_cached_image.dart';
+import 'orbixa_local_image.dart';
 
 /// Side-by-side comparison mode supporting a draggable split-screen
 /// before/after slider and synchronized zoom-and-pan.
@@ -41,11 +42,12 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
           : att.mediaUrl;
       final file = File(path);
       if (file.existsSync()) {
-        return Image.file(
-          file,
+        return OrbixaLocalImage(
+          file: file,
           fit: BoxFit.contain,
-          errorBuilder: (_, _, _) =>
-              const Center(child: Icon(Icons.broken_image_outlined, size: 40)),
+          errorWidget: const Center(
+            child: Icon(Icons.broken_image_outlined, size: 40),
+          ),
         );
       }
     }

@@ -10,6 +10,7 @@ import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:path/path.dart' as p;
 import '../core/networking/app_http_client.dart';
 import '../core/networking/http_coordinator.dart';
+import '../features/media/library_video_poster.dart';
 import 'perceptual_hash_service.dart';
 
 /// Persistent, UI-independent download manager with resume, retry, and deduplication.
@@ -608,6 +609,14 @@ class DownloadService {
               perceptualHash: phash,
             );
           }
+        } else if (resolvedMimeType.startsWith('video/')) {
+          unawaited(
+            _cacheVideoPoster(
+              sourceId: item.sourceId,
+              attachmentId: item.attachmentId,
+              videoPath: finalPath,
+            ),
+          );
         }
       }
 
@@ -669,6 +678,66 @@ class DownloadService {
         _activeTokens.remove(item.id);
       }
       _releaseSlot();
+    }
+  }
+
+  /// Fetches the board thumbnail and writes a sidecar poster next to [videoPath].
+  Future<void> _cacheVideoPoster({
+    required String sourceId,
+    required String attachmentId,
+    required String videoPath,
+  }) async {
+    final poster = File(libraryVideoPosterPath(videoPath));
+    if (await poster.exists()) return;
+
+    final thumbUrl = _db.getAttachmentThumbnailUrl(
+      attachmentId: attachmentId,
+      sourceId: sourceId,
+    );
+    if (thumbUrl == null || thumbUrl.isEmpty) return;
+
+    final parsed = Uri.tryParse(thumbUrl);
+    if (parsed == null ||
+        (parsed.scheme != 'http' && parsed.scheme != 'https')) {
+      return;
+    }
+
+    try {
+      _guard.validateRemoteUri(parsed);
+    } on PluginSecurityException {
+      return;
+    }
+
+    try {
+      final client = AppPluginHttpClient(
+        maxResponseBytes: 8 * 1024 * 1024,
+        resolveDns: resolveDns,
+        securityGuard: _guard,
+        coordinator: _coordinator,
+      );
+      final resp = await client.getBytes(
+        parsed,
+        headers: const {
+          'Accept': 'image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
+        },
+      );
+      if (resp.statusCode < 200 || resp.statusCode >= 300) return;
+      final bytes = resp.bytes;
+      if (bytes.isEmpty || _media.isDangerousExecutableOrScript(bytes)) {
+        return;
+      }
+      final first = bytes.first;
+      if (first == 0x3C || first == 0x7B || first == 0x5B) return;
+      final sig = _media.detectFileSignature(
+        Uint8List.fromList(bytes.take(32).toList()),
+      );
+      if (sig != null && !sig.startsWith('image/')) return;
+
+      final tmp = File('${poster.path}.tmp');
+      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.rename(poster.path);
+    } catch (_) {
+      // Poster is best-effort; the library falls back to remote thumb / icon.
     }
   }
 }
