@@ -106,11 +106,11 @@ void main() {
     );
   });
 
-  test('pubspec, the in-app default, and CHANGELOG agree on 20.3', () {
-    const shade = '20.3';
+  test('pubspec, the in-app default, and CHANGELOG agree on 20.4', () {
+    const shade = '20.4';
     final release = resolveReleaseShade(shade);
     final expected = '${release.buildName}+${release.buildNumber}';
-    expect(expected, '20.3.0+2003');
+    expect(expected, '20.4.0+2004');
     expect(release.name, 'Prismatic Pearl');
     expect(kDefaultAppVersion, expected);
 
@@ -127,7 +127,7 @@ void main() {
       File('CHANGELOG.md').readAsStringSync(),
       shade,
     );
-    expect(notes, contains('Plugin and site switches'));
-    expect(notes, contains('420chan'));
+    expect(notes, contains('Several sites in onboarding'));
+    expect(notes, contains('opens first'));
   });
 }
