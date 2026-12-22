@@ -12,12 +12,16 @@ class CachedFetchResult<T> {
     required this.data,
     required this.fetchedAt,
     this.isFromCache = false,
+    this.isRevalidating = false,
     this.liveError,
   });
 
   final T data;
   final DateTime fetchedAt;
   final bool isFromCache;
+
+  /// True when cached rows were emitted before the live adapter call finished.
+  final bool isRevalidating;
   final Object? liveError;
 }
 
@@ -51,6 +55,7 @@ class BoardThreadService {
   )?
   fallbackThreadLoader;
   final Map<String, DateTime> _cachedAtByKey = <String, DateTime>{};
+  final Map<String, BoardPage> _boardPagesByKey = <String, BoardPage>{};
 
   ImageboardAdapter _requireAdapter(ImageboardSource source) {
     final adapter = _registry.getAdapter(source.pluginId);
@@ -62,27 +67,142 @@ class BoardThreadService {
     return adapter;
   }
 
+  String _boardsKey(String sourceId) => 'boards:$sourceId';
+  String _catalogKey(String sourceId, String boardId) =>
+      'catalog:$sourceId:$boardId';
+  String _threadKey(String sourceId, String boardId, String threadId) =>
+      'thread:$sourceId:$boardId:$threadId';
+  String _boardPageKey(String sourceId, String boardId, int page) =>
+      'boardpage:$sourceId:$boardId:$page';
+
+  DateTime _catalogFetchedAt(String cacheKey, List<Thread> cached) {
+    if (cached.isEmpty) return DateTime.now();
+    return _cachedAtByKey[cacheKey] ??
+        cached.first.lastModified ??
+        cached.first.opPost.timestamp;
+  }
+
+  DateTime _threadFetchedAt(String cacheKey, Thread cached) {
+    return _cachedAtByKey[cacheKey] ??
+        cached.lastModified ??
+        cached.opPost.timestamp;
+  }
+
+  CachedFetchResult<List<Board>>? peekBoards(ImageboardSource source) {
+    final cached = _db.getBoardsForSource(source.id);
+    if (cached.isEmpty) return null;
+    final cacheKey = _boardsKey(source.id);
+    return CachedFetchResult<List<Board>>(
+      data: cached,
+      fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
+      isFromCache: true,
+      isRevalidating: true,
+    );
+  }
+
+  CachedFetchResult<List<Thread>>? peekCatalog(
+    ImageboardSource source,
+    Board board,
+  ) {
+    final cached = _db.getCachedCatalog(source.id, board.boardId);
+    if (cached.isEmpty) return null;
+    final cacheKey = _catalogKey(source.id, board.boardId);
+    return CachedFetchResult<List<Thread>>(
+      data: cached,
+      fetchedAt: _catalogFetchedAt(cacheKey, cached),
+      isFromCache: true,
+      isRevalidating: true,
+    );
+  }
+
+  CachedFetchResult<Thread>? peekThread(
+    String sourceId,
+    String boardId,
+    String threadId,
+  ) {
+    final cached = _db.getCachedThread(sourceId, boardId, threadId);
+    if (cached == null) return null;
+    final cacheKey = _threadKey(sourceId, boardId, threadId);
+    return CachedFetchResult<Thread>(
+      data: cached,
+      fetchedAt: _threadFetchedAt(cacheKey, cached),
+      isFromCache: true,
+      isRevalidating: true,
+    );
+  }
+
+  CachedFetchResult<BoardPage>? peekBoardPage(
+    ImageboardSource source,
+    Board board,
+    int page,
+  ) {
+    final cacheKey = _boardPageKey(source.id, board.boardId, page);
+    final remembered = _boardPagesByKey[cacheKey];
+    if (remembered != null) {
+      return CachedFetchResult<BoardPage>(
+        data: remembered,
+        fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
+        isFromCache: true,
+        isRevalidating: true,
+      );
+    }
+    if (page != 1) return null;
+    final cached = _db.getCachedCatalog(source.id, board.boardId);
+    if (cached.isEmpty) return null;
+    return CachedFetchResult<BoardPage>(
+      data: BoardPage(pageNumber: page, threads: cached, hasNextPage: true),
+      fetchedAt: _catalogFetchedAt(
+        _catalogKey(source.id, board.boardId),
+        cached,
+      ),
+      isFromCache: true,
+      isRevalidating: true,
+    );
+  }
+
   Future<CachedFetchResult<List<Board>>> loadBoardsWithMeta(
     ImageboardSource source, {
     bool offlineOnly = false,
   }) async {
-    final cacheKey = 'boards:${source.id}';
+    CachedFetchResult<List<Board>>? last;
+    await for (final event in watchBoardsWithMeta(
+      source,
+      offlineOnly: offlineOnly,
+    )) {
+      last = event;
+      if (event.isRevalidating) continue;
+      return event;
+    }
+    return last!;
+  }
+
+  Stream<CachedFetchResult<List<Board>>> watchBoardsWithMeta(
+    ImageboardSource source, {
+    bool offlineOnly = false,
+  }) async* {
+    final cacheKey = _boardsKey(source.id);
     if (offlineOnly) {
       final cached = _db.getBoardsForSource(source.id);
-      return CachedFetchResult<List<Board>>(
+      yield CachedFetchResult<List<Board>>(
         data: cached,
         fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
         isFromCache: true,
       );
+      return;
+    }
+    final peeked = peekBoards(source);
+    if (peeked != null) {
+      yield peeked;
     }
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
       final cached = _db.getBoardsForSource(source.id);
-      return CachedFetchResult<List<Board>>(
+      yield CachedFetchResult<List<Board>>(
         data: cached,
         fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
         isFromCache: cached.isNotEmpty,
       );
+      return;
     }
     try {
       final boards = await adapter.getBoards(
@@ -92,17 +212,18 @@ class BoardThreadService {
       _db.upsertBoards(boards);
       final now = DateTime.now();
       _cachedAtByKey[cacheKey] = now;
-      return CachedFetchResult<List<Board>>(data: boards, fetchedAt: now);
+      yield CachedFetchResult<List<Board>>(data: boards, fetchedAt: now);
     } catch (e, st) {
       logOrbixaError('BoardThreadService.loadBoards(${source.id})', e, st);
       final cached = _db.getBoardsForSource(source.id);
       if (cached.isNotEmpty) {
-        return CachedFetchResult<List<Board>>(
+        yield CachedFetchResult<List<Board>>(
           data: cached,
           fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
           isFromCache: true,
           liveError: e,
         );
+        return;
       }
       rethrow;
     }
@@ -117,19 +238,37 @@ class BoardThreadService {
     Board board, {
     bool offlineOnly = false,
   }) async {
-    final cacheKey = 'catalog:${source.id}:${board.boardId}';
+    CachedFetchResult<List<Thread>>? last;
+    await for (final event in watchCatalogWithMeta(
+      source,
+      board,
+      offlineOnly: offlineOnly,
+    )) {
+      last = event;
+      if (event.isRevalidating) continue;
+      return event;
+    }
+    return last!;
+  }
+
+  Stream<CachedFetchResult<List<Thread>>> watchCatalogWithMeta(
+    ImageboardSource source,
+    Board board, {
+    bool offlineOnly = false,
+  }) async* {
+    final cacheKey = _catalogKey(source.id, board.boardId);
     if (offlineOnly) {
       final cached = _db.getCachedCatalog(source.id, board.boardId);
-      final fallbackTime = cached.isNotEmpty
-          ? (_cachedAtByKey[cacheKey] ??
-                cached.first.lastModified ??
-                cached.first.opPost.timestamp)
-          : DateTime.now();
-      return CachedFetchResult<List<Thread>>(
+      yield CachedFetchResult<List<Thread>>(
         data: cached,
-        fetchedAt: fallbackTime,
+        fetchedAt: _catalogFetchedAt(cacheKey, cached),
         isFromCache: true,
       );
+      return;
+    }
+    final peeked = peekCatalog(source, board);
+    if (peeked != null) {
+      yield peeked;
     }
     final adapter = _requireAdapter(source);
     try {
@@ -143,7 +282,7 @@ class BoardThreadService {
       }
       final now = DateTime.now();
       _cachedAtByKey[cacheKey] = now;
-      return CachedFetchResult<List<Thread>>(data: threads, fetchedAt: now);
+      yield CachedFetchResult<List<Thread>>(data: threads, fetchedAt: now);
     } catch (e, st) {
       logOrbixaError(
         'BoardThreadService.loadCatalog(${source.id}/${board.boardId})',
@@ -155,16 +294,13 @@ class BoardThreadService {
           userError.kind != OrbixaErrorKind.securityBlocked) {
         final cached = _db.getCachedCatalog(source.id, board.boardId);
         if (cached.isNotEmpty) {
-          final fallbackTime =
-              _cachedAtByKey[cacheKey] ??
-              cached.first.lastModified ??
-              cached.first.opPost.timestamp;
-          return CachedFetchResult<List<Thread>>(
+          yield CachedFetchResult<List<Thread>>(
             data: cached,
-            fetchedAt: fallbackTime,
+            fetchedAt: _catalogFetchedAt(cacheKey, cached),
             isFromCache: true,
             liveError: e,
           );
+          return;
         }
       }
       rethrow;
@@ -186,19 +322,99 @@ class BoardThreadService {
   Future<BoardPage> loadBoardPage(
     ImageboardSource source,
     Board board,
-    int page,
-  ) async {
-    final adapter = _requireAdapter(source);
-    final boardPage = await adapter.getBoardPage(
+    int page, {
+    bool offlineOnly = false,
+  }) async {
+    return (await loadBoardPageWithMeta(
       source,
       board,
       page,
-      _clientFactory(adapter.metadata, source.baseUrl),
-    );
-    if (!(isEphemeral?.call() ?? false)) {
-      _db.cacheCatalog(boardPage.threads);
+      offlineOnly: offlineOnly,
+    )).data;
+  }
+
+  Future<CachedFetchResult<BoardPage>> loadBoardPageWithMeta(
+    ImageboardSource source,
+    Board board,
+    int page, {
+    bool offlineOnly = false,
+  }) async {
+    CachedFetchResult<BoardPage>? last;
+    await for (final event in watchBoardPageWithMeta(
+      source,
+      board,
+      page,
+      offlineOnly: offlineOnly,
+    )) {
+      last = event;
+      if (event.isRevalidating) continue;
+      return event;
     }
-    return boardPage;
+    return last!;
+  }
+
+  Stream<CachedFetchResult<BoardPage>> watchBoardPageWithMeta(
+    ImageboardSource source,
+    Board board,
+    int page, {
+    bool offlineOnly = false,
+  }) async* {
+    final cacheKey = _boardPageKey(source.id, board.boardId, page);
+    if (offlineOnly) {
+      final peeked = peekBoardPage(source, board, page);
+      if (peeked != null) {
+        yield CachedFetchResult<BoardPage>(
+          data: peeked.data,
+          fetchedAt: peeked.fetchedAt,
+          isFromCache: true,
+        );
+        return;
+      }
+      throw StateError(
+        'Offline mode: page $page of /${board.boardId}/ is not cached locally.',
+      );
+    }
+    final peeked = peekBoardPage(source, board, page);
+    if (peeked != null) {
+      yield peeked;
+    }
+    final adapter = _requireAdapter(source);
+    try {
+      final boardPage = await adapter.getBoardPage(
+        source,
+        board,
+        page,
+        _clientFactory(adapter.metadata, source.baseUrl),
+      );
+      if (!(isEphemeral?.call() ?? false)) {
+        _db.cacheCatalog(boardPage.threads);
+      }
+      final now = DateTime.now();
+      _cachedAtByKey[cacheKey] = now;
+      _boardPagesByKey[cacheKey] = boardPage;
+      yield CachedFetchResult<BoardPage>(data: boardPage, fetchedAt: now);
+    } catch (e, st) {
+      logOrbixaError(
+        'BoardThreadService.loadBoardPage(${source.id}/${board.boardId}/$page)',
+        e,
+        st,
+      );
+      final userError = describeOrbixaError(e, resource: 'catalog');
+      if (userError.kind != OrbixaErrorKind.notFound &&
+          userError.kind != OrbixaErrorKind.securityBlocked) {
+        final cached = peekBoardPage(source, board, page);
+        if (cached != null) {
+          yield CachedFetchResult<BoardPage>(
+            data: cached.data,
+            fetchedAt: cached.fetchedAt,
+            isFromCache: true,
+            liveError: e,
+          );
+          return;
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<CachedFetchResult<Thread>> loadThreadWithMeta(
@@ -207,22 +423,44 @@ class BoardThreadService {
     String threadId, {
     bool offlineOnly = false,
   }) async {
-    final cacheKey = 'thread:${source.id}:${board.boardId}:$threadId';
+    CachedFetchResult<Thread>? last;
+    await for (final event in watchThreadWithMeta(
+      source,
+      board,
+      threadId,
+      offlineOnly: offlineOnly,
+    )) {
+      last = event;
+      if (event.isRevalidating) continue;
+      return event;
+    }
+    return last!;
+  }
+
+  Stream<CachedFetchResult<Thread>> watchThreadWithMeta(
+    ImageboardSource source,
+    Board board,
+    String threadId, {
+    bool offlineOnly = false,
+  }) async* {
+    final cacheKey = _threadKey(source.id, board.boardId, threadId);
     if (offlineOnly) {
       final cached = _db.getCachedThread(source.id, board.boardId, threadId);
       if (cached != null) {
-        return CachedFetchResult<Thread>(
+        yield CachedFetchResult<Thread>(
           data: cached,
-          fetchedAt:
-              _cachedAtByKey[cacheKey] ??
-              cached.lastModified ??
-              cached.opPost.timestamp,
+          fetchedAt: _threadFetchedAt(cacheKey, cached),
           isFromCache: true,
         );
+        return;
       }
       throw StateError(
         'Offline mode: thread #$threadId is not cached locally.',
       );
+    }
+    final peeked = peekThread(source.id, board.boardId, threadId);
+    if (peeked != null) {
+      yield peeked;
     }
     final adapter = _requireAdapter(source);
     try {
@@ -253,7 +491,7 @@ class BoardThreadService {
           ),
         );
       }
-      return CachedFetchResult<Thread>(data: thread, fetchedAt: now);
+      yield CachedFetchResult<Thread>(data: thread, fetchedAt: now);
     } catch (e, st) {
       logOrbixaError(
         'BoardThreadService.loadThread(${source.id}/${board.boardId}/$threadId)',
@@ -314,7 +552,8 @@ class BoardThreadService {
               }
               final now = DateTime.now();
               _cachedAtByKey[cacheKey] = now;
-              return CachedFetchResult<Thread>(data: recovered, fetchedAt: now);
+              yield CachedFetchResult<Thread>(data: recovered, fetchedAt: now);
+              return;
             }
           } catch (_) {
             // Try next archive endpoint in chain.
@@ -325,16 +564,13 @@ class BoardThreadService {
           userError.kind != OrbixaErrorKind.securityBlocked) {
         final cached = _db.getCachedThread(source.id, board.boardId, threadId);
         if (cached != null) {
-          final fallbackTime =
-              _cachedAtByKey[cacheKey] ??
-              cached.lastModified ??
-              cached.opPost.timestamp;
-          return CachedFetchResult<Thread>(
+          yield CachedFetchResult<Thread>(
             data: cached,
-            fetchedAt: fallbackTime,
+            fetchedAt: _threadFetchedAt(cacheKey, cached),
             isFromCache: true,
             liveError: e,
           );
+          return;
         }
       }
       rethrow;
