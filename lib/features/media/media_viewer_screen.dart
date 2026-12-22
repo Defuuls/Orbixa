@@ -286,6 +286,14 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     return att.mediaUrl;
   }
 
+  /// Disk-cached board thumb to paint while the original is still fetching.
+  String? _viewerPlaceholderUrl(Attachment att) {
+    if (_servingCellularThumb(att)) return null;
+    final thumb = att.thumbnailUrl;
+    if (thumb == null || thumb.isEmpty || thumb == att.mediaUrl) return null;
+    return thumb;
+  }
+
   void _loadFullForCurrent(Attachment att) {
     setState(() => _forceFullMediaIds.add(att.attachmentId));
   }
@@ -786,6 +794,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             : OrbixaCachedImage(
                                                 url: _viewerImageUrl(att),
                                                 fallbackUrl: att.thumbnailUrl,
+                                                placeholderUrl:
+                                                    _viewerPlaceholderUrl(att),
                                                 fit: BoxFit.contain,
                                                 errorWidget: const Icon(
                                                   Icons.broken_image_outlined,
