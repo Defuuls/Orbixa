@@ -915,6 +915,8 @@ final starredBoardsProvider = Provider<List<Favorite>>((ref) {
   return favorites.where((f) => f.kind == FavoriteKind.board).toList();
 });
 
+/// Live catalog for the selected board. CatalogPane holds the on-screen order
+/// after a user refresh until the reader applies the pending payload.
 final catalogProvider = FutureProvider<List<Thread>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final board = ref.watch(selectedBoardProvider);
@@ -962,6 +964,8 @@ class StarredCatalogResult {
   bool get allFailed => totalBoards > 0 && failures.length >= totalBoards;
 }
 
+/// Combined starred-board catalog. CatalogPane holds card order after refresh
+/// and still surfaces [StarredCatalogResult.failures] from the latest fetch.
 final starredCatalogProvider = FutureProvider<StarredCatalogResult>((
   ref,
 ) async {
@@ -1039,6 +1043,8 @@ final starredCatalogProvider = FutureProvider<StarredCatalogResult>((
   );
 });
 
+/// Paginated board page. CatalogPane holds the on-screen order after refresh
+/// until the reader applies the pending page.
 final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final board = ref.watch(selectedBoardProvider);
