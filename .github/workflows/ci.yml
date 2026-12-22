@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - cursor/cache-first-first-paint-cd30
 
 permissions:
   contents: read
