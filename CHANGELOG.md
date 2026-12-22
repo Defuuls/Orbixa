@@ -28,6 +28,9 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **macOS decode budgets**: Large Apple windows (≥ 1400×900) share the Debian desktop image-cache and decode caps instead of phone/pad limits.
 - **Resume All**: Fans work through `maxConcurrentDownloads` instead of a serial 350 ms loop.
 - **Download errors**: Failures use `describeOrbixaError` / `OrbixaError` copy instead of raw exception strings.
+- **Desktop / wide-window shell**: Viewports ≥ 600px use `NavigationRail` again with resizable boards | catalog | thread panes (2-pane adaptive below 1100px; 3-pane at ≥ 1100px). Phone bottom tabs and breadcrumbs stay on narrow layouts only.
+- **Pinned reference media**: Wide layouts use the locked side-pane; floating PiP remains on phone-width windows.
+- **Debian / desktop chrome honesty**: Wide windows no longer claim the phone tab bar as the desktop UX; Save to Folder stays the desktop export path.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 

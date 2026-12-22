@@ -1738,14 +1738,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
 
+    final capped = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 880),
+        child: list,
+      ),
+    );
+
     if (widget.destination != null) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.destination!.title)),
-        body: SafeArea(top: false, child: list),
+        body: SafeArea(top: false, child: capped),
       );
     }
 
-    return SafeArea(top: false, child: list);
+    return SafeArea(top: false, child: capped);
   }
 
   void _setPluginEnabled(String pluginId, bool enabled) {
