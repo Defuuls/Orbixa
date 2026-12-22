@@ -726,6 +726,8 @@ final hiddenThreadIdsProvider =
       () => _PersistedStringListNotifier(_prefHiddenThreadsKey),
     );
 
+/// When true, ThreadPane revalidates the open thread every 45s and holds newly
+/// fetched replies until the reader taps the existing "N new replies" pill.
 final threadAutoRefreshProvider = StateProvider<bool>((ref) => false);
 
 final tabletLeftPanelWidthProvider = _persistedDoubleProvider(
@@ -1061,6 +1063,8 @@ final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
   );
 });
 
+/// Live thread for the selected summary. ThreadPane holds newly fetched replies
+/// after auto-refresh or manual refresh until the reader applies the pending posts.
 final activeThreadProvider = FutureProvider<Thread?>((ref) async {
   final summary = ref.watch(selectedThreadSummaryProvider);
   final offlineOnly = ref.watch(offlineOnlyProvider);
