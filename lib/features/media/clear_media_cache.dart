@@ -13,6 +13,7 @@ void evictDecodedImages() {
 /// Deletes cached images, thumbnails, and videos, including ones still on screen.
 Future<void> clearOrbixaMediaCache(WidgetRef ref) async {
   await ref.read(diskMediaCacheProvider).clear();
+  ref.read(hoverScrubFrameCacheProvider).clear();
   evictDecodedImages();
   ref.read(mediaCacheGenerationProvider.notifier).state++;
 }

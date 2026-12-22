@@ -13,6 +13,7 @@ import '../core/networking/encrypted_dns.dart';
 import '../core/networking/http_coordinator.dart';
 import '../core/networking/proxy_config.dart';
 import '../features/discovery/discovery_service.dart';
+import '../features/media/hover_scrub_frame_cache.dart';
 import '../features/media/video_playback_controller.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../core/errors/orbixa_error.dart';
@@ -53,6 +54,12 @@ final mediaCacheGenerationProvider = StateProvider<int>((ref) => 0);
 final videoPlaybackRegistryProvider = Provider<VideoPlaybackRegistry>((ref) {
   return VideoPlaybackRegistry();
 });
+
+/// Shared hover-scrub keyframe strips for catalog / Reels video thumbs.
+final hoverScrubFrameCacheProvider =
+    ChangeNotifierProvider<HoverScrubFrameCache>((ref) {
+      return HoverScrubFrameCache(diskCache: ref.watch(diskMediaCacheProvider));
+    });
 
 final videoMutedProvider = _persistedBoolProvider('orbixa_video_muted', false);
 
