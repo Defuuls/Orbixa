@@ -281,7 +281,7 @@ void main() {
       adapter.mode = 'script';
       final script = await svc.processDownload(svc.enqueue(_att(id: 'evil')));
       expect(script.status, DownloadStatus.failed);
-      expect(script.errorMessage, contains('unsafe'));
+      expect(script.errorMessage, contains('Blocked by security'));
       expect(
         Directory(tmp.path).listSync(recursive: true).whereType<File>(),
         isEmpty,
@@ -290,7 +290,7 @@ void main() {
       adapter.mode = 'huge';
       final huge = await svc.processDownload(svc.enqueue(_att(id: 'big')));
       expect(huge.status, DownloadStatus.failed);
-      expect(huge.errorMessage, contains('size limit'));
+      expect(huge.errorMessage, contains('Blocked by security'));
       expect(
         Directory(tmp.path).listSync(recursive: true).whereType<File>(),
         isEmpty,

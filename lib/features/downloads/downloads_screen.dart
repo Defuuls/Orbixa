@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../services/download_service.dart';
 import '../media/media_library_pane.dart';
 
 /// Persistent download queue and local media library view.
@@ -16,6 +19,13 @@ class DownloadsScreen extends ConsumerStatefulWidget {
 class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   bool _batchRunning = false;
   bool _pauseRequested = false;
+  Timer? _progressPoll;
+
+  @override
+  void dispose() {
+    _progressPoll?.cancel();
+    super.dispose();
+  }
 
   void _refreshProviders(WidgetRef ref) {
     if (!mounted) return;
@@ -26,6 +36,28 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         .getMediaFiles();
   }
 
+  void _ensureProgressPolling(WidgetRef ref) {
+    if (_progressPoll?.isActive ?? false) return;
+    _progressPoll = Timer.periodic(const Duration(milliseconds: 300), (_) {
+      if (!mounted) {
+        _progressPoll?.cancel();
+        _progressPoll = null;
+        return;
+      }
+      final queue = ref.read(downloadServiceProvider).getQueue();
+      ref.read(downloadsListProvider.notifier).state = queue;
+      final active = queue.any((d) => d.status == DownloadStatus.downloading);
+      if (!active && !_batchRunning) {
+        _progressPoll?.cancel();
+        _progressPoll = null;
+        ref.read(mediaFilesProvider.notifier).state = ref
+            .read(databaseProvider)
+            .getMediaFiles();
+      }
+    });
+  }
+
+  /// Fans work through [DownloadService] concurrency slots (no serial 350 ms gap).
   Future<void> _resumeAll(WidgetRef ref, List<Download> downloads) async {
     if (_batchRunning) return;
     setState(() {
@@ -41,15 +73,16 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
               d.status == DownloadStatus.failed,
         )
         .toList();
+    _ensureProgressPolling(ref);
     try {
-      for (var i = 0; i < targets.length; i++) {
-        if (!mounted || _pauseRequested) break;
-        await svc.processDownload(targets[i]);
-        _refreshProviders(ref);
-        if (i + 1 < targets.length && mounted && !_pauseRequested) {
-          await Future<void>.delayed(const Duration(milliseconds: 350));
-        }
-      }
+      await Future.wait(
+        targets.map((item) async {
+          if (!mounted || _pauseRequested) return;
+          await svc.processDownload(item);
+          if (mounted) _refreshProviders(ref);
+        }),
+      );
+      if (mounted) _refreshProviders(ref);
     } finally {
       if (mounted) {
         setState(() => _batchRunning = false);
@@ -80,6 +113,15 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
     ref.read(downloadsListProvider.notifier).state = ref
         .read(downloadServiceProvider)
         .getQueue();
+  }
+
+  String _statusLine(Download item) {
+    final board = '/${item.boardId}/';
+    if (item.status == DownloadStatus.downloading &&
+        item.errorMessage == kRestartingNoResumeMessage) {
+      return 'RESTARTING (NO RESUME) • $board';
+    }
+    return '${item.status.name.toUpperCase()} • $board';
   }
 
   @override
@@ -245,7 +287,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${item.status.name.toUpperCase()} • /${item.boardId}/',
+                              _statusLine(item),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -289,6 +331,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                                 tooltip: 'Start / Resume',
                                 onPressed: () async {
                                   final svc = ref.read(downloadServiceProvider);
+                                  _ensureProgressPolling(ref);
                                   await svc.processDownload(item);
                                   _refreshProviders(ref);
                                 },
