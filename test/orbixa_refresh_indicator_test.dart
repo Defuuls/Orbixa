@@ -1,0 +1,207 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/app/theme.dart';
+import 'package:orbixa/app/widgets/orbixa_refresh_indicator.dart';
+import 'package:orbixa/features/catalogs/catalog_pane.dart';
+import 'package:orbixa/features/threads/thread_pane.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  Future<void> pumpIndicator(
+    WidgetTester tester, {
+    required RefreshCallback onRefresh,
+  }) async {
+    tester.view.physicalSize = const Size(400, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: OrbixaTheme.dark(),
+        home: Scaffold(
+          body: OrbixaRefreshIndicator(
+            onRefresh: onRefresh,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: 24,
+              itemBuilder: (_, index) =>
+                  SizedBox(height: 56, child: Text('row $index')),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  OrbixaRefreshGlyph glyphOf(WidgetTester tester) {
+    return tester.widget<OrbixaRefreshGlyph>(find.byType(OrbixaRefreshGlyph));
+  }
+
+  test('compass outline path has drawable contours', () {
+    final path = orbixaCompassOutlinePath(const Size.square(36));
+    final metrics = path.computeMetrics().toList();
+    expect(metrics, isNotEmpty);
+    expect(
+      metrics.fold<double>(0, (sum, metric) => sum + metric.length),
+      greaterThan(40),
+    );
+  });
+
+  testWidgets('idle pull-to-refresh hides the compass glyph', (tester) async {
+    await pumpIndicator(tester, onRefresh: () async {});
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
+    expect(find.byType(RefreshIndicator), findsNothing);
+  });
+
+  testWidgets('pulling fills the compass outline with the drag', (
+    tester,
+  ) async {
+    var refreshes = 0;
+    await pumpIndicator(
+      tester,
+      onRefresh: () async {
+        refreshes += 1;
+      },
+    );
+
+    final gesture = await tester.startGesture(const Offset(200, 280));
+    await gesture.moveBy(const Offset(0, 70));
+    await tester.pump();
+
+    expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
+    final partial = glyphOf(tester);
+    expect(partial.progress, greaterThan(0.05));
+    expect(partial.progress, lessThan(1.0));
+    expect(partial.glowing, isFalse);
+
+    await gesture.moveBy(const Offset(0, 220));
+    await tester.pump();
+    final armed = glyphOf(tester);
+    expect(armed.progress, 1.0);
+    expect(armed.glowing, isFalse);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(refreshes, 1);
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
+  });
+
+  testWidgets('releasing before the trigger hides the glyph without refresh', (
+    tester,
+  ) async {
+    var refreshes = 0;
+    await pumpIndicator(
+      tester,
+      onRefresh: () async {
+        refreshes += 1;
+      },
+    );
+
+    final gesture = await tester.startGesture(const Offset(200, 280));
+    await gesture.moveBy(const Offset(0, 48));
+    await tester.pump();
+    expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(refreshes, 0);
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
+  });
+
+  testWidgets('in-flight refresh glows the outline, then hides it', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    await pumpIndicator(tester, onRefresh: () => hold.future);
+
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
+    expect(glyphOf(tester).glowing, isTrue);
+    expect(glyphOf(tester).progress, 1.0);
+    expect(find.bySemanticsLabel('Refreshing'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(glyphOf(tester).glowing, isTrue);
+
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
+  });
+
+  testWidgets('catalog and thread panes use the Orbixa refresh indicator', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+    tester.view.physicalSize = const Size(800, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    const board = Board(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      title: 'Technology',
+    );
+    final op = Post(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '1',
+      postId: '1',
+      timestamp: DateTime(2026, 12, 14, 12),
+      subject: 'Compass thread',
+      commentText: 'Readable post',
+      isOp: true,
+    );
+    final thread = Thread(
+      sourceId: 'fourchan',
+      boardId: 'g',
+      threadId: '1',
+      subject: 'Compass thread',
+      lastModified: DateTime(2026, 12, 14, 12, 5),
+      opPost: op,
+      posts: [op],
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        catalogProvider.overrideWith((_) async => [thread]),
+        activeThreadProvider.overrideWith((_) async => thread),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(selectedBoardProvider.notifier).state = board;
+    container.read(selectedThreadSummaryProvider.notifier).state = thread;
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaRefreshIndicator), findsOneWidget);
+    expect(find.byType(RefreshIndicator), findsNothing);
+    expect(find.byTooltip('Refresh'), findsOneWidget);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaRefreshIndicator), findsOneWidget);
+    expect(find.byType(RefreshIndicator), findsNothing);
+    expect(find.byTooltip('Refresh Thread'), findsOneWidget);
+  });
+}

@@ -17,6 +17,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **What's New notes**: The update banner and Settings → About → What's New open the bundled `CHANGELOG.md` notes for the installed version (and Unreleased when present), instead of a vague Settings dead end.
 - **Portable Vault file backup**: With Archives enabled, Vault export uses a desktop save dialog or the mobile share sheet, and import picks a JSON file — no clipboard-only path.
 - **Live download progress**: Queue rows update `bytesReceived` during transfer (not only at start/end). Non-range hosts that discard a partial show **Restarting (no resume)**.
+- **Pull-to-refresh compass**: Catalog and thread pull-to-refresh draw the Orbixa compass outline. The outline fills with the pull, glows while the refresh is in flight, and hides when the refresh ends.
 
 ### Changed
 - **Cache-first first paint**: Previously visited boards, catalogs, pages, and threads paint from SQLite immediately with the existing cache notice, then replace with the live payload. The pane stays filled while revalidating. A pruned 404 or security block still shows recovery actions instead of a silent stale thread. Offline Mode still reads cache only.

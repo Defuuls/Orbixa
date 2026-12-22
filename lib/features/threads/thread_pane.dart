@@ -7,6 +7,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
+import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../platform/device_performance.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
@@ -1309,7 +1310,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                       },
                                       child: AppleStatusBarScroll(
                                         controller: _scrollController,
-                                        child: RefreshIndicator(
+                                        child: OrbixaRefreshIndicator(
                                           onRefresh: _refreshActiveThread,
                                           child: ListView.separated(
                                             controller: _scrollController,
