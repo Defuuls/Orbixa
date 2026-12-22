@@ -37,6 +37,18 @@ void main() {
       },
     );
 
+    test('catalog prefetch still sees 4chan API hosts at 1 req/s', () {
+      final coordinator = OrbixaHttpCoordinator();
+      expect(
+        OrbixaHttpCoordinator.isFourChanApiHost('boards.4chan.org'),
+        isTrue,
+      );
+      expect(
+        coordinator.minIntervalForHost('a.4cdn.org'),
+        OrbixaHttpCoordinator.fourChanApiMinInterval,
+      );
+    });
+
     test('does not throttle media CDN unless Retry-After is active', () async {
       final now = DateTime.utc(2026, 12, 14, 18, 0, 0);
       final recordedDelays = <Duration>[];
