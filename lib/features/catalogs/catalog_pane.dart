@@ -13,6 +13,7 @@ import '../../core/errors/orbixa_error.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
 import '../media/stealth_image_wrapper.dart';
+import 'catalog_refresh.dart';
 
 /// Catalog & paginated board browser with keyword content filtering.
 class CatalogPane extends ConsumerStatefulWidget {
@@ -29,6 +30,13 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
   final FocusNode _filterFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
 
+  String? _catalogViewKey;
+  List<Thread>? _heldThreads;
+  bool _holdUntilApply = false;
+  bool _refreshInFlight = false;
+  int _pendingChangeCount = 0;
+  String _pendingPillLabel = '';
+
   @override
   void dispose() {
     _filterCtrl.dispose();
@@ -37,16 +45,59 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     super.dispose();
   }
 
+  void _resetHoldForView(String viewKey) {
+    if (_catalogViewKey == viewKey) return;
+    _catalogViewKey = viewKey;
+    _heldThreads = null;
+    _holdUntilApply = false;
+    _refreshInFlight = false;
+    _pendingChangeCount = 0;
+    _pendingPillLabel = '';
+  }
+
+  void _armCatalogRefreshHold() {
+    if (_heldThreads != null && _heldThreads!.isNotEmpty) {
+      _heldThreads = List<Thread>.of(_heldThreads!);
+      _holdUntilApply = true;
+    }
+    _refreshInFlight = true;
+  }
+
+  void _applyPendingCatalog() {
+    setState(() {
+      _holdUntilApply = false;
+      _refreshInFlight = false;
+      _pendingChangeCount = 0;
+      _pendingPillLabel = '';
+      _heldThreads = null;
+    });
+  }
+
+  bool _providerBusy(AsyncValue<dynamic> value) =>
+      value.isLoading || value.isRefreshing || value.isReloading;
+
   Future<void> _refreshCatalog({
     required bool showAllStarred,
     required bool usePaged,
-  }) {
-    if (showAllStarred) {
-      return ref.refresh(starredCatalogProvider.future);
-    } else if (usePaged) {
-      return ref.refresh(boardPageProvider.future);
-    } else {
-      return ref.refresh(catalogProvider.future);
+  }) async {
+    _armCatalogRefreshHold();
+    try {
+      if (showAllStarred) {
+        final pending = ref.refresh(starredCatalogProvider.future);
+        await pending;
+      } else if (usePaged) {
+        final pending = ref.refresh(boardPageProvider.future);
+        await pending;
+      } else {
+        final pending = ref.refresh(catalogProvider.future);
+        await pending;
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _refreshInFlight = false;
+        });
+      }
     }
   }
 
@@ -66,13 +117,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     required bool showAllStarred,
     required bool usePaged,
   }) {
-    if (showAllStarred) {
-      ref.invalidate(starredCatalogProvider);
-    } else if (usePaged) {
-      ref.invalidate(boardPageProvider);
-    } else {
-      ref.invalidate(catalogProvider);
-    }
+    unawaited(
+      _refreshCatalog(showAllStarred: showAllStarred, usePaged: usePaged),
+    );
   }
 
   @override
@@ -196,6 +243,64 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       threadsAsync,
       cachedPaint,
     );
+
+    final viewKey = catalogRefreshViewKey(
+      showAllStarred: showAllStarred,
+      boardScopedId: board?.scopedId,
+      usePaged: usePaged,
+      pageNum: pageNum,
+    );
+    _resetHoldForView(viewKey);
+
+    if (_providerBusy(threadsAsync) &&
+        _heldThreads != null &&
+        _heldThreads!.isNotEmpty) {
+      _holdUntilApply = true;
+      _refreshInFlight = true;
+    } else if (_refreshInFlight && !_providerBusy(threadsAsync)) {
+      _refreshInFlight = false;
+    }
+
+    final liveThreads = threadsAsync.asData?.value;
+    final cacheRevalidating = catalogCacheNotice?.isRevalidating ?? false;
+    final fetchSettled =
+        !_providerBusy(threadsAsync) &&
+        (threadsAsync.hasValue || threadsAsync.hasError) &&
+        !cacheRevalidating;
+    if (threadsAsync.hasError) {
+      _holdUntilApply = false;
+      _pendingChangeCount = 0;
+      _pendingPillLabel = '';
+    } else if (showAllStarred && (starredResult?.allFailed ?? false)) {
+      _holdUntilApply = false;
+      _pendingChangeCount = 0;
+      _pendingPillLabel = '';
+      if (liveThreads != null) {
+        _heldThreads = List<Thread>.of(liveThreads);
+      }
+    } else if (!_refreshInFlight &&
+        fetchSettled &&
+        liveThreads != null &&
+        _holdUntilApply &&
+        _heldThreads != null) {
+      final diff = diffCatalogRefresh(_heldThreads!, liveThreads);
+      if (diff.shouldHold) {
+        _pendingChangeCount = diff.pillCount;
+        _pendingPillLabel = diff.pillLabel;
+      } else {
+        _holdUntilApply = false;
+        _pendingChangeCount = 0;
+        _pendingPillLabel = '';
+        _heldThreads = List<Thread>.of(liveThreads);
+      }
+    } else if (!_holdUntilApply && fetchSettled && liveThreads != null) {
+      _heldThreads = List<Thread>.of(liveThreads);
+    }
+
+    final AsyncValue<List<Thread>> viewThreads =
+        (_holdUntilApply && _heldThreads != null && !threadsAsync.hasError)
+        ? AsyncData<List<Thread>>(_heldThreads!)
+        : paintedThreads;
 
     ref.listen<int>(catalogSearchFocusTriggerProvider, (_, _) {
       if (mounted) {
@@ -480,8 +585,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
             ),
           ),
         Expanded(
-          child: paintedThreads.when(
-            skipLoadingOnReload: paintedThreads.retrying,
+          child: viewThreads.when(
+            skipLoadingOnReload: viewThreads.retrying,
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (err, _) {
               final userError = describeOrbixaError(err, resource: 'catalog');
@@ -887,56 +992,82 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
                   final bottomPadding =
                       12.0 + MediaQuery.paddingOf(context).bottom;
-                  return AppleStatusBarScroll(
-                    controller: _scrollController,
-                    child: RefreshIndicator(
-                      onRefresh: () => _refreshCatalog(
-                        showAllStarred: showAllStarred,
-                        usePaged: usePaged,
-                      ),
-                      child:
-                          cardStyle != CatalogCardStyle.fullHeightMedia &&
-                              viewMode == CatalogViewMode.masonryGrid
-                          ? GridView.builder(
-                              key: storageKey,
-                              controller: _scrollController,
-                              cacheExtent:
-                                  DevicePerformance.current.scrollCacheExtent,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(
-                                12,
-                                0,
-                                12,
-                                bottomPadding,
-                              ),
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: gridColumns,
-                                    mainAxisExtent: 252,
-                                    crossAxisSpacing: 10,
-                                    mainAxisSpacing: 10,
+                  return Stack(
+                    children: [
+                      AppleStatusBarScroll(
+                        controller: _scrollController,
+                        child: RefreshIndicator(
+                          onRefresh: () => _refreshCatalog(
+                            showAllStarred: showAllStarred,
+                            usePaged: usePaged,
+                          ),
+                          child:
+                              cardStyle != CatalogCardStyle.fullHeightMedia &&
+                                  viewMode == CatalogViewMode.masonryGrid
+                              ? GridView.builder(
+                                  key: storageKey,
+                                  controller: _scrollController,
+                                  cacheExtent: DevicePerformance
+                                      .current
+                                      .scrollCacheExtent,
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    bottomPadding,
                                   ),
-                              itemCount: filtered.length,
-                              itemBuilder: buildThreadItem,
-                            )
-                          : ListView.separated(
-                              key: storageKey,
-                              controller: _scrollController,
-                              cacheExtent:
-                                  DevicePerformance.current.scrollCacheExtent,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(
-                                12,
-                                0,
-                                12,
-                                bottomPadding,
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: gridColumns,
+                                        mainAxisExtent: 252,
+                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 10,
+                                      ),
+                                  itemCount: filtered.length,
+                                  itemBuilder: buildThreadItem,
+                                )
+                              : ListView.separated(
+                                  key: storageKey,
+                                  controller: _scrollController,
+                                  cacheExtent: DevicePerformance
+                                      .current
+                                      .scrollCacheExtent,
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    bottomPadding,
+                                  ),
+                                  itemCount: filtered.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 8),
+                                  itemBuilder: buildThreadItem,
+                                ),
+                        ),
+                      ),
+                      if (_pendingChangeCount > 0 &&
+                          _pendingPillLabel.isNotEmpty)
+                        Positioned(
+                          top: 8,
+                          left: 0,
+                          right: 0,
+                          child: Center(
+                            child: FilledButton.icon(
+                              key: const ValueKey('catalog_refresh_pill'),
+                              icon: const Icon(
+                                Icons.arrow_upward_rounded,
+                                size: 18,
                               ),
-                              itemCount: filtered.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: buildThreadItem,
+                              label: Text(_pendingPillLabel),
+                              onPressed: _applyPendingCatalog,
                             ),
-                    ),
+                          ),
+                        ),
+                    ],
                   );
                 },
               );
