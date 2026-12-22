@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - cursor/cache-first-first-paint-cd30
+      - cursor/catalog-refresh-pill-9099
 
 permissions:
   contents: read
