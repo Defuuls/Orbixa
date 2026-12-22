@@ -8,6 +8,7 @@ on:
       - main
       - cursor/cache-first-first-paint-cd30
       - cursor/catalog-refresh-pill-9099
+      - cursor/catalog-column-density-26b6
 
 permissions:
   contents: read

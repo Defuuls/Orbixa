@@ -69,15 +69,30 @@ class OrbixaHttpCoordinator {
        dnsResolver = dnsResolver ?? EncryptedDnsResolver.shared,
        _hostIntervals = <String, Duration>{
          // 4chan API guidelines: <= 1 request per second.
-         'a.4cdn.org': const Duration(seconds: 1),
-         'boards.4chan.org': const Duration(seconds: 1),
-         '4chan.org': const Duration(seconds: 1),
+         'a.4cdn.org': fourChanApiMinInterval,
+         'boards.4chan.org': fourChanApiMinInterval,
+         '4chan.org': fourChanApiMinInterval,
          // Static media CDNs should not be throttled at 1 req/s.
          'i.4cdn.org': Duration.zero,
          'is2.4chan.org': Duration.zero,
          's.4cdn.org': Duration.zero,
          ...?hostIntervals,
        };
+
+  /// 4chan API hosts stay at one request per second, including catalog prefetch.
+  static const Duration fourChanApiMinInterval = Duration(seconds: 1);
+
+  /// True for 4chan JSON API hosts that catalog prefetch must not burst.
+  static bool isFourChanApiHost(String host) {
+    switch (host.toLowerCase()) {
+      case 'a.4cdn.org':
+      case 'boards.4chan.org':
+      case '4chan.org':
+        return true;
+      default:
+        return false;
+    }
+  }
 
   /// Default shared coordinator used by all production [AppPluginHttpClient]
   /// instances so per-call clients still share rate limits, 304 cache, and

@@ -26,6 +26,50 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
     this.onFailedChanged,
   });
 
+  /// Warms [url] into [cache] when it is missing. Catalog prefetch uses this
+  /// for the OP thumbnail only and never follows a fallback original URL.
+  static Future<void> prefetchThumbnail({
+    required String url,
+    required DiskMediaCache cache,
+  }) async {
+    if (url.isEmpty) return;
+    final parsed = Uri.tryParse(url);
+    if (parsed == null || parsed.scheme == 'file') return;
+    try {
+      const PluginSecurityGuard().validateRemoteUri(parsed);
+    } on PluginSecurityException {
+      return;
+    }
+    if (await cache.getFile(url) != null) return;
+    try {
+      final resp = await _prefetchHttpClient.getBytes(
+        parsed,
+        headers: const {
+          'Accept': 'image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
+        },
+      );
+      if (resp.statusCode < 200 || resp.statusCode >= 300) return;
+      final bytes = resp.bytes;
+      if (bytes.isEmpty ||
+          const MediaInspector().isDangerousExecutableOrScript(bytes)) {
+        return;
+      }
+      final first = bytes.first;
+      if (first == 0x3C || first == 0x7B || first == 0x5B) return;
+      final sig = const MediaInspector().detectFileSignature(
+        Uint8List.fromList(bytes.take(32).toList()),
+      );
+      if (sig != null && !sig.startsWith('image/')) return;
+      await cache.putBytes(url, bytes);
+    } catch (_) {
+      // Prefetch failures stay silent so catalog browsing is undisturbed.
+    }
+  }
+
+  static final AppPluginHttpClient _prefetchHttpClient = AppPluginHttpClient(
+    maxResponseBytes: 50 * 1024 * 1024,
+  );
+
   final String url;
   final String? fallbackUrl;
   final double? width;
