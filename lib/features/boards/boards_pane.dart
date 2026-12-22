@@ -41,6 +41,13 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
     final selectedSource = ref.watch(selectedSourceProvider);
     final selectedBoard = ref.watch(selectedBoardProvider);
     final boardsAsync = ref.watch(boardsProvider);
+    final cachedBoards = selectedSource == null
+        ? null
+        : ref.read(boardThreadServiceProvider).peekBoards(selectedSource)?.data;
+    final paintedBoardsAsync = paintCachedWhileLoading(
+      boardsAsync,
+      cachedBoards,
+    );
     final favorites = ref.watch(favoritesListProvider);
     final subscribedBoardIds = {
       for (final f in favorites)
@@ -197,7 +204,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             },
           ),
         Expanded(
-          child: boardsAsync.when(
+          child: paintedBoardsAsync.when(
+            skipLoadingOnReload: paintedBoardsAsync.retrying,
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (err, _) {
               final userError = describeOrbixaError(err, resource: 'boards');

@@ -21,11 +21,15 @@ class CacheStatusBanner extends StatelessWidget {
     final local = notice.cachedAt.toLocal();
     final hh = local.hour.toString().padLeft(2, '0');
     final mm = local.minute.toString().padLeft(2, '0');
+    final staleReason = notice.isRevalidating
+        ? 'checking for updates'
+        : notice.liveError.title;
     return CacheStatusBanner(
       key: key,
-      icon: Icons.cloud_off_rounded,
-      message:
-          'Showing cached $resourceLabel as of $hh:$mm — ${notice.liveError.title}.',
+      icon: notice.isRevalidating
+          ? Icons.sync_rounded
+          : Icons.cloud_off_rounded,
+      message: 'Showing cached $resourceLabel as of $hh:$mm — $staleReason.',
       actionLabel: onRetry != null ? 'Retry' : null,
       onAction: onRetry,
     );

@@ -19,6 +19,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Live download progress**: Queue rows update `bytesReceived` during transfer (not only at start/end). Non-range hosts that discard a partial show **Restarting (no resume)**.
 
 ### Changed
+- **Cache-first first paint**: Previously visited boards, catalogs, pages, and threads paint from SQLite immediately with the existing cache notice, then replace with the live payload. The pane stays filled while revalidating. A pruned 404 or security block still shows recovery actions instead of a silent stale thread. Offline Mode still reads cache only.
 - **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.
 - **Archive settings gating**: Auto-archive, quota, filename template, and Portable Vault settings appear only when **Enable Archive Feature** is on.
 - **Proxy honesty**: README troubleshooting points at Settings → Built-In HTTP/SOCKS5 Proxy; the in-app proxy switch explains that DNS pinning is skipped and the proxy is trusted.

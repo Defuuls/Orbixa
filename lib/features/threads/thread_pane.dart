@@ -381,6 +381,16 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   Widget build(BuildContext context) {
     final threadAsync = ref.watch(activeThreadProvider);
     final summary = ref.watch(selectedThreadSummaryProvider);
+    final cachedThread = summary == null
+        ? null
+        : ref
+              .read(boardThreadServiceProvider)
+              .peekThread(summary.sourceId, summary.boardId, summary.threadId)
+              ?.data;
+    final paintedThreadAsync = paintCachedWhileLoading(
+      threadAsync,
+      cachedThread,
+    );
     final favorites = ref.watch(favoritesListProvider);
     final mutedKeywords = ref.watch(mutedKeywordsProvider);
     final highlightedKeywords = ref.watch(highlightedKeywordsProvider);
@@ -1998,7 +2008,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     }
 
     return _withSubscribedBoards(
-      threadAsync.when(
+      paintedThreadAsync.when(
+        skipLoadingOnReload: paintedThreadAsync.retrying,
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) {
           final userError = describeOrbixaError(err, resource: 'thread');
@@ -2026,9 +2037,28 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               onAction: () => ref.invalidate(activeThreadProvider),
             );
           }
-          final notice = ref.watch(
-            cacheNoticesProvider,
-          )[threadCacheKey(thread.sourceId, thread.boardId, thread.threadId)];
+          final notice =
+              ref.watch(cacheNoticesProvider)[threadCacheKey(
+                thread.sourceId,
+                thread.boardId,
+                thread.threadId,
+              )] ??
+              ((!threadAsync.hasValue &&
+                      !threadAsync.hasError &&
+                      cachedThread != null)
+                  ? CacheNotice(
+                      cachedAt:
+                          cachedThread.lastModified ??
+                          cachedThread.opPost.timestamp,
+                      liveError: const OrbixaUserError(
+                        kind: OrbixaErrorKind.unknown,
+                        title: 'Checking for updates',
+                        message:
+                            'Showing the last saved copy while Orbixa reloads this view.',
+                      ),
+                      isRevalidating: true,
+                    )
+                  : null);
           return buildThreadBody(thread, cacheNotice: notice);
         },
       ),

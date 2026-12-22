@@ -800,12 +800,17 @@ final themeModeProvider =
     );
 
 /// Metadata indicating that a view is currently displaying SQLite cached data
-/// because the live network fetch failed.
+/// while a live fetch is in flight, after Offline Mode, or after a live failure.
 class CacheNotice {
-  const CacheNotice({required this.cachedAt, required this.liveError});
+  const CacheNotice({
+    required this.cachedAt,
+    required this.liveError,
+    this.isRevalidating = false,
+  });
 
   final DateTime cachedAt;
   final OrbixaUserError liveError;
+  final bool isRevalidating;
 }
 
 String boardsCacheKey(String sourceId) => 'boards:$sourceId';
@@ -813,6 +818,14 @@ String catalogCacheKey(String sourceId, String boardId) =>
     'catalog:$sourceId:$boardId';
 String threadCacheKey(String sourceId, String boardId, String threadId) =>
     'thread:$sourceId:$boardId:$threadId';
+String boardPageCacheKey(String sourceId, String boardId, int page) =>
+    'boardpage:$sourceId:$boardId:$page';
+
+const OrbixaUserError _checkingForUpdates = OrbixaUserError(
+  kind: OrbixaErrorKind.unknown,
+  title: 'Checking for updates',
+  message: 'Showing the last saved copy while Orbixa reloads this view.',
+);
 
 /// Tracks active offline/stale-cache notices keyed by resource identifier.
 final cacheNoticesProvider = StateProvider<Map<String, CacheNotice>>(
@@ -829,16 +842,51 @@ void _updateCacheNotice(
   if (result.isFromCache) {
     final notice = CacheNotice(
       cachedAt: result.fetchedAt,
-      liveError: describeOrbixaError(
-        result.liveError ?? StateError('Offline'),
-        resource: resource,
-      ),
+      liveError: result.isRevalidating
+          ? _checkingForUpdates
+          : describeOrbixaError(
+              result.liveError ?? StateError('Offline'),
+              resource: resource,
+            ),
+      isRevalidating: result.isRevalidating,
     );
     ref.read(cacheNoticesProvider.notifier).state = {...current, key: notice};
   } else if (current.containsKey(key)) {
     final updated = Map<String, CacheNotice>.from(current)..remove(key);
     ref.read(cacheNoticesProvider.notifier).state = updated;
   }
+}
+
+/// Keep showing cached rows while a provider is still waiting on the adapter.
+/// A settled error, including a pruned 404, is left unchanged so recovery UI
+/// can replace any earlier cached paint.
+AsyncValue<T> paintCachedWhileLoading<T>(AsyncValue<T> live, T? cached) {
+  // Keep pruned/404 and security-block errors visible, including while
+  // Riverpod retries the same request. A dependency reload may paint cache.
+  if (live.hasError && (live.retrying || !live.isReloading)) return live;
+  if (cached == null) return live;
+  if (live.isRefreshing) return live;
+  if (live.hasValue && !live.isLoading) return live;
+  return AsyncData<T>(cached);
+}
+
+Future<T> _awaitSettledCacheFirst<T>(
+  Ref ref,
+  Stream<CachedFetchResult<T>> events, {
+  required String cacheKey,
+  required String resource,
+}) async {
+  CachedFetchResult<T>? settled;
+  await for (final event in events) {
+    _updateCacheNotice(ref, cacheKey, event, resource);
+    if (!event.isRevalidating) {
+      settled = event;
+    }
+  }
+  if (settled == null) {
+    throw StateError('Cache-first $resource load produced no settled result.');
+  }
+  return settled.data;
 }
 
 final offlineOnlyProvider = _persistedBoolProvider(
@@ -852,11 +900,14 @@ final boardsProvider = FutureProvider<List<Board>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final offlineOnly = ref.watch(offlineOnlyProvider);
   if (source == null) return const <Board>[];
-  final result = await ref
-      .read(boardThreadServiceProvider)
-      .loadBoardsWithMeta(source, offlineOnly: offlineOnly);
-  _updateCacheNotice(ref, boardsCacheKey(source.id), result, 'boards');
-  return result.data;
+  return _awaitSettledCacheFirst(
+    ref,
+    ref
+        .read(boardThreadServiceProvider)
+        .watchBoardsWithMeta(source, offlineOnly: offlineOnly),
+    cacheKey: boardsCacheKey(source.id),
+    resource: 'boards',
+  );
 });
 
 final starredBoardsProvider = Provider<List<Favorite>>((ref) {
@@ -869,16 +920,14 @@ final catalogProvider = FutureProvider<List<Thread>>((ref) async {
   final board = ref.watch(selectedBoardProvider);
   final offlineOnly = ref.watch(offlineOnlyProvider);
   if (source == null || board == null) return const <Thread>[];
-  final result = await ref
-      .read(boardThreadServiceProvider)
-      .loadCatalogWithMeta(source, board, offlineOnly: offlineOnly);
-  _updateCacheNotice(
+  return _awaitSettledCacheFirst(
     ref,
-    catalogCacheKey(source.id, board.boardId),
-    result,
-    'catalog',
+    ref
+        .read(boardThreadServiceProvider)
+        .watchCatalogWithMeta(source, board, offlineOnly: offlineOnly),
+    cacheKey: catalogCacheKey(source.id, board.boardId),
+    resource: 'catalog',
   );
-  return result.data;
 });
 
 /// Describes a single starred board that failed to load in the combined feed.
@@ -944,7 +993,11 @@ final starredCatalogProvider = FutureProvider<StarredCatalogResult>((
         title: fav.title,
       );
       try {
-        final threads = await service.loadCatalog(source, board);
+        final threads = await service.loadCatalog(
+          source,
+          board,
+          offlineOnly: ref.read(offlineOnlyProvider),
+        );
         return (threads: threads, failure: null);
       } catch (e) {
         return (
@@ -990,10 +1043,16 @@ final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
   final source = ref.watch(selectedSourceProvider);
   final board = ref.watch(selectedBoardProvider);
   final page = ref.watch(boardPageNumberProvider);
+  final offlineOnly = ref.watch(offlineOnlyProvider);
   if (source == null || board == null) return null;
-  return ref
-      .read(boardThreadServiceProvider)
-      .loadBoardPage(source, board, page);
+  return _awaitSettledCacheFirst(
+    ref,
+    ref
+        .read(boardThreadServiceProvider)
+        .watchBoardPageWithMeta(source, board, page, offlineOnly: offlineOnly),
+    cacheKey: boardPageCacheKey(source.id, board.boardId, page),
+    resource: 'catalog',
+  );
 });
 
 final activeThreadProvider = FutureProvider<Thread?>((ref) async {
@@ -1015,21 +1074,19 @@ final activeThreadProvider = FutureProvider<Thread?>((ref) async {
           boardId: summary.boardId,
           title: summary.boardId,
         );
-  final result = await ref
-      .read(boardThreadServiceProvider)
-      .loadThreadWithMeta(
-        source,
-        board,
-        summary.threadId,
-        offlineOnly: offlineOnly,
-      );
-  _updateCacheNotice(
+  return _awaitSettledCacheFirst(
     ref,
-    threadCacheKey(source.id, board.boardId, summary.threadId),
-    result,
-    'thread',
+    ref
+        .read(boardThreadServiceProvider)
+        .watchThreadWithMeta(
+          source,
+          board,
+          summary.threadId,
+          offlineOnly: offlineOnly,
+        ),
+    cacheKey: threadCacheKey(source.id, board.boardId, summary.threadId),
+    resource: 'thread',
   );
-  return result.data;
 });
 
 final downloadsListProvider = StateProvider<List<Download>>((ref) {

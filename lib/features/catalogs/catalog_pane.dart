@@ -125,13 +125,18 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
         starredResult?.failures ?? const <StarredBoardFailure>[];
     final int starredTotalBoards = starredResult?.totalBoards ?? 0;
 
-    final CacheNotice? catalogCacheNotice =
-        (!showAllStarred && !usePaged && board != null)
-        ? ref.watch(cacheNoticesProvider)[catalogCacheKey(
-            board.sourceId,
-            board.boardId,
-          )]
-        : null;
+    final CacheNotice? catalogCacheNotice = () {
+      if (showAllStarred || board == null) return null;
+      final notices = ref.watch(cacheNoticesProvider);
+      if (usePaged) {
+        return notices[boardPageCacheKey(
+          board.sourceId,
+          board.boardId,
+          pageNum,
+        )];
+      }
+      return notices[catalogCacheKey(board.sourceId, board.boardId)];
+    }();
 
     final AsyncValue<List<Thread>> threadsAsync = showAllStarred
         ? starredAsync!.whenData((r) => r.threads)
@@ -140,6 +145,57 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     .watch(boardPageProvider)
                     .whenData((p) => p?.threads ?? const [])
               : ref.watch(catalogProvider));
+
+    final service = ref.read(boardThreadServiceProvider);
+    final source = ref.watch(selectedSourceProvider);
+    List<Thread>? cachedPaint;
+    if (!threadsAsync.hasError) {
+      if (showAllStarred) {
+        final sourcesById = {
+          for (final s in ref.watch(sourcesProvider)) s.id: s,
+        };
+        final merged = <Thread>[];
+        final seen = <String>{};
+        for (final fav in starredBoards) {
+          final favSource = sourcesById[fav.sourceId];
+          if (favSource == null) continue;
+          final peeked = service.peekCatalog(
+            favSource,
+            Board(
+              sourceId: fav.sourceId,
+              boardId: fav.boardId,
+              title: fav.title,
+            ),
+          );
+          if (peeked == null) continue;
+          for (final thread in peeked.data) {
+            if (seen.add(thread.scopedId)) merged.add(thread);
+          }
+        }
+        merged.sort((a, b) {
+          final aTime = a.lastModified ?? a.opPost.timestamp;
+          final bTime = b.lastModified ?? b.opPost.timestamp;
+          return bTime.compareTo(aTime);
+        });
+        if (merged.isNotEmpty) cachedPaint = merged;
+      } else if (source != null && board != null) {
+        if (usePaged) {
+          final peeked = service.peekBoardPage(source, board, pageNum);
+          if (peeked != null && peeked.data.threads.isNotEmpty) {
+            cachedPaint = peeked.data.threads;
+          }
+        } else {
+          final peeked = service.peekCatalog(source, board);
+          if (peeked != null && peeked.data.isNotEmpty) {
+            cachedPaint = peeked.data;
+          }
+        }
+      }
+    }
+    final AsyncValue<List<Thread>> paintedThreads = paintCachedWhileLoading(
+      threadsAsync,
+      cachedPaint,
+    );
 
     ref.listen<int>(catalogSearchFocusTriggerProvider, (_, _) {
       if (mounted) {
@@ -402,9 +458,30 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               showAllStarred: showAllStarred,
               usePaged: usePaged,
             ),
+          )
+        else if (cachedPaint != null &&
+            !threadsAsync.hasValue &&
+            !threadsAsync.hasError)
+          CacheStatusBanner.fromNotice(
+            notice: CacheNotice(
+              cachedAt: DateTime.now(),
+              liveError: const OrbixaUserError(
+                kind: OrbixaErrorKind.unknown,
+                title: 'Checking for updates',
+                message:
+                    'Showing the last saved copy while Orbixa reloads this view.',
+              ),
+              isRevalidating: true,
+            ),
+            resourceLabel: 'catalog',
+            onRetry: () => _invalidateCatalog(
+              showAllStarred: showAllStarred,
+              usePaged: usePaged,
+            ),
           ),
         Expanded(
-          child: threadsAsync.when(
+          child: paintedThreads.when(
+            skipLoadingOnReload: paintedThreads.retrying,
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (err, _) {
               final userError = describeOrbixaError(err, resource: 'catalog');
