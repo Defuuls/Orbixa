@@ -17,6 +17,7 @@ import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/media_viewer_screen.dart';
 import '../media/orbixa_cached_image.dart';
 import 'thread_minimap_rail.dart';
+import 'thread_refresh.dart';
 
 /// Next offset to try while revealing post [targetIndex].
 ///
@@ -63,6 +64,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   final Set<String> _knownPostIds = {};
   int _newRepliesCount = 0;
   String? _firstNewPostId;
+  String? _lastVisitPostId;
+  Thread? _heldThread;
+  Thread? _pendingLiveThread;
+  bool _holdUntilApply = false;
+  bool _refreshInFlight = false;
   bool _showMutedPosts = false;
   bool _mediaOnlyFilter = false;
   String? _isolatedRootPostId;
@@ -85,7 +91,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     if (enabled) {
       _autoRefreshTimer ??= Timer.periodic(const Duration(seconds: 45), (_) {
         if (mounted) {
-          ref.invalidate(activeThreadProvider);
+          unawaited(_refreshActiveThread());
         }
       });
     } else {
@@ -112,6 +118,67 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       _failedThumbKeys.clear();
       _thumbRetryGeneration++;
     });
+  }
+
+  bool _providerBusy(AsyncValue<dynamic> value) =>
+      value.isLoading || value.isRefreshing || value.isReloading;
+
+  String? _historyLastReadPostId(String scopedId) {
+    return lastReadPostIdFromHistory(
+      ref.read(databaseProvider).getHistory(limit: 500),
+      scopedId,
+    );
+  }
+
+  void _resetHoldForThread(String scopedId) {
+    _heldThread = null;
+    _pendingLiveThread = null;
+    _holdUntilApply = false;
+    _refreshInFlight = false;
+    _lastVisitPostId = _historyLastReadPostId(scopedId);
+  }
+
+  void _armThreadRefreshHold() {
+    if (_heldThread != null) {
+      _holdUntilApply = true;
+    }
+    _refreshInFlight = true;
+  }
+
+  void _applyPendingReplies() {
+    final pending = _pendingLiveThread;
+    if (pending == null) {
+      setState(() {
+        _newRepliesCount = 0;
+      });
+      return;
+    }
+    setState(() {
+      _heldThread = pending;
+      _pendingLiveThread = null;
+      _holdUntilApply = false;
+      _refreshInFlight = false;
+      _newRepliesCount = 0;
+      _knownPostIds
+        ..clear()
+        ..addAll(pending.posts.map((post) => post.postId));
+    });
+  }
+
+  Future<void> _refreshActiveThread() async {
+    _armThreadRefreshHold();
+    try {
+      final pending = ref.refresh(activeThreadProvider.future);
+      await pending;
+    } catch (_) {
+      // Settled errors, including a pruned 404, replace the held thread.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _refreshInFlight = false;
+        });
+      }
+    }
   }
 
   void _saveCurrentScrollOffset([String? scopedId]) {
@@ -416,6 +483,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       _knownPostIds.clear();
       _newRepliesCount = 0;
       _firstNewPostId = null;
+      _resetHoldForThread(summary.scopedId);
       _showMutedPosts = false;
       _mediaOnlyFilter = false;
       _isolatedRootPostId = null;
@@ -426,6 +494,51 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       _failedThumbKeys.clear();
       _thumbRetryGeneration = 0;
     }
+
+    final threadNotice = ref.watch(
+      cacheNoticesProvider,
+    )[threadCacheKey(summary.sourceId, summary.boardId, summary.threadId)];
+    final cacheRevalidating = threadNotice?.isRevalidating ?? false;
+    if (_providerBusy(threadAsync) && _heldThread != null) {
+      _holdUntilApply = true;
+      _refreshInFlight = true;
+    } else if (_refreshInFlight && !_providerBusy(threadAsync)) {
+      _refreshInFlight = false;
+    }
+
+    final liveThread = threadAsync.asData?.value;
+    final fetchSettled =
+        !_providerBusy(threadAsync) &&
+        (threadAsync.hasValue || threadAsync.hasError) &&
+        !cacheRevalidating;
+    if (threadAsync.hasError) {
+      _holdUntilApply = false;
+      _pendingLiveThread = null;
+      _newRepliesCount = 0;
+    } else if (!_refreshInFlight &&
+        fetchSettled &&
+        liveThread != null &&
+        _holdUntilApply &&
+        _heldThread != null) {
+      final diff = diffThreadRefresh(_heldThread!, liveThread);
+      if (diff.shouldHold) {
+        _pendingLiveThread = liveThread;
+        _newRepliesCount = diff.newReplyCount;
+        _firstNewPostId ??= diff.newPosts.first.postId;
+      } else {
+        _holdUntilApply = false;
+        _pendingLiveThread = null;
+        _newRepliesCount = 0;
+        _heldThread = liveThread;
+      }
+    } else if (!_holdUntilApply && fetchSettled && liveThread != null) {
+      _heldThread = liveThread;
+    }
+
+    final AsyncValue<Thread?> viewThreadAsync =
+        (_holdUntilApply && _heldThread != null && !threadAsync.hasError)
+        ? AsyncData<Thread?>(_heldThread)
+        : paintedThreadAsync;
 
     Set<String> collectReplyChainIds(
       String rootPostId,
@@ -700,14 +813,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                       _overrideThread = null;
                       _overrideBannerLabel = null;
                     });
-                    ref.invalidate(activeThreadProvider);
+                    unawaited(_refreshActiveThread());
                   },
                 )
               else if (cacheNotice != null)
                 CacheStatusBanner.fromNotice(
                   notice: cacheNotice,
                   resourceLabel: 'thread',
-                  onRetry: () => ref.invalidate(activeThreadProvider),
+                  onRetry: () => unawaited(_refreshActiveThread()),
                 ),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -762,7 +875,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                       onTap:
                           (!offlineOnly &&
                               (cacheNotice != null || matchingSnap != null))
-                          ? () => ref.invalidate(activeThreadProvider)
+                          ? () => unawaited(_refreshActiveThread())
                           : null,
                       child: Tooltip(
                         message: (!offlineOnly && cacheNotice != null)
@@ -927,7 +1040,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             : 'Refresh Thread',
                         onPressed: offlineOnly
                             ? null
-                            : () => ref.invalidate(activeThreadProvider),
+                            : () => unawaited(_refreshActiveThread()),
                       ),
                       IconButton(
                         visualDensity: VisualDensity.compact,
@@ -1197,9 +1310,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                       child: AppleStatusBarScroll(
                                         controller: _scrollController,
                                         child: RefreshIndicator(
-                                          onRefresh: () => ref.refresh(
-                                            activeThreadProvider.future,
-                                          ),
+                                          onRefresh: _refreshActiveThread,
                                           child: ListView.separated(
                                             controller: _scrollController,
                                             cacheExtent: DevicePerformance
@@ -1795,7 +1906,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                     )
                                                   : card;
                                               if (post.postId ==
-                                                  _firstNewPostId) {
+                                                  (firstPostIdAfter(
+                                                        thread.posts,
+                                                        _lastVisitPostId,
+                                                      ) ??
+                                                      _firstNewPostId)) {
                                                 renderedCard = Column(
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment
@@ -1948,6 +2063,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                   MediaQuery.paddingOf(context).bottom,
                               child: Center(
                                 child: FilledButton.icon(
+                                  key: const ValueKey('thread_refresh_pill'),
                                   icon: const Icon(
                                     Icons.arrow_downward_rounded,
                                     size: 18,
@@ -1955,11 +2071,16 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                   label: Text('$_newRepliesCount new replies'),
                                   onPressed: () {
                                     final targetId = _firstNewPostId!;
-                                    setState(() {
-                                      _newRepliesCount = 0;
-                                      _firstNewPostId = null;
-                                    });
-                                    _jumpToPost(thread, targetId);
+                                    final pending = _pendingLiveThread;
+                                    final jumpThread = pending ?? thread;
+                                    _applyPendingReplies();
+                                    WidgetsBinding.instance
+                                        .addPostFrameCallback((_) {
+                                          if (!mounted) return;
+                                          unawaited(
+                                            _jumpToPost(jumpThread, targetId),
+                                          );
+                                        });
                                   },
                                 ),
                               ),
@@ -2008,8 +2129,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     }
 
     return _withSubscribedBoards(
-      paintedThreadAsync.when(
-        skipLoadingOnReload: paintedThreadAsync.retrying,
+      viewThreadAsync.when(
+        skipLoadingOnReload:
+            viewThreadAsync.retrying ||
+            (_holdUntilApply && _heldThread != null),
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) {
           final userError = describeOrbixaError(err, resource: 'thread');
@@ -2038,11 +2161,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             );
           }
           final notice =
-              ref.watch(cacheNoticesProvider)[threadCacheKey(
-                thread.sourceId,
-                thread.boardId,
-                thread.threadId,
-              )] ??
+              threadNotice ??
               ((!threadAsync.hasValue &&
                       !threadAsync.hasError &&
                       cachedThread != null)
