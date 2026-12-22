@@ -14,12 +14,14 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Discoverable image retry**: Failed `OrbixaCachedImage` loads always show a refresh badge and “Tap to retry” tooltip, even when a custom `errorWidget` is supplied. Thread attachment strips report “N thumbs failed” with Retry all.
 - **Cellular thumbnail honesty**: When Thumbnails-Only on Cellular is serving a board thumb in the fullscreen viewer, a persistent “Thumbnail · Load full” chip upgrades the current item.
 - **Real hover keyframe scrub**: On wide layouts, catalog/Reels video thumbs lazily seek with media_kit, capture a short JPEG strip, and scrub real frames on hover (cached in memory + disk). “Keyframe n/N” is shown only when frames exist.
+- **What's New notes**: The update banner and Settings → About → What's New open the bundled `CHANGELOG.md` notes for the installed version (and Unreleased when present), instead of a vague Settings dead end.
 
 ### Changed
 - **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.
 - **Archive settings gating**: Auto-archive, quota, filename template, and Portable Vault settings appear only when **Enable Archive Feature** is on.
 - **Proxy honesty**: README troubleshooting points at Settings → Built-In HTTP/SOCKS5 Proxy; the in-app proxy switch explains that DNS pinning is skipped and the proxy is trusted.
 - **Hover scrub honesty**: Until real frames are ready, the HUD stays a duration/position preview (or “Preview”) — never a fake “Keyframe n/10”. Touch drag scrub stays disabled on narrow layouts.
+- **Slim first-run browser page**: Onboarding keeps a short optional Browser step (adblocker only). Start page presets and custom URL setup stay in Settings so archive-first users are not buried in browser chrome.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 
@@ -152,7 +154,7 @@ The `16.0` tag is in git. GitHub Releases has no 16.0 assets because the Android
 ## [12.0] — Velvet Carmine (`#7E1E3A`) - 2026-12-13
 
 ### Added
-- **Per-Update Onboarding**: `OnboardingController` now tracks `orbixa_onboarding_completed_version` against the installed native app version (`PlatformBridge.getAppVersion` on Android and iOS), requiring users to complete onboarding after every app update.
+- **Per-Update Onboarding**: `OnboardingController` began tracking `orbixa_onboarding_completed_version` against the installed app version. Later releases replaced forced per-update onboarding with schema-gated first-run setup (`kOnboardingSchemaVersion`) plus a dismissible What's New banner for routine updates.
 - **Archive Feature Switch**: Added `archivesEnabledProvider` (off by default, persisted in `SharedPreferences`) and an **Enable Archive Feature** toggle in `SettingsScreen`.
 
 ### Changed

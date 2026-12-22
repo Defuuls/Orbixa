@@ -68,14 +68,14 @@ void main() {
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('Internal Browser'), findsOneWidget);
-    expect(find.text('Ad & Tracker Blocker'), findsOneWidget);
-    await tester.tap(find.text('DuckDuckGo'));
-    await tester.pumpAndSettle();
+    expect(find.text('Browser'), findsOneWidget);
     expect(
-      prefs.getString('orbixa_browser_last_url'),
-      'https://duckduckgo.com',
+      find.textContaining('Boards and archives come first'),
+      findsOneWidget,
     );
+    expect(find.text('Ad & Tracker Blocker'), findsOneWidget);
+    expect(find.text('DuckDuckGo'), findsNothing);
+    expect(find.text('Default Start Page'), findsNothing);
     await tester.tap(find.text('Ad & Tracker Blocker'));
     await tester.pumpAndSettle();
     expect(prefs.getBool('orbixa_browser_adblock_enabled'), isFalse);
@@ -209,6 +209,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OnboardingScreen), findsNothing);
       expect(find.byType(OrbixaShell), findsOneWidget);
+      expect(find.textContaining('Updated to Orbixa 17.1.0'), findsOneWidget);
+      expect(find.text("What's New"), findsOneWidget);
+
+      await tester.tap(find.text("What's New"));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("What's New in Orbixa"), findsOneWidget);
+      expect(find.text('Close'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Updated to Orbixa 17.1.0'), findsOneWidget);
 
       await tester.tap(find.text('Dismiss'));
