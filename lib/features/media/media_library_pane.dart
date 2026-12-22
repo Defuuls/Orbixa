@@ -6,8 +6,11 @@ import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../platform/platform_bridge.dart';
 import 'clear_media_cache.dart';
+import 'library_video_poster.dart';
 import 'masonry_wall_pane.dart';
 import 'media_viewer_screen.dart';
+import 'orbixa_cached_image.dart';
+import 'orbixa_local_image.dart';
 
 /// Dedicated Media tab showing local downloaded media, gallery export, and cache stats.
 class MediaLibraryPane extends ConsumerStatefulWidget {
@@ -138,6 +141,9 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
         await file.delete();
       } catch (_) {}
     }
+    if (item.mimeType.startsWith('video/')) {
+      await deleteLibraryVideoPoster(item.localPath);
+    }
     ref.read(databaseProvider).deleteMediaFile(item.id);
     final current = ref.read(mediaFilesProvider);
     ref.read(mediaFilesProvider.notifier).state = current
@@ -148,6 +154,17 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
         SnackBar(content: Text('Deleted ${item.localPath.split('/').last}')),
       );
     }
+  }
+
+  String? _posterOrRemoteThumb(MediaFile file) {
+    final poster = libraryVideoPosterFile(file.localPath);
+    if (poster != null) return Uri.file(poster.path).toString();
+    return ref
+        .read(databaseProvider)
+        .getAttachmentThumbnailUrl(
+          attachmentId: file.attachmentId,
+          sourceId: file.sourceId,
+        );
   }
 
   Attachment _toAttachment(MediaFile file) {
@@ -162,6 +179,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
         : file.mimeType.startsWith('image/')
         ? MediaKind.image
         : MediaKind.unknown;
+    final thumb = kind == MediaKind.video ? _posterOrRemoteThumb(file) : null;
     return Attachment(
       attachmentId: file.attachmentId,
       sourceId: file.sourceId,
@@ -172,11 +190,106 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
       extension: extension,
       mimeType: file.mimeType,
       mediaUrl: Uri.file(file.localPath).toString(),
+      thumbnailUrl: thumb,
       fileSizeBytes: file.fileSizeBytes,
       width: file.width,
       height: file.height,
       sha256Hash: file.sha256Hash,
       mediaKind: kind,
+    );
+  }
+
+  Widget _libraryThumb({
+    required MediaFile item,
+    required File file,
+    required bool isImage,
+    required bool isVideo,
+    required bool exists,
+    required ColorScheme colors,
+  }) {
+    if (isImage && exists) {
+      return OrbixaLocalImage(
+        file: file,
+        fit: BoxFit.cover,
+        errorWidget: Icon(
+          Icons.broken_image_outlined,
+          color: colors.onSurfaceVariant,
+        ),
+      );
+    }
+    if (isVideo && exists) {
+      final poster = libraryVideoPosterFile(item.localPath);
+      final remoteThumb = poster == null
+          ? ref
+                .read(databaseProvider)
+                .getAttachmentThumbnailUrl(
+                  attachmentId: item.attachmentId,
+                  sourceId: item.sourceId,
+                )
+          : null;
+      final posterChild = poster != null
+          ? OrbixaLocalImage(
+              file: poster,
+              fit: BoxFit.cover,
+              errorWidget: Icon(
+                Icons.videocam_rounded,
+                size: 42,
+                color: colors.onSurfaceVariant,
+              ),
+            )
+          : (remoteThumb != null && remoteThumb.isNotEmpty
+                ? OrbixaCachedImage(
+                    url: remoteThumb,
+                    fit: BoxFit.cover,
+                    errorWidget: Icon(
+                      Icons.videocam_rounded,
+                      size: 42,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  )
+                : null);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (posterChild != null)
+            posterChild
+          else
+            ColoredBox(
+              color: colors.surfaceContainerHighest,
+              child: Icon(
+                Icons.videocam_rounded,
+                size: 42,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          Positioned(
+            right: 6,
+            bottom: 6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Padding(
+                padding: EdgeInsets.all(3),
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  size: 14,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return ColoredBox(
+      color: colors.surfaceContainerHighest,
+      child: Icon(
+        isVideo ? Icons.videocam_rounded : Icons.insert_drive_file_outlined,
+        size: 42,
+        color: colors.onSurfaceVariant,
+      ),
     );
   }
 
@@ -286,7 +399,6 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                       final isVideo = item.mimeType.startsWith('video/');
                       final exists = file.existsSync();
                       final canPreview = (isImage || isVideo) && exists;
-                      final canShowImageThumb = isImage && exists;
                       final isExporting = _exportingIds.contains(item.id);
 
                       return Card(
@@ -303,18 +415,14 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                         index,
                                       )
                                     : null,
-                                child: canShowImageThumb
-                                    ? Image.file(file, fit: BoxFit.cover)
-                                    : Container(
-                                        color: colors.surfaceContainerHighest,
-                                        child: Icon(
-                                          isVideo
-                                              ? Icons.videocam_rounded
-                                              : Icons
-                                                    .insert_drive_file_outlined,
-                                          size: 42,
-                                        ),
-                                      ),
+                                child: _libraryThumb(
+                                  item: item,
+                                  file: file,
+                                  isImage: isImage,
+                                  isVideo: isVideo,
+                                  exists: exists,
+                                  colors: colors,
+                                ),
                               ),
                             ),
                             Padding(

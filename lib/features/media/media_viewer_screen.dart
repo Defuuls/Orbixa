@@ -15,6 +15,7 @@ import '../../platform/platform_bridge.dart';
 import '../../services/perceptual_hash_service.dart';
 import 'media_diff_viewer_screen.dart';
 import 'orbixa_cached_image.dart';
+import 'orbixa_local_image.dart';
 import 'orbixa_video_player.dart';
 
 /// Index of the next video after [current], skipping still images.
@@ -773,17 +774,14 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                       panEnabled: _isZoomed,
                                       child: Center(
                                         child: isLocalFile
-                                            ? Image.file(
-                                                File.fromUri(uri),
+                                            ? OrbixaLocalImage(
+                                                file: File.fromUri(uri),
                                                 fit: BoxFit.contain,
-                                                gaplessPlayback: true,
-                                                errorBuilder: (_, _, _) =>
-                                                    const Icon(
-                                                      Icons
-                                                          .broken_image_outlined,
-                                                      size: 64,
-                                                      color: Colors.white54,
-                                                    ),
+                                                errorWidget: const Icon(
+                                                  Icons.broken_image_outlined,
+                                                  size: 64,
+                                                  color: Colors.white54,
+                                                ),
                                               )
                                             : OrbixaCachedImage(
                                                 url: _viewerImageUrl(att),
@@ -1055,11 +1053,13 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     final thumbUrl = att.thumbnailUrl ?? att.mediaUrl;
     final uri = Uri.tryParse(thumbUrl);
     if (uri != null && uri.scheme == 'file') {
-      return Image.file(
-        File.fromUri(uri),
+      return OrbixaLocalImage(
+        file: File.fromUri(uri),
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) =>
-            const Icon(Icons.broken_image_outlined, color: Colors.white54),
+        errorWidget: const Icon(
+          Icons.broken_image_outlined,
+          color: Colors.white54,
+        ),
       );
     }
     return OrbixaCachedImage(

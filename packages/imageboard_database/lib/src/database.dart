@@ -1580,6 +1580,25 @@ class OrbixaDatabase {
     return dist;
   }
 
+  /// Board thumbnail URL for a downloaded attachment, when still in SQLite.
+  String? getAttachmentThumbnailUrl({
+    required String attachmentId,
+    required String sourceId,
+  }) {
+    final rows = _db.select(
+      '''
+      SELECT thumbnail_url FROM attachments
+      WHERE attachment_id = ? AND source_id = ?
+      LIMIT 1;
+      ''',
+      [attachmentId, sourceId],
+    );
+    if (rows.isEmpty) return null;
+    final url = rows.first['thumbnail_url'] as String?;
+    if (url == null || url.isEmpty) return null;
+    return url;
+  }
+
   List<WallMediaEntry> getWallMedia({
     String? boardId,
     String? mediaKind,
@@ -1602,7 +1621,8 @@ class OrbixaDatabase {
         a.post_id,
         a.filename,
         a.extension,
-        a.media_kind
+        a.media_kind,
+        a.thumbnail_url
       FROM media_files m
       LEFT JOIN attachments a
         ON a.attachment_id = m.attachment_id AND a.source_id = m.source_id
@@ -1633,6 +1653,7 @@ class OrbixaDatabase {
         if (orientation == 'square' && (w - h).abs() > (w * 0.1)) continue;
       }
 
+      final thumb = r['thumbnail_url'] as String?;
       entries.add(
         WallMediaEntry(
           id: r['id'] as String,
@@ -1650,6 +1671,7 @@ class OrbixaDatabase {
           width: w,
           height: h,
           perceptualHash: r['perceptual_hash'] as String?,
+          thumbnailUrl: (thumb != null && thumb.isNotEmpty) ? thumb : null,
           createdAt: DateTime.fromMillisecondsSinceEpoch(
             r['created_at'] as int,
           ),
@@ -1743,6 +1765,7 @@ class WallMediaEntry {
     this.width,
     this.height,
     this.perceptualHash,
+    this.thumbnailUrl,
     required this.createdAt,
   });
 
@@ -1761,6 +1784,7 @@ class WallMediaEntry {
   final int? width;
   final int? height;
   final String? perceptualHash;
+  final String? thumbnailUrl;
   final DateTime createdAt;
 
   double get aspectRatio {
