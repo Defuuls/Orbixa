@@ -322,6 +322,25 @@ void main() {
       );
 
       test(
+        'getBytes aborts an unfinished stream when CancelToken is cancelled',
+        () async {
+          final dio = Dio();
+          final started = Completer<void>();
+          dio.httpClientAdapter = _CancelAwareBytesAdapter(started: started);
+          final client = AppPluginHttpClient(dio: dio, resolveDns: false);
+          final token = CancelToken();
+
+          final pending = client.getBytes(
+            Uri.parse('https://cdn.example.com/slow.png'),
+            cancelToken: token,
+          );
+          await started.future;
+          token.cancel('tile left cache extent');
+          await expectLater(pending, throwsA(isA<DioException>()));
+        },
+      );
+
+      test(
         'connectPinned falls back from failing first IP to reachable second IP',
         () async {
           final server = await ServerSocket.bind(
@@ -368,6 +387,40 @@ class _CallbackAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     return _handler(options);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _CancelAwareBytesAdapter implements HttpClientAdapter {
+  _CancelAwareBytesAdapter({required this.started});
+
+  final Completer<void> started;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (!started.isCompleted) started.complete();
+    final hold = Completer<ResponseBody>();
+    if (cancelFuture != null) {
+      unawaited(
+        cancelFuture.then((_) {
+          if (!hold.isCompleted) {
+            hold.completeError(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.cancel,
+              ),
+            );
+          }
+        }),
+      );
+    }
+    return hold.future;
   }
 
   @override

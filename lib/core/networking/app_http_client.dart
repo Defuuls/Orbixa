@@ -118,15 +118,21 @@ class AppPluginHttpClient implements PluginHttpClient {
 
   /// Fetches [url] as raw bytes using the same DNS-pinned multi-IP fallback,
   /// redirect validation, and [maxResponseBytes] streaming cap.
+  ///
+  /// Pass [cancelToken] to abort an in-flight read when the caller no longer
+  /// needs the payload (for example a catalog tile leaving the cache extent).
+  /// Media CDN hosts stay unthrottled; this path does not apply API 1 req/s.
   Future<AppBinaryHttpResponse> getBytes(
     Uri url, {
     Map<String, String> headers = const <String, String>{},
+    CancelToken? cancelToken,
   }) => _requestRaw(
     'GET',
     url,
     headers: headers,
     useConditionalCache: false,
     applyApiRateLimit: false,
+    cancelToken: cancelToken,
   );
 
   Future<PluginHttpResponse> _request(
@@ -157,6 +163,7 @@ class AppPluginHttpClient implements PluginHttpClient {
     Map<String, String> headers = const <String, String>{},
     required bool useConditionalCache,
     required bool applyApiRateLimit,
+    CancelToken? cancelToken,
   }) async {
     final requestKey = url.toString();
     final cachedEntry = (method == 'GET' && useConditionalCache)
@@ -185,6 +192,7 @@ class AppPluginHttpClient implements PluginHttpClient {
     late Response<ResponseBody> response;
 
     for (var hop = 0; hop <= _maxRedirects; hop++) {
+      _throwIfCancelled(cancelToken);
       if (plugin != null) {
         _guard.enforceDomainAccess(
           plugin: plugin!,
@@ -203,11 +211,13 @@ class AppPluginHttpClient implements PluginHttpClient {
           minInterval: Duration.zero,
         );
       }
+      _throwIfCancelled(cancelToken);
 
       final client = await _acquireClientForHop(currentUri);
       try {
         response = await client.request<ResponseBody>(
           currentUri.toString(),
+          cancelToken: cancelToken,
           options: Options(
             method: method,
             headers: requestHeaders,
@@ -299,6 +309,7 @@ class AppPluginHttpClient implements PluginHttpClient {
       final bodyStream = response.data?.stream;
       if (bodyStream != null) {
         await for (final chunk in bodyStream) {
+          _throwIfCancelled(cancelToken);
           if (builder.length + chunk.length > maxResponseBytes) {
             throw const PluginSecurityException(
               'HTTP response exceeds maximum allowed size.',
@@ -332,6 +343,12 @@ class AppPluginHttpClient implements PluginHttpClient {
     }
 
     throw const PluginSecurityException('HTTP request did not complete.');
+  }
+
+  void _throwIfCancelled(CancelToken? cancelToken) {
+    if (cancelToken != null && cancelToken.isCancelled) {
+      throw cancelToken.cancelError!;
+    }
   }
 
   Future<Dio> _acquireClientForHop(Uri uri) async {

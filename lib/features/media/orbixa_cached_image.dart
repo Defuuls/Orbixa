@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_media/imageboard_media.dart';
@@ -12,6 +13,16 @@ import '../../core/networking/app_http_client.dart';
 import '../../platform/device_performance.dart';
 import 'orbixa_image_retry_affordance.dart';
 
+const int _orbixaCachedImageMaxBytes = 50 * 1024 * 1024;
+
+/// HTTP client used by [OrbixaCachedImage]. Tests override this per
+/// [ProviderScope] so concurrent suites cannot leak a fake adapter.
+final orbixaCachedImageHttpClientProvider = Provider<AppPluginHttpClient>((
+  ref,
+) {
+  return AppPluginHttpClient(maxResponseBytes: _orbixaCachedImageMaxBytes);
+});
+
 /// Image widget backed by [DiskMediaCache] with bounded LRU eviction,
 /// pre-flight redirect/DNS SSRF validation, and payload safety checks.
 class OrbixaCachedImage extends ConsumerStatefulWidget {
@@ -19,6 +30,7 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
     super.key,
     required this.url,
     this.fallbackUrl,
+    this.placeholderUrl,
     this.width,
     this.height,
     this.fit = BoxFit.cover,
@@ -28,6 +40,12 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
 
   final String url;
   final String? fallbackUrl;
+
+  /// Disk-cached URL painted immediately while [url] is still fetching.
+  ///
+  /// The placeholder is shown only when [DiskMediaCache] already has that file
+  /// and does not yet have [url]. A cache miss does not start a second fetch.
+  final String? placeholderUrl;
   final double? width;
   final double? height;
   final BoxFit fit;
@@ -44,18 +62,19 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
 class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static const MediaInspector _media = MediaInspector();
-  static const int _maxImageBytes = 50 * 1024 * 1024;
-  static final AppPluginHttpClient _httpClient = AppPluginHttpClient(
-    maxResponseBytes: _maxImageBytes,
-  );
 
   File? _cachedFile;
+  File? _placeholderFile;
   bool _blockedOrFailed = false;
   bool _triedFallback = false;
   bool _disableResize = false;
   late String _activeUrl;
   int _resolveEpoch = 0;
   bool? _lastReportedFailed;
+  CancelToken? _cancelToken;
+
+  AppPluginHttpClient get _httpClient =>
+      ref.read(orbixaCachedImageHttpClientProvider);
 
   @override
   void initState() {
@@ -68,14 +87,31 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
   void didUpdateWidget(covariant OrbixaCachedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.url != widget.url ||
-        oldWidget.fallbackUrl != widget.fallbackUrl) {
+        oldWidget.fallbackUrl != widget.fallbackUrl ||
+        oldWidget.placeholderUrl != widget.placeholderUrl) {
+      _cancelInFlight('image url changed');
       _cachedFile = null;
+      _placeholderFile = null;
       _blockedOrFailed = false;
       _triedFallback = false;
       _disableResize = false;
       _activeUrl = widget.url;
       _reportFailed(false);
       _resolveCache();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancelInFlight('image no longer visible');
+    super.dispose();
+  }
+
+  void _cancelInFlight(String reason) {
+    final token = _cancelToken;
+    _cancelToken = null;
+    if (token != null && !token.isCancelled) {
+      token.cancel(reason);
     }
   }
 
@@ -94,6 +130,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         fallback != _activeUrl) {
       _triedFallback = true;
       _cachedFile = null;
+      _placeholderFile = null;
       _blockedOrFailed = false;
       _disableResize = false;
       _activeUrl = fallback;
@@ -122,6 +159,36 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     return true;
   }
 
+  Future<void> _maybePaintCachedPlaceholder(
+    DiskMediaCache cache,
+    String url,
+    int epoch,
+  ) async {
+    final placeholder = widget.placeholderUrl;
+    if (placeholder == null ||
+        placeholder.isEmpty ||
+        placeholder == url ||
+        _triedFallback) {
+      return;
+    }
+    final parsed = Uri.tryParse(placeholder);
+    if (parsed == null) return;
+    if (parsed.scheme != 'file') {
+      try {
+        _guard.validateRemoteUri(parsed);
+      } on PluginSecurityException {
+        return;
+      }
+    }
+    final existing = parsed.scheme == 'file'
+        ? (await File.fromUri(parsed).exists() ? File.fromUri(parsed) : null)
+        : await cache.getFile(placeholder);
+    if (!mounted || epoch != _resolveEpoch) return;
+    if (existing != null) {
+      setState(() => _placeholderFile = existing);
+    }
+  }
+
   Future<void> _resolveCache() async {
     final epoch = ++_resolveEpoch;
     final url = _activeUrl;
@@ -137,7 +204,10 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
         final exists = await localFile.exists();
         if (!mounted || epoch != _resolveEpoch) return;
         if (exists) {
-          setState(() => _cachedFile = localFile);
+          setState(() {
+            _cachedFile = localFile;
+            _placeholderFile = null;
+          });
           _reportFailed(false);
         } else {
           _handleFailure();
@@ -161,18 +231,41 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     final existing = await cache.getFile(url);
     if (!mounted || epoch != _resolveEpoch) return;
     if (existing != null) {
-      setState(() => _cachedFile = existing);
+      setState(() {
+        _cachedFile = existing;
+        _placeholderFile = null;
+      });
       _reportFailed(false);
       return;
     }
 
+    await _maybePaintCachedPlaceholder(cache, url, epoch);
+    if (!mounted || epoch != _resolveEpoch) return;
+
+    final token = CancelToken();
+    _cancelToken = token;
     try {
-      final resp = await _httpClient.getBytes(
-        parsed,
-        headers: const {
-          'Accept': 'image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
-        },
-      );
+      AppBinaryHttpResponse? fetched;
+      Object? fetchError;
+      StackTrace? fetchStack;
+      await Zone.root.run(() async {
+        try {
+          fetched = await _httpClient.getBytes(
+            parsed,
+            headers: const {
+              'Accept': 'image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8',
+            },
+            cancelToken: token,
+          );
+        } catch (error, stack) {
+          fetchError = error;
+          fetchStack = stack;
+        }
+      });
+      if (fetchError != null) {
+        Error.throwWithStackTrace(fetchError!, fetchStack!);
+      }
+      final resp = fetched!;
       if (!mounted || epoch != _resolveEpoch) return;
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         _handleFailure();
@@ -187,12 +280,22 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
 
       final stored = await cache.putBytes(url, bytes);
       if (mounted && epoch == _resolveEpoch) {
-        setState(() => _cachedFile = stored);
+        setState(() {
+          _cachedFile = stored;
+          _placeholderFile = null;
+        });
         _reportFailed(false);
       }
-    } catch (_) {
+    } catch (error) {
+      if (error is DioException && CancelToken.isCancel(error)) {
+        return;
+      }
       if (mounted && epoch == _resolveEpoch) {
         _handleFailure();
+      }
+    } finally {
+      if (identical(_cancelToken, token)) {
+        _cancelToken = null;
       }
     }
   }
@@ -206,10 +309,12 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
 
   void _retry() {
     if (!mounted) return;
+    _cancelInFlight('image retry');
     _deleteCachedIfRemote(_cachedFile, _activeUrl);
     _reportFailed(false);
     setState(() {
       _cachedFile = null;
+      _placeholderFile = null;
       _triedFallback = false;
       _blockedOrFailed = false;
       _disableResize = false;
@@ -218,15 +323,146 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     _resolveCache();
   }
 
+  ({int? cacheWidth, int? cacheHeight}) _decodeSize({
+    required double dpr,
+    required double? layoutWidth,
+    required double? layoutHeight,
+    required BoxConstraints constraints,
+  }) {
+    final profile = DevicePerformance.current;
+    if (_disableResize) {
+      // Keep the one-edge policy, but never decode past the device budget.
+      return (cacheWidth: profile.maxDecodeEdge, cacheHeight: null);
+    }
+    final effectiveWidth =
+        layoutWidth ??
+        (constraints.maxWidth.isFinite && constraints.maxWidth > 0
+            ? constraints.maxWidth
+            : null);
+    final rawWidth = effectiveWidth != null
+        ? profile.capDecode((effectiveWidth * dpr).round())
+        : 0;
+    final rawHeight = layoutHeight != null
+        ? profile.capDecode((layoutHeight * dpr).round())
+        : 0;
+    if (rawWidth > 0 && (rawHeight <= 0 || rawWidth <= rawHeight)) {
+      return (cacheWidth: rawWidth, cacheHeight: null);
+    }
+    if (rawHeight > 0) {
+      return (cacheWidth: null, cacheHeight: rawHeight);
+    }
+    return (cacheWidth: profile.maxDecodeEdge, cacheHeight: null);
+  }
+
+  Widget _decodedImage({
+    required File file,
+    required double? layoutWidth,
+    required double? layoutHeight,
+    required int? cacheWidth,
+    required int? cacheHeight,
+    required bool paintingPlaceholder,
+  }) {
+    return Image.file(
+      file,
+      // A new state when the decode size changes, so a failed resized
+      // attempt cannot reuse its error and skip the unscaled retry.
+      key: ValueKey('${file.path}:$_disableResize:$_resolveEpoch'),
+      width: layoutWidth,
+      height: layoutHeight,
+      cacheWidth: cacheWidth,
+      cacheHeight: cacheHeight,
+      fit: widget.fit,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) {
+        final failedEpoch = _resolveEpoch;
+        if (paintingPlaceholder) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && failedEpoch == _resolveEpoch) {
+              setState(() => _placeholderFile = null);
+            }
+          });
+          return SizedBox(
+            width: layoutWidth,
+            height: layoutHeight,
+            child: const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        if (!_disableResize && (cacheWidth != null || cacheHeight != null)) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && failedEpoch == _resolveEpoch) {
+              setState(() => _disableResize = true);
+            }
+          });
+          return SizedBox(
+            width: layoutWidth,
+            height: layoutHeight,
+            child: const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        final failedFile = _cachedFile;
+        final failedUrl = _activeUrl;
+        _deleteCachedIfRemote(failedFile, failedUrl);
+        final fallback = widget.fallbackUrl;
+        if (!_triedFallback &&
+            fallback != null &&
+            fallback.isNotEmpty &&
+            fallback != _activeUrl) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && failedEpoch == _resolveEpoch) {
+              _handleFailure();
+            }
+          });
+          return SizedBox(
+            width: layoutWidth,
+            height: layoutHeight,
+            child: const Center(
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && failedEpoch == _resolveEpoch) {
+            setState(() {
+              _cachedFile = null;
+              _placeholderFile = null;
+              _blockedOrFailed = true;
+            });
+            _reportFailed(true);
+          }
+        });
+        return _fallback(context);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(mediaCacheGenerationProvider, (previous, next) {
       if (previous == next) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        _cancelInFlight('media cache cleared');
         _reportFailed(false);
         setState(() {
           _cachedFile = null;
+          _placeholderFile = null;
           _blockedOrFailed = false;
           _triedFallback = false;
           _disableResize = false;
@@ -239,7 +475,14 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
     if (_blockedOrFailed) {
       return _fallback(context);
     }
-    if (_cachedFile != null && _cachedFile!.existsSync()) {
+    final paintFile = (_cachedFile != null && _cachedFile!.existsSync())
+        ? _cachedFile
+        : (_placeholderFile != null && _placeholderFile!.existsSync()
+              ? _placeholderFile
+              : null);
+    if (paintFile != null) {
+      final paintingPlaceholder =
+          _cachedFile == null || !_cachedFile!.existsSync();
       final dpr = MediaQuery.devicePixelRatioOf(context);
       return LayoutBuilder(
         builder: (context, constraints) {
@@ -255,102 +498,19 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
                   widget.height! > 0)
               ? widget.height
               : null;
-          final effectiveWidth =
-              layoutWidth ??
-              (constraints.maxWidth.isFinite && constraints.maxWidth > 0
-                  ? constraints.maxWidth
-                  : null);
-          // Image.file's default resize policy is exact. Passing both axes
-          // stretches a portrait thumbnail into the widget box (and the iOS
-          // codec often rejects that size). One edge keeps the file's
-          // orientation and lets BoxFit crop or letterbox it.
-          int? cacheWidth;
-          int? cacheHeight;
-          if (!_disableResize) {
-            final profile = DevicePerformance.current;
-            final rawWidth = effectiveWidth != null
-                ? profile.capDecode((effectiveWidth * dpr).round())
-                : 0;
-            final rawHeight = layoutHeight != null
-                ? profile.capDecode((layoutHeight * dpr).round())
-                : 0;
-            if (rawWidth > 0 && (rawHeight <= 0 || rawWidth <= rawHeight)) {
-              cacheWidth = rawWidth;
-            } else if (rawHeight > 0) {
-              cacheHeight = rawHeight;
-            }
-          }
-          return Image.file(
-            _cachedFile!,
-            // A new state when the decode size changes, so a failed resized
-            // attempt cannot reuse its error and skip the unscaled retry.
-            key: ValueKey(
-              '${_cachedFile!.path}:$_disableResize:$_resolveEpoch',
-            ),
-            width: layoutWidth,
-            height: layoutHeight,
-            cacheWidth: cacheWidth,
-            cacheHeight: cacheHeight,
-            fit: widget.fit,
-            filterQuality: FilterQuality.medium,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) {
-              final failedEpoch = _resolveEpoch;
-              if (!_disableResize &&
-                  (cacheWidth != null || cacheHeight != null)) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && failedEpoch == _resolveEpoch) {
-                    setState(() => _disableResize = true);
-                  }
-                });
-                return SizedBox(
-                  width: layoutWidth,
-                  height: layoutHeight,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                );
-              }
-              final failedFile = _cachedFile;
-              final failedUrl = _activeUrl;
-              _deleteCachedIfRemote(failedFile, failedUrl);
-              final fallback = widget.fallbackUrl;
-              if (!_triedFallback &&
-                  fallback != null &&
-                  fallback.isNotEmpty &&
-                  fallback != _activeUrl) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted && failedEpoch == _resolveEpoch) {
-                    _handleFailure();
-                  }
-                });
-                return SizedBox(
-                  width: layoutWidth,
-                  height: layoutHeight,
-                  child: const Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                );
-              }
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted && failedEpoch == _resolveEpoch) {
-                  setState(() {
-                    _cachedFile = null;
-                    _blockedOrFailed = true;
-                  });
-                  _reportFailed(true);
-                }
-              });
-              return _fallback(context);
-            },
+          final decode = _decodeSize(
+            dpr: dpr,
+            layoutWidth: layoutWidth,
+            layoutHeight: layoutHeight,
+            constraints: constraints,
+          );
+          return _decodedImage(
+            file: paintFile,
+            layoutWidth: layoutWidth,
+            layoutHeight: layoutHeight,
+            cacheWidth: decode.cacheWidth,
+            cacheHeight: decode.cacheHeight,
+            paintingPlaceholder: paintingPlaceholder,
           );
         },
       );

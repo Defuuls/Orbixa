@@ -32,6 +32,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Desktop / wide-window shell**: Viewports ≥ 600px use `NavigationRail` again with resizable boards | catalog | thread panes (2-pane adaptive below 1100px; 3-pane at ≥ 1100px). Phone bottom tabs and breadcrumbs stay on narrow layouts only.
 - **Pinned reference media**: Wide layouts use the locked side-pane; floating PiP remains on phone-width windows.
 - **Debian / desktop chrome honesty**: Wide windows no longer claim the phone tab bar as the desktop UX; Save to Folder stays the desktop export path.
+- **Media decode discipline**: The viewer paints a disk-cached thumbnail while the original downloads, placeholder and full decodes honor `DevicePerformance.maxDecodeEdge`, and catalog/thread tiles cancel unfinished image fetches when they leave the cache extent.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 
