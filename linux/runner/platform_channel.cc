@@ -115,6 +115,116 @@ void pick_download_location(FlMethodCall* call, GtkWindow* window) {
   respond(call, result);
 }
 
+void export_text_file(FlMethodCall* call, GtkWindow* window) {
+  FlValue* args = fl_method_call_get_args(call);
+  const gchar* filename = string_arg(args, "filename");
+  const gchar* contents = string_arg(args, "contents");
+  if (filename == nullptr || contents == nullptr || filename[0] == '\0') {
+    g_autoptr(FlValue) result = fl_value_new_string("failed");
+    respond(call, result);
+    return;
+  }
+  g_autofree gchar* safe_name = g_path_get_basename(filename);
+  if (safe_name == nullptr || safe_name[0] == '\0' ||
+      strcmp(safe_name, ".") == 0 || strcmp(safe_name, "..") == 0) {
+    g_autoptr(FlValue) result = fl_value_new_string("failed");
+    respond(call, result);
+    return;
+  }
+
+  GtkWidget* dialog = gtk_file_chooser_dialog_new(
+      "Save Portable Vault", window, GTK_FILE_CHOOSER_ACTION_SAVE, "_Cancel",
+      GTK_RESPONSE_CANCEL, "_Save", GTK_RESPONSE_ACCEPT, nullptr);
+  gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(dialog), TRUE);
+  gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog),
+                                                 TRUE);
+  gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), safe_name);
+
+  GtkFileFilter* json_filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(json_filter, "JSON files");
+  gtk_file_filter_add_pattern(json_filter, "*.json");
+  gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), json_filter);
+  GtkFileFilter* all_filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(all_filter, "All files");
+  gtk_file_filter_add_pattern(all_filter, "*");
+  gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), all_filter);
+
+  gchar* path = nullptr;
+  if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+    path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+  }
+  gtk_widget_destroy(dialog);
+
+  if (path == nullptr || path[0] == '\0') {
+    g_free(path);
+    g_autoptr(FlValue) result = fl_value_new_string("cancelled");
+    respond(call, result);
+    return;
+  }
+
+  g_autoptr(GError) error = nullptr;
+  gboolean wrote =
+      g_file_set_contents(path, contents, (gssize)strlen(contents), &error);
+  g_free(path);
+  if (!wrote) {
+    if (error != nullptr) {
+      g_warning("Orbixa vault export: %s", error->message);
+    }
+    g_autoptr(FlValue) result = fl_value_new_string("failed");
+    respond(call, result);
+    return;
+  }
+  g_autoptr(FlValue) result = fl_value_new_string("saved");
+  respond(call, result);
+}
+
+void import_text_file(FlMethodCall* call, GtkWindow* window) {
+  GtkWidget* dialog = gtk_file_chooser_dialog_new(
+      "Import Portable Vault", window, GTK_FILE_CHOOSER_ACTION_OPEN, "_Cancel",
+      GTK_RESPONSE_CANCEL, "_Open", GTK_RESPONSE_ACCEPT, nullptr);
+  gtk_file_chooser_set_local_only(GTK_FILE_CHOOSER(dialog), TRUE);
+
+  GtkFileFilter* json_filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(json_filter, "JSON files");
+  gtk_file_filter_add_pattern(json_filter, "*.json");
+  gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), json_filter);
+  GtkFileFilter* all_filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(all_filter, "All files");
+  gtk_file_filter_add_pattern(all_filter, "*");
+  gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), all_filter);
+
+  gchar* path = nullptr;
+  if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+    path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+  }
+  gtk_widget_destroy(dialog);
+
+  if (path == nullptr || path[0] == '\0') {
+    g_free(path);
+    g_autoptr(FlValue) result = fl_value_new_null();
+    respond(call, result);
+    return;
+  }
+
+  gchar* contents = nullptr;
+  gsize length = 0;
+  g_autoptr(GError) error = nullptr;
+  gboolean read = g_file_get_contents(path, &contents, &length, &error);
+  g_free(path);
+  if (!read || contents == nullptr) {
+    g_free(contents);
+    if (error != nullptr) {
+      g_warning("Orbixa vault import: %s", error->message);
+    }
+    g_autoptr(FlValue) result = fl_value_new_null();
+    respond(call, result);
+    return;
+  }
+  g_autoptr(FlValue) result = fl_value_new_string(contents);
+  g_free(contents);
+  respond(call, result);
+}
+
 void save_to_custom_location(FlMethodCall* call) {
   FlValue* args = fl_method_call_get_args(call);
   const gchar* source = string_arg(args, "localPath");
@@ -188,6 +298,10 @@ void method_call_cb(FlMethodChannel* channel,
   const gchar* method = fl_method_call_get_name(method_call);
   if (strcmp(method, "pickDownloadLocation") == 0) {
     pick_download_location(method_call, window);
+  } else if (strcmp(method, "exportTextFile") == 0) {
+    export_text_file(method_call, window);
+  } else if (strcmp(method, "importTextFile") == 0) {
+    import_text_file(method_call, window);
   } else if (strcmp(method, "saveToCustomLocation") == 0) {
     save_to_custom_location(method_call);
   } else if (strcmp(method, "exportToGallery") == 0) {

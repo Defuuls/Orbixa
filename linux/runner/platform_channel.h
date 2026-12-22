@@ -6,8 +6,8 @@
 
 G_BEGIN_DECLS
 
-// Native folder picker, designated-folder copies, and external URLs.
-// The returned channel is owned by the caller.
+// Native folder picker, vault text save/import, designated-folder copies,
+// and external URLs. The returned channel is owned by the caller.
 FlMethodChannel* orbixa_platform_channel_new(FlView* view, GtkWindow* window);
 
 G_END_DECLS

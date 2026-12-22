@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
@@ -11,6 +10,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
+import '../../platform/platform_bridge.dart';
 import '../../services/vault_service.dart';
 import '../browser/orbixa_browser_screen.dart';
 import '../discovery/discovery_service.dart';
@@ -653,15 +653,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ListTile(
                   leading: const Icon(Icons.import_export_rounded),
                   title: const Text('Portable Vault Backup'),
-                  subtitle: const Text(
-                    'Export or import favorites, snapshots, and preferences.',
+                  subtitle: Text(
+                    PlatformBridge.prefersSaveDialogForTextExport
+                        ? 'Save or import a Vault JSON file (favorites, snapshots, preferences).'
+                        : 'Share or import a Vault JSON file (favorites, snapshots, preferences).',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       TextButton(
                         onPressed: () => _exportVault(db),
-                        child: const Text('Export'),
+                        child: Text(
+                          PlatformBridge.prefersSaveDialogForTextExport
+                              ? 'Save'
+                              : 'Share',
+                        ),
                       ),
                       TextButton(
                         onPressed: () => _importVault(db),
@@ -1902,40 +1908,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       database: db,
       prefs: prefs,
     );
-    await Clipboard.setData(ClipboardData(text: jsonStr));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Portable Vault JSON copied to clipboard.')),
+    final bridge = ref.read(platformBridgeProvider);
+    final outcome = await bridge.exportTextFile(
+      filename: VaultService.suggestedExportFilename(),
+      contents: jsonStr,
+      mimeType: 'application/json',
     );
+    if (!mounted) return;
+    final message = switch (outcome) {
+      TextFileExportResult.saved => 'Portable Vault saved to file.',
+      TextFileExportResult.shared => 'Portable Vault ready to share.',
+      TextFileExportResult.cancelled => null,
+      TextFileExportResult.failed =>
+        'Could not export Portable Vault to a file.',
+    };
+    if (message == null) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _importVault(OrbixaDatabase db) async {
-    final ctrl = TextEditingController();
     try {
-      final raw = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Import Portable Vault'),
-          content: TextField(
-            controller: ctrl,
-            maxLines: 6,
-            decoration: const InputDecoration(
-              hintText: 'Paste exported Vault JSON...',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-              child: const Text('Import'),
-            ),
-          ],
-        ),
-      );
-      if (raw == null || raw.isEmpty || !mounted) return;
+      final bridge = ref.read(platformBridgeProvider);
+      final raw = await bridge.importTextFile();
+      if (raw == null || raw.trim().isEmpty || !mounted) return;
       final prefs = ref.read(sharedPreferencesProvider);
       final res = await const VaultService().importVaultJson(
         raw,
@@ -1958,8 +1955,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Invalid Vault JSON: $e')));
-    } finally {
-      ctrl.dispose();
     }
   }
 

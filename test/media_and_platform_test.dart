@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -611,6 +612,73 @@ void main() {
         'pickDownloadLocation',
         'saveToCustomLocation',
       ]);
+    },
+  );
+
+  test(
+    'PlatformBridge exportTextFile and importTextFile channel calls',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('com.orbixa/platform');
+      final recorded = <MethodCall>[];
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            recorded.add(call);
+            if (call.method == 'exportTextFile') {
+              final args = call.arguments as Map;
+              expect(args['filename'], 'orbixa-vault.json');
+              expect(args['contents'], '{"vaultVersion":1}');
+              expect(args['mimeType'], 'application/json');
+              return 'shared';
+            }
+            if (call.method == 'importTextFile') {
+              return '{"vaultVersion":1,"favorites":[]}';
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
+
+      const bridge = PlatformBridge();
+      expect(
+        await bridge.exportTextFile(
+          filename: 'orbixa-vault.json',
+          contents: '{"vaultVersion":1}',
+        ),
+        TextFileExportResult.shared,
+      );
+      expect(
+        await bridge.exportTextFile(filename: '../evil.json', contents: '{}'),
+        TextFileExportResult.failed,
+      );
+      expect(
+        await bridge.importTextFile(),
+        '{"vaultVersion":1,"favorites":[]}',
+      );
+      expect(recorded.map((c) => c.method), [
+        'exportTextFile',
+        'importTextFile',
+      ]);
+    },
+  );
+
+  test(
+    'PlatformBridge text file export/import fail closed without a channel',
+    () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel('com.orbixa/platform');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+
+      const bridge = PlatformBridge();
+      expect(
+        await bridge.exportTextFile(filename: 'x.json', contents: '{}'),
+        TextFileExportResult.failed,
+      );
+      expect(await bridge.importTextFile(), isNull);
     },
   );
 
