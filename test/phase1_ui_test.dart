@@ -26,10 +26,10 @@ void main() {
 
       expect(dark.brightness, Brightness.dark);
       expect(dark.scaffoldBackgroundColor, const Color(0xFF000000));
-      expect(dark.colorScheme.primary, OrbixaTheme.orange);
+      expect(dark.colorScheme.primary, OrbixaTheme.accentBlue);
       expect(light.brightness, Brightness.light);
-      expect(light.scaffoldBackgroundColor, OrbixaTheme.sepiaPaper);
-      expect(light.colorScheme.primary, OrbixaTheme.orangeDeep);
+      expect(light.scaffoldBackgroundColor, OrbixaTheme.lightCanvas);
+      expect(light.colorScheme.primary, OrbixaTheme.accentBlue);
 
       expect(dark.extension<OrbixaThemeColors>(), isNotNull);
       expect(light.extension<OrbixaThemeColors>(), isNotNull);
@@ -59,22 +59,22 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.text('Dark • AMOLED'),
+        find.text('Dark • Black'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Dark • AMOLED'), findsOneWidget);
-      expect(find.text('Light • Sepia'), findsOneWidget);
+      expect(find.text('Dark • Black'), findsOneWidget);
+      expect(find.text('Light • White'), findsOneWidget);
 
-      await tester.tap(find.text('Light • Sepia'));
+      await tester.tap(find.text('Light • White'));
       await tester.pumpAndSettle();
 
       expect(prefs.getString('orbixa_theme_mode'), 'light');
     });
 
-    testWidgets('CatalogPane toggles between Dense Grid and Compact List', (
+    testWidgets('CatalogPane toggles between Timeline and Media Grid', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
@@ -131,16 +131,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(CustomScrollView), findsOneWidget);
+      expect(find.byType(ListView), findsOneWidget);
       expect(find.text('42'), findsOneWidget);
       expect(find.text('12'), findsOneWidget);
-      expect(find.text('15m'), findsOneWidget);
+      expect(find.text('· 15m'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Switch to Compact List View'));
+      await tester.tap(find.byTooltip('Switch to Media Grid View'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ListView), findsOneWidget);
-      expect(prefs.getString('orbixa_catalog_view_mode'), 'compactList');
+      expect(find.byType(CustomScrollView), findsOneWidget);
+      expect(prefs.getString('orbixa_catalog_view_mode'), 'masonryGrid');
     });
 
     testWidgets(

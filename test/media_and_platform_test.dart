@@ -271,10 +271,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('diagram.png (1/1)'), findsOneWidget);
-    expect(find.text('Download'), findsOneWidget);
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.foregroundColor, Colors.white);
-    await tester.tap(find.byTooltip('Media Metadata'));
+    expect(find.byTooltip('Download'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    await tester.tap(find.byTooltip('More media actions'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.text('Media Metadata'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('MIME Type: image/png'), findsOneWidget);

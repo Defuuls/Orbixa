@@ -125,6 +125,8 @@ void main() {
     );
     addTearDown(container.dispose);
     container.read(selectedBoardProvider.notifier).state = board;
+    container.read(catalogViewModeProvider.notifier).state =
+        CatalogViewMode.masonryGrid;
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -149,11 +151,9 @@ void main() {
     );
 
     expect(find.byType(CustomScrollView), findsOneWidget);
-    final cards = find.byType(Card);
-    expect(cards, findsNWidgets(4));
-    final first = tester.getRect(cards.at(0));
-    final second = tester.getRect(cards.at(1));
-    final third = tester.getRect(cards.at(2));
+    final first = tester.getRect(find.text('One'));
+    final second = tester.getRect(find.text('Two'));
+    final third = tester.getRect(find.text('Three'));
     expect((first.top - second.top).abs(), lessThan(2));
     expect(third.top, greaterThan(first.top + 20));
     expect(second.left, greaterThan(first.left + 40));
@@ -173,11 +173,9 @@ void main() {
     );
 
     expect(catalogGridColumnCount(800), 4);
-    final cards = find.byType(Card);
-    expect(cards, findsNWidgets(5));
-    final one = tester.getRect(cards.at(0));
-    final four = tester.getRect(cards.at(3));
-    final five = tester.getRect(cards.at(4));
+    final one = tester.getRect(find.text('One'));
+    final four = tester.getRect(find.text('Four'));
+    final five = tester.getRect(find.text('Five'));
     expect((one.top - four.top).abs(), lessThan(2));
     expect(five.top, greaterThan(one.top + 20));
   });
