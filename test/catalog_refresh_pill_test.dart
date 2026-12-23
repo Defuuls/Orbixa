@@ -166,11 +166,7 @@ void main() {
     );
 
     threads = [thread('3', 'Arrived later'), thread('1', 'Hold me')];
-    await tester.fling(
-      find.byType(ListView),
-      const Offset(0, 400),
-      1000,
-    );
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
 
     expect(find.text('Hold me'), findsWidgets);

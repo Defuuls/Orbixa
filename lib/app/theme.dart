@@ -511,7 +511,11 @@ class OrbixaTheme {
         modalBarrierColor: Colors.black54,
       ),
       dividerColor: borderColor,
-      dividerTheme: DividerThemeData(color: borderColor, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(
+        color: borderColor,
+        thickness: 1,
+        space: 1,
+      ),
     );
   }
 }

@@ -1237,8 +1237,7 @@ class _ThreadMetaRow extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (showBoardBadge)
-          Text('/${thread.boardId}/', style: metaStyle),
+        if (showBoardBadge) Text('/${thread.boardId}/', style: metaStyle),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1361,8 +1360,7 @@ class _TimelineThreadRow extends StatelessWidget {
               final animatedThumbs = ref.watch(
                 animatedCatalogThumbnailsProvider,
               );
-              final image =
-                  (isVideo && attachment != null && animatedThumbs)
+              final image = (isVideo && attachment != null && animatedThumbs)
                   ? HoverScrubVideoThumbnail(
                       attachment: attachment!,
                       width: frameWidth,

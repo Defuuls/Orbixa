@@ -702,9 +702,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                             child: MouseRegion(
                               cursor: SystemMouseCursors.click,
                               child: GestureDetector(
-                                onTap: () => setState(
-                                  () => _showChrome = !_showChrome,
-                                ),
+                                onTap: () =>
+                                    setState(() => _showChrome = !_showChrome),
                                 onLongPress: () =>
                                     _showDHashActions(context, att),
                                 onDoubleTapDown: (details) =>

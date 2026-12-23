@@ -1719,18 +1719,15 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                                     ),
                                                                     Text(
                                                                       '${replies.length} ${replies.length == 1 ? 'reply' : 'replies'}',
-                                                                      style:
-                                                                          Theme.of(
-                                                                            context,
-                                                                          ).textTheme.bodySmall?.copyWith(
-                                                                            color:
-                                                                                _isolatedRootPostId ==
-                                                                                    post.postId
-                                                                                ? colors.primary
-                                                                                : colors.onSurfaceVariant,
-                                                                            fontWeight:
-                                                                                FontWeight.w500,
-                                                                          ),
+                                                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                                        color:
+                                                                            _isolatedRootPostId ==
+                                                                                post.postId
+                                                                            ? colors.primary
+                                                                            : colors.onSurfaceVariant,
+                                                                        fontWeight:
+                                                                            FontWeight.w500,
+                                                                      ),
                                                                     ),
                                                                   ],
                                                                 ),
@@ -2232,10 +2229,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     List<String> highlightKeywords = const <String>[],
     bool isOp = false,
   }) {
-    final baseStyle = (isOp
-            ? Theme.of(context).textTheme.bodyLarge
-            : Theme.of(context).textTheme.bodyMedium)
-        ?.copyWith(height: 1.35);
+    final baseStyle =
+        (isOp
+                ? Theme.of(context).textTheme.bodyLarge
+                : Theme.of(context).textTheme.bodyMedium)
+            ?.copyWith(height: 1.35);
     final quoteColor = Theme.of(context).colorScheme.primary;
     final greentextStyle = TextStyle(
       color: OrbixaThemeColors.of(context).greentext,
@@ -2833,8 +2831,7 @@ class _PostAttachmentTile extends StatelessWidget {
 
       return Semantics(
         button: true,
-        label:
-            'Open ${isVideo ? 'video' : 'image'} ${attachment.fullFilename}',
+        label: 'Open ${isVideo ? 'video' : 'image'} ${attachment.fullFilename}',
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           child: GestureDetector(

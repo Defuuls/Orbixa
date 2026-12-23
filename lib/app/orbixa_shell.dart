@@ -1060,10 +1060,7 @@ class _PhoneHeaderTabs extends StatelessWidget {
             InkWell(
               onTap: () => onSelected(tab.value),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

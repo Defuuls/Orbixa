@@ -736,10 +736,9 @@ void main() {
 
     // Filter to a single starred board via board tab, then return to All Starred.
     await tester.tap(
-      find.descendant(
-        of: find.byType(CatalogPane),
-        matching: find.text('/g/'),
-      ).first,
+      find
+          .descendant(of: find.byType(CatalogPane), matching: find.text('/g/'))
+          .first,
     );
     await tester.pumpAndSettle();
     expect(find.text('Starred Tech Thread'), findsOneWidget);
