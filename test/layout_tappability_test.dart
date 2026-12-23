@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
+import 'package:orbixa/features/threads/thread_pane.dart';
 
 import 'support/test_app.dart';
 
@@ -144,5 +145,28 @@ void main() {
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
     expectTappable(find.byTooltip('Bookmark'), reason: 'Bookmark');
+  }, variant: desktop);
+
+  testWidgets('Desktop: one feed column and a side panel, until a thread '
+      'opens', (tester) async {
+    await _open(tester, desktop.current);
+
+    expect(find.byType(ThreadPane), findsNothing);
+    final feed = tester.getRect(find.byType(CatalogPane));
+    expect(feed.width, lessThanOrEqualTo(640));
+    final panelBoard = find.text('/p/ — Photography');
+    expectTappable(panelBoard, reason: 'Starred board in the side panel');
+    expect(tester.getRect(panelBoard).left, greaterThan(feed.right));
+
+    await tester.tap(panelBoard);
+    await tester.pumpAndSettle();
+    expectTappable(_field('Filter /p/'), reason: 'Feed of that board');
+
+    await tester.tap(find.text('Home server general').hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byType(ThreadPane)).left,
+      greaterThanOrEqualTo(tester.getRect(find.byType(CatalogPane)).right),
+    );
   }, variant: desktop);
 }

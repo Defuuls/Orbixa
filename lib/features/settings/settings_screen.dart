@@ -135,7 +135,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final library = ref.watch(libraryServiceProvider);
 
     final list = ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      padding: const EdgeInsets.only(top: 12, bottom: 32),
       children: [
         if (_isHub) ...[
           Card(
@@ -173,34 +173,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _settingsSearchCtrl,
-            decoration: InputDecoration(
-              hintText:
-                  'Search settings (proxy, playback, keybindings, fallback...)',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: _settingsFilter.isNotEmpty
-                  ? IconButton(
-                      tooltip: 'Clear settings search',
-                      icon: const Icon(Icons.clear_rounded),
-                      onPressed: () {
-                        _settingsSearchCtrl.clear();
-                        setState(() => _settingsFilter = '');
-                      },
-                    )
-                  : null,
-              isDense: true,
+          Padding(
+            padding: _gutter,
+            child: TextField(
+              controller: _settingsSearchCtrl,
+              decoration: InputDecoration(
+                hintText:
+                    'Search settings (proxy, playback, keybindings, fallback...)',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _settingsFilter.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Clear settings search',
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () {
+                          _settingsSearchCtrl.clear();
+                          setState(() => _settingsFilter = '');
+                        },
+                      )
+                    : null,
+                isDense: true,
+              ),
+              onChanged: (v) =>
+                  setState(() => _settingsFilter = v.trim().toLowerCase()),
             ),
-            onChanged: (v) =>
-                setState(() => _settingsFilter = v.trim().toLowerCase()),
           ),
           if (_settingsFilter.isEmpty) ...[
-            const SizedBox(height: 16),
-            Text(
-              'Destinations',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
+            _SectionTitle('Destinations'),
             Card(
               child: Column(
                 children: [
@@ -226,10 +224,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             if (!archivesEnabled) ...[
               const SizedBox(height: 8),
-              Text(
-                'Enable Archive Feature under Privacy to unlock Archives & Backup.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              Padding(
+                padding: _gutter,
+                child: Text(
+                  'Enable Archive Feature under Privacy to unlock Archives & Backup.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -239,12 +240,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _showSection(
               'privacy safety archive adblock easylist easyprivacy browser cache history download retention folder',
             )) ...[
-          const SizedBox(height: 16),
-          Text(
-            'Privacy & Safety',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          _SectionTitle('Privacy & Safety'),
           Card(
             child: Column(
               children: [
@@ -406,9 +402,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _showSection(
               'appearance theme device system automatic dark light amoled black white reading',
             )) ...[
-          const SizedBox(height: 16),
-          Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          _SectionTitle('Appearance'),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -454,12 +448,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.privacy) &&
             _showSection('storage dashboard prune sqlite quota files')) ...[
-          const SizedBox(height: 16),
-          Text(
-            'Storage Dashboard',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          _SectionTitle('Storage Dashboard'),
           _StorageDashboardCard(
             dbPath: ref.watch(databaseFilePathProvider),
             downloadsDir: ref.watch(downloadsDirectoryProvider),
@@ -539,9 +528,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _showSection(
               'archives filename quota vault lru auto-archive video backup',
             )) ...[
-          const SizedBox(height: 16),
-          Text('Archives', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          _SectionTitle('Archives'),
           Card(
             child: Column(
               children: [
@@ -654,12 +641,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _showSection(
               'stealth ephemeral offline pin filter blur privacy discretion',
             )) ...[
-          const SizedBox(height: 20),
-          Text(
-            'Discretion & Filtering',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          _SectionTitle('Discretion & Filtering'),
           Card(
             child: Column(
               children: [
@@ -784,7 +766,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             (_settingsFilter.isEmpty ||
                 'network proxy dns doh encrypted fallback archives downloads bandwidth wifi cellular'
                     .contains(_settingsFilter))) ...[
-          const SizedBox(height: 20),
           _SectionHeaderWithReset(
             title: 'Network, Proxy & Fallback Archives',
             isModified:
@@ -814,7 +795,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ref.read(encryptedDnsFallbackProvider.notifier).state = true;
             },
           ),
-          const SizedBox(height: 8),
           Card(
             child: Column(
               children: [
@@ -1082,7 +1062,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             (_settingsFilter.isEmpty ||
                 'playback decoding loop hardware splooge keybindings shortcuts swipe gestures'
                     .contains(_settingsFilter))) ...[
-          const SizedBox(height: 20),
           _SectionHeaderWithReset(
             title: 'Playback, Keybindings & Swipe Gestures',
             isModified:
@@ -1104,7 +1083,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ref.read(catalogSwipeRightActionProvider.notifier).state = 'hide';
             },
           ),
-          const SizedBox(height: 8),
           Card(
             child: Column(
               children: [
@@ -1271,92 +1249,94 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.privacy) &&
             _showSection('mute highlight keyword filter')) ...[
-          const SizedBox(height: 20),
-          Text(
-            'Content Filtering (Muted Keywords)',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _muteCtrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Add keyword to hide matching threads...',
-                    isDense: true,
+          _SectionTitle('Content Filtering (Muted Keywords)'),
+          Padding(
+            padding: _gutter,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _muteCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Add keyword to hide matching threads...',
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _addMutedKeyword(muted),
                   ),
-                  onSubmitted: (_) => _addMutedKeyword(muted),
                 ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.tonal(
-                onPressed: () => _addMutedKeyword(muted),
-                child: const Text('Mute'),
-              ),
-            ],
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: () => _addMutedKeyword(muted),
+                  child: const Text('Mute'),
+                ),
+              ],
+            ),
           ),
           if (muted.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: muted
-                  .map(
-                    (kw) => InputChip(
-                      label: Text(kw),
-                      onDeleted: () {
-                        ref.read(mutedKeywordsProvider.notifier).state = muted
-                            .where((k) => k != kw)
-                            .toList();
-                      },
-                    ),
-                  )
-                  .toList(),
+            Padding(
+              padding: _gutter,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: muted
+                    .map(
+                      (kw) => InputChip(
+                        label: Text(kw),
+                        onDeleted: () {
+                          ref.read(mutedKeywordsProvider.notifier).state = muted
+                              .where((k) => k != kw)
+                              .toList();
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
             ),
           ],
-          const SizedBox(height: 20),
-          Text(
-            'Highlighted Keywords (${highlighted.length})',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _highlightCtrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Add keyword to highlight in posts...',
-                    isDense: true,
+          _SectionTitle('Highlighted Keywords (${highlighted.length})'),
+          Padding(
+            padding: _gutter,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _highlightCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Add keyword to highlight in posts...',
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _addHighlightedKeyword(highlighted),
                   ),
-                  onSubmitted: (_) => _addHighlightedKeyword(highlighted),
                 ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton.tonal(
-                onPressed: () => _addHighlightedKeyword(highlighted),
-                child: const Text('Highlight'),
-              ),
-            ],
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: () => _addHighlightedKeyword(highlighted),
+                  child: const Text('Highlight'),
+                ),
+              ],
+            ),
           ),
           if (highlighted.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: highlighted
-                  .map(
-                    (kw) => InputChip(
-                      label: Text(kw),
-                      onDeleted: () {
-                        ref
-                            .read(highlightedKeywordsProvider.notifier)
-                            .remove(kw);
-                      },
-                    ),
-                  )
-                  .toList(),
+            Padding(
+              padding: _gutter,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: highlighted
+                    .map(
+                      (kw) => InputChip(
+                        label: Text(kw),
+                        onDeleted: () {
+                          ref
+                              .read(highlightedKeywordsProvider.notifier)
+                              .remove(kw);
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
             ),
           ],
         ],
@@ -1364,9 +1344,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _showSection(
               'plugin source adapter sources imageboards sync add manual https ${sources.map((s) => '${s.name} ${s.baseUrl}').join(' ')} 420chan desuarchive',
             )) ...[
-          const SizedBox(height: 20),
-          Text('Sources', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          _SectionTitle('Sources'),
           Card(
             child: Column(
               children: [
@@ -1428,12 +1406,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Installed Plugins (${plugins.length})',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          _SectionTitle('Installed Plugins (${plugins.length})'),
           ...plugins.map((p) {
             final sites = DiscoveryService.conformingSources(
               pluginId: p.id,
@@ -1528,9 +1501,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _showSection(
               'about version release testflight android onboarding welcome replay what\'s new changelog notes',
             )) ...[
-          const SizedBox(height: 20),
-          Text('About', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          _SectionTitle('About'),
           Card(
             child: Column(
               children: [
@@ -1572,8 +1543,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final capped = Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 880),
-        child: list,
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: Theme(
+          // Groups are flat rows, the way X shows them.
+          data: Theme.of(context).copyWith(
+            cardTheme: const CardThemeData(
+              color: Colors.transparent,
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(),
+            ),
+          ),
+          child: list,
+        ),
       ),
     );
 
@@ -2111,6 +2093,34 @@ class _StorageMetricTile extends StatelessWidget {
   }
 }
 
+/// The space beside everything that is not a full-width row.
+const _gutter = EdgeInsets.symmetric(horizontal: 16);
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title, {this.trailing = const []});
+
+  final String title;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            ),
+          ),
+          ...trailing,
+        ],
+      ),
+    );
+  }
+}
+
 class _SectionHeaderWithReset extends StatelessWidget {
   const _SectionHeaderWithReset({
     required this.title,
@@ -2125,11 +2135,9 @@ class _SectionHeaderWithReset extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
+    return _SectionTitle(
+      title,
+      trailing: [
         if (isModified)
           Container(
             margin: const EdgeInsets.only(right: 6),

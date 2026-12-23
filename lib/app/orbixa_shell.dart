@@ -221,7 +221,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     return (
       side: side,
       catalog: catalog,
-      thread: !compact || hasThread || (!side && !catalog),
+      thread: hasThread || (!side && !catalog),
     );
   }
 
@@ -915,28 +915,19 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                         child: Row(
                           children: [
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '/${starredBoards[i].boardId}/',
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color:
-                                          board?.scopedId ==
-                                              '${starredBoards[i].sourceId}:${starredBoards[i].boardId}'
-                                          ? colors.primary
-                                          : colors.onSurface,
-                                    ),
-                                  ),
-                                  if (starredBoards[i].title.isNotEmpty)
-                                    Text(
-                                      starredBoards[i].title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.bodySmall,
-                                    ),
-                                ],
+                              child: Text(
+                                starredBoards[i].title.isEmpty
+                                    ? '/${starredBoards[i].boardId}/'
+                                    : starredBoards[i].title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleSmall?.copyWith(
+                                  color:
+                                      board?.scopedId ==
+                                          '${starredBoards[i].sourceId}:${starredBoards[i].boardId}'
+                                      ? colors.primary
+                                      : null,
+                                ),
                               ),
                             ),
                             Icon(
@@ -1002,9 +993,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final showThread = panes.thread;
     final visiblePaneCount =
         (showSide ? 1 : 0) + (showCatalog ? 1 : 0) + (showThread ? 1 : 0);
+    // Beside a feed on its own the panel fits sooner than beside a thread too.
     final showRightContextRail =
-        viewportWidth >= 1360 &&
-        _tab == AppTab.home &&
+        viewportWidth >= (visiblePaneCount == 1 ? 1000 : 1360) &&
+        (_tab == AppTab.home || _hasSidePane) &&
         pinnedMedia == null &&
         visiblePaneCount <= 2 &&
         (thread != null || starredBoards.isNotEmpty);
@@ -1056,6 +1048,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final colors = Theme.of(context).colorScheme;
     final centerSingleColumn = visiblePaneCount == 1 && panelAreaWidth > 680;
     final showsFeed = _tab == AppTab.home || _tab == AppTab.search;
+    // Room for X's large menu labels. Under an icon the theme's small ones fit.
+    final menuLabel = isExtendedRail
+        ? Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w400)
+        : null;
     final sectionTitle = showsFeed && board != null
         ? '/${board.boardId}/${board.title.isNotEmpty ? '  ${board.title}' : ''}'
         : _tab.label;
@@ -1201,12 +1199,19 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   selectedIndex: _tab.index,
                   onDestinationSelected: (index) =>
                       _openTab(AppTab.values[index]),
+                  selectedLabelTextStyle: menuLabel?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelTextStyle: menuLabel,
                   labelType: isExtendedRail
                       ? NavigationRailLabelType.none
                       : NavigationRailLabelType.all,
                   destinations: [
                     for (final tab in AppTab.values)
                       NavigationRailDestination(
+                        padding: EdgeInsets.symmetric(
+                          vertical: isExtendedRail ? 6 : 0,
+                        ),
                         icon: Icon(tab.icon),
                         selectedIcon: Icon(tab.selectedIcon),
                         label: Text(tab.label),

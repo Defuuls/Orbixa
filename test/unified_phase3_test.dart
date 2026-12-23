@@ -562,6 +562,9 @@ void main() {
         );
         await tester.pump();
 
+        // The results are longer than the screen.
+        await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+        await tester.pump();
         expect(
           find.textContaining('DNS pinning skipped; this proxy is trusted'),
           findsOneWidget,
@@ -573,6 +576,8 @@ void main() {
           findsOneWidget,
         );
 
+        await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+        await tester.pump();
         await tester.enterText(
           find.widgetWithText(
             TextField,

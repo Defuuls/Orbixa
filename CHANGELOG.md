@@ -12,6 +12,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Board picker**: Home asks you to pick boards when you haven't starred any.
 - **Sorted search**: Results show the best matches first, with a **Latest** choice for the newest posts.
 - **Share a thread or post**: A share button opens the system share sheet with the link, or copies it on Linux. It is hidden for sites whose thread addresses aren't known.
+- **Theme that follows your device**: Pick Device under Settings → About to switch between dark and light when your device does.
 - **Encrypted DNS (DoH)**: API, image, download, and video preflight lookups use DNS-over-HTTPS by default (Cloudflare, with Quad9 and Google as options). Resolver IPs are hardcoded; SSRF checks and DNS IP pinning still run on the answers. Settings can disable DoH or fall back to system DNS.
 - **Sources hub**: Settings → Sources adds **Add Manual HTTPS Source** and **Sync from imageboards.net**, with the same CTAs when a plugin has no conforming sites yet.
 - **dHash → filter bridge**: Media metadata and long-press expose **Copy dHash** and **Add filter rule** for perceptual-hash Filter Manager rules.
@@ -28,8 +29,11 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **New post row**: Posts have an avatar and a row with replies, media, bookmark and share. In feeds the avatar is the board. In threads its colour follows the poster ID, and it is grey when the site gives none. Posts show their age, and holding it shows the full date.
 - **Faster Home**: Home shows each starred board as soon as it answers, instead of waiting for the slowest. New threads wait behind the pill, which now also takes you to the top. Boards loaded in the last minute aren't asked again, and a thread you tap goes ahead of them.
 - **Bookmarks**: Saved threads are called bookmarks everywhere, instead of favorites.
+- **Bottom bar**: On iPhone, scrolling down leaves only Home and Search, so more of the page shows. Scrolling up brings every tab back. The Android bar still shrinks, now also on the first scroll from the top.
+- **Desktop**: Home, Search and Saved are one centred column between a larger menu and a panel with your starred boards. A thread opens beside the column instead of leaving an empty pane.
+- **Font**: Text uses the Inter font on every device.
 - **Side drawer**: Settings, the privacy switches and your starred boards are in the side drawer. The header shows an icon while a privacy switch is on.
-- **Settings**: Favorites, history and the search over saved posts moved out of Settings, to the Saved and Search tabs.
+- **Settings**: Favorites, history and the search over saved posts moved out of Settings, to the Saved and Search tabs. Settings are flat rows instead of cards.
 - **Less memory on phones**: A page under another one is unloaded, and a thread in a hidden tab stops refreshing itself. Both come back where you left them.
 - **Cache-first first paint**: Previously visited boards, catalogs, pages, and threads paint from SQLite immediately with the existing cache notice, then replace with the live payload. The pane stays filled while revalidating. A pruned 404 or security block still shows recovery actions instead of a silent stale thread. Offline Mode still reads cache only.
 - **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.
@@ -47,6 +51,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Media decode discipline**: The viewer paints a disk-cached thumbnail while the original downloads, placeholder and full decodes honor `DevicePerformance.maxDecodeEdge`, and catalog/thread tiles cancel unfinished image fetches when they leave the cache extent.
 
 ### Fixed
+- **Clock and battery in the light theme**: They are dark again instead of white on white.
+- **Tab names**: A screen reader says each tab's name once.
 - **"New threads" count**: Threads that only moved down because others came in above them are no longer counted.
 - **Request limit behind a proxy**: The limit on requests per site now also applies when the built-in proxy is on.
 - **iPhone header**: On iPhone and narrow Linux windows, the header no longer covers the top of each page. The source picker, board and catalog filters, refresh, and board tabs can be tapped again.

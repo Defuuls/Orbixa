@@ -377,7 +377,6 @@ class OrbixaTheme {
       listTileTheme: ListTileThemeData(
         minTileHeight: 48,
         iconColor: scheme.onSurfaceVariant,
-        textColor: scheme.onSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         selectedTileColor: scheme.onSurface.withValues(alpha: 0.06),
         selectedColor: scheme.onSurface,

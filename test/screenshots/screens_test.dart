@@ -139,6 +139,7 @@ enum _Page {
   media,
   drawer,
   settings,
+  privacy,
 }
 
 void main() {
@@ -210,9 +211,12 @@ void main() {
               tester,
               until: () => find.textContaining('Cache: 0 B').evaluate().isEmpty,
             );
-          case _Page.settings:
-            await tap(find.byTooltip('Navigation menu'));
+          case _Page.settings || _Page.privacy:
+            if (layout != TestLayout.linuxDesktop) {
+              await tap(find.byTooltip('Navigation menu'));
+            }
             await tap(find.text('Settings'));
+            if (page == _Page.privacy) await tap(find.text('Privacy'));
           case _Page.drawer:
             await tap(find.byTooltip('Navigation menu'));
           case _Page.thread || _Page.replies:
@@ -246,6 +250,8 @@ void main() {
   screenshot(TestLayout.iPhone, _Page.thread, theme: ThemeMode.light);
   screenshot(TestLayout.androidPhone, _Page.home);
   screenshot(TestLayout.androidPhone, _Page.thread);
+  screenshot(TestLayout.linuxDesktop, _Page.home);
   screenshot(TestLayout.linuxDesktop, _Page.thread);
   screenshot(TestLayout.linuxDesktop, _Page.search);
+  screenshot(TestLayout.linuxDesktop, _Page.settings);
 }
