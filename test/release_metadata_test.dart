@@ -106,12 +106,12 @@ void main() {
     );
   });
 
-  test('pubspec, the in-app default, and CHANGELOG agree on 20.5', () {
-    const shade = '20.5';
+  test('pubspec, the in-app default, and CHANGELOG agree on 21.0', () {
+    const shade = '21.0';
     final release = resolveReleaseShade(shade);
     final expected = '${release.buildName}+${release.buildNumber}';
-    expect(expected, '20.5.0+2005');
-    expect(release.name, 'Prismatic Pearl');
+    expect(expected, '21.0.0+2100');
+    expect(release.name, 'Sapphire Nocturne');
     expect(kDefaultAppVersion, expected);
 
     final pubspec = File('pubspec.yaml').readAsStringSync();
@@ -127,7 +127,7 @@ void main() {
       File('CHANGELOG.md').readAsStringSync(),
       shade,
     );
-    expect(notes, contains('Download DNS pinning'));
-    expect(notes, contains('Vault import key isolation'));
+    expect(notes, contains('Home, Search, Saved and Media tabs'));
+    expect(notes, contains('New post row'));
   });
 }

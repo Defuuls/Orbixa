@@ -73,18 +73,17 @@ void main() {
     expect(notes.body, isNot(contains('Unreleased\n\n')));
   });
 
-  test('bundled CHANGELOG.md has Unreleased and 20.5 sections', () {
+  test('bundled CHANGELOG.md has the notes for 21.0 and 20.5', () {
     final content = File('CHANGELOG.md').readAsStringSync();
-    final unreleased = extractChangelogSection(content, 'Unreleased');
-    final v205 = extractChangelogSection(content, '20.5');
-    expect(unreleased, isNotNull);
-    expect(unreleased, contains("What's New notes"));
-    expect(unreleased, contains('Slim first-run browser page'));
-    expect(v205, isNotNull);
-    expect(v205, contains('Vault import key isolation'));
+    final v210 = extractChangelogSection(content, '21.0');
+    expect(v210, contains("What's New notes"));
+    expect(v210, contains('Slim first-run browser page'));
 
-    final notes = resolveWhatsNewNotes(content, '20.5.0+2005');
-    expect(notes.body, contains('Vault import key isolation'));
-    expect(notes.body, contains("What's New notes"));
+    final notes = resolveWhatsNewNotes(content, '21.0.0+2100');
+    expect(notes.body, contains('Home, Search, Saved and Media tabs'));
+    expect(
+      extractChangelogSection(content, '20.5'),
+      contains('Vault import key isolation'),
+    );
   });
 }
