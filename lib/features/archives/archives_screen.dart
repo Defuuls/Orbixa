@@ -131,14 +131,13 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
         if (_isLookingUp) const LinearProgressIndicator(minHeight: 2),
         if (snapshots.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: TextField(
               controller: _searchCtrl,
               decoration: InputDecoration(
                 isDense: true,
                 prefixIcon: const Icon(Icons.search, size: 20),
                 hintText: 'Filter snapshots by title, board, or ID...',
-                border: const OutlineInputBorder(),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear, size: 18),
@@ -153,6 +152,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
               onChanged: (value) => setState(() => _searchQuery = value),
             ),
           ),
+        const Divider(height: 1),
         Expanded(
           child: snapshots.isEmpty
               ? const OrbixaStatusView(
@@ -168,76 +168,68 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                   message: 'Try adjusting your filter query.',
                 )
               : ListView.separated(
-                  padding: EdgeInsets.fromLTRB(
-                    12,
-                    12,
-                    12,
-                    12 + MediaQuery.paddingOf(context).bottom,
+                  padding: EdgeInsets.only(
+                    bottom: 12 + MediaQuery.paddingOf(context).bottom,
                   ),
                   itemCount: filtered.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final snap = filtered[index];
                     final isSelected =
                         isWide && selectedSnapshotId == snap.snapshotId;
-                    return Card(
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.secondaryContainer
-                                .withValues(alpha: 0.45)
-                          : null,
-                      child: ListTile(
-                        selected: isSelected,
-                        leading: const Icon(Icons.inventory_2_outlined),
-                        title: Text(
-                          snap.title.isNotEmpty
-                              ? snap.title
-                              : 'Thread #${snap.threadId}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media\nCaptured ${_formatTimestamp(snap.capturedAt)}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        isThreeLine: true,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.copy_all_outlined),
-                              tooltip: 'Export JSON Snapshot',
-                              onPressed: () {
-                                final json = ref
-                                    .read(archiveServiceProvider)
-                                    .exportSnapshotJson(snap);
-                                Clipboard.setData(ClipboardData(text: json));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Snapshot JSON copied to clipboard',
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              tooltip: 'Delete Snapshot',
-                              onPressed: () => _deleteSnapshot(snap),
-                            ),
-                          ],
-                        ),
-                        onTap: () {
-                          if (isWide) {
-                            setState(
-                              () => _selectedSnapshotId = snap.snapshotId,
-                            );
-                          } else {
-                            _openOfflineSnapshot(context, snap);
-                          }
-                        },
+                    return ListTile(
+                      selected: isSelected,
+                      selectedTileColor: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.06),
+                      leading: const Icon(Icons.inventory_2_outlined),
+                      title: Text(
+                        snap.title.isNotEmpty
+                            ? snap.title
+                            : 'Thread #${snap.threadId}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                      subtitle: Text(
+                        '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media\nCaptured ${_formatTimestamp(snap.capturedAt)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      isThreeLine: true,
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.copy_all_outlined),
+                            tooltip: 'Export JSON Snapshot',
+                            onPressed: () {
+                              final json = ref
+                                  .read(archiveServiceProvider)
+                                  .exportSnapshotJson(snap);
+                              Clipboard.setData(ClipboardData(text: json));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Snapshot JSON copied to clipboard',
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            tooltip: 'Delete Snapshot',
+                            onPressed: () => _deleteSnapshot(snap),
+                          ),
+                        ],
+                      ),
+                      onTap: () {
+                        if (isWide) {
+                          setState(() => _selectedSnapshotId = snap.snapshotId);
+                        } else {
+                          _openOfflineSnapshot(context, snap);
+                        }
+                      },
                     );
                   },
                 ),
@@ -256,84 +248,76 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
     }
 
     return ListView.separated(
-      padding: EdgeInsets.fromLTRB(
-        12,
-        12,
-        12,
-        12 + MediaQuery.paddingOf(context).bottom,
+      padding: EdgeInsets.only(
+        bottom: 12 + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: snap.posts.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (ctx, i) {
         final post = snap.posts[i];
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${post.author} • No.${post.postId}',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${post.author} • No.${post.postId}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    Text(
-                      _formatTimestamp(post.timestamp),
-                      style: Theme.of(ctx).textTheme.labelSmall,
-                    ),
-                  ],
-                ),
-                if (post.subject != null && post.subject!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  ),
                   Text(
-                    post.subject!,
-                    style: Theme.of(ctx).textTheme.titleSmall,
+                    _formatTimestamp(post.timestamp),
+                    style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                 ],
-                if (post.attachments.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: List.generate(post.attachments.length, (attIdx) {
-                      final att = post.attachments[attIdx];
-                      return InkWell(
-                        onTap: () {
-                          unawaited(
-                            openOrbixaMedia(
-                              ctx,
-                              sourceId: post.sourceId,
-                              boardId: post.boardId,
-                              threadId: post.threadId,
-                              attachmentId: att.attachmentId,
-                              attachments: post.attachments,
-                              initialIndex: attIdx,
-                            ),
-                          );
-                        },
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: OrbixaCachedImage(
-                            url: att.thumbnailUrl ?? att.mediaUrl,
-                            fallbackUrl: att.mediaUrl,
-                            width: 88,
-                            height: 88,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ],
-                if (post.commentText.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  LinkifiedText(post.commentText, selectable: true),
-                ],
+              ),
+              if (post.subject != null && post.subject!.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(post.subject!, style: Theme.of(ctx).textTheme.titleSmall),
               ],
-            ),
+              if (post.attachments.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: List.generate(post.attachments.length, (attIdx) {
+                    final att = post.attachments[attIdx];
+                    return InkWell(
+                      onTap: () {
+                        unawaited(
+                          openOrbixaMedia(
+                            ctx,
+                            sourceId: post.sourceId,
+                            boardId: post.boardId,
+                            threadId: post.threadId,
+                            attachmentId: att.attachmentId,
+                            attachments: post.attachments,
+                            initialIndex: attIdx,
+                          ),
+                        );
+                      },
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: OrbixaCachedImage(
+                          url: att.thumbnailUrl ?? att.mediaUrl,
+                          fallbackUrl: att.mediaUrl,
+                          width: 88,
+                          height: 88,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+              if (post.commentText.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                LinkifiedText(post.commentText, selectable: true),
+              ],
+            ],
           ),
         );
       },

@@ -792,15 +792,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('first.png (1/2)'), findsOneWidget);
 
-      // Vertical swipe up advances to second attachment.
-      await tester.fling(find.byType(PageView), const Offset(0, -300), 1000);
+      // Horizontal swipe left advances to second attachment.
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
       expect(find.text('second.png (2/2)'), findsOneWidget);
 
-      // Horizontal swipe right pops back without tapping the back arrow.
+      // Vertical flick down pops back without tapping the back arrow.
       await tester.fling(
         find.byType(MediaViewerScreen),
-        const Offset(300, 0),
+        const Offset(0, 300),
         1000,
       );
       await tester.pumpAndSettle();

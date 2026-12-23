@@ -56,7 +56,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   bool _showChrome = true;
   bool _showGridOverview = false;
   bool _isZoomed = false;
-  double _swipeBackDeltaX = 0;
+  double _dismissDragDy = 0;
+  bool _isDraggingDismiss = false;
   TapDownDetails? _doubleTapDetails;
   final Set<String> _prefetchingUrls = <String>{};
 
@@ -607,276 +608,327 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       },
       child: Focus(
         autofocus: true,
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          body: ColoredBox(
-            color: Colors.black,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (_showGridOverview)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 56),
-                    child: _buildGridOverview(context),
-                  )
-                else
-                  NotificationListener<OverscrollNotification>(
-                    onNotification: (notification) {
-                      if (_currentIndex == 0 &&
-                          !_isZoomed &&
-                          notification.overscroll < -28) {
-                        unawaited(Navigator.of(context).maybePop());
-                        return true;
-                      }
-                      if (_currentIndex == widget.attachments.length - 1 &&
-                          !_isZoomed &&
-                          notification.overscroll > 48) {
-                        _showMetadata(context, current);
-                        return true;
-                      }
-                      return false;
-                    },
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onHorizontalDragStart: (_) => _swipeBackDeltaX = 0,
-                      onHorizontalDragUpdate: (details) {
-                        if (!_isZoomed) {
-                          _swipeBackDeltaX += details.delta.dx;
-                        }
-                      },
-                      onHorizontalDragEnd: (details) {
-                        final velocity = details.primaryVelocity ?? 0;
-                        if (!_isZoomed &&
-                            (velocity > 280 || _swipeBackDeltaX > 72)) {
-                          unawaited(Navigator.of(context).maybePop());
-                        }
-                        _swipeBackDeltaX = 0;
-                      },
-                      onVerticalDragEnd: widget.attachments.length == 1
-                          ? (details) {
-                              final velocity = details.primaryVelocity ?? 0;
-                              if (!_isZoomed && velocity > 320) {
-                                unawaited(Navigator.of(context).maybePop());
-                              }
-                            }
-                          : null,
-                      child: PageView.builder(
-                        controller: _pageController,
-                        scrollDirection: Axis.vertical,
-                        physics: _isZoomed
-                            ? const NeverScrollableScrollPhysics()
-                            : const PageScrollPhysics(),
-                        itemCount: widget.attachments.length,
-                        onPageChanged: (idx) {
-                          _transformationController.value = Matrix4.identity();
-                          setState(() {
-                            _currentIndex = idx;
-                            _isZoomed = false;
-                          });
-                          _preloadAdjacent(idx);
-                          if (idx >= 0 && idx < widget.attachments.length) {
-                            final att = widget.attachments[idx];
-                            unawaited(_extractAmbientColors(att));
-                            widget.onAttachmentChanged?.call(att);
+        child: Builder(
+          builder: (context) {
+            final dismissProgress = (_dismissDragDy.abs() / 240.0).clamp(
+              0.0,
+              1.0,
+            );
+            final backdropAlpha = (1.0 - dismissProgress * 0.65).clamp(
+              0.35,
+              1.0,
+            );
+            final dismissScale = 1.0 - dismissProgress * 0.14;
+            return Scaffold(
+              backgroundColor: Colors.transparent,
+              body: AnimatedContainer(
+                duration: _isDraggingDismiss
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                color: Colors.black.withValues(alpha: backdropAlpha),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_showGridOverview)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 56),
+                        child: _buildGridOverview(context),
+                      )
+                    else
+                      NotificationListener<OverscrollNotification>(
+                        onNotification: (notification) {
+                          if (_currentIndex == 0 &&
+                              !_isZoomed &&
+                              notification.overscroll < -28) {
+                            unawaited(Navigator.of(context).maybePop());
+                            return true;
                           }
+                          if (_currentIndex == widget.attachments.length - 1 &&
+                              !_isZoomed &&
+                              notification.overscroll > 48) {
+                            _showMetadata(context, current);
+                            return true;
+                          }
+                          return false;
                         },
-                        itemBuilder: (context, index) {
-                          final att = widget.attachments[index];
-                          if (att.mediaKind == MediaKind.video) {
-                            final splooge = ref.watch(sploogeModeProvider);
-                            return OrbixaVideoPlayer(
-                              attachment: att,
-                              autoPlay: index == _currentIndex,
-                              advanceOnComplete:
-                                  splooge && index == _currentIndex,
-                              onCompleted: _advanceToNextVideo,
-                              onDownload: () => _downloadCurrent(att),
-                            );
-                          }
-                          final uri = Uri.tryParse(att.mediaUrl);
-                          final isLocalFile =
-                              uri != null && uri.scheme == 'file';
-                          return Semantics(
-                            label:
-                                'Toggle media controls for ${att.fullFilename}',
-                            child: MouseRegion(
-                              cursor: SystemMouseCursors.click,
-                              child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => _showChrome = !_showChrome),
-                                onLongPress: () =>
-                                    _showDHashActions(context, att),
-                                onDoubleTapDown: (details) =>
-                                    _doubleTapDetails = details,
-                                onDoubleTap: _handleDoubleTap,
-                                child: InteractiveViewer(
-                                  transformationController:
-                                      index == _currentIndex
-                                      ? _transformationController
-                                      : null,
-                                  minScale: 1.0,
-                                  maxScale: 5.0,
-                                  panEnabled: _isZoomed,
-                                  child: Center(
-                                    child: isLocalFile
-                                        ? OrbixaLocalImage(
-                                            file: File.fromUri(uri),
-                                            fit: BoxFit.contain,
-                                            errorWidget: const Icon(
-                                              Icons.broken_image_outlined,
-                                              size: 64,
-                                              color: Colors.white54,
-                                            ),
-                                          )
-                                        : OrbixaCachedImage(
-                                            url: _viewerImageUrl(att),
-                                            fallbackUrl: att.thumbnailUrl,
-                                            placeholderUrl:
-                                                _viewerPlaceholderUrl(att),
-                                            fit: BoxFit.contain,
-                                            errorWidget: const Icon(
-                                              Icons.broken_image_outlined,
-                                              size: 64,
-                                              color: Colors.white54,
-                                            ),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onVerticalDragStart: _isZoomed
+                              ? null
+                              : (_) => setState(() {
+                                  _isDraggingDismiss = true;
+                                  _dismissDragDy = 0;
+                                }),
+                          onVerticalDragUpdate: _isZoomed
+                              ? null
+                              : (details) => setState(() {
+                                  _dismissDragDy =
+                                      (_dismissDragDy + details.delta.dy).clamp(
+                                        -60.0,
+                                        420.0,
+                                      );
+                                }),
+                          onVerticalDragEnd: _isZoomed
+                              ? null
+                              : (details) {
+                                  final velocity = details.primaryVelocity ?? 0;
+                                  if (velocity > 320 || _dismissDragDy > 100) {
+                                    unawaited(Navigator.of(context).maybePop());
+                                  }
+                                  setState(() {
+                                    _isDraggingDismiss = false;
+                                    _dismissDragDy = 0;
+                                  });
+                                },
+                          onVerticalDragCancel: _isZoomed
+                              ? null
+                              : () => setState(() {
+                                  _isDraggingDismiss = false;
+                                  _dismissDragDy = 0;
+                                }),
+                          child: Transform.translate(
+                            offset: Offset(0, _dismissDragDy),
+                            child: Transform.scale(
+                              scale: dismissScale,
+                              child: PageView.builder(
+                                controller: _pageController,
+                                scrollDirection: Axis.horizontal,
+                                physics: _isZoomed
+                                    ? const NeverScrollableScrollPhysics()
+                                    : const PageScrollPhysics(),
+                                itemCount: widget.attachments.length,
+                                onPageChanged: (idx) {
+                                  _transformationController.value =
+                                      Matrix4.identity();
+                                  setState(() {
+                                    _currentIndex = idx;
+                                    _isZoomed = false;
+                                  });
+                                  _preloadAdjacent(idx);
+                                  if (idx >= 0 &&
+                                      idx < widget.attachments.length) {
+                                    final att = widget.attachments[idx];
+                                    unawaited(_extractAmbientColors(att));
+                                    widget.onAttachmentChanged?.call(att);
+                                  }
+                                },
+                                itemBuilder: (context, index) {
+                                  final att = widget.attachments[index];
+                                  if (att.mediaKind == MediaKind.video) {
+                                    final splooge = ref.watch(
+                                      sploogeModeProvider,
+                                    );
+                                    return OrbixaVideoPlayer(
+                                      attachment: att,
+                                      autoPlay: index == _currentIndex,
+                                      advanceOnComplete:
+                                          splooge && index == _currentIndex,
+                                      onCompleted: _advanceToNextVideo,
+                                      onDownload: () => _downloadCurrent(att),
+                                    );
+                                  }
+                                  final uri = Uri.tryParse(att.mediaUrl);
+                                  final isLocalFile =
+                                      uri != null && uri.scheme == 'file';
+                                  return Semantics(
+                                    label:
+                                        'Toggle media controls for ${att.fullFilename}',
+                                    child: MouseRegion(
+                                      cursor: SystemMouseCursors.click,
+                                      child: GestureDetector(
+                                        onTap: () => setState(
+                                          () => _showChrome = !_showChrome,
+                                        ),
+                                        onLongPress: () =>
+                                            _showDHashActions(context, att),
+                                        onDoubleTapDown: (details) =>
+                                            _doubleTapDetails = details,
+                                        onDoubleTap: _handleDoubleTap,
+                                        child: InteractiveViewer(
+                                          transformationController:
+                                              index == _currentIndex
+                                              ? _transformationController
+                                              : null,
+                                          minScale: 1.0,
+                                          maxScale: 5.0,
+                                          panEnabled: _isZoomed,
+                                          child: Center(
+                                            child: isLocalFile
+                                                ? OrbixaLocalImage(
+                                                    file: File.fromUri(uri),
+                                                    fit: BoxFit.contain,
+                                                    errorWidget: const Icon(
+                                                      Icons
+                                                          .broken_image_outlined,
+                                                      size: 64,
+                                                      color: Colors.white54,
+                                                    ),
+                                                  )
+                                                : OrbixaCachedImage(
+                                                    url: _viewerImageUrl(att),
+                                                    fallbackUrl:
+                                                        att.thumbnailUrl,
+                                                    placeholderUrl:
+                                                        _viewerPlaceholderUrl(
+                                                          att,
+                                                        ),
+                                                    fit: BoxFit.contain,
+                                                    errorWidget: const Icon(
+                                                      Icons
+                                                          .broken_image_outlined,
+                                                      size: 64,
+                                                      color: Colors.white54,
+                                                    ),
+                                                  ),
                                           ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                if (_showChrome)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _FloatingCircleButton(
-                              child: IconButton(
-                                icon: const Icon(
-                                  Icons.arrow_back,
-                                  color: Colors.white,
-                                ),
-                                tooltip: 'Back',
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
-                              ),
-                            ),
-                            _buildOverflowMenu(context, current),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                if (!_showGridOverview && _servingCellularThumb(current))
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    top: _showChrome ? 64 : 12,
-                    child: SafeArea(
-                      bottom: false,
-                      child: Center(
-                        child: ActionChip(
-                          avatar: const Icon(
-                            Icons.signal_cellular_alt_rounded,
-                            size: 16,
-                            color: Colors.white,
-                          ),
-                          label: const Text('Thumbnail · Load full'),
-                          labelStyle: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          backgroundColor: Colors.black.withValues(alpha: 0.72),
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.2),
-                          ),
-                          onPressed: () => _loadFullForCurrent(current),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_showChrome &&
-                    !_showGridOverview &&
-                    current.mediaKind != MediaKind.video)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.78),
-                          ],
-                        ),
-                      ),
-                      child: SafeArea(
-                        top: false,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (widget.attachments.length > 1) ...[
-                                _buildScrubber(),
-                                const SizedBox(height: 10),
-                              ],
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        fontFeatures: [
-                                          FontFeature.tabularFigures(),
-                                        ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  IconButton(
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_showChrome)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: SafeArea(
+                          bottom: false,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _FloatingCircleButton(
+                                  child: IconButton(
                                     icon: const Icon(
-                                      Icons.download_rounded,
+                                      Icons.arrow_back,
                                       color: Colors.white,
-                                      size: 22,
                                     ),
-                                    tooltip: 'Download',
-                                    onPressed: () => _downloadCurrent(current),
+                                    tooltip: 'Back',
+                                    onPressed: () =>
+                                        Navigator.of(context).maybePop(),
+                                  ),
+                                ),
+                                _buildOverflowMenu(context, current),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!_showGridOverview && _servingCellularThumb(current))
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: _showChrome ? 64 : 12,
+                        child: SafeArea(
+                          bottom: false,
+                          child: Center(
+                            child: ActionChip(
+                              avatar: const Icon(
+                                Icons.signal_cellular_alt_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              label: const Text('Thumbnail · Load full'),
+                              labelStyle: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              backgroundColor: Colors.black.withValues(
+                                alpha: 0.72,
+                              ),
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.2),
+                              ),
+                              onPressed: () => _loadFullForCurrent(current),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_showChrome &&
+                        !_showGridOverview &&
+                        current.mediaKind != MediaKind.video)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.78),
+                              ],
+                            ),
+                          ),
+                          child: SafeArea(
+                            top: false,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                12,
+                                10,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (widget.attachments.length > 1) ...[
+                                    _buildScrubber(),
+                                    const SizedBox(height: 10),
+                                  ],
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            fontFeatures: [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.download_rounded,
+                                          color: Colors.white,
+                                          size: 22,
+                                        ),
+                                        tooltip: 'Download',
+                                        onPressed: () =>
+                                            _downloadCurrent(current),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -884,16 +936,78 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
 
   Widget _buildScrubber() {
     final total = widget.attachments.length;
-    final fraction = total > 1 ? (_currentIndex + 1) / total : 1.0;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: SizedBox(
-        height: 3,
-        child: LinearProgressIndicator(
-          value: fraction,
-          backgroundColor: Colors.white.withValues(alpha: 0.22),
-          valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
-        ),
+    final fraction = total > 1 ? _currentIndex / (total - 1) : 1.0;
+
+    void scrubToDx(double localDx, double maxWidth) {
+      if (total <= 1 || maxWidth <= 0) return;
+      final ratio = (localDx / maxWidth).clamp(0.0, 1.0);
+      final target = (ratio * (total - 1)).round().clamp(0, total - 1);
+      if (target != _currentIndex) {
+        _jumpToMedia(target);
+      }
+    }
+
+    return Semantics(
+      slider: true,
+      label: 'Media scrubber',
+      value: '${_currentIndex + 1} of $total',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final thumbLeft = ((width - 10) * fraction).clamp(
+            0.0,
+            (width - 10).clamp(0.0, double.infinity),
+          );
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (details) => scrubToDx(details.localPosition.dx, width),
+            onHorizontalDragUpdate: (details) =>
+                scrubToDx(details.localPosition.dx, width),
+            child: SizedBox(
+              height: 20,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      height: 3,
+                      width: double.infinity,
+                      child: Stack(
+                        children: [
+                          ColoredBox(
+                            color: Colors.white.withValues(alpha: 0.24),
+                            child: const SizedBox.expand(),
+                          ),
+                          FractionallySizedBox(
+                            widthFactor: total > 1
+                                ? (_currentIndex + 1) / total
+                                : 1.0,
+                            child: const ColoredBox(
+                              color: Colors.white,
+                              child: SizedBox.expand(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: thumbLeft,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

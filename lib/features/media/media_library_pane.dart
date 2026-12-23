@@ -414,7 +414,12 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                       final canPreview = (isImage || isVideo) && exists;
                       final isExporting = _exportingIds.contains(item.id);
 
-                      return Card(
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: colors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
                         clipBehavior: Clip.antiAlias,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

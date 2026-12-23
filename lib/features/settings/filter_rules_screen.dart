@@ -68,7 +68,6 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                         'phash' => '16-char hex dHash (e.g. 8f3c1e...)',
                         _ => 'Keyword or phrase',
                       },
-                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onSubmitted: (_) => _addRule(),
@@ -119,6 +118,7 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
               ),
             ),
           ),
+          const Divider(height: 1),
           Expanded(
             child: rules.isEmpty
                 ? const OrbixaStatusView(
@@ -128,56 +128,54 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                         'Add a keyword, regex, filename, or perceptual hash rule above.',
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                    padding: const EdgeInsets.only(bottom: 24),
                     itemCount: rules.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final rule = rules[index];
-                      return Card(
-                        child: ListTile(
-                          leading: Switch(
-                            value: rule.enabled,
-                            onChanged: (_) => ref
-                                .read(filterRulesProvider.notifier)
-                                .toggleEnabled(rule),
+                      return ListTile(
+                        leading: Switch(
+                          value: rule.enabled,
+                          onChanged: (_) => ref
+                              .read(filterRulesProvider.notifier)
+                              .toggleEnabled(rule),
+                        ),
+                        title: Text(
+                          rule.pattern,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            color: rule.enabled
+                                ? null
+                                : colors.onSurfaceVariant,
                           ),
-                          title: Text(
-                            rule.pattern,
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              color: rule.enabled
-                                  ? null
-                                  : colors.onSurfaceVariant,
+                        ),
+                        subtitle: Text(
+                          '${rule.kind.toUpperCase()} • ${rule.dimOnly ? 'Dim (preserve reply chain)' : 'Hide'}',
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: rule.dimOnly
+                                  ? 'Switch to Hide'
+                                  : 'Switch to Dim instead of hide',
+                              icon: Icon(
+                                rule.dimOnly
+                                    ? Icons.opacity_rounded
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () => ref
+                                  .read(filterRulesProvider.notifier)
+                                  .toggleDimOnly(rule),
                             ),
-                          ),
-                          subtitle: Text(
-                            '${rule.kind.toUpperCase()} • ${rule.dimOnly ? 'Dim (preserve reply chain)' : 'Hide'}',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: rule.dimOnly
-                                    ? 'Switch to Hide'
-                                    : 'Switch to Dim instead of hide',
-                                icon: Icon(
-                                  rule.dimOnly
-                                      ? Icons.opacity_rounded
-                                      : Icons.visibility_off_outlined,
-                                ),
-                                onPressed: () => ref
-                                    .read(filterRulesProvider.notifier)
-                                    .toggleDimOnly(rule),
-                              ),
-                              IconButton(
-                                tooltip: 'Delete rule',
-                                icon: const Icon(Icons.delete_outline_rounded),
-                                onPressed: () => ref
-                                    .read(filterRulesProvider.notifier)
-                                    .removeRule(rule.id),
-                              ),
-                            ],
-                          ),
+                            IconButton(
+                              tooltip: 'Delete rule',
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () => ref
+                                  .read(filterRulesProvider.notifier)
+                                  .removeRule(rule.id),
+                            ),
+                          ],
                         ),
                       );
                     },

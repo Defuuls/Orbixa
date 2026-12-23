@@ -208,7 +208,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       },
                     )
                   : null,
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: (v) =>
@@ -824,7 +823,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             labelText: 'Enter PIN',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                         actions: [
@@ -931,7 +929,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           maxLines: 2,
                           decoration: const InputDecoration(
                             labelText: 'Comma-separated base URLs',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                         actions: [
@@ -1265,7 +1262,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   decoration: InputDecoration(
                                     labelText: entry.key,
                                     isDense: true,
-                                    border: const OutlineInputBorder(),
                                   ),
                                 ),
                               );

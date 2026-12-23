@@ -312,7 +312,7 @@ void main() {
 
     await tester.fling(
       find.byType(MediaViewerScreen),
-      const Offset(300, 0),
+      const Offset(0, 300),
       1000,
     );
     await tester.pump();

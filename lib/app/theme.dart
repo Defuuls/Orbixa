@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -244,6 +246,13 @@ class OrbixaTheme {
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
+      fontFamilyFallback: const [
+        'Inter',
+        '-apple-system',
+        'SF Pro Text',
+        'Roboto',
+        'sans-serif',
+      ],
       textTheme: baseType.copyWith(
         titleLarge: baseType.titleLarge?.copyWith(
           fontSize: 20,
@@ -520,13 +529,20 @@ class OrbixaTheme {
   }
 }
 
-/// Bars and rails. The fill and edge use the theme colors on every platform.
+/// Bars and rails with subtle frosted glass translucency over scrolling content.
 class OrbixaChrome extends StatelessWidget {
-  const OrbixaChrome({super.key, this.child, this.border, this.radius});
+  const OrbixaChrome({
+    super.key,
+    this.child,
+    this.border,
+    this.radius,
+    this.frosted = true,
+  });
 
   final Widget? child;
   final Border? border;
   final BorderRadius? radius;
+  final bool frosted;
 
   /// iPhone, iPad, and Debian use the floating bar. Android keeps the same
   /// colors on a bar that sits on the bottom edge.
@@ -540,13 +556,23 @@ class OrbixaChrome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
+    final box = DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: frosted
+            ? colors.surface.withValues(alpha: 0.84)
+            : colors.surface,
         borderRadius: radius,
         border: border ?? Border(top: BorderSide(color: colors.outlineVariant)),
       ),
       child: child ?? const SizedBox.expand(),
+    );
+    if (!frosted) return box;
+    return ClipRRect(
+      borderRadius: radius ?? BorderRadius.zero,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: box,
+      ),
     );
   }
 }
