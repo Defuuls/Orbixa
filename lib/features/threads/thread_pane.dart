@@ -1594,6 +1594,50 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                             );
                                                           },
                                                         )
+                                                      else if (post
+                                                              .attachments
+                                                              .length <=
+                                                          4)
+                                                        _PostMediaCollage(
+                                                          attachments:
+                                                              post.attachments,
+                                                          isDuplicateFor: (att) =>
+                                                              duplicateAttachmentIds
+                                                                  .contains(
+                                                                    '${post.postId}:${att.attachmentId}',
+                                                                  ),
+                                                          keyFor: (att) => ValueKey(
+                                                            'thumb-$_thumbRetryGeneration-${_thumbFailureKey(att)}',
+                                                          ),
+                                                          onFailedChanged:
+                                                              (
+                                                                att,
+                                                                failed,
+                                                              ) => _reportThumbFailure(
+                                                                _thumbFailureKey(
+                                                                  att,
+                                                                ),
+                                                                failed,
+                                                              ),
+                                                          onTapAttachment: (att) {
+                                                            final globalIdx =
+                                                                allAttachments.indexWhere(
+                                                                  (a) =>
+                                                                      a.attachmentId ==
+                                                                          att.attachmentId &&
+                                                                      a.postId ==
+                                                                          att.postId,
+                                                                );
+                                                            unawaited(
+                                                              _openMediaViewer(
+                                                                context,
+                                                                thread,
+                                                                allAttachments,
+                                                                globalIdx,
+                                                              ),
+                                                            );
+                                                          },
+                                                        )
                                                       else
                                                         Wrap(
                                                           spacing: 8,
@@ -1661,6 +1705,102 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                                                             );
                                                           }).toList(),
                                                         ),
+                                                    ],
+                                                    if (post.isOp) ...[
+                                                      const SizedBox(
+                                                        height: 12,
+                                                      ),
+                                                      Text(
+                                                        '${_formatTimestamp(post.timestamp)} · /${thread.boardId}/ · No.${post.postId}',
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .bodySmall
+                                                            ?.copyWith(
+                                                              color: colors
+                                                                  .onSurfaceVariant,
+                                                            ),
+                                                      ),
+                                                      const SizedBox(
+                                                        height: 10,
+                                                      ),
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              vertical: 10,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          border: Border(
+                                                            top: BorderSide(
+                                                              color: colors
+                                                                  .outlineVariant,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        child: Wrap(
+                                                          spacing: 16,
+                                                          runSpacing: 4,
+                                                          children: [
+                                                            Text.rich(
+                                                              TextSpan(
+                                                                children: [
+                                                                  TextSpan(
+                                                                    text:
+                                                                        '${thread.posts.length > 0 ? thread.posts.length - 1 : 0}',
+                                                                    style: TextStyle(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w700,
+                                                                      color: colors
+                                                                          .onSurface,
+                                                                      fontSize:
+                                                                          14,
+                                                                    ),
+                                                                  ),
+                                                                  TextSpan(
+                                                                    text:
+                                                                        ' Replies',
+                                                                    style: TextStyle(
+                                                                      color: colors
+                                                                          .onSurfaceVariant,
+                                                                      fontSize:
+                                                                          14,
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                            Text.rich(
+                                                              TextSpan(
+                                                                children: [
+                                                                  TextSpan(
+                                                                    text:
+                                                                        '${allAttachments.length}',
+                                                                    style: TextStyle(
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w700,
+                                                                      color: colors
+                                                                          .onSurface,
+                                                                      fontSize:
+                                                                          14,
+                                                                    ),
+                                                                  ),
+                                                                  TextSpan(
+                                                                    text:
+                                                                        ' Media',
+                                                                    style: TextStyle(
+                                                                      color: colors
+                                                                          .onSurfaceVariant,
+                                                                      fontSize:
+                                                                          14,
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
                                                     ],
                                                     if (replies.isNotEmpty) ...[
                                                       const SizedBox(height: 8),
@@ -2756,6 +2896,197 @@ class _QuotePillState extends State<_QuotePill> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// X-style 16px-rounded multi-image collage with 2px inner gaps (2, 3, or 4 items).
+class _PostMediaCollage extends StatelessWidget {
+  const _PostMediaCollage({
+    required this.attachments,
+    required this.isDuplicateFor,
+    required this.keyFor,
+    required this.onFailedChanged,
+    required this.onTapAttachment,
+  });
+
+  final List<Attachment> attachments;
+  final bool Function(Attachment att) isDuplicateFor;
+  final Key Function(Attachment att) keyFor;
+  final void Function(Attachment att, bool failed) onFailedChanged;
+  final void Function(Attachment att) onTapAttachment;
+
+  Widget _tile(BuildContext context, Attachment att) {
+    final colors = Theme.of(context).colorScheme;
+    final isVideo = att.mediaKind == MediaKind.video;
+    final isDuplicate = isDuplicateFor(att);
+    final image = isVideo
+        ? LayoutBuilder(
+            builder: (context, constraints) => HoverScrubVideoThumbnail(
+              key: keyFor(att),
+              attachment: att,
+              width: constraints.maxWidth,
+              height: constraints.maxHeight,
+              fit: BoxFit.cover,
+              onFailedChanged: (failed) => onFailedChanged(att, failed),
+            ),
+          )
+        : OrbixaCachedImage(
+            key: keyFor(att),
+            url: att.thumbnailUrl ?? att.mediaUrl,
+            fallbackUrl: att.mediaUrl,
+            fit: BoxFit.cover,
+            onFailedChanged: (failed) => onFailedChanged(att, failed),
+            errorWidget: Container(
+              color: colors.surfaceContainer,
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.broken_image_outlined,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          );
+
+    return Semantics(
+      button: true,
+      label: 'Open ${isVideo ? 'video' : 'image'} ${att.fullFilename}',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onTapAttachment(att),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              isDuplicate ? Opacity(opacity: 0.42, child: image) : image,
+              if (isDuplicate)
+                Positioned(
+                  left: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'Duplicate',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              if (isVideo)
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.play_arrow_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 2),
+                          Text(
+                            'Video',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final count = attachments.length;
+    final height = count == 2 ? 220.0 : (count == 3 ? 240.0 : 260.0);
+
+    Widget grid;
+    if (count == 2) {
+      grid = Row(
+        children: [
+          Expanded(child: _tile(context, attachments[0])),
+          const SizedBox(width: 2),
+          Expanded(child: _tile(context, attachments[1])),
+        ],
+      );
+    } else if (count == 3) {
+      grid = Row(
+        children: [
+          Expanded(child: _tile(context, attachments[0])),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Column(
+              children: [
+                Expanded(child: _tile(context, attachments[1])),
+                const SizedBox(height: 2),
+                Expanded(child: _tile(context, attachments[2])),
+              ],
+            ),
+          ),
+        ],
+      );
+    } else {
+      grid = Column(
+        children: [
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: _tile(context, attachments[0])),
+                const SizedBox(width: 2),
+                Expanded(child: _tile(context, attachments[1])),
+              ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: _tile(context, attachments[2])),
+                const SizedBox(width: 2),
+                Expanded(child: _tile(context, attachments[3])),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: grid,
     );
   }
 }

@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_models/imageboard_models.dart';
 import '../features/archives/archives_screen.dart';
 import '../features/boards/boards_pane.dart';
 import '../features/catalogs/catalog_pane.dart';
@@ -45,12 +47,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   String? _trackedBoardId;
   String? _trackedThreadId;
   double _phoneSwipeBackDeltaX = 0;
+  bool _phoneBarVisible = true;
 
   void _handlePhoneBack() {
     if (_phoneTabIndex != 0) {
       _setSection(0);
     } else if (_browseStep > 0) {
-      setState(() => _browseStep -= 1);
+      setState(() {
+        _browseStep -= 1;
+        _phoneBarVisible = true;
+      });
     }
   }
 
@@ -91,6 +97,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         : tabletSection;
     setState(() {
       _tabletSection = resolvedSection;
+      _phoneBarVisible = true;
       if (browseStep != null) {
         _browseStep = browseStep;
       }
@@ -110,6 +117,22 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           _phoneTabIndex = 2;
       }
     });
+  }
+
+  void _selectStarredBoard(Favorite fav, {bool openCatalog = true}) {
+    final loadedBoards =
+        ref.read(boardsProvider).asData?.value ?? const <Board>[];
+    final match = loadedBoards.where(
+      (b) => b.sourceId == fav.sourceId && b.boardId == fav.boardId,
+    );
+    final targetBoard = match.isNotEmpty
+        ? match.first
+        : Board(sourceId: fav.sourceId, boardId: fav.boardId, title: fav.title);
+    ref.read(selectedBoardProvider.notifier).state = targetBoard;
+    ref.read(boardPageNumberProvider.notifier).state = 1;
+    if (openCatalog) {
+      _setSection(0, browseStep: 1);
+    }
   }
 
   void _noteSelection(String? boardId, String? threadId) {
@@ -535,6 +558,127 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
+  Widget _buildPhoneDrawer(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final archivesEnabled = ref.watch(archivesEnabledProvider);
+    final starredBoards = ref.watch(starredBoardsProvider);
+    final selectedBoard = ref.watch(selectedBoardProvider);
+
+    void navigate(int section, {int? browseStep}) {
+      Navigator.of(context).pop();
+      _setSection(section, browseStep: browseStep);
+    }
+
+    return Drawer(
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      child: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Orbixa', style: textTheme.titleLarge),
+                  const SizedBox(height: 2),
+                  Text('Read-only reader', style: textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.explore_outlined),
+              title: const Text('Boards'),
+              selected: _phoneTabIndex == 0 && _browseStep == 0,
+              onTap: () => navigate(0, browseStep: 0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Media'),
+              selected: _phoneTabIndex == 1 && _mediaSubTab == 0,
+              onTap: () => navigate(1),
+            ),
+            if (archivesEnabled)
+              ListTile(
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: const Text('Archives'),
+                selected: _phoneTabIndex == 1 && _mediaSubTab == 1,
+                onTap: () => navigate(2),
+              ),
+            ListTile(
+              leading: const Icon(Icons.download_outlined),
+              title: const Text('Downloads'),
+              selected: _phoneTabIndex == 1 && _mediaSubTab == 2,
+              onTap: () => navigate(3),
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Settings'),
+              selected: _phoneTabIndex == 2,
+              onTap: () => navigate(4),
+            ),
+            if (starredBoards.isNotEmpty) ...[
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                child: Text(
+                  'Starred Boards',
+                  style: textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              for (final fav in starredBoards)
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.star_rounded,
+                    size: 18,
+                    color: colors.primary,
+                  ),
+                  title: Text(
+                    '/${fav.boardId}/',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: fav.title.isNotEmpty
+                      ? Text(
+                          fav.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : null,
+                  selected:
+                      selectedBoard?.scopedId ==
+                      '${fav.sourceId}:${fav.boardId}',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _selectStarredBoard(fav);
+                  },
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _handlePhoneScrollNotification(UserScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final direction = notification.direction;
+    if (direction == ScrollDirection.reverse &&
+        notification.metrics.pixels > 24 &&
+        _phoneBarVisible) {
+      setState(() => _phoneBarVisible = false);
+    } else if (direction == ScrollDirection.forward && !_phoneBarVisible) {
+      setState(() => _phoneBarVisible = true);
+    }
+    return false;
+  }
+
   Widget _buildPhoneScaffold(BuildContext context) {
     final pages = [
       _buildPhoneBrowse(context),
@@ -548,6 +692,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final glass = OrbixaChrome.floats(context);
     final colors = Theme.of(context).colorScheme;
     final isDrillIn = _phoneTabIndex == 0 && _browseStep > 0;
+    final showDrawerMenu = _phoneTabIndex == 0 && _browseStep == 0;
     return PopScope(
       canPop: _phoneTabIndex == 0 && _browseStep == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -555,65 +700,84 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         if (_phoneTabIndex != 0) {
           _setSection(0);
         } else if (_browseStep > 0) {
-          setState(() => _browseStep -= 1);
+          setState(() {
+            _browseStep -= 1;
+            _phoneBarVisible = true;
+          });
         }
       },
       child: Scaffold(
         extendBody: glass,
         extendBodyBehindAppBar: glass,
+        drawer: _buildPhoneDrawer(context),
         appBar: AppBar(
           flexibleSpace: OrbixaChrome(
             border: Border(bottom: BorderSide(color: colors.outlineVariant)),
           ),
           centerTitle: isDrillIn,
-          titleSpacing: isDrillIn ? 0 : 16,
+          titleSpacing: isDrillIn || showDrawerMenu ? 0 : 16,
           leading: isDrillIn
               ? IconButton(
                   icon: const Icon(Icons.arrow_back),
                   tooltip: 'Back',
-                  onPressed: () => setState(() => _browseStep -= 1),
+                  onPressed: () => setState(() {
+                    _browseStep -= 1;
+                    _phoneBarVisible = true;
+                  }),
+                )
+              : showDrawerMenu
+              ? Builder(
+                  builder: (ctx) => IconButton(
+                    icon: const Icon(Icons.menu),
+                    tooltip: 'Navigation menu',
+                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                  ),
                 )
               : null,
           title: _buildPhoneAppBarTitle(context),
           actions: [_buildPhoneToolsMenu(context)],
         ),
-        body: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onHorizontalDragStart: (_) => _phoneSwipeBackDeltaX = 0,
-          onHorizontalDragUpdate: (details) {
-            _phoneSwipeBackDeltaX += details.delta.dx;
-          },
-          onHorizontalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
-            if (velocity > 280 || _phoneSwipeBackDeltaX > 64) {
-              _handlePhoneBack();
-            }
-            _phoneSwipeBackDeltaX = 0;
-          },
-          child: SafeArea(
-            top: false,
-            bottom: false,
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    _buildWhatsNewBanner(context),
-                    Expanded(
-                      child: IndexedStack(
-                        index: _phoneTabIndex,
-                        children: pages,
+        body: NotificationListener<UserScrollNotification>(
+          onNotification: _handlePhoneScrollNotification,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: (_) => _phoneSwipeBackDeltaX = 0,
+            onHorizontalDragUpdate: (details) {
+              _phoneSwipeBackDeltaX += details.delta.dx;
+            },
+            onHorizontalDragEnd: (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              if (velocity > 280 || _phoneSwipeBackDeltaX > 64) {
+                _handlePhoneBack();
+              }
+              _phoneSwipeBackDeltaX = 0;
+            },
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      _buildWhatsNewBanner(context),
+                      Expanded(
+                        child: IndexedStack(
+                          index: _phoneTabIndex,
+                          children: pages,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-                if (ref.watch(pinnedMediaProvider) case final pinned?)
-                  PinnedMediaPipWindow(attachment: pinned),
-              ],
+                    ],
+                  ),
+                  if (ref.watch(pinnedMediaProvider) case final pinned?)
+                    PinnedMediaPipWindow(attachment: pinned),
+                ],
+              ),
             ),
           ),
         ),
         bottomNavigationBar: OrbixaTabBar(
           selectedIndex: _phoneTabIndex,
+          visible: _phoneBarVisible,
           onSelected: (idx) {
             switch (idx) {
               case 0:
@@ -633,10 +797,23 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     return IndexedStack(
       index: _browseStep,
       children: [
-        BoardsPane(onBoardSelected: () => setState(() => _browseStep = 1)),
-        CatalogPane(onThreadSelected: () => setState(() => _browseStep = 2)),
+        BoardsPane(
+          onBoardSelected: () => setState(() {
+            _browseStep = 1;
+            _phoneBarVisible = true;
+          }),
+        ),
+        CatalogPane(
+          onThreadSelected: () => setState(() {
+            _browseStep = 2;
+            _phoneBarVisible = true;
+          }),
+        ),
         ThreadPane(
-          onBrowseSubscribedBoard: () => setState(() => _browseStep = 1),
+          onBrowseSubscribedBoard: () => setState(() {
+            _browseStep = 1;
+            _phoneBarVisible = true;
+          }),
         ),
       ],
     );
@@ -658,14 +835,165 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
+  Widget _buildWideContextRail(
+    BuildContext context, {
+    required Board? board,
+    required Thread? thread,
+    required List<Favorite> starredBoards,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return SizedBox(
+      width: 280,
+      child: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          if (thread != null) ...[
+            _WideContextModule(
+              title: 'Thread Context',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    thread.displayTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '/${thread.boardId}/ · No.${thread.threadId}',
+                    style: textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 14,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${thread.replyCount} replies',
+                        style: textTheme.bodySmall,
+                      ),
+                      const SizedBox(width: 12),
+                      Icon(
+                        Icons.image_outlined,
+                        size: 14,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${thread.imageCount} media',
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (starredBoards.isNotEmpty)
+            _WideContextModule(
+              title: 'Starred Boards',
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  for (var i = 0; i < starredBoards.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    InkWell(
+                      onTap: () => _selectStarredBoard(
+                        starredBoards[i],
+                        openCatalog: false,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '/${starredBoards[i].boardId}/',
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color:
+                                          board?.scopedId ==
+                                              '${starredBoards[i].sourceId}:${starredBoards[i].boardId}'
+                                          ? colors.primary
+                                          : colors.onSurface,
+                                    ),
+                                  ),
+                                  if (starredBoards[i].title.isNotEmpty)
+                                    Text(
+                                      starredBoards[i].title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.bodySmall,
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _wrapCenteredReadingColumn(
+    BuildContext context,
+    Widget child, {
+    required bool centerSingleColumn,
+  }) {
+    if (!centerSingleColumn) return Expanded(child: child);
+    final colors = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 640),
+          decoration: BoxDecoration(
+            border: Border.symmetric(
+              vertical: BorderSide(color: colors.outlineVariant),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   Widget _buildTabletScaffold(BuildContext context, double viewportWidth) {
-    const navRailWidth = 76.0;
+    final isExtendedRail = viewportWidth >= 1200;
+    final navRailWidth = isExtendedRail ? 200.0 : 76.0;
     const navDividerWidth = 1.0;
     const dividerWidth = 1.0;
 
     final isCompactTablet = viewportWidth < 1100;
     final board = ref.watch(selectedBoardProvider);
     final thread = ref.watch(selectedThreadSummaryProvider);
+    final starredBoards = ref.watch(starredBoardsProvider);
+    final pinnedMedia = ref.watch(pinnedMediaProvider);
     final panes = _panes(
       compact: isCompactTablet,
       persistedBoardsCollapsed: ref.watch(tabletLeftCollapsedProvider),
@@ -676,10 +1004,20 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final showBoards = panes.boards;
     final showCatalog = panes.catalog;
     final showThread = panes.thread;
+    final visiblePaneCount =
+        (showBoards ? 1 : 0) + (showCatalog ? 1 : 0) + (showThread ? 1 : 0);
+    final showRightContextRail =
+        viewportWidth >= 1360 &&
+        _tabletSection == 0 &&
+        pinnedMedia == null &&
+        visiblePaneCount <= 2 &&
+        (thread != null || starredBoards.isNotEmpty);
+    final rightRailReserve = showRightContextRail ? 281.0 : 0.0;
     final leftPanelWidth = ref.watch(tabletLeftPanelWidthProvider);
     final centerPanelWidth = ref.watch(tabletCenterPanelWidthProvider);
 
-    final panelAreaWidth = viewportWidth - navRailWidth - navDividerWidth;
+    final panelAreaWidth =
+        viewportWidth - navRailWidth - navDividerWidth - rightRailReserve;
     final minThreadWidth = panelAreaWidth >= 900
         ? 260.0
         : panelAreaWidth >= 700
@@ -720,6 +1058,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ? centerPanelWidth.clamp(minCenterWidth, centerMax)
         : 0.0;
     final colors = Theme.of(context).colorScheme;
+    final centerSingleColumn = visiblePaneCount == 1 && panelAreaWidth > 680;
     final sectionTitle = switch (_tabletSection) {
       0 =>
         board != null
@@ -792,7 +1131,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 children: [
                   if (showBoards) ...[
                     boardsLast
-                        ? const Expanded(child: BoardsPane())
+                        ? _wrapCenteredReadingColumn(
+                            context,
+                            const BoardsPane(),
+                            centerSingleColumn: centerSingleColumn,
+                          )
                         : SizedBox(
                             width: effectiveLeftWidth,
                             child: const BoardsPane(),
@@ -819,7 +1162,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   ],
                   if (showCatalog) ...[
                     catalogLast
-                        ? const Expanded(child: CatalogPane())
+                        ? _wrapCenteredReadingColumn(
+                            context,
+                            const CatalogPane(),
+                            centerSingleColumn: centerSingleColumn,
+                          )
                         : SizedBox(
                             width: effectiveCenterWidth,
                             child: const CatalogPane(),
@@ -846,7 +1193,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                                 360.0,
                       ),
                   ],
-                  if (showThread) const Expanded(child: ThreadPane()),
+                  if (showThread)
+                    _wrapCenteredReadingColumn(
+                      context,
+                      const ThreadPane(),
+                      centerSingleColumn: centerSingleColumn,
+                    ),
                 ],
               ),
               1 => const MediaLibraryPane(),
@@ -865,11 +1217,15 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             return Row(
               children: [
                 NavigationRail(
-                  minWidth: navRailWidth,
+                  extended: isExtendedRail,
+                  minWidth: 76,
+                  minExtendedWidth: 200,
                   selectedIndex: railIndex < 0 ? 0 : railIndex,
                   onDestinationSelected: (idx) =>
                       _setSection(railSections[idx]),
-                  labelType: NavigationRailLabelType.all,
+                  labelType: isExtendedRail
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
                   destinations: [
                     const NavigationRailDestination(
                       icon: Icon(Icons.view_column_outlined),
@@ -908,7 +1264,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     ],
                   ),
                 ),
-                if (ref.watch(pinnedMediaProvider) case final pinned?)
+                if (showRightContextRail) ...[
+                  const VerticalDivider(width: 1, thickness: 1),
+                  _buildWideContextRail(
+                    context,
+                    board: board,
+                    thread: thread,
+                    starredBoards: starredBoards,
+                  ),
+                ],
+                if (pinnedMedia case final pinned?)
                   PinnedMediaSidePane(attachment: pinned),
               ],
             );
@@ -1099,17 +1464,59 @@ class _PhoneHeaderTabs extends StatelessWidget {
   }
 }
 
+class _WideContextModule extends StatelessWidget {
+  const _WideContextModule({
+    required this.title,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(14, 0, 14, 14),
+  });
+
+  final String title;
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            child: Text(
+              title,
+              style: textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Padding(padding: padding, child: child),
+        ],
+      ),
+    );
+  }
+}
+
 /// Phone tab bar. Monochrome selected icons on a floating bar (iOS/macOS/Linux)
-/// or docked bar (Android).
+/// or docked bar (Android), shrinking smoothly while scrolling down.
 class OrbixaTabBar extends StatelessWidget {
   const OrbixaTabBar({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
+    this.visible = true,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final bool visible;
 
   static const _tabs = <(IconData, IconData, String)>[
     (Icons.explore_outlined, Icons.explore_rounded, 'Browse'),
@@ -1122,8 +1529,11 @@ class OrbixaTabBar extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final glass = OrbixaChrome.floats(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final row = SizedBox(
-      height: 52,
+    final compact = !visible;
+    final row = AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      height: compact ? 42 : 52,
       child: Row(
         children: [
           for (var i = 0; i < _tabs.length; i++)
@@ -1133,6 +1543,7 @@ class OrbixaTabBar extends StatelessWidget {
                 selectedIcon: _tabs[i].$2,
                 label: _tabs[i].$3,
                 selected: selectedIndex == i,
+                compact: compact,
                 onTap: () => onSelected(i),
               ),
             ),
@@ -1148,8 +1559,15 @@ class OrbixaTabBar extends StatelessWidget {
         ),
       );
     }
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 8),
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.fromLTRB(
+        compact ? 44 : 12,
+        0,
+        compact ? 44 : 12,
+        bottom + (compact ? 6 : 8),
+      ),
       child: OrbixaChrome(
         radius: BorderRadius.circular(28),
         border: Border.all(color: colors.outlineVariant),
@@ -1166,6 +1584,7 @@ class _OrbixaTab extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.compact = false,
   });
 
   final IconData icon;
@@ -1173,6 +1592,7 @@ class _OrbixaTab extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -1192,8 +1612,12 @@ class _OrbixaTab extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(selected ? selectedIcon : icon, size: 22, color: color),
-            const SizedBox(height: 2),
+            Icon(
+              selected ? selectedIcon : icon,
+              size: compact ? 18 : 22,
+              color: color,
+            ),
+            SizedBox(height: compact ? 1 : 2),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
@@ -1201,7 +1625,7 @@ class _OrbixaTab extends StatelessWidget {
                 maxLines: 1,
                 style: TextStyle(
                   color: color,
-                  fontSize: 11,
+                  fontSize: compact ? 9.5 : 11,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),

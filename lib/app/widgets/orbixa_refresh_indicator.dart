@@ -371,41 +371,74 @@ class OrbixaCompassOutlinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final outline = orbixaCompassOutlinePath(size);
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2;
+    final p = glowing ? 1.0 : progress.clamp(0.0, 1.0);
+
+    // X-style split-and-snap: contours separate along alternating vectors while
+    // pulling and snap tightly shut as progress reaches 1.0.
+    final splitFactor = glowing ? 0.0 : Curves.easeOut.transform(1.0 - p);
+    final splitDistance = splitFactor * radius * 0.34;
+    final snapScale = glowing
+        ? 1.0 + math.sin(glowT * math.pi) * 0.06
+        : 0.88 + 0.12 * Curves.easeOutBack.transform(p).clamp(0.0, 1.08);
+
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(snapScale);
+    if (!glowing && splitFactor > 0) {
+      canvas.rotate(-splitFactor * 0.24);
+    }
+    canvas.translate(-center.dx, -center.dy);
+
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.15
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = color.withValues(alpha: 0.22);
+      ..color = color.withValues(alpha: 0.18);
     canvas.drawPath(outline, track);
 
     if (glowing) {
       final glow = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.4 + glowT * 1.4
+        ..strokeWidth = 3.0 + glowT * 1.2
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = color.withValues(alpha: 0.28 + glowT * 0.42)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4.5 + glowT * 4.0);
+        ..color = color.withValues(alpha: 0.24 + glowT * 0.36)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4.0 + glowT * 3.5);
       canvas.drawPath(outline, glow);
     }
 
-    final drawn = _progressPath(outline, glowing ? 1.0 : progress);
+    final drawn = _splitProgressPath(outline, p, splitDistance);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = glowing ? 1.8 : 1.45
+      ..strokeWidth = glowing ? 1.85 : 1.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = color.withValues(alpha: glowing ? 1.0 : 0.55 + progress * 0.45);
+      ..color = color.withValues(alpha: glowing ? 1.0 : 0.55 + p * 0.45);
     canvas.drawPath(drawn, stroke);
+    canvas.restore();
   }
 
-  Path _progressPath(Path source, double amount) {
-    if (amount >= 1.0) return source;
+  Path _splitProgressPath(Path source, double amount, double splitDistance) {
     if (amount <= 0.0) return Path();
+    if (amount >= 1.0 && splitDistance == 0.0) return source;
     final dest = Path();
+    var idx = 0;
     for (final metric in source.computeMetrics()) {
-      dest.addPath(metric.extractPath(0, metric.length * amount), Offset.zero);
+      final segment = amount >= 1.0
+          ? metric.extractPath(0, metric.length)
+          : metric.extractPath(0, metric.length * amount);
+      if (splitDistance > 0.0) {
+        final angle = (idx * math.pi / 3) - math.pi / 4;
+        final dx = math.cos(angle) * splitDistance;
+        final dy = math.sin(angle) * splitDistance;
+        dest.addPath(segment, Offset(dx, dy));
+      } else {
+        dest.addPath(segment, Offset.zero);
+      }
+      idx += 1;
     }
     return dest;
   }

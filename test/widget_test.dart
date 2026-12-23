@@ -1743,7 +1743,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
 
-      await tester.fling(find.byType(PageView), const Offset(0, -300), 1000);
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
@@ -1751,7 +1751,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('pic_17.png (2/2)'), findsOneWidget);
 
-      await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+      await tester.fling(find.byType(PageView), const Offset(0, 300), 1000);
       await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
