@@ -1580,6 +1580,31 @@ class OrbixaDatabase {
     return dist;
   }
 
+  /// Board and thread that currently cache [attachmentId] for [sourceId].
+  ({String boardId, String threadId})? findCachedAttachmentScope({
+    required String attachmentId,
+    required String sourceId,
+  }) {
+    final rows = _db.select(
+      '''
+      SELECT board_id, thread_id FROM attachments
+      WHERE attachment_id = ? AND source_id = ?
+      LIMIT 1;
+      ''',
+      [attachmentId, sourceId],
+    );
+    if (rows.isEmpty) return null;
+    final boardId = rows.first['board_id'] as String?;
+    final threadId = rows.first['thread_id'] as String?;
+    if (boardId == null ||
+        boardId.isEmpty ||
+        threadId == null ||
+        threadId.isEmpty) {
+      return null;
+    }
+    return (boardId: boardId, threadId: threadId);
+  }
+
   /// Board thumbnail URL for a downloaded attachment, when still in SQLite.
   String? getAttachmentThumbnailUrl({
     required String attachmentId,

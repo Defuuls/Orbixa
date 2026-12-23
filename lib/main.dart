@@ -12,6 +12,7 @@ import 'app/orbixa_shell.dart';
 import 'app/providers.dart';
 import 'app/theme.dart';
 import 'core/networking/encrypted_dns.dart';
+import 'features/media/media_route.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'platform/device_performance.dart';
@@ -63,26 +64,40 @@ Future<void> main() async {
   );
 }
 
-final GoRouter _router = GoRouter(
-  routes: [
-    GoRoute(path: '/', builder: (context, state) => const OrbixaRootGate()),
-    GoRoute(
-      path: '/board/:sourceId/:boardId',
-      builder: (context, state) => OrbixaRootGate(
-        initialSourceId: state.pathParameters['sourceId'],
-        initialBoardId: state.pathParameters['boardId'],
+/// Builds the in-app router. Media is pushed as its own page so the browse
+/// shell, catalog, and thread stay mounted underneath.
+GoRouter createOrbixaRouter({String initialLocation = '/'}) {
+  return GoRouter(
+    initialLocation: initialLocation,
+    routes: [
+      GoRoute(path: '/', builder: (context, state) => const OrbixaRootGate()),
+      GoRoute(
+        path: '/board/:sourceId/:boardId',
+        builder: (context, state) => OrbixaRootGate(
+          initialSourceId: state.pathParameters['sourceId'],
+          initialBoardId: state.pathParameters['boardId'],
+        ),
       ),
-    ),
-    GoRoute(
-      path: '/thread/:sourceId/:boardId/:threadId',
-      builder: (context, state) => OrbixaRootGate(
-        initialSourceId: state.pathParameters['sourceId'],
-        initialBoardId: state.pathParameters['boardId'],
-        initialThreadId: state.pathParameters['threadId'],
+      GoRoute(
+        path: '/thread/:sourceId/:boardId/:threadId',
+        builder: (context, state) => OrbixaRootGate(
+          initialSourceId: state.pathParameters['sourceId'],
+          initialBoardId: state.pathParameters['boardId'],
+          initialThreadId: state.pathParameters['threadId'],
+        ),
       ),
-    ),
-  ],
-);
+      GoRoute(
+        path: '/thread/:sourceId/:boardId/:threadId/media/:attachmentId',
+        builder: (context, state) => MediaRouteScreen(
+          sourceId: state.pathParameters['sourceId'] ?? '',
+          boardId: state.pathParameters['boardId'] ?? '',
+          threadId: state.pathParameters['threadId'] ?? '',
+          attachmentId: state.pathParameters['attachmentId'] ?? '',
+        ),
+      ),
+    ],
+  );
+}
 
 /// Displays [OnboardingScreen] on first launch and [OrbixaShell] once completed.
 class OrbixaRootGate extends ConsumerStatefulWidget {
@@ -161,11 +176,28 @@ class _OrbixaRootGateState extends ConsumerState<OrbixaRootGate> {
   }
 }
 
-class OrbixaApp extends ConsumerWidget {
-  const OrbixaApp({super.key});
+class OrbixaApp extends ConsumerStatefulWidget {
+  const OrbixaApp({super.key, this.initialLocation = '/'});
+
+  final String initialLocation;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<OrbixaApp> createState() => _OrbixaAppState();
+}
+
+class _OrbixaAppState extends ConsumerState<OrbixaApp> {
+  late final GoRouter _router = createOrbixaRouter(
+    initialLocation: widget.initialLocation,
+  );
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
     final theme = OrbixaTheme.forHost(OrbixaTheme.forMode(themeMode));
     return MaterialApp.router(

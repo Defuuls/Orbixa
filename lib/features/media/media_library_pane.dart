@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +9,7 @@ import '../../platform/platform_bridge.dart';
 import 'clear_media_cache.dart';
 import 'library_video_poster.dart';
 import 'masonry_wall_pane.dart';
-import 'media_viewer_screen.dart';
+import 'media_route.dart';
 import 'orbixa_cached_image.dart';
 import 'orbixa_local_image.dart';
 
@@ -299,12 +300,24 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
     int initialIndex,
   ) {
     final attachments = mediaFiles.map(_toAttachment).toList();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => MediaViewerScreen(
-          attachments: attachments,
-          initialIndex: initialIndex,
-        ),
+    if (attachments.isEmpty) return;
+    final index = initialIndex.clamp(0, attachments.length - 1);
+    final item = mediaFiles[index];
+    final scope = ref
+        .read(databaseProvider)
+        .findCachedAttachmentScope(
+          attachmentId: item.attachmentId,
+          sourceId: item.sourceId,
+        );
+    unawaited(
+      openOrbixaMedia(
+        context,
+        sourceId: item.sourceId,
+        boardId: scope?.boardId ?? 'local',
+        threadId: scope?.threadId ?? 'library',
+        attachmentId: item.attachmentId,
+        attachments: attachments,
+        initialIndex: index,
       ),
     );
   }

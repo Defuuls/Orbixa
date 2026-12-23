@@ -15,7 +15,7 @@ import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
-import '../media/media_viewer_screen.dart';
+import '../media/media_route.dart';
 import '../media/orbixa_cached_image.dart';
 import 'thread_minimap_rail.dart';
 import 'thread_refresh.dart';
@@ -354,21 +354,26 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     int initialIndex,
   ) async {
     Attachment? lastViewed;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => MediaViewerScreen(
-          attachments: allAttachments,
-          initialIndex: initialIndex < 0 ? 0 : initialIndex,
-          onAttachmentChanged: (att) {
-            lastViewed = att;
-            if (mounted) {
-              final currentThread =
-                  ref.read(activeThreadProvider).value ?? thread;
-              unawaited(_jumpToPost(currentThread, att.postId));
-            }
-          },
-        ),
-      ),
+    final index = initialIndex < 0 ? 0 : initialIndex;
+    final attachmentId = allAttachments.isEmpty
+        ? '0'
+        : allAttachments[index.clamp(0, allAttachments.length - 1)]
+              .attachmentId;
+    await openOrbixaMedia(
+      context,
+      sourceId: thread.sourceId,
+      boardId: thread.boardId,
+      threadId: thread.threadId,
+      attachmentId: attachmentId,
+      attachments: allAttachments,
+      initialIndex: index,
+      onAttachmentChanged: (att) {
+        lastViewed = att;
+        if (mounted) {
+          final currentThread = ref.read(activeThreadProvider).value ?? thread;
+          unawaited(_jumpToPost(currentThread, att.postId));
+        }
+      },
     );
     if (mounted && lastViewed != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

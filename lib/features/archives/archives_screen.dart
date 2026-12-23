@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +8,7 @@ import '../../app/providers.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
-import '../media/media_viewer_screen.dart';
+import '../media/media_route.dart';
 import '../media/orbixa_cached_image.dart';
 
 /// Offline archive snapshots browser, JSON import/export, and external archive lookup.
@@ -300,12 +302,15 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                       final att = post.attachments[attIdx];
                       return InkWell(
                         onTap: () {
-                          Navigator.of(ctx).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => MediaViewerScreen(
-                                attachments: post.attachments,
-                                initialIndex: attIdx,
-                              ),
+                          unawaited(
+                            openOrbixaMedia(
+                              ctx,
+                              sourceId: post.sourceId,
+                              boardId: post.boardId,
+                              threadId: post.threadId,
+                              attachmentId: att.attachmentId,
+                              attachments: post.attachments,
+                              initialIndex: attIdx,
                             ),
                           );
                         },
