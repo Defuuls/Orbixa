@@ -137,8 +137,8 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              catalogProvider.overrideWith((_) async => [thread]),
-              activeThreadProvider.overrideWith((_) async => thread),
+              catalogProvider.overrideWith((_, _) async => [thread]),
+              threadProvider.overrideWith((_, _) async => thread),
             ],
             child: MaterialApp(
               theme: OrbixaTheme.dark(),
@@ -156,8 +156,8 @@ void main() {
                   return const Scaffold(
                     body: Row(
                       children: [
-                        Expanded(child: CatalogPane()),
-                        Expanded(child: ThreadPane()),
+                        Expanded(child: SelectedCatalogPane()),
+                        Expanded(child: SelectedThreadPane()),
                       ],
                     ),
                   );

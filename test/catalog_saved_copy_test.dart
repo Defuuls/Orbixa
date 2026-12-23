@@ -86,7 +86,9 @@ void main() {
     container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
-        catalogProvider.overrideWith((_) => Completer<List<Thread>>().future),
+        catalogProvider.overrideWith(
+          (_, _) => Completer<List<Thread>>().future,
+        ),
         starredCatalogProvider.overrideWith(
           (_) => Completer<StarredCatalogResult>().future,
         ),
@@ -99,7 +101,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedCatalogPane())),
       ),
     );
     await settle(tester);

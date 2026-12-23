@@ -85,7 +85,7 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              activeThreadProvider.overrideWith((_) async => thread),
+              threadProvider.overrideWith((_, _) async => thread),
             ],
             child: MaterialApp(
               theme: OrbixaTheme.dark(),
@@ -97,7 +97,7 @@ void main() {
                           thread;
                     }
                   });
-                  return const Scaffold(body: ThreadPane());
+                  return const Scaffold(body: SelectedThreadPane());
                 },
               ),
             ),
@@ -204,7 +204,7 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              activeThreadProvider.overrideWith((_) async => thread),
+              threadProvider.overrideWith((_, _) async => thread),
             ],
             child: MaterialApp(
               theme: OrbixaTheme.dark(),
@@ -216,7 +216,7 @@ void main() {
                           thread;
                     }
                   });
-                  return const Scaffold(body: ThreadPane());
+                  return const Scaffold(body: SelectedThreadPane());
                 },
               ),
             ),
@@ -265,7 +265,7 @@ void main() {
               sharedPreferencesProvider.overrideWithValue(prefs),
               onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
               boardsProvider.overrideWith((_) async => const [board]),
-              catalogProvider.overrideWith((_) async => const []),
+              catalogProvider.overrideWith((_, _) async => const []),
             ],
             child: const OrbixaApp(),
           ),

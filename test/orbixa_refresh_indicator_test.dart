@@ -174,8 +174,8 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
-        catalogProvider.overrideWith((_) async => [thread]),
-        activeThreadProvider.overrideWith((_) async => thread),
+        catalogProvider.overrideWith((_, _) async => [thread]),
+        threadProvider.overrideWith((_, _) async => thread),
       ],
     );
     addTearDown(container.dispose);
@@ -185,7 +185,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedCatalogPane())),
       ),
     );
     await tester.pumpAndSettle();
@@ -196,7 +196,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedThreadPane())),
       ),
     );
     await tester.pumpAndSettle();

@@ -109,7 +109,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            catalogProvider.overrideWith((_) async => [thread]),
+            catalogProvider.overrideWith((_, _) async => [thread]),
           ],
           child: MaterialApp(
             theme: OrbixaTheme.dark(),
@@ -120,7 +120,7 @@ void main() {
                     ref.read(selectedBoardProvider.notifier).state = board;
                   }
                 });
-                return const Scaffold(body: CatalogPane());
+                return const Scaffold(body: SelectedCatalogPane());
               },
             ),
           ),
@@ -187,7 +187,7 @@ void main() {
             overrides: [
               databaseProvider.overrideWithValue(db),
               onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
-              activeThreadProvider.overrideWith((_) async => thread),
+              threadProvider.overrideWith((_, _) async => thread),
             ],
             child: MaterialApp(
               theme: OrbixaTheme.dark(),
@@ -199,7 +199,7 @@ void main() {
                           thread;
                     }
                   });
-                  return const Scaffold(body: ThreadPane());
+                  return const Scaffold(body: SelectedThreadPane());
                 },
               ),
             ),

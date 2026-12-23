@@ -54,9 +54,38 @@ double nextPostRevealOffset({
   return (pixels + direction * step).clamp(minExtent, maxExtent);
 }
 
+/// Shows the thread that was opened last, or a hint when there is none.
+class SelectedThreadPane extends ConsumerWidget {
+  const SelectedThreadPane({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final thread = ref.watch(selectedThreadSummaryProvider);
+    if (thread != null) return ThreadPane(thread: thread);
+    return const Column(
+      children: [
+        SubscribedBoardsBar(),
+        Expanded(
+          child: OrbixaStatusView(
+            icon: Icons.forum_outlined,
+            message: 'Select a thread from the catalog to read.',
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// Read-only thread reader with quote links, backlinks, inline media, archiving, and batch downloads.
+///
+/// Each thread gets its own state: showing another thread in the same place
+/// starts over instead of carrying anything across.
 class ThreadPane extends ConsumerStatefulWidget {
-  const ThreadPane({super.key, this.onBrowseSubscribedBoard});
+  ThreadPane({required this.thread, this.onBrowseSubscribedBoard})
+    : super(key: ValueKey('thread:${thread.scopedId}'));
+
+  /// What is known about the thread before its posts load, at least its ids.
+  final Thread thread;
 
   /// Called after a subscribed-board chip selects a board and leaves this thread.
   final VoidCallback? onBrowseSubscribedBoard;
@@ -68,8 +97,7 @@ class ThreadPane extends ConsumerStatefulWidget {
 class _ThreadPaneState extends ConsumerState<ThreadPane> {
   final ScrollController _scrollController = ScrollController();
   final Map<String, GlobalKey> _postKeys = {};
-  String? _lastThreadScopedId;
-  String? _restoredThreadScopedId;
+  bool _positionRestored = false;
   final Set<String> _knownPostIds = {};
   int _newRepliesCount = 0;
   String? _firstNewPostId;
@@ -85,12 +113,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   Thread? _overrideThread;
   String? _overrideBannerLabel;
   Timer? _autoRefreshTimer;
-  final Set<String> _autoArchivedThreadIds = <String>{};
+  bool _autoArchived = false;
   final Set<String> _failedThumbKeys = <String>{};
   int _thumbRetryGeneration = 0;
 
   /// The saved copy to show while the live thread loads. Read once per thread.
-  Thread? _savedCopy;
+  late final Thread? _savedCopy;
   SeenMedia? _seenMedia;
   _ViewInputs? _viewInputs;
   ThreadView? _view;
@@ -98,9 +126,19 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   /// The posts listed now, which jumps and keyboard steps move through.
   List<Post> _visiblePosts = const [];
 
+  ThreadKey get _key => threadKeyOf(widget.thread);
+
   @override
   void initState() {
     super.initState();
+    final summary = widget.thread;
+    _lastVisitPostId = ref
+        .read(libraryServiceProvider)
+        .lastReadPostId(summary.scopedId);
+    _savedCopy = ref
+        .read(boardThreadServiceProvider)
+        .peekThread(summary.sourceId, summary.boardId, summary.threadId)
+        ?.data;
     _syncAutoRefreshTimer(ref.read(threadAutoRefreshProvider));
   }
 
@@ -138,18 +176,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   bool _providerBusy(AsyncValue<dynamic> value) =>
       value.isLoading || value.isRefreshing || value.isReloading;
 
-  String? _historyLastReadPostId(String scopedId) {
-    return ref.read(libraryServiceProvider).lastReadPostId(scopedId);
-  }
-
-  void _resetHoldForThread(String scopedId) {
-    _heldThread = null;
-    _pendingLiveThread = null;
-    _holdUntilApply = false;
-    _refreshInFlight = false;
-    _lastVisitPostId = _historyLastReadPostId(scopedId);
-  }
-
   void _armThreadRefreshHold() {
     if (_heldThread != null) {
       _holdUntilApply = true;
@@ -180,7 +206,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   Future<void> _refreshActiveThread() async {
     _armThreadRefreshHold();
     try {
-      final pending = ref.refresh(activeThreadProvider.future);
+      final pending = ref.refresh(threadProvider(_key).future);
       await pending;
     } catch (_) {
       // Settled errors, including a pruned 404, replace the held thread.
@@ -193,29 +219,29 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     }
   }
 
-  void _saveCurrentScrollOffset([String? scopedId]) {
-    final targetId = scopedId ?? _lastThreadScopedId;
-    if (targetId == null || !_scrollController.hasClients) return;
+  void _saveScrollOffset() {
+    if (!_scrollController.hasClients) return;
     ref
         .read(threadScrollPositionsProvider.notifier)
-        .saveOffset(targetId, _scrollController.offset);
+        .saveOffset(widget.thread.scopedId, _scrollController.offset);
   }
 
-  /// Same as [_saveCurrentScrollOffset], for use while building, when a
-  /// provider can't be changed. The offset is read now, because the next
-  /// thread reuses the scroll view.
-  void _saveScrollOffsetAfterBuild(String? scopedId) {
-    if (scopedId == null || !_scrollController.hasClients) return;
-    final offset = _scrollController.offset;
-    final positions = ref.read(threadScrollPositionsProvider.notifier);
-    scheduleMicrotask(() {
-      if (mounted) positions.saveOffset(scopedId, offset);
-    });
+  /// Leaving in the middle of a scroll still remembers the position. It is
+  /// saved a moment later, because a provider can't change during a build.
+  @override
+  void deactivate() {
+    if (_scrollController.hasClients) {
+      final offset = _scrollController.offset;
+      final positions = ref.read(threadScrollPositionsProvider.notifier);
+      scheduleMicrotask(
+        () => positions.saveOffset(widget.thread.scopedId, offset),
+      );
+    }
+    super.deactivate();
   }
 
   @override
   void dispose() {
-    _saveCurrentScrollOffset();
     _autoRefreshTimer?.cancel();
     _autoRefreshTimer = null;
     _scrollController.dispose();
@@ -250,7 +276,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         return;
       }
       if (mounted && epoch == _jumpEpoch) {
-        _saveCurrentScrollOffset();
+        _saveScrollOffset();
       }
       return;
     }
@@ -274,7 +300,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           return;
         }
         if (mounted && epoch == _jumpEpoch) {
-          _saveCurrentScrollOffset();
+          _saveScrollOffset();
         }
         return;
       }
@@ -427,43 +453,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
 
   @override
   Widget build(BuildContext context) {
-    final threadAsync = ref.watch(activeThreadProvider);
-    final summary = ref.watch(selectedThreadSummaryProvider);
+    final threadAsync = ref.watch(threadProvider(_key));
+    final summary = widget.thread;
     ref.listen<bool>(threadAutoRefreshProvider, (_, next) {
       _syncAutoRefreshTimer(next);
     });
 
-    if (summary == null) {
-      return _withSubscribedBoards(
-        const OrbixaStatusView(
-          icon: Icons.forum_outlined,
-          message: 'Select a thread from the catalog to read.',
-        ),
-      );
-    }
-
-    if (_lastThreadScopedId != summary.scopedId) {
-      _saveScrollOffsetAfterBuild(_lastThreadScopedId);
-      _lastThreadScopedId = summary.scopedId;
-      _restoredThreadScopedId = null;
-      _postKeys.clear();
-      _knownPostIds.clear();
-      _newRepliesCount = 0;
-      _firstNewPostId = null;
-      _resetHoldForThread(summary.scopedId);
-      _showMutedPosts = false;
-      _mediaOnlyFilter = false;
-      _isolatedRootPostId = null;
-      _focusedPostIndex = -1;
-      _overrideThread = null;
-      _overrideBannerLabel = null;
-      _failedThumbKeys.clear();
-      _thumbRetryGeneration = 0;
-      _savedCopy = ref
-          .read(boardThreadServiceProvider)
-          .peekThread(summary.sourceId, summary.boardId, summary.threadId)
-          ?.data;
-    }
     final cachedThread = _savedCopy;
     final paintedThreadAsync = paintCachedWhileLoading(
       threadAsync,
@@ -529,7 +524,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           final userError = describeOrbixaError(err, resource: 'thread');
           if (userError.kind == OrbixaErrorKind.notFound) {
             return PrunedThreadView(
-              key: ValueKey(summary.scopedId),
               summary: summary,
               error: userError,
               onOpen: _openSavedCopy,
@@ -543,7 +537,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             message: userError.message,
             actionLabel: userError.canRetry ? 'Retry' : null,
             onAction: userError.canRetry
-                ? () => ref.invalidate(activeThreadProvider)
+                ? () => ref.invalidate(threadProvider(_key))
                 : null,
           );
         },
@@ -553,7 +547,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               icon: Icons.search_off_rounded,
               message: 'Thread not found.',
               actionLabel: 'Retry',
-              onAction: () => ref.invalidate(activeThreadProvider),
+              onAction: () => ref.invalidate(threadProvider(_key)),
             );
           }
           final notice =
@@ -590,13 +584,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   /// Restores the reading position and counts posts added since the last
   /// build.
   void _trackThread(Thread thread) {
-    if (_restoredThreadScopedId != thread.scopedId) {
-      _restoredThreadScopedId = thread.scopedId;
+    if (!_positionRestored) {
+      _positionRestored = true;
       final savedOffset = ref
           .read(threadScrollPositionsProvider.notifier)
           .getOffset(thread.scopedId);
-      // Also when nothing was saved: the scroll view can carry over from the
-      // last thread, and a thread that was never read starts at the top.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scrollController.hasClients) return;
         final position = _scrollController.position;
@@ -623,7 +615,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   void _autoArchive(Thread thread) {
     if (!ref.watch(autoArchiveWatchedProvider) ||
         thread.posts.length < 150 ||
-        _autoArchivedThreadIds.contains(thread.scopedId)) {
+        _autoArchived) {
       return;
     }
     final isFavorited = ref
@@ -638,7 +630,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               s.threadId == thread.threadId,
         );
     if (!isFavorited || isArchived) return;
-    _autoArchivedThreadIds.add(thread.scopedId);
+    _autoArchived = true;
     Future.microtask(() {
       if (mounted) _archive(thread);
     });
@@ -759,7 +751,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             Expanded(
               child: NotificationListener<ScrollEndNotification>(
                 onNotification: (_) {
-                  _saveCurrentScrollOffset();
+                  _saveScrollOffset();
                   return false;
                 },
                 child: AppleStatusBarScroll(

@@ -137,9 +137,9 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           selectedBoardProvider.overrideWithBuild((_, _) => board),
-          catalogProvider.overrideWith((_) async => threads),
+          catalogProvider.overrideWith((_, _) async => threads),
         ],
-        child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedCatalogPane())),
       ),
     );
     await tester.pumpAndSettle();

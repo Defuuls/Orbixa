@@ -53,7 +53,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
-          catalogProvider.overrideWith((_) async => [sampleThread]),
+          catalogProvider.overrideWith((_, _) async => [sampleThread]),
         ],
         child: const OrbixaApp(),
       ),

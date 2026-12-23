@@ -176,7 +176,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     ref.invalidate(boardsProvider);
     ref.invalidate(catalogProvider);
     ref.invalidate(starredCatalogProvider);
-    ref.invalidate(activeThreadProvider);
+    ref.invalidate(boardPageProvider);
+    ref.invalidate(threadProvider);
   }
 
   bool _isTextInputFocused() {
@@ -797,17 +798,22 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           }),
         ),
         CatalogPane(
+          board: ref.watch(selectedBoardProvider),
           onThreadSelected: () => setState(() {
             _browseStep = 2;
             _phoneBarVisible = true;
           }),
         ),
-        ThreadPane(
-          onBrowseSubscribedBoard: () => setState(() {
-            _browseStep = 1;
-            _phoneBarVisible = true;
-          }),
-        ),
+        if (ref.watch(selectedThreadSummaryProvider) case final thread?)
+          ThreadPane(
+            thread: thread,
+            onBrowseSubscribedBoard: () => setState(() {
+              _browseStep = 1;
+              _phoneBarVisible = true;
+            }),
+          )
+        else
+          const SelectedThreadPane(),
       ],
     );
   }
@@ -1157,12 +1163,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     catalogLast
                         ? _wrapCenteredReadingColumn(
                             context,
-                            const CatalogPane(),
+                            const SelectedCatalogPane(),
                             centerSingleColumn: centerSingleColumn,
                           )
                         : SizedBox(
                             width: effectiveCenterWidth,
-                            child: const CatalogPane(),
+                            child: const SelectedCatalogPane(),
                           ),
                     if (!catalogLast)
                       _ResizeDivider(
@@ -1189,7 +1195,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   if (showThread)
                     _wrapCenteredReadingColumn(
                       context,
-                      const ThreadPane(),
+                      const SelectedThreadPane(),
                       centerSingleColumn: centerSingleColumn,
                     ),
                 ],

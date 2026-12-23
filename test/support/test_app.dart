@@ -134,14 +134,14 @@ Future<void> pumpOrbixaApp(
         sharedPreferencesProvider.overrideWithValue(prefs),
         onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
         boardsProvider.overrideWith((_) async => boards),
-        catalogProvider.overrideWith((_) async => catalog),
+        catalogProvider.overrideWith((_, _) async => catalog),
         starredCatalogProvider.overrideWith(
           (_) async => StarredCatalogResult(
             threads: catalog,
             totalBoards: starredBoards.length,
           ),
         ),
-        activeThreadProvider.overrideWith((_) async => thread),
+        threadProvider.overrideWith((_, _) async => thread),
         if (mediaCache != null)
           diskMediaCacheProvider.overrideWithValue(mediaCache),
       ],

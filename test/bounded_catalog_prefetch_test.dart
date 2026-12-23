@@ -305,7 +305,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          catalogProvider.overrideWith((_) async => threads),
+          catalogProvider.overrideWith((_, _) async => threads),
           boardThreadServiceProvider.overrideWithValue(service),
         ],
       );
@@ -315,7 +315,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+          child: const MaterialApp(home: Scaffold(body: SelectedCatalogPane())),
         ),
       );
       await tester.pump();

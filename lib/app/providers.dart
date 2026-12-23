@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/misc.dart' show KeepAliveLink;
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
@@ -487,8 +488,11 @@ class ThreadScrollPositionsNotifier extends _BoundedPrefsMapNotifier<double> {
 
   double getOffset(String scopedId) => state[scopedId] ?? 0.0;
 
-  void saveOffset(String scopedId, double offset) =>
-      putEntry(scopedId, offset < 0 ? 0.0 : offset);
+  void saveOffset(String scopedId, double offset) {
+    // A page can save just after the app closed.
+    if (!ref.mounted) return;
+    putEntry(scopedId, offset < 0 ? 0.0 : offset);
+  }
 }
 
 final threadScrollPositionsProvider =
@@ -917,22 +921,82 @@ final starredBoardsProvider = Provider<List<Favorite>>((ref) {
   return favorites.where((f) => f.kind == FavoriteKind.board).toList();
 });
 
-/// Live catalog for the selected board. CatalogPane holds the on-screen order
-/// after a user refresh until the reader applies the pending payload.
-final catalogProvider = FutureProvider<List<Thread>>((ref) async {
-  final source = ref.watch(selectedSourceProvider);
-  final board = ref.watch(selectedBoardProvider);
-  final offlineOnly = ref.watch(offlineOnlyProvider);
-  if (source == null || board == null) return const <Thread>[];
-  return _awaitSettledCacheFirst(
-    ref,
-    ref
-        .read(boardThreadServiceProvider)
-        .watchCatalogWithMeta(source, board, offlineOnly: offlineOnly),
-    cacheKey: catalogCacheKey(source.id, board.boardId),
-    resource: 'catalog',
-  );
-});
+/// Names one board. Records compare by value, so each board gets its own data.
+typedef BoardKey = ({String sourceId, String boardId});
+
+/// Names one thread. Records compare by value, so each thread gets its own
+/// data.
+typedef ThreadKey = ({String sourceId, String boardId, String threadId});
+
+BoardKey boardKeyOf(Board board) =>
+    (sourceId: board.sourceId, boardId: board.boardId);
+
+ThreadKey threadKeyOf(Thread thread) => (
+  sourceId: thread.sourceId,
+  boardId: thread.boardId,
+  threadId: thread.threadId,
+);
+
+/// Keeps the data of the last few pages loaded after they close, so going back
+/// to one doesn't ask the site again. Pages that are open are always kept.
+class _RecentPages {
+  static const _limit = 4;
+  final Map<Object, KeepAliveLink> _links = {};
+
+  void keep(Ref ref, Object key) {
+    _links
+      ..remove(key)
+      ..[key] = ref.keepAlive();
+    while (_links.length > _limit) {
+      _links.remove(_links.keys.first)?.close();
+    }
+  }
+}
+
+final _recentFeedsProvider = Provider<_RecentPages>((_) => _RecentPages());
+final _recentThreadsProvider = Provider<_RecentPages>((_) => _RecentPages());
+
+/// The site [sourceId] belongs to, or the picked one when it isn't configured.
+ImageboardSource? _sourceFor(Ref ref, String sourceId) =>
+    ref.watch(
+      sourcesProvider.select(
+        (sources) => sources.where((s) => s.id == sourceId).firstOrNull,
+      ),
+    ) ??
+    ref.watch(selectedSourceProvider);
+
+/// Everything known about a board, read without reloading when it changes.
+Board _boardFor(Ref ref, BoardKey key) {
+  bool matches(Board board) => boardKeyOf(board) == key;
+  final selected = ref.read(selectedBoardProvider);
+  if (selected != null && matches(selected)) return selected;
+  return (ref.read(boardsProvider).value ?? const <Board>[])
+          .where(matches)
+          .firstOrNull ??
+      Board(sourceId: key.sourceId, boardId: key.boardId, title: key.boardId);
+}
+
+/// Live catalog of one board. CatalogPane holds the on-screen order after a
+/// user refresh until the reader applies the pending payload.
+final catalogProvider = FutureProvider.autoDispose
+    .family<List<Thread>, BoardKey>((ref, key) async {
+      ref.read(_recentFeedsProvider).keep(ref, key);
+      final source = _sourceFor(ref, key.sourceId);
+      final offlineOnly = ref.watch(offlineOnlyProvider);
+      if (source == null) return const <Thread>[];
+      return _awaitSettledCacheFirst(
+        ref,
+        ref
+            .read(boardThreadServiceProvider)
+            .watchCatalogWithMeta(
+              source,
+              _boardFor(ref, key),
+              offlineOnly: offlineOnly,
+            ),
+        cacheKey: catalogCacheKey(source.id, key.boardId),
+        resource: 'catalog',
+      );
+    });
 
 /// Describes a single starred board that failed to load in the combined feed.
 class StarredBoardFailure {
@@ -1045,56 +1109,53 @@ final starredCatalogProvider = FutureProvider<StarredCatalogResult>((
   );
 });
 
+/// One page of a board that is read page by page.
+typedef BoardPageKey = ({BoardKey board, int page});
+
 /// Paginated board page. CatalogPane holds the on-screen order after refresh
 /// until the reader applies the pending page.
-final boardPageProvider = FutureProvider<BoardPage?>((ref) async {
-  final source = ref.watch(selectedSourceProvider);
-  final board = ref.watch(selectedBoardProvider);
-  final page = ref.watch(boardPageNumberProvider);
-  final offlineOnly = ref.watch(offlineOnlyProvider);
-  if (source == null || board == null) return null;
-  return _awaitSettledCacheFirst(
-    ref,
-    ref
-        .read(boardThreadServiceProvider)
-        .watchBoardPageWithMeta(source, board, page, offlineOnly: offlineOnly),
-    cacheKey: boardPageCacheKey(source.id, board.boardId, page),
-    resource: 'catalog',
-  );
-});
+final boardPageProvider = FutureProvider.autoDispose
+    .family<BoardPage?, BoardPageKey>((ref, key) async {
+      ref.read(_recentFeedsProvider).keep(ref, key);
+      final source = _sourceFor(ref, key.board.sourceId);
+      final offlineOnly = ref.watch(offlineOnlyProvider);
+      if (source == null) return null;
+      return _awaitSettledCacheFirst(
+        ref,
+        ref
+            .read(boardThreadServiceProvider)
+            .watchBoardPageWithMeta(
+              source,
+              _boardFor(ref, key.board),
+              key.page,
+              offlineOnly: offlineOnly,
+            ),
+        cacheKey: boardPageCacheKey(source.id, key.board.boardId, key.page),
+        resource: 'catalog',
+      );
+    });
 
-/// Live thread for the selected summary. ThreadPane holds newly fetched replies
-/// after auto-refresh or manual refresh until the reader applies the pending posts.
-final activeThreadProvider = FutureProvider<Thread?>((ref) async {
-  final summary = ref.watch(selectedThreadSummaryProvider);
+/// Live posts of one thread. ThreadPane holds newly fetched replies after
+/// auto-refresh or manual refresh until the reader applies the pending posts.
+final threadProvider = FutureProvider.autoDispose.family<Thread?, ThreadKey>((
+  ref,
+  key,
+) async {
+  ref.read(_recentThreadsProvider).keep(ref, key);
+  final source = _sourceFor(ref, key.sourceId);
   final offlineOnly = ref.watch(offlineOnlyProvider);
-  if (summary == null) return null;
-  final sourcesById = {for (final s in ref.watch(sourcesProvider)) s.id: s};
-  final source =
-      sourcesById[summary.sourceId] ?? ref.watch(selectedSourceProvider);
   if (source == null) return null;
-  final selectedBoard = ref.watch(selectedBoardProvider);
-  final board =
-      (selectedBoard != null &&
-          selectedBoard.sourceId == summary.sourceId &&
-          selectedBoard.boardId == summary.boardId)
-      ? selectedBoard
-      : Board(
-          sourceId: summary.sourceId,
-          boardId: summary.boardId,
-          title: summary.boardId,
-        );
   return _awaitSettledCacheFirst(
     ref,
     ref
         .read(boardThreadServiceProvider)
         .watchThreadWithMeta(
           source,
-          board,
-          summary.threadId,
+          _boardFor(ref, (sourceId: key.sourceId, boardId: key.boardId)),
+          key.threadId,
           offlineOnly: offlineOnly,
         ),
-    cacheKey: threadCacheKey(source.id, board.boardId, summary.threadId),
+    cacheKey: threadCacheKey(source.id, key.boardId, key.threadId),
     resource: 'thread',
   );
 });

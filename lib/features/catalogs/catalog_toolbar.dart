@@ -132,13 +132,18 @@ class CatalogToolbar extends ConsumerWidget {
 
 /// Tabs of the starred boards, and a chip that brings hidden threads back.
 class CatalogBoardTabs extends ConsumerWidget {
-  const CatalogBoardTabs({super.key});
+  const CatalogBoardTabs({super.key, required this.board, this.onSelected});
+
+  /// The open board, or null for all starred boards.
+  final Board? board;
+
+  /// Called after a tab picked another board.
+  final VoidCallback? onSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final starredBoards = ref.watch(starredBoardsProvider);
     final hiddenThreadIds = ref.watch(hiddenThreadIdsProvider);
-    final board = ref.watch(selectedBoardProvider);
     if (starredBoards.isEmpty && hiddenThreadIds.isEmpty) {
       return const Divider(height: 1, thickness: 1);
     }
@@ -178,6 +183,7 @@ class CatalogBoardTabs extends ConsumerWidget {
                   ref
                       .read(libraryServiceProvider)
                       .openBoard(null, keepThreadAndFilter: true);
+                  onSelected?.call();
                 },
               ),
             for (final fav in starredBoards)
@@ -188,6 +194,7 @@ class CatalogBoardTabs extends ConsumerWidget {
                   ref
                       .read(libraryServiceProvider)
                       .openFavoriteBoard(fav, keepThreadAndFilter: true);
+                  onSelected?.call();
                 },
               ),
           ],

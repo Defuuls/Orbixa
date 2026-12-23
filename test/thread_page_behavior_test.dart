@@ -98,8 +98,12 @@ void main() {
     container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
-        activeThreadProvider.overrideWith(
-          (ref) async => ref.watch(selectedThreadSummaryProvider),
+        threadProvider.overrideWith(
+          (ref, key) async => ref.watch(
+            selectedThreadSummaryProvider.select(
+              (t) => t != null && threadKeyOf(t) == key ? t : null,
+            ),
+          ),
         ),
       ],
     );
@@ -109,7 +113,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedThreadPane())),
       ),
     );
     await settle(tester);

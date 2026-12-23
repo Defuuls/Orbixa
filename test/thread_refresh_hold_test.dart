@@ -127,7 +127,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedThreadPane())),
       ),
     );
     await tester.pumpAndSettle();
@@ -144,7 +144,7 @@ void main() {
       await pumpThread(
         tester,
         thread: thread,
-        overrides: [activeThreadProvider.overrideWith((_) async => thread)],
+        overrides: [threadProvider.overrideWith((_, _) async => thread)],
       );
 
       expect(find.text('Hold OP'), findsWidgets);
@@ -189,7 +189,7 @@ void main() {
     await pumpThread(
       tester,
       thread: thread,
-      overrides: [activeThreadProvider.overrideWith((_) async => thread)],
+      overrides: [threadProvider.overrideWith((_, _) async => thread)],
     );
 
     thread = simpleThread('300', ['Pull OP', 'Stay put', 'Pulled reply']);
@@ -213,7 +213,7 @@ void main() {
     final container = await pumpThread(
       tester,
       thread: thread,
-      overrides: [activeThreadProvider.overrideWith((_) async => thread)],
+      overrides: [threadProvider.overrideWith((_, _) async => thread)],
     );
 
     container.read(threadAutoRefreshProvider.notifier).state = true;
@@ -263,7 +263,7 @@ void main() {
         tester,
         thread: thread,
         database: db,
-        overrides: [activeThreadProvider.overrideWith((_) async => thread)],
+        overrides: [threadProvider.overrideWith((_, _) async => thread)],
       );
 
       expect(find.text('Unread since last visit'), findsWidgets);
@@ -309,7 +309,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+          child: const MaterialApp(home: Scaffold(body: SelectedThreadPane())),
         ),
       );
       await tester.pump();
