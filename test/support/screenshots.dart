@@ -6,30 +6,27 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:imageboard_media/imageboard_media.dart';
+import 'package:orbixa/app/theme.dart';
 
-/// Loads Roboto and the Material icons from the pinned Flutter SDK, so text in
-/// screenshots is readable and the same on every machine.
+/// Loads the app's font, and the Material icons from the pinned Flutter SDK, so
+/// text in screenshots is readable and the same on every machine.
 Future<void> loadScreenshotFonts() async {
   final root = Platform.environment['FLUTTER_ROOT'];
   if (root == null) throw StateError('Run screenshots with `flutter test`.');
-  final dir = '$root/bin/cache/artifacts/material_fonts';
-  Future<ByteData> font(String name) async =>
-      ByteData.sublistView(await File('$dir/$name').readAsBytes());
+  Future<ByteData> font(String path) async =>
+      ByteData.sublistView(await File(path).readAsBytes());
 
-  for (final family in const [
-    'Roboto',
-    'CupertinoSystemText',
-    'CupertinoSystemDisplay',
-  ]) {
-    final loader = FontLoader(family);
-    for (final weight in const ['Regular', 'Medium', 'Bold', 'Black']) {
-      loader.addFont(font('Roboto-$weight.ttf'));
-    }
-    await loader.load();
+  final inter = FontLoader(OrbixaTheme.fontFamily);
+  for (final weight in const ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    inter.addFont(font('assets/fonts/Inter-$weight.otf'));
   }
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(font('MaterialIcons-Regular.otf'))).load();
+  await inter.load();
+  await (FontLoader('MaterialIcons')..addFont(
+        font(
+          '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        ),
+      ))
+      .load();
 }
 
 /// Puts a plain gradient picture in [cache] for each URL, so nothing is

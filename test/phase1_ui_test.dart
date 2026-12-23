@@ -18,8 +18,8 @@ import 'support/test_app.dart';
 void main() {
   group('Phase 1 UI/UX improvements', () {
     test('Curated themes provide distinct palettes and OrbixaThemeColors', () {
-      final dark = OrbixaTheme.forMode(OrbixaThemeMode.dark);
-      final light = OrbixaTheme.forMode(OrbixaThemeMode.light);
+      final dark = OrbixaTheme.forBrightness(Brightness.dark);
+      final light = OrbixaTheme.forBrightness(Brightness.light);
 
       expect(dark.brightness, Brightness.dark);
       expect(dark.scaffoldBackgroundColor, const Color(0xFF000000));
@@ -257,11 +257,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
-      expect(
-        materialApp.theme?.scaffoldBackgroundColor,
-        OrbixaTheme.lightCanvas,
-      );
+      final shown = Theme.of(tester.element(find.byType(Scaffold).first));
+      expect(shown.scaffoldBackgroundColor, OrbixaTheme.lightCanvas);
     });
   });
 }

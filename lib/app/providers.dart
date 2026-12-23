@@ -809,8 +809,9 @@ final themeModeProvider =
         defaultValue: OrbixaThemeMode.dark,
         read: (prefs, k) {
           final raw = prefs.getString(k);
-          if (raw == 'light' || raw == 'sepia') return OrbixaThemeMode.light;
-          return OrbixaThemeMode.dark;
+          if (raw == 'sepia') return OrbixaThemeMode.light;
+          return OrbixaThemeMode.values.asNameMap()[raw] ??
+              OrbixaThemeMode.dark;
         },
         write: (prefs, k, v) => prefs.setString(k, v.name),
       ),
