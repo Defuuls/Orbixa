@@ -69,8 +69,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   isExpanded: true,
                   decoration: const InputDecoration(
                     hintText: 'Source',
-                    prefixIcon: Icon(Icons.public_rounded),
-                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.public_rounded, size: 20),
                     isDense: true,
                   ),
                   items: sources
@@ -172,10 +171,10 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             controller: _searchCtrl,
             decoration: InputDecoration(
               hintText: 'Filter boards...',
-              prefixIcon: const Icon(Icons.search_rounded),
+              prefixIcon: const Icon(Icons.search_rounded, size: 20),
               suffixIcon: _searchQuery.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       tooltip: 'Clear filter',
                       onPressed: () {
                         _searchCtrl.clear();
@@ -183,12 +182,12 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                       },
                     )
                   : null,
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: (value) => setState(() => _searchQuery = value),
           ),
         ),
+        const Divider(height: 1, thickness: 1),
         if (selectedSource != null)
           Builder(
             builder: (context) {
@@ -261,12 +260,15 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   .toList();
               final visible = [...starred, ...unstarred];
 
-              return ListView.builder(
+              final colors = Theme.of(context).colorScheme;
+              return ListView.separated(
                 cacheExtent: DevicePerformance.current.scrollCacheExtent,
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(context).bottom,
                 ),
                 itemCount: visible.length,
+                separatorBuilder: (_, _) =>
+                    const Divider(height: 1, thickness: 1),
                 itemBuilder: (context, index) {
                   final board = visible[index];
                   final isSelected = selectedBoard?.scopedId == board.scopedId;
@@ -275,19 +277,31 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   );
                   return ListTile(
                     selected: isSelected,
-                    visualDensity: VisualDensity.compact,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    leading: CircleAvatar(
-                      radius: 16,
-                      child: Text(
-                        board.boardId.length > 3
-                            ? board.boardId.substring(0, 3)
-                            : board.boardId,
-                        style: const TextStyle(fontSize: 12),
-                      ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
                     ),
-                    title: Text(
-                      '/${board.boardId}/ — ${board.title}',
+                    title: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '/${board.boardId}/',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: colors.onSurface,
+                            ),
+                          ),
+                          TextSpan(
+                            text: ' — ${board.title}',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w400,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -304,33 +318,14 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                         if (board.isNsfw)
                           Padding(
                             padding: const EdgeInsets.only(right: 4),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.error.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.error.withValues(alpha: 0.35),
-                                ),
-                              ),
-                              child: Text(
-                                '18+',
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
+                            child: Text(
+                              '18+',
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: colors.error,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                             ),
                           ),
                         IconButton(
@@ -339,9 +334,10 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                             isSubscribed
                                 ? Icons.star_rounded
                                 : Icons.star_outline_rounded,
+                            size: 20,
                             color: isSubscribed
-                                ? Theme.of(context).colorScheme.secondary
-                                : null,
+                                ? colors.onSurface
+                                : colors.onSurfaceVariant,
                           ),
                           tooltip: isSubscribed
                               ? 'Unsubscribe from /${board.boardId}/'

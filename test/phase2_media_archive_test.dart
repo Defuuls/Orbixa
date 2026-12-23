@@ -67,22 +67,24 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('1 / 2'), findsOneWidget);
-      expect(find.byTooltip('Grid Overview'), findsOneWidget);
+      expect(find.text('first.png (1/2)'), findsOneWidget);
+      expect(find.byTooltip('More media actions'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Grid Overview'));
+      await tester.tap(find.byTooltip('More media actions'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Grid Overview'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.byType(GridView), findsOneWidget);
-      expect(find.byTooltip('Lightbox View'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Open second.jpg in lightbox'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.byType(GridView), findsNothing);
-      expect(find.text('2 / 2'), findsOneWidget);
+      expect(find.text('second.jpg (2/2)'), findsOneWidget);
     });
 
     test('videoMutedProvider persists mute preference', () async {

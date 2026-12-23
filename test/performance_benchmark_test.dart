@@ -149,7 +149,7 @@ void main() {
     expect(sw.elapsedMilliseconds, lessThan(3000));
 
     await tester.fling(
-      find.byType(CustomScrollView),
+      find.byType(ListView),
       const Offset(0, -1200),
       1500,
     );

@@ -208,13 +208,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // Catalog and Thread segments stay disabled until a board/thread is selected.
-    await tester.tap(find.text('Catalog'));
-    await tester.pumpAndSettle();
-    expect(find.text('/g/ — Technology'), findsOneWidget);
-
-    await tester.tap(find.text('Thread'));
-    await tester.pumpAndSettle();
+    // Browse step 0 shows the Boards header without breadcrumb buttons.
+    expect(find.text('Boards'), findsOneWidget);
     expect(find.text('/g/ — Technology'), findsOneWidget);
 
     await tapTab('Media');
@@ -227,7 +222,7 @@ void main() {
     expect(find.text('Destinations'), findsOneWidget);
 
     await tapTab('Browse');
-    await tester.tap(find.text('Boards'));
+    expect(find.text('Boards'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
@@ -295,8 +290,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Orbixa Fav Test'), findsOneWidget);
 
-      // 3. Favorite the thread directly from CatalogPane.
-      await tester.tap(find.byTooltip('Save to Favorites').first);
+      // 3. Favorite the thread via the Thread options overflow menu.
+      await tester.tap(find.byTooltip('Thread options').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save to Favorites'));
       await tester.pumpAndSettle();
       expect(db.getFavorites().length, 2);
 
@@ -312,6 +309,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final hubList = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(Scrollable),
+      );
+      await tester.drag(hubList.first, const Offset(0, -160));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('About'));
       await tester.pumpAndSettle();
 
@@ -430,18 +433,10 @@ void main() {
       ),
     );
     expect(frame.height / frame.width, closeTo(1600 / 1200, 0.02));
-    final card = tester.getRect(
-      find.ancestor(
-        of: find.descendant(
-          of: find.byType(CatalogPane),
-          matching: find.byType(OrbixaCachedImage),
-        ),
-        matching: find.byType(Card),
-      ),
-    );
-    expect((frame.center.dx - card.center.dx).abs(), lessThan(12));
-    expect(frame.left - card.left, greaterThan(0));
-    expect(card.right - frame.right, greaterThan(0));
+    final pane = tester.getRect(find.byType(CatalogPane));
+    expect((frame.center.dx - pane.center.dx).abs(), lessThan(12));
+    expect(frame.left - pane.left, greaterThan(0));
+    expect(pane.right - frame.right, greaterThan(0));
     expect(find.text('Orbixa Full Height'), findsOneWidget);
 
     // Toggle back to compact card view.
@@ -529,17 +524,12 @@ void main() {
     }
 
     final frame = tester.getRect(find.byType(OrbixaCachedImage));
-    final card = tester.getRect(
-      find.ancestor(
-        of: find.byType(OrbixaCachedImage),
-        matching: find.byType(Card),
-      ),
-    );
+    final pane = tester.getRect(find.byType(CatalogPane));
     expect(frame.height / frame.width, closeTo(568 / 320, 0.02));
     expect(frame.height, lessThanOrEqualTo(460));
-    expect((frame.center.dx - card.center.dx).abs(), lessThan(12));
-    expect(frame.left - card.left, greaterThan(80));
-    expect(card.right - frame.right, greaterThan(80));
+    expect((frame.center.dx - pane.center.dx).abs(), lessThan(12));
+    expect(frame.left - pane.left, greaterThan(80));
+    expect(pane.right - frame.right, greaterThan(80));
     final badge = tester.getRect(find.text('Video'));
     expect(badge.right, lessThanOrEqualTo(frame.right));
     expect(badge.left, greaterThanOrEqualTo(frame.left));
@@ -732,7 +722,7 @@ void main() {
     // ThreadPane also shows All Starred chips when subscribed boards exist.
     final catalogAllStarred = find.descendant(
       of: find.byType(CatalogPane),
-      matching: find.widgetWithText(ChoiceChip, 'All Starred (2)'),
+      matching: find.text('All Starred (2)'),
     );
     expect(catalogAllStarred, findsOneWidget);
     expect(find.text('Starred Tech Thread'), findsOneWidget);
@@ -744,12 +734,12 @@ void main() {
     expect(find.text('8'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
 
-    // Filter to a single starred board via ChoiceChip, then return to All Starred.
+    // Filter to a single starred board via board tab, then return to All Starred.
     await tester.tap(
       find.descendant(
         of: find.byType(CatalogPane),
-        matching: find.widgetWithText(ChoiceChip, '/g/'),
-      ),
+        matching: find.text('/g/'),
+      ).first,
     );
     await tester.pumpAndSettle();
     expect(find.text('Starred Tech Thread'), findsOneWidget);
