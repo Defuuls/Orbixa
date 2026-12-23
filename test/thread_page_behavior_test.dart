@@ -216,6 +216,14 @@ void main() {
       await settle(tester);
       expect(find.text('Chain #100'), findsNothing);
       expect(body('My rack'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Isolate reply chain').first);
+      await settle(tester);
+      expect(body('My rack'), findsNothing);
+      await tester.tap(find.text('Show all'));
+      await settle(tester);
+      expect(find.text('Chain #100'), findsNothing);
+      expect(body('My rack'), findsOneWidget);
     });
 
     testWidgets('opening another thread clears the filters', (tester) async {

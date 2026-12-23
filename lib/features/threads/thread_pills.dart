@@ -107,66 +107,24 @@ class ArchiveProgressPill extends StatelessWidget {
   }
 }
 
-class ThreadReadingControlsBar extends StatelessWidget {
-  const ThreadReadingControlsBar({
+/// Says that only one reply chain is listed, with a button to leave it.
+class ReplyChainBar extends StatelessWidget {
+  const ReplyChainBar({
     super.key,
-    required this.mediaOnly,
-    required this.isolatedRootPostId,
-    required this.onToggleMediaOnly,
-    required this.onClearIsolatedChain,
+    required this.rootPostId,
+    required this.onExit,
   });
 
-  final bool mediaOnly;
-  final String? isolatedRootPostId;
-  final VoidCallback onToggleMediaOnly;
-  final VoidCallback onClearIsolatedChain;
+  final String rootPostId;
+  final VoidCallback onExit;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      elevation: 3,
-      color: colors.surface.withValues(alpha: 0.94),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(999),
-        side: BorderSide(color: colors.outline.withValues(alpha: 0.7)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilterChip(
-              selected: mediaOnly,
-              avatar: Icon(
-                Icons.perm_media_outlined,
-                size: 16,
-                color: mediaOnly ? colors.primary : colors.onSurfaceVariant,
-              ),
-              label: const Text('Media only'),
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) => onToggleMediaOnly(),
-            ),
-            if (isolatedRootPostId != null) ...[
-              const SizedBox(width: 6),
-              InputChip(
-                selected: true,
-                avatar: Icon(
-                  Icons.account_tree_outlined,
-                  size: 16,
-                  color: colors.primary,
-                ),
-                label: Text('Chain #$isolatedRootPostId'),
-                visualDensity: VisualDensity.compact,
-                onDeleted: onClearIsolatedChain,
-                deleteButtonTooltipMessage: 'Exit reply chain',
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _ThreadNoticeBar(
+    icon: Icons.account_tree_outlined,
+    message: 'Chain #$rootPostId',
+    actionLabel: 'Show all',
+    onAction: onExit,
+  );
 }
 
 /// Says how many posts are hidden, with a button to show them.
@@ -186,8 +144,6 @@ class HiddenPostsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final posts = count == 1 ? 'post' : 'posts';
     final String message;
     if (isShowing) {
@@ -197,6 +153,35 @@ class HiddenPostsBar extends StatelessWidget {
     } else {
       message = '$count muted $posts hidden';
     }
+    return _ThreadNoticeBar(
+      icon: isShowing
+          ? Icons.visibility_outlined
+          : Icons.visibility_off_outlined,
+      message: message,
+      actionLabel: isShowing ? 'Hide' : 'Show',
+      onAction: onToggle,
+    );
+  }
+}
+
+/// Row between the thread's header and its posts: a note and one button.
+class _ThreadNoticeBar extends StatelessWidget {
+  const _ThreadNoticeBar({
+    required this.icon,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -206,13 +191,7 @@ class HiddenPostsBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            isShowing
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
-            size: 16,
-            color: colors.onSurfaceVariant,
-          ),
+          Icon(icon, size: 16, color: colors.onSurfaceVariant),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -222,10 +201,7 @@ class HiddenPostsBar extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(
-            onPressed: onToggle,
-            child: Text(isShowing ? 'Hide' : 'Show'),
-          ),
+          TextButton(onPressed: onAction, child: Text(actionLabel)),
         ],
       ),
     );

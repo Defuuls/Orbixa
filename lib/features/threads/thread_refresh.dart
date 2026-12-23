@@ -14,7 +14,7 @@ class ThreadRefreshDiff {
 
   String get pillLabel {
     if (newReplyCount <= 0) return '';
-    return '$newReplyCount new replies';
+    return newRepliesLabel(newReplyCount);
   }
 }
 
@@ -46,3 +46,7 @@ String? lastReadPostIdFromHistory(
   }
   return null;
 }
+
+/// Label of the button that shows held replies.
+String newRepliesLabel(int count) =>
+    count == 1 ? '1 new reply' : '$count new replies';

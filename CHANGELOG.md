@@ -52,6 +52,7 @@ A redesign: new Home, Search, Saved and Media tabs, a new post row with avatars,
 - **Media decode discipline**: The viewer paints a disk-cached thumbnail while the original downloads, placeholder and full decodes honor `DevicePerformance.maxDecodeEdge`, and catalog/thread tiles cancel unfinished image fetches when they leave the cache extent.
 
 ### Fixed
+- **Buttons over thread text**: **Media only** and the new replies button are now in the thread's header, so they no longer cover posts.
 - **Clock and battery in the light theme**: They are dark again instead of white on white.
 - **Highlighted keywords in the light theme**: They can be read again instead of being pale gold on white.
 - **Tab names**: A screen reader says each tab's name once.

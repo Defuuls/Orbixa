@@ -7,6 +7,8 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/format.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/refresh_pill.dart';
+import 'thread_refresh.dart';
 
 /// Title, counts and tools above the posts of a thread.
 class ThreadHeader extends ConsumerWidget {
@@ -18,6 +20,10 @@ class ThreadHeader extends ConsumerWidget {
     required this.isSavedCopy,
     required this.onRefresh,
     required this.onScrollTo,
+    required this.mediaOnly,
+    required this.onToggleMediaOnly,
+    required this.newReplyCount,
+    required this.onShowNewReplies,
   });
 
   final Thread thread;
@@ -32,6 +38,18 @@ class ThreadHeader extends ConsumerWidget {
 
   /// Scrolls the posts. An offset past the end stops at the end.
   final void Function(double offset) onScrollTo;
+
+  /// True while only posts with media are listed.
+  final bool mediaOnly;
+  final VoidCallback onToggleMediaOnly;
+
+  /// Replies that wait to be shown. The button for them sits beside the title,
+  /// so it covers no post and moves none when it appears.
+  final int newReplyCount;
+  final VoidCallback onShowNewReplies;
+
+  /// Room for the new replies button, kept when there is none.
+  static const double _titleHeight = 44;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -86,13 +104,33 @@ class ThreadHeader extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          thread.displayTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _titleHeight),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  thread.displayTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (newReplyCount > 0) ...[
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: _titleHeight,
+                  child: RefreshPill(
+                    key: const ValueKey('thread_refresh_pill'),
+                    icon: Icons.arrow_downward_rounded,
+                    label: newRepliesLabel(newReplyCount),
+                    onPressed: onShowNewReplies,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: 2),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
@@ -236,7 +274,7 @@ class ThreadHeader extends ConsumerWidget {
       ),
     ];
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: Theme.of(context).dividerColor),
@@ -248,9 +286,28 @@ class ThreadHeader extends ConsumerWidget {
         children: [
           titleRow,
           const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: actions),
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: actions),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilterChip(
+                selected: mediaOnly,
+                showCheckmark: false,
+                avatar: Icon(
+                  Icons.perm_media_outlined,
+                  size: 16,
+                  color: mediaOnly ? colors.primary : colors.onSurfaceVariant,
+                ),
+                label: const Text('Media only'),
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => onToggleMediaOnly(),
+              ),
+            ],
           ),
         ],
       ),
