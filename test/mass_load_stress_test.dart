@@ -448,7 +448,7 @@ void main() {
     await _flushRealIo(tester);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('/g/ — Technology'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
     await _flushRealIo(tester);
     expect(tester.takeException(), isNull);
 
@@ -525,7 +525,7 @@ void main() {
 
     final page = find.byType(PageView);
     for (var i = 0; i < 6; i++) {
-      await tester.fling(page, const Offset(0, -400), 2000);
+      await tester.fling(page, const Offset(-400, 0), 2000);
       await tester.pump(const Duration(milliseconds: 50));
       expect(tester.takeException(), isNull);
     }

@@ -270,11 +270,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('diagram.png (1/1)'), findsOneWidget);
+    expect(find.text('diagram.png'), findsOneWidget);
+    expect(find.text('1/1'), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    await tester.tap(find.byTooltip('More media actions'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Download'), findsOneWidget);
-    final appBar = tester.widget<AppBar>(find.byType(AppBar));
-    expect(appBar.foregroundColor, Colors.white);
-    await tester.tap(find.byTooltip('Media Metadata'));
+    await tester.tap(find.text('Media Metadata'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('MIME Type: image/png'), findsOneWidget);
@@ -733,7 +736,7 @@ void main() {
   });
 
   testWidgets(
-    'MediaViewerScreen scrolls vertically and supports swipe-right back',
+    'MediaViewerScreen swipes between items and flicks down to close',
     (tester) async {
       const att1 = Attachment(
         attachmentId: 'm1',
@@ -788,17 +791,19 @@ void main() {
 
       await tester.tap(find.text('Open Viewer'));
       await tester.pumpAndSettle();
-      expect(find.text('first.png (1/2)'), findsOneWidget);
+      expect(find.text('first.png'), findsOneWidget);
+      expect(find.text('1/2'), findsOneWidget);
 
-      // Vertical swipe up advances to second attachment.
-      await tester.fling(find.byType(PageView), const Offset(0, -300), 1000);
+      // Horizontal swipe advances to the second attachment.
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
-      expect(find.text('second.png (2/2)'), findsOneWidget);
+      expect(find.text('second.png'), findsOneWidget);
+      expect(find.text('2/2'), findsOneWidget);
 
-      // Horizontal swipe right pops back without tapping the back arrow.
+      // Flick down closes the viewer.
       await tester.fling(
         find.byType(MediaViewerScreen),
-        const Offset(300, 0),
+        const Offset(0, 300),
         1000,
       );
       await tester.pumpAndSettle();

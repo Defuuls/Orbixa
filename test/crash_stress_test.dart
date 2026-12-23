@@ -166,7 +166,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('/g/ — Technology'));
+      await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
       await tester.pumpAndSettle();
       expect(find.text('Stress thread 0'), findsWidgets);
       expect(tester.takeException(), isNull);

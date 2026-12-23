@@ -177,8 +177,8 @@ void main() {
           );
           await tester.pump();
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-          expect(find.byTooltip('Previous Media'), findsOneWidget);
-          expect(find.byTooltip('Next Media'), findsOneWidget);
+          expect(find.byTooltip('Back'), findsOneWidget);
+          expect(find.byTooltip('More media actions'), findsOneWidget);
         } finally {
           handle.dispose();
         }

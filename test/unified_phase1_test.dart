@@ -291,8 +291,11 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.byTooltip('Pin Reference Media'), findsOneWidget);
-        await tester.tap(find.byTooltip('Media Metadata'));
+        await tester.tap(find.byTooltip('More media actions'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Pin Reference Media'), findsOneWidget);
+        await tester.tap(find.text('Media Metadata'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
 

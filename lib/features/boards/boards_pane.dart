@@ -70,7 +70,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   decoration: const InputDecoration(
                     hintText: 'Source',
                     prefixIcon: Icon(Icons.public_rounded),
-                    border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   items: sources
@@ -183,7 +182,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                       },
                     )
                   : null,
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: (value) => setState(() => _searchQuery = value),
@@ -261,124 +259,137 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   .toList();
               final visible = [...starred, ...unstarred];
 
-              return ListView.builder(
+              return ListView.separated(
                 cacheExtent: DevicePerformance.current.scrollCacheExtent,
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.paddingOf(context).bottom,
                 ),
                 itemCount: visible.length,
+                separatorBuilder: (_, _) => Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
                 itemBuilder: (context, index) {
                   final board = visible[index];
                   final isSelected = selectedBoard?.scopedId == board.scopedId;
                   final isSubscribed = subscribedBoardIds.contains(
                     board.scopedId,
                   );
-                  return ListTile(
-                    selected: isSelected,
-                    visualDensity: VisualDensity.compact,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    leading: CircleAvatar(
-                      radius: 16,
-                      child: Text(
-                        board.boardId.length > 3
-                            ? board.boardId.substring(0, 3)
-                            : board.boardId,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                    title: Text(
-                      '/${board.boardId}/ — ${board.title}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: board.description.isNotEmpty
-                        ? Text(
-                            board.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        : null,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (board.isNsfw)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.error.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.error.withValues(alpha: 0.35),
-                                ),
-                              ),
-                              child: Text(
-                                '18+',
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.error,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
+                  final colors = Theme.of(context).colorScheme;
+                  return Material(
+                    key: ValueKey('board-row-${board.scopedId}'),
+                    color: isSelected
+                        ? colors.onSurface.withValues(alpha: 0.06)
+                        : colors.surface,
+                    child: InkWell(
+                      onTap: () {
+                        ref.read(selectedBoardProvider.notifier).state = board;
+                        ref.read(selectedThreadSummaryProvider.notifier).state =
+                            null;
+                        ref.read(catalogFilterProvider.notifier).state = '';
+                        ref.read(boardPageNumberProvider.notifier).state = 1;
+                        widget.onBoardSelected?.call();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '/${board.boardId}/',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    board.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                  if (board.description.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      board.description,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: colors.onSurfaceVariant,
+                                          ),
                                     ),
+                                  ],
+                                ],
                               ),
                             ),
-                          ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            isSubscribed
-                                ? Icons.star_rounded
-                                : Icons.star_outline_rounded,
-                            color: isSubscribed
-                                ? Theme.of(context).colorScheme.secondary
-                                : null,
-                          ),
-                          tooltip: isSubscribed
-                              ? 'Unsubscribe from /${board.boardId}/'
-                              : 'Subscribe to /${board.boardId}/',
-                          onPressed: () {
-                            final db = ref.read(databaseProvider);
-                            final favId = 'board:${board.scopedId}';
-                            if (isSubscribed) {
-                              db.removeFavorite(favId);
-                            } else {
-                              db.upsertFavorite(
-                                Favorite(
-                                  id: favId,
-                                  kind: FavoriteKind.board,
-                                  sourceId: board.sourceId,
-                                  boardId: board.boardId,
-                                  title: '/${board.boardId}/ — ${board.title}',
-                                  subtitle:
-                                      selectedSource?.name ?? board.sourceId,
-                                  createdAt: DateTime.now(),
+                            if (board.isNsfw)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: Text(
+                                  '18+',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                 ),
-                              );
-                            }
-                            ref.read(favoritesListProvider.notifier).state = db
-                                .getFavorites();
-                          },
+                              ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                isSubscribed
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              tooltip: isSubscribed
+                                  ? 'Unsubscribe from /${board.boardId}/'
+                                  : 'Subscribe to /${board.boardId}/',
+                              onPressed: () {
+                                final db = ref.read(databaseProvider);
+                                final favId = 'board:${board.scopedId}';
+                                if (isSubscribed) {
+                                  db.removeFavorite(favId);
+                                } else {
+                                  db.upsertFavorite(
+                                    Favorite(
+                                      id: favId,
+                                      kind: FavoriteKind.board,
+                                      sourceId: board.sourceId,
+                                      boardId: board.boardId,
+                                      title:
+                                          '/${board.boardId}/ — ${board.title}',
+                                      subtitle:
+                                          selectedSource?.name ??
+                                          board.sourceId,
+                                      createdAt: DateTime.now(),
+                                    ),
+                                  );
+                                }
+                                ref.read(favoritesListProvider.notifier).state =
+                                    db.getFavorites();
+                              },
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                    onTap: () {
-                      ref.read(selectedBoardProvider.notifier).state = board;
-                      ref.read(selectedThreadSummaryProvider.notifier).state =
-                          null;
-                      ref.read(catalogFilterProvider.notifier).state = '';
-                      ref.read(boardPageNumberProvider.notifier).state = 1;
-                      widget.onBoardSelected?.call();
-                    },
                   );
                 },
               );

@@ -289,7 +289,7 @@ void main() {
         expect(prefs.getBool('orbixa_offline_only'), isTrue);
 
         // Select board so CatalogPane renders search field, then press '/'
-        await tester.tap(find.text('/g/ — Technology'));
+        await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
         await tester.pumpAndSettle();
 
         await tester.sendKeyEvent(LogicalKeyboardKey.slash);

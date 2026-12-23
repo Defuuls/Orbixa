@@ -157,39 +157,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       children: [
         if (_isHub) ...[
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      'assets/icons/orbixa_compass_icon.png',
-                      width: 60,
-                      height: 60,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.explore_rounded, size: 48),
-                    ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset(
+                    'assets/icons/orbixa_compass_icon.png',
+                    width: 48,
+                    height: 48,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.explore_rounded, size: 40),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Orbixa',
-                          style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Orbixa',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(
+                        'Universal Read-Only Imageboard Browser & Media Archiver',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
-                        const Text(
-                          'Universal Read-Only Imageboard Browser & Media Archiver',
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
+          Divider(
+            height: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
           ),
           const SizedBox(height: 12),
           TextField(
@@ -208,7 +213,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       },
                     )
                   : null,
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: (v) =>
@@ -221,28 +225,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            Card(
-              child: Column(
-                children: [
-                  for (final entry in [
-                    SettingsDestination.privacy,
-                    SettingsDestination.network,
-                    SettingsDestination.sources,
-                    SettingsDestination.playback,
-                    SettingsDestination.about,
-                    if (archivesEnabled) SettingsDestination.archives,
-                  ].indexed) ...[
-                    if (entry.$1 > 0) const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(entry.$2.icon),
-                      title: Text(entry.$2.title),
-                      subtitle: Text(entry.$2.subtitle),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _openDestination(entry.$2),
+            Column(
+              children: [
+                for (final entry in [
+                  SettingsDestination.privacy,
+                  SettingsDestination.network,
+                  SettingsDestination.sources,
+                  SettingsDestination.playback,
+                  SettingsDestination.about,
+                  if (archivesEnabled) SettingsDestination.archives,
+                ].indexed) ...[
+                  if (entry.$1 > 0)
+                    Divider(
+                      height: 1,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
-                  ],
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 0),
+                    leading: Icon(entry.$2.icon),
+                    title: Text(entry.$2.title),
+                    subtitle: Text(entry.$2.subtitle),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _openDestination(entry.$2),
+                  ),
                 ],
-              ),
+              ],
             ),
             if (!archivesEnabled) ...[
               const SizedBox(height: 8),

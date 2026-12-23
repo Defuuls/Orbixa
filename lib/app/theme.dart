@@ -585,11 +585,8 @@ class OrbixaUpdateCapsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Material(
-      color: colors.brightness == Brightness.dark
-          ? colors.onSurface
-          : colors.onSurface,
+      color: OrbixaTheme.accent,
       elevation: 0,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
@@ -600,12 +597,12 @@ class OrbixaUpdateCapsule extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 16, color: colors.surface),
+              Icon(icon, size: 16, color: Colors.white),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(
-                  color: colors.surface,
+                style: const TextStyle(
+                  color: Colors.white,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   height: 1.2,

@@ -338,7 +338,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: colors.surface,
-            border: Border(bottom: BorderSide(color: colors.outline)),
+            border: Border(bottom: BorderSide(color: colors.outlineVariant)),
           ),
           child: Wrap(
             spacing: 8,
@@ -392,16 +392,16 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                   )
                 : GridView.builder(
                     padding: EdgeInsets.fromLTRB(
-                      12,
-                      12,
-                      12,
-                      12 + MediaQuery.paddingOf(context).bottom,
+                      2,
+                      2,
+                      2,
+                      2 + MediaQuery.paddingOf(context).bottom,
                     ),
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 200,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 2,
+                          crossAxisSpacing: 2,
                           childAspectRatio: 0.85,
                         ),
                     itemCount: mediaFiles.length,
@@ -414,8 +414,8 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                       final canPreview = (isImage || isVideo) && exists;
                       final isExporting = _exportingIds.contains(item.id);
 
-                      return Card(
-                        clipBehavior: Clip.antiAlias,
+                      return ColoredBox(
+                        color: colors.surface,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [

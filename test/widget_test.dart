@@ -87,7 +87,7 @@ void main() {
 
     expect(find.byType(OrbixaTabBar), findsOneWidget);
     expect(find.byType(BoardsPane), findsOneWidget);
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('/g/'), findsOneWidget);
   });
 
   testWidgets(
@@ -142,7 +142,7 @@ void main() {
           .top;
       expect(sourceTop, greaterThanOrEqualTo(appBarBottom - 0.5));
 
-      await tester.tap(find.text('/g/ — Technology'));
+      await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
       await tester.pumpAndSettle();
 
       expect(find.text('Search /g/'), findsOneWidget);
@@ -232,7 +232,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('/g/ — Technology'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
     await tester.pumpAndSettle();
     expect(find.text('Orbixa Integration'), findsOneWidget);
   });
@@ -277,7 +277,7 @@ void main() {
     }
 
     expect(find.byTooltip('Back'), findsNothing);
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('/g/'), findsOneWidget);
 
     await tapTab('Media');
     expect(find.text('Library'), findsOneWidget);
@@ -289,7 +289,7 @@ void main() {
     expect(find.text('Destinations'), findsOneWidget);
 
     await tapTab('Browse');
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('/g/'), findsOneWidget);
   });
 
   testWidgets(
@@ -351,7 +351,7 @@ void main() {
       expect(find.byTooltip('Unsubscribe from /g/'), findsOneWidget);
 
       // 2. Tap /g/ board -> automatically switches to Catalog tab.
-      await tester.tap(find.text('/g/ — Technology'));
+      await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
       await tester.pumpAndSettle();
       expect(find.text('Orbixa Fav Test'), findsOneWidget);
 
@@ -471,7 +471,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('/g/ — Technology'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -569,7 +569,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('/gif/ — Adult GIF'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:gif')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     final toFullHeight = find.byTooltip('Switch to Full-Height Card View');
@@ -657,7 +657,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('/b/ — Random'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:b')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -898,7 +898,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('/g/ — Technology'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
     await tester.pumpAndSettle();
 
     expect(find.text('Visible Thread'), findsOneWidget);
@@ -1060,17 +1060,17 @@ void main() {
     // Portrait opens on the board list. The catalog waits until a board is chosen.
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(OrbixaTabBar), findsNothing);
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('/g/'), findsOneWidget);
     expect(find.text('Select a board to browse its catalog.'), findsNothing);
     expect(
       find.text('Select a thread from the catalog to read.'),
       findsNothing,
     );
 
-    await tester.tap(find.text('/g/ — Technology'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.byKey(const ValueKey('board-row-fourchan:g')), findsOneWidget);
     expect(
       find.text('Select a thread from the catalog to read.'),
       findsNothing,
@@ -1311,8 +1311,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Boards -> Catalog -> Thread with AppBar Back button.
-      expect(find.text('/b/ — Random Discussion'), findsOneWidget);
-      await tester.tap(find.text('/b/ — Random Discussion'));
+      expect(
+        find.byKey(const ValueKey('board-row-fourchan:b')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('board-row-fourchan:b')));
       await tester.pumpAndSettle();
       expect(find.text('Small Phone Thread'), findsOneWidget);
       expect(find.byTooltip('Back'), findsOneWidget);
@@ -1585,7 +1588,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Navigate Boards -> Catalog -> Thread.
-    await tester.tap(find.text('/g/ — Technology'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
     await tester.pumpAndSettle();
     expect(find.text('Swipe Back Thread'), findsOneWidget);
 
@@ -1602,7 +1605,7 @@ void main() {
     // Swipe right again goes back from Catalog to Boards.
     await tester.fling(find.byType(OrbixaShell), const Offset(250, 0), 900);
     await tester.pumpAndSettle();
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('/g/'), findsOneWidget);
   });
 
   testWidgets(
@@ -1661,7 +1664,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('/g/ — Technology'));
+      await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Persistent Thread'));
       await tester.pumpAndSettle();
@@ -1797,15 +1800,16 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
 
-      await tester.fling(find.byType(PageView), const Offset(0, -300), 1000);
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('pic_17.png (2/2)'), findsOneWidget);
+      expect(find.text('pic_17.png'), findsOneWidget);
+      expect(find.text('2/2'), findsOneWidget);
 
-      await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+      await tester.tap(find.byTooltip('Back'));
       await tester.pump();
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 150)),

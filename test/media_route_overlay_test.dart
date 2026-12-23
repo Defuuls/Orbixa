@@ -125,7 +125,7 @@ void main() {
   }
 
   Future<void> openBoardAndThread(WidgetTester tester, Thread thread) async {
-    await tester.tap(find.text('/g/ — Technology'));
+    await tester.tap(find.byKey(const ValueKey('board-row-fourchan:g')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text(thread.subject ?? thread.threadId).first);
@@ -280,7 +280,8 @@ void main() {
       );
 
       expect(find.byType(MediaViewerScreen), findsOneWidget);
-      expect(find.text('pic_tail.png (2/2)'), findsOneWidget);
+      expect(find.text('pic_tail.png'), findsOneWidget);
+      expect(find.text('2/2'), findsOneWidget);
     },
   );
 
@@ -312,7 +313,7 @@ void main() {
 
     await tester.fling(
       find.byType(MediaViewerScreen),
-      const Offset(300, 0),
+      const Offset(0, 300),
       1000,
     );
     await tester.pump();

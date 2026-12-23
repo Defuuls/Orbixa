@@ -277,7 +277,7 @@ class OrbixaRefreshGlyph extends StatelessWidget {
           progress: progress.clamp(0.0, 1.0),
           glowing: glowing,
           glowT: glowT.clamp(0.0, 1.0),
-          color: colors.primary,
+          color: colors.onSurface,
         ),
       ),
     );
