@@ -6,7 +6,7 @@
     <title>Design System &amp; UI Shell — Orbixa Wiki</title>
     <meta
       name="description"
-      content="Orbixa sepia and AMOLED themes, release color shades, and the phone and tablet shell."
+      content="Orbixa black and white themes, release color shades, and the phone and tablet shell."
     />
     <meta name="theme-color" content="#FF7A18" />
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/orbixa-32.png" />
@@ -55,17 +55,19 @@
         <article class="wiki-article">
           <h1>Design System &amp; UI Shell</h1>
           <p class="wiki-lead">
-            Orbixa uses the same sepia-and-orange light theme and AMOLED-and-orange
-            dark theme on iOS and Android. iPhone and iPad share one shell:
+            Orbixa has a black theme and a white theme with blue accents, the same
+            on every platform, and can follow the device. iPhone and iPad share one shell:
             a header row and a Home, Search, Saved, and Media tab bar. Settings
             opens from the side drawer.
           </p>
 
-          <h2>Sepia and AMOLED palette</h2>
+          <h2>Palette and font</h2>
           <p>
             Defined in <code>lib/app/theme.dart</code> (<code>OrbixaTheme</code>).
-            Light mode uses sepia paper. Dark mode uses black. Both use orange
-            accents, and the bars are the same solid colors on every platform.
+            Dark is true black and light is white. The choice is
+            <code>OrbixaThemeMode</code>: Device, Dark or Light. Text uses the
+            Inter font in <code>assets/fonts</code>, so it looks the same
+            everywhere.
           </p>
 
           <div class="swatch-grid">
@@ -77,38 +79,45 @@
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #141210"></div>
+              <div class="swatch-chip" style="background: #16181c"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">dark card</div>
-                <div class="swatch-hex">#141210</div>
+                <div class="swatch-name">darkModule</div>
+                <div class="swatch-hex">#16181C</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #f3e4cc"></div>
+              <div class="swatch-chip" style="background: #e7e9ea"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">sepia paper</div>
-                <div class="swatch-hex">#F3E4CC</div>
+                <div class="swatch-name">darkText</div>
+                <div class="swatch-hex">#E7E9EA</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #ff7a18"></div>
+              <div class="swatch-chip" style="background: #71767b"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">orange</div>
-                <div class="swatch-hex">#FF7A18</div>
+                <div class="swatch-name">darkMuted</div>
+                <div class="swatch-hex">#71767B</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #f6f1e8"></div>
+              <div class="swatch-chip" style="background: #ffffff"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">dark text</div>
-                <div class="swatch-hex">#F6F1E8</div>
+                <div class="swatch-name">lightCanvas</div>
+                <div class="swatch-hex">#FFFFFF</div>
               </div>
             </div>
             <div class="swatch-card">
-              <div class="swatch-chip" style="background: #b7a89a"></div>
+              <div class="swatch-chip" style="background: #0f1419"></div>
               <div class="swatch-meta">
-                <div class="swatch-name">muted</div>
-                <div class="swatch-hex">#B7A89A</div>
+                <div class="swatch-name">lightText</div>
+                <div class="swatch-hex">#0F1419</div>
+              </div>
+            </div>
+            <div class="swatch-card">
+              <div class="swatch-chip" style="background: #1d9bf0"></div>
+              <div class="swatch-meta">
+                <div class="swatch-name">accentBlue</div>
+                <div class="swatch-hex">#1D9BF0</div>
               </div>
             </div>
           </div>
@@ -162,14 +171,19 @@
               <strong>Side drawer</strong> — Settings, the privacy switches, and
               the starred boards.
             </li>
+            <li>
+              <strong>Scrolling</strong> — On iPhone the tabs float, and
+              scrolling down leaves only Home and Search. On Android the bar
+              shrinks. All tabs stay while a screen reader is on.
+            </li>
           </ul>
 
           <h3>Tablet (&ge; 600px) and wide (&ge; 1100px)</h3>
           <ul>
             <li>
-              A navigation rail with the same tabs and Settings. A thread opens
-              beside the feed, and Search and Saved add their list as a
-              resizable pane. An iPad keeps a 384 MB image cache and decodes
+              A menu with the same tabs and Settings, one column, and from 1000px
+              a side panel with the starred boards. A thread opens beside the
+              column, and the panes can be resized. An iPad keeps a 384 MB image cache and decodes
               images up to 2560 px.
             </li>
             <li>

@@ -88,7 +88,9 @@ void main() {
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
-  testWidgets('Tablet layout renders three-panel view', (tester) async {
+  testWidgets('Wide layout opens panes beside each other as needed', (
+    tester,
+  ) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
 
@@ -116,10 +118,7 @@ void main() {
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(SearchPane), findsOneWidget);
     expect(find.byType(CatalogPane), findsNothing);
-    expect(
-      find.text('Select a thread from the catalog to read.'),
-      findsOneWidget,
-    );
+    expect(find.byType(ThreadPane), findsNothing);
 
     await tester.tap(find.text('/g/ — Technology'));
     await tester.pump(const Duration(milliseconds: 50));
