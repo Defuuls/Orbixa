@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbixa/app/theme.dart';
+import 'package:orbixa/app/widgets/linkified_text.dart';
 
 import 'support/test_app.dart';
 
@@ -92,6 +93,21 @@ void main() {
       text.headlineSmall,
     ]) {
       expect(style?.fontFamily, OrbixaTheme.fontFamily);
+    }
+  });
+
+  test('a highlighted keyword keeps the colour of the text around it', () {
+    for (final color in const [Colors.black, Colors.white]) {
+      final spans = buildLinkifiedSpans(
+        'two drives',
+        baseStyle: TextStyle(color: color),
+        linkColor: Colors.blue,
+        onLinkTap: (_) {},
+        highlightKeywords: const ['drives'],
+      );
+      final style = (spans.last as TextSpan).style!;
+      expect(style.color, color);
+      expect(style.backgroundColor, isNotNull);
     }
   });
 }
