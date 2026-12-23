@@ -130,6 +130,16 @@ class Attachment {
       extension.isEmpty ? filename : '$filename.$extension';
 
   String get scopedId => '$sourceId:$boardId:$threadId:$postId:$attachmentId';
+
+  /// True when the remote API stored a usable pixel size for this file.
+  bool get hasKnownDimensions =>
+      width != null && height != null && width! > 0 && height! > 0;
+
+  /// Width divided by height when [hasKnownDimensions] is true.
+  double? get aspectRatio {
+    if (!hasKnownDimensions) return null;
+    return width! / height!;
+  }
 }
 
 /// Post entity scoped by source_id + board_id + thread_id + post_id.

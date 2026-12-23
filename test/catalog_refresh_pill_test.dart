@@ -117,9 +117,11 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.drag(find.byType(GridView), const Offset(0, -320));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -320));
       await tester.pumpAndSettle();
-      final grid = tester.widget<GridView>(find.byType(GridView));
+      final grid = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
       final offsetBefore = grid.controller!.offset;
       expect(offsetBefore, greaterThan(0));
 
@@ -142,7 +144,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        tester.widget<GridView>(find.byType(GridView)).controller!.offset,
+        tester
+            .widget<CustomScrollView>(find.byType(CustomScrollView))
+            .controller!
+            .offset,
         offsetBefore,
       );
 
@@ -166,7 +171,11 @@ void main() {
     );
 
     threads = [thread('3', 'Arrived later'), thread('1', 'Hold me')];
-    await tester.fling(find.byType(GridView), const Offset(0, 400), 1000);
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, 400),
+      1000,
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Hold me'), findsWidgets);

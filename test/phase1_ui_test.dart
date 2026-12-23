@@ -131,7 +131,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(GridView), findsOneWidget);
+      expect(find.byType(CustomScrollView), findsOneWidget);
       expect(find.text('42'), findsOneWidget);
       expect(find.text('12'), findsOneWidget);
       expect(find.text('15m'), findsOneWidget);

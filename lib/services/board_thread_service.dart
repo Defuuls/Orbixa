@@ -584,4 +584,54 @@ class BoardThreadService {
   ) async {
     return (await loadThreadWithMeta(source, board, threadId)).data;
   }
+
+  /// Warms [threadId] into SQLite for catalog hover/focus prefetch.
+  ///
+  /// Does not record browsing history or run archive recovery. Catalog OP-only
+  /// cache rows are not treated as hydrated. Adapter GETs still go through
+  /// [AppPluginHttpClient], so 4chan API hosts stay at 1 req/s.
+  Future<Thread?> prefetchThread(
+    ImageboardSource source,
+    Board board,
+    String threadId, {
+    bool offlineOnly = false,
+  }) async {
+    final cached = _db.getCachedThread(source.id, board.boardId, threadId);
+    if (cached != null && _catalogPrefetchCacheLooksHydrated(cached)) {
+      return cached;
+    }
+    if (offlineOnly) {
+      return cached;
+    }
+    final adapter = _registry.getAdapter(source.pluginId);
+    if (adapter == null) {
+      return cached;
+    }
+    try {
+      final thread = await adapter.getThread(
+        source,
+        board,
+        threadId,
+        _clientFactory(adapter.metadata, source.baseUrl),
+      );
+      if (!(isEphemeral?.call() ?? false)) {
+        _db.cacheThread(thread);
+      }
+      _cachedAtByKey[_threadKey(source.id, board.boardId, threadId)] =
+          DateTime.now();
+      return thread;
+    } catch (e, st) {
+      logOrbixaError(
+        'BoardThreadService.prefetchThread(${source.id}/${board.boardId}/$threadId)',
+        e,
+        st,
+      );
+      return cached;
+    }
+  }
+
+  bool _catalogPrefetchCacheLooksHydrated(Thread cached) {
+    if (cached.posts.length > 1) return true;
+    return cached.replyCount <= 0 && cached.posts.isNotEmpty;
+  }
 }
