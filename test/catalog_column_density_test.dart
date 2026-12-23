@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/features/catalogs/catalog_layout.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:shared_preferences/shared_preferences.dart';

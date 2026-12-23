@@ -46,6 +46,12 @@ class OrbixaDatabase {
     return OrbixaDatabase._(db);
   }
 
+  /// Uses a connection that is already open. Tests pass one that counts reads.
+  factory OrbixaDatabase.withConnection(Database db) {
+    OrbixaSchema.migrate(db);
+    return OrbixaDatabase._(db);
+  }
+
   /// Current SQLite journal mode (e.g. `wal` for file-backed DBs, `memory` in-memory).
   String get journalMode {
     final rows = _db.select('PRAGMA journal_mode;');
@@ -406,8 +412,11 @@ class OrbixaDatabase {
     );
     final attRows = _db.select(
       '''
-      SELECT * FROM attachments
-      WHERE source_id = ? AND board_id = ?;
+      SELECT a.* FROM posts p
+      JOIN attachments a
+        ON a.source_id = p.source_id AND a.board_id = p.board_id
+       AND a.thread_id = p.thread_id AND a.post_id = p.post_id
+      WHERE p.source_id = ? AND p.board_id = ? AND p.is_op = 1;
       ''',
       [sourceId, boardId],
     );
@@ -1466,6 +1475,11 @@ class OrbixaDatabase {
 
   // --- Unified Roadmap Phase 2: Perceptual Hash, Masonry Wall & Filter Rules ---
 
+  /// Goes up whenever an image hash is saved, so that code which keeps hashes
+  /// in memory knows when to read them again.
+  int get perceptualHashVersion => _perceptualHashVersion;
+  int _perceptualHashVersion = 0;
+
   void updateMediaPerceptualHash({
     required String attachmentId,
     required String sourceId,
@@ -1479,6 +1493,36 @@ class OrbixaDatabase {
       'UPDATE attachments SET perceptual_hash = ? WHERE attachment_id = ? AND source_id = ?;',
       [perceptualHash, attachmentId, sourceId],
     );
+    _perceptualHashVersion++;
+  }
+
+  /// Saved hashes of many images at once, by attachment id. Images without a
+  /// hash are left out. Picks the same hash as [getMediaPerceptualHash].
+  Map<String, String> getMediaPerceptualHashes({
+    required String sourceId,
+    required Iterable<String> attachmentIds,
+  }) {
+    const chunkSize = 500;
+    final ids = attachmentIds.toSet().toList();
+    final hashes = <String, String>{};
+    for (var start = 0; start < ids.length; start += chunkSize) {
+      final chunk = ids.skip(start).take(chunkSize).toList();
+      final marks = List.filled(chunk.length, '?').join(', ');
+      // The hash of a downloaded file comes second, so it wins.
+      for (final table in const ['attachments', 'media_files']) {
+        final rows = _db.select(
+          'SELECT attachment_id, perceptual_hash FROM $table '
+          'WHERE source_id = ? AND perceptual_hash IS NOT NULL '
+          'AND attachment_id IN ($marks);',
+          [sourceId, ...chunk],
+        );
+        for (final row in rows) {
+          hashes[row['attachment_id'] as String] =
+              row['perceptual_hash'] as String;
+        }
+      }
+    }
+    return hashes;
   }
 
   String? getMediaPerceptualHash({
@@ -1512,12 +1556,23 @@ class OrbixaDatabase {
 
   /// Finds other threads containing media with a matching or near-matching
   /// 64-bit hex perceptual hash (Hamming distance <= [maxHammingDistance]).
+  ///
+  /// To look up several hashes, load the index once instead.
   List<PerceptualMatch> findThreadsWithPerceptualHash(
     String perceptualHash, {
     String? excludeThreadScopedId,
     int maxHammingDistance = 6,
   }) {
     if (perceptualHash.length != 16) return const [];
+    return loadPerceptualHashIndex().findThreads(
+      perceptualHash,
+      excludeThreadScopedId: excludeThreadScopedId,
+      maxHammingDistance: maxHammingDistance,
+    );
+  }
+
+  /// Reads every saved image that has a hash, for any number of searches.
+  PerceptualHashIndex loadPerceptualHashIndex() {
     final rows = _db.select('''
       SELECT DISTINCT
         a.source_id,
@@ -1534,35 +1589,24 @@ class OrbixaDatabase {
        AND t.thread_id = a.thread_id
       WHERE a.perceptual_hash IS NOT NULL AND a.perceptual_hash != '';
     ''');
-
-    final matches = <PerceptualMatch>[];
-    final seenThreads = <String>{};
-    for (final r in rows) {
-      final candidateHash = r['perceptual_hash'] as String;
-      if (candidateHash.length != 16) continue;
-      final dist = hammingDistanceHex64(perceptualHash, candidateHash);
-      if (dist > maxHammingDistance) continue;
-      final sourceId = r['source_id'] as String;
-      final boardId = r['board_id'] as String;
-      final threadId = r['thread_id'] as String;
-      final threadKey = '$sourceId/$boardId/$threadId';
-      if (excludeThreadScopedId != null && threadKey == excludeThreadScopedId) {
-        continue;
-      }
-      if (!seenThreads.add(threadKey)) continue;
-      matches.add(
-        PerceptualMatch(
-          sourceId: sourceId,
-          boardId: boardId,
-          threadId: threadId,
-          postId: r['post_id'] as String,
-          attachmentId: r['attachment_id'] as String,
-          threadTitle: (r['subject'] as String?) ?? '/$boardId/ #$threadId',
-          hammingDistance: dist,
-        ),
-      );
-    }
-    return matches;
+    return PerceptualHashIndex._([
+      for (final r in rows)
+        if ((r['perceptual_hash'] as String).length == 16)
+          (
+            hash: r['perceptual_hash'] as String,
+            match: PerceptualMatch(
+              sourceId: r['source_id'] as String,
+              boardId: r['board_id'] as String,
+              threadId: r['thread_id'] as String,
+              postId: r['post_id'] as String,
+              attachmentId: r['attachment_id'] as String,
+              threadTitle:
+                  (r['subject'] as String?) ??
+                  '/${r['board_id']}/ #${r['thread_id']}',
+              hammingDistance: 0,
+            ),
+          ),
+    ]);
   }
 
   static int hammingDistanceHex64(String a, String b) {
@@ -1750,6 +1794,43 @@ class OrbixaDatabase {
 
   void deleteFilterRule(String id) {
     _db.execute('DELETE FROM filter_rules WHERE id = ?;', [id]);
+  }
+}
+
+/// Saved images with a hash, held in memory to find look-alikes.
+class PerceptualHashIndex {
+  const PerceptualHashIndex._(this._images);
+
+  final List<({String hash, PerceptualMatch match})> _images;
+
+  /// Threads with an image that looks like [hash], one match per thread.
+  List<PerceptualMatch> findThreads(
+    String hash, {
+    String? excludeThreadScopedId,
+    int maxHammingDistance = 6,
+  }) {
+    if (hash.length != 16) return const [];
+    final matches = <PerceptualMatch>[];
+    final seenThreads = <String>{};
+    for (final image in _images) {
+      final distance = OrbixaDatabase.hammingDistanceHex64(hash, image.hash);
+      if (distance > maxHammingDistance) continue;
+      final match = image.match;
+      final thread = '${match.sourceId}/${match.boardId}/${match.threadId}';
+      if (thread == excludeThreadScopedId || !seenThreads.add(thread)) continue;
+      matches.add(
+        PerceptualMatch(
+          sourceId: match.sourceId,
+          boardId: match.boardId,
+          threadId: match.threadId,
+          postId: match.postId,
+          attachmentId: match.attachmentId,
+          threadTitle: match.threadTitle,
+          hammingDistance: distance,
+        ),
+      );
+    }
+    return matches;
   }
 }
 
