@@ -294,7 +294,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                               )
                               .toList();
                           if (picked.length == 2) {
-                            Navigator.of(context).push(
+                            Navigator.of(context, rootNavigator: true).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => MediaDiffViewerScreen(
                                   left: picked[0],

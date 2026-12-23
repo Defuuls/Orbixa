@@ -220,7 +220,9 @@ void main() {
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
-            child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+            child: const MaterialApp(
+              home: Scaffold(body: SelectedCatalogPane()),
+            ),
           ),
         );
         await tester.pump();
@@ -276,7 +278,9 @@ void main() {
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
-            child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+            child: const MaterialApp(
+              home: Scaffold(body: SelectedThreadPane()),
+            ),
           ),
         );
         await tester.pump();

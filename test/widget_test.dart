@@ -156,7 +156,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
-          catalogProvider.overrideWith((_) async => [sampleThread]),
+          catalogProvider.overrideWith((_, _) async => [sampleThread]),
         ],
         child: const OrbixaApp(),
       ),
@@ -265,12 +265,12 @@ void main() {
             databaseProvider.overrideWithValue(db),
             onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
-            catalogProvider.overrideWith((_) async => [sampleThread]),
+            catalogProvider.overrideWith((_, _) async => [sampleThread]),
             starredCatalogProvider.overrideWith(
               (_) async =>
                   StarredCatalogResult(threads: [sampleThread], totalBoards: 1),
             ),
-            activeThreadProvider.overrideWith((_) async => sampleThread),
+            threadProvider.overrideWith((_, _) async => sampleThread),
           ],
           child: const OrbixaApp(),
         ),
@@ -401,7 +401,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
-          catalogProvider.overrideWith((_) async => [sampleThread]),
+          catalogProvider.overrideWith((_, _) async => [sampleThread]),
         ],
         child: const OrbixaApp(),
       ),
@@ -503,7 +503,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
-          catalogProvider.overrideWith((_) async => [sampleThread]),
+          catalogProvider.overrideWith((_, _) async => [sampleThread]),
         ],
         child: const OrbixaApp(),
       ),
@@ -591,8 +591,8 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [nsfwBoard]),
-          catalogProvider.overrideWith((_) async => [spoilerThread]),
-          activeThreadProvider.overrideWith((_) async => spoilerThread),
+          catalogProvider.overrideWith((_, _) async => [spoilerThread]),
+          threadProvider.overrideWith((_, _) async => spoilerThread),
         ],
         child: const OrbixaApp(),
       ),
@@ -708,7 +708,7 @@ void main() {
               totalBoards: 2,
             ),
           ),
-          catalogProvider.overrideWith((_) async => [threadG]),
+          catalogProvider.overrideWith((_, _) async => [threadG]),
         ],
         child: const OrbixaApp(),
       ),
@@ -837,7 +837,7 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
-          catalogProvider.overrideWith((_) async => [thread1, thread2]),
+          catalogProvider.overrideWith((_, _) async => [thread1, thread2]),
         ],
         child: const OrbixaApp(),
       ),
@@ -1243,8 +1243,8 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             boardsProvider.overrideWith((_) async => const [board]),
-            catalogProvider.overrideWith((_) async => [thread]),
-            activeThreadProvider.overrideWith((_) async => thread),
+            catalogProvider.overrideWith((_, _) async => [thread]),
+            threadProvider.overrideWith((_, _) async => thread),
           ],
           child: const OrbixaApp(),
         ),
@@ -1420,7 +1420,7 @@ void main() {
             selectedThreadSummaryProvider.overrideWithBuild(
               (_, _) => sampleThread,
             ),
-            activeThreadProvider.overrideWith((_) async => sampleThread),
+            threadProvider.overrideWith((_, _) async => sampleThread),
           ],
           child: const OrbixaApp(),
         ),
@@ -1519,8 +1519,8 @@ void main() {
           databaseProvider.overrideWithValue(db),
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
-          catalogProvider.overrideWith((_) async => [sampleThread]),
-          activeThreadProvider.overrideWith((_) async => sampleThread),
+          catalogProvider.overrideWith((_, _) async => [sampleThread]),
+          threadProvider.overrideWith((_, _) async => sampleThread),
         ],
         child: const OrbixaApp(),
       ),
@@ -1596,8 +1596,8 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
-            catalogProvider.overrideWith((_) async => [sampleThread]),
-            activeThreadProvider.overrideWith((_) async => sampleThread),
+            catalogProvider.overrideWith((_, _) async => [sampleThread]),
+            threadProvider.overrideWith((_, _) async => sampleThread),
           ],
           child: const OrbixaApp(),
         ),
@@ -1625,8 +1625,8 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
-            catalogProvider.overrideWith((_) async => [sampleThread]),
-            activeThreadProvider.overrideWith((_) async => sampleThread),
+            catalogProvider.overrideWith((_, _) async => [sampleThread]),
+            threadProvider.overrideWith((_, _) async => sampleThread),
           ],
           child: const OrbixaApp(),
         ),
@@ -1721,9 +1721,9 @@ void main() {
             selectedThreadSummaryProvider.overrideWithBuild(
               (_, _) => sampleThread,
             ),
-            activeThreadProvider.overrideWith((_) async => sampleThread),
+            threadProvider.overrideWith((_, _) async => sampleThread),
           ],
-          child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+          child: const MaterialApp(home: Scaffold(body: SelectedThreadPane())),
         ),
       );
       await tester.pump();
@@ -2018,7 +2018,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          activeThreadProvider.overrideWith((_) async => thread),
+          threadProvider.overrideWith((_, _) async => thread),
         ],
       );
       addTearDown(container.dispose);
@@ -2031,7 +2031,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+          child: const MaterialApp(home: Scaffold(body: SelectedThreadPane())),
         ),
       );
       await tester.pumpAndSettle();
@@ -2087,11 +2087,14 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          activeThreadProvider.overrideWith((_) async => thread),
+          threadProvider.overrideWith((_, _) async => thread),
         ],
         child: MaterialApp(
           home: Scaffold(
-            body: ThreadPane(onBrowseSubscribedBoard: () => leftThread = true),
+            body: ThreadPane(
+              thread: thread,
+              onBrowseSubscribedBoard: () => leftThread = true,
+            ),
           ),
         ),
       ),

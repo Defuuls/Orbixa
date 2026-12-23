@@ -110,9 +110,9 @@ void main() {
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith(
-            (_) async => catalog ?? catalogThreads(),
+            (_, _) async => catalog ?? catalogThreads(),
           ),
-          activeThreadProvider.overrideWith((_) async => thread),
+          threadProvider.overrideWith((_, _) async => thread),
         ],
         child: OrbixaApp(initialLocation: initialLocation),
       ),

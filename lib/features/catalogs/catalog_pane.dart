@@ -22,9 +22,29 @@ import 'catalog_rows.dart';
 import 'catalog_toolbar.dart';
 
 /// Catalog & paginated board browser with keyword content filtering.
-class CatalogPane extends ConsumerStatefulWidget {
-  const CatalogPane({super.key, this.onThreadSelected});
+/// Shows the feed that was opened last: a board, or all starred boards.
+class SelectedCatalogPane extends ConsumerWidget {
+  const SelectedCatalogPane({super.key});
 
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      CatalogPane(board: ref.watch(selectedBoardProvider));
+}
+
+/// The feed of one board, or of all starred boards.
+class CatalogPane extends ConsumerStatefulWidget {
+  const CatalogPane({
+    super.key,
+    required this.board,
+    this.onBoardSelected,
+    this.onThreadSelected,
+  });
+
+  /// The board to show, or null for all starred boards.
+  final Board? board;
+
+  /// Called after one of the board tabs picked another board.
+  final VoidCallback? onBoardSelected;
   final VoidCallback? onThreadSelected;
 
   @override
@@ -52,6 +72,16 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     _catalogPrefetch = CatalogPrefetchController(
       onPrefetch: _prefetchHoveredCatalogThread,
     );
+    if (ref.read(catalogFilterFocusRequestProvider)) _takeFilterFocusSoon();
+  }
+
+  void _takeFilterFocusSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(catalogFilterFocusRequestProvider.notifier).state = false;
+      _filterFocusNode.requestFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -70,12 +100,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     final source =
         sourcesById[thread.sourceId] ?? ref.read(selectedSourceProvider);
     if (source == null) return;
-    final selectedBoard = ref.read(selectedBoardProvider);
+    final shown = widget.board;
     final board =
-        (selectedBoard != null &&
-            selectedBoard.sourceId == thread.sourceId &&
-            selectedBoard.boardId == thread.boardId)
-        ? selectedBoard
+        (shown != null &&
+            shown.sourceId == thread.sourceId &&
+            shown.boardId == thread.boardId)
+        ? shown
         : Board(
             sourceId: thread.sourceId,
             boardId: thread.boardId,
@@ -144,16 +174,22 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     required bool showAllStarred,
     required bool usePaged,
   }) async {
+    final board = widget.board;
     _armCatalogRefreshHold();
     try {
       if (showAllStarred) {
         final pending = ref.refresh(starredCatalogProvider.future);
         await pending;
       } else if (usePaged) {
-        final pending = ref.refresh(boardPageProvider.future);
+        final pending = ref.refresh(
+          boardPageProvider((
+            board: boardKeyOf(board!),
+            page: ref.read(boardPageNumberProvider),
+          )).future,
+        );
         await pending;
       } else {
-        final pending = ref.refresh(catalogProvider.future);
+        final pending = ref.refresh(catalogProvider(boardKeyOf(board!)).future);
         await pending;
       }
     } finally {
@@ -237,7 +273,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
   @override
   Widget build(BuildContext context) {
-    final board = ref.watch(selectedBoardProvider);
+    final board = widget.board;
     final filter = ref.watch(catalogFilterProvider);
     if (_filterCtrl.text != filter) {
       _filterCtrl.value = TextEditingValue(
@@ -302,9 +338,14 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
         ? starredAsync!.whenData((r) => r.threads)
         : (usePaged
               ? ref
-                    .watch(boardPageProvider)
+                    .watch(
+                      boardPageProvider((
+                        board: boardKeyOf(board!),
+                        page: pageNum,
+                      )),
+                    )
                     .whenData((p) => p?.threads ?? const [])
-              : ref.watch(catalogProvider));
+              : ref.watch(catalogProvider(boardKeyOf(board!))));
 
     final viewKey = catalogRefreshViewKey(
       showAllStarred: showAllStarred,
@@ -312,8 +353,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       usePaged: usePaged,
       pageNum: pageNum,
     );
-    final source = ref.watch(selectedSourceProvider);
     final sources = ref.watch(sourcesProvider);
+    final source =
+        sources.where((s) => s.id == board?.sourceId).firstOrNull ??
+        ref.watch(selectedSourceProvider);
     // Only looked at while the live feed loads.
     final cachedPaint = threadsAsync.isLoading && !threadsAsync.hasError
         ? _savedCopy(
@@ -382,10 +425,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
         ? AsyncData<List<Thread>>(_heldThreads!)
         : paintedThreads;
 
-    ref.listen<int>(catalogSearchFocusTriggerProvider, (_, _) {
-      if (mounted) {
-        _filterFocusNode.requestFocus();
-      }
+    ref.listen(catalogFilterFocusRequestProvider, (_, requested) {
+      if (requested) _takeFilterFocusSoon();
     });
 
     void refresh() => unawaited(
@@ -401,7 +442,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
           viewMode: viewMode,
           onRefresh: refresh,
         ),
-        const CatalogBoardTabs(),
+        CatalogBoardTabs(board: board, onSelected: widget.onBoardSelected),
         if (!showAllStarred && usePaged && board != null)
           CatalogPageBar(pageCount: board.pages),
         if (showAllStarred &&

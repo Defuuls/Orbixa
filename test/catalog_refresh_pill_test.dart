@@ -89,7 +89,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedCatalogPane())),
       ),
     );
     await tester.pumpAndSettle();
@@ -107,7 +107,9 @@ void main() {
       await pumpCatalog(
         tester,
         overrides: [
-          catalogProvider.overrideWith((_) async => List<Thread>.of(threads)),
+          catalogProvider.overrideWith(
+            (_, _) async => List<Thread>.of(threads),
+          ),
         ],
       );
 
@@ -161,7 +163,7 @@ void main() {
     await pumpCatalog(
       tester,
       overrides: [
-        catalogProvider.overrideWith((_) async => List<Thread>.of(threads)),
+        catalogProvider.overrideWith((_, _) async => List<Thread>.of(threads)),
       ],
     );
 
@@ -228,7 +230,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MaterialApp(home: Scaffold(body: CatalogPane())),
+          child: const MaterialApp(home: Scaffold(body: SelectedCatalogPane())),
         ),
       );
       await tester.pumpAndSettle();
@@ -289,9 +291,12 @@ void main() {
       tester,
       overrides: [
         catalogProvider.overrideWith(
-          (_) async => [thread('1', 'Page first'), thread('2', 'Page second')],
+          (_, _) async => [
+            thread('1', 'Page first'),
+            thread('2', 'Page second'),
+          ],
         ),
-        boardPageProvider.overrideWith((_) async => page),
+        boardPageProvider.overrideWith((_, _) async => page),
       ],
     );
     container.read(usePagedBoardViewProvider.notifier).state = true;

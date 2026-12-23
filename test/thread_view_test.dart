@@ -331,7 +331,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
-        activeThreadProvider.overrideWith((ref) async => thread),
+        threadProvider.overrideWith((_, _) async => thread),
       ],
     );
     addTearDown(container.dispose);
@@ -339,7 +339,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: Scaffold(body: ThreadPane())),
+        child: const MaterialApp(home: Scaffold(body: SelectedThreadPane())),
       ),
     );
     Future<void> settle() async {

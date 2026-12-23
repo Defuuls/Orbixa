@@ -169,6 +169,11 @@ void main() {
             break;
           case _Page.media:
             await tap(find.text('Media'));
+            // The size of the cache is counted once the page opens.
+            await settleScreen(
+              tester,
+              until: () => find.textContaining('Cache: 0 B').evaluate().isEmpty,
+            );
           case _Page.settings:
             await tap(find.text('Settings'));
           case _Page.feed || _Page.thread:

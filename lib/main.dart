@@ -7,14 +7,11 @@ import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'app/orbixa_shell.dart';
-import 'app/library_service.dart';
+import 'app/app_router.dart';
 import 'app/providers.dart';
+import 'features/onboarding/onboarding_controller.dart';
 import 'app/theme.dart';
 import 'core/networking/encrypted_dns.dart';
-import 'features/media/media_route.dart';
-import 'features/onboarding/onboarding_controller.dart';
-import 'features/onboarding/onboarding_screen.dart';
 import 'platform/device_performance.dart';
 import 'platform/platform_bridge.dart';
 
@@ -64,112 +61,11 @@ Future<void> main() async {
   );
 }
 
-/// Builds the in-app router. Media is pushed as its own page so the browse
-/// shell, catalog, and thread stay mounted underneath.
-GoRouter createOrbixaRouter({String initialLocation = '/'}) {
-  return GoRouter(
-    initialLocation: initialLocation,
-    routes: [
-      GoRoute(path: '/', builder: (context, state) => const OrbixaRootGate()),
-      GoRoute(
-        path: '/board/:sourceId/:boardId',
-        builder: (context, state) => OrbixaRootGate(
-          initialSourceId: state.pathParameters['sourceId'],
-          initialBoardId: state.pathParameters['boardId'],
-        ),
-      ),
-      GoRoute(
-        path: '/thread/:sourceId/:boardId/:threadId',
-        builder: (context, state) => OrbixaRootGate(
-          initialSourceId: state.pathParameters['sourceId'],
-          initialBoardId: state.pathParameters['boardId'],
-          initialThreadId: state.pathParameters['threadId'],
-        ),
-      ),
-      GoRoute(
-        path: '/thread/:sourceId/:boardId/:threadId/media/:attachmentId',
-        builder: (context, state) => MediaRouteScreen(
-          sourceId: state.pathParameters['sourceId'] ?? '',
-          boardId: state.pathParameters['boardId'] ?? '',
-          threadId: state.pathParameters['threadId'] ?? '',
-          attachmentId: state.pathParameters['attachmentId'] ?? '',
-        ),
-      ),
-    ],
-  );
-}
-
-/// Displays [OnboardingScreen] on first launch and [OrbixaShell] once completed.
-class OrbixaRootGate extends ConsumerStatefulWidget {
-  const OrbixaRootGate({
-    super.key,
-    this.initialSourceId,
-    this.initialBoardId,
-    this.initialThreadId,
-  });
-
-  final String? initialSourceId;
-  final String? initialBoardId;
-  final String? initialThreadId;
-
-  @override
-  ConsumerState<OrbixaRootGate> createState() => _OrbixaRootGateState();
-}
-
-class _OrbixaRootGateState extends ConsumerState<OrbixaRootGate> {
-  bool _appliedInitialRoute = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialSourceId != null ||
-        widget.initialBoardId != null ||
-        widget.initialThreadId != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _applyDeepLink());
-    }
-  }
-
-  void _applyDeepLink() {
-    if (!mounted || _appliedInitialRoute) return;
-    _appliedInitialRoute = true;
-    final sourceId = widget.initialSourceId;
-    final boardId = widget.initialBoardId;
-    final threadId = widget.initialThreadId;
-    if (sourceId == null || boardId == null) return;
-
-    final library = ref.read(libraryServiceProvider);
-    if (threadId != null) {
-      library.openThread(
-        sourceId: sourceId,
-        boardId: boardId,
-        threadId: threadId,
-      );
-    } else {
-      library.openBoardById(
-        sourceId: sourceId,
-        boardId: boardId,
-        keepThreadAndFilter: true,
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final completed = ref.watch(onboardingCompletedProvider);
-    if (!completed) {
-      return OnboardingScreen(
-        onCompleted: () =>
-            ref.read(onboardingCompletedProvider.notifier).completeOnboarding(),
-      );
-    }
-    return const OrbixaShell();
-  }
-}
-
 class OrbixaApp extends ConsumerStatefulWidget {
-  const OrbixaApp({super.key, this.initialLocation = '/'});
+  const OrbixaApp({super.key, this.initialLocation});
 
-  final String initialLocation;
+  /// Where to start. Null continues at the board or thread opened last.
+  final String? initialLocation;
 
   @override
   ConsumerState<OrbixaApp> createState() => _OrbixaAppState();
@@ -177,7 +73,12 @@ class OrbixaApp extends ConsumerStatefulWidget {
 
 class _OrbixaAppState extends ConsumerState<OrbixaApp> {
   late final GoRouter _router = createOrbixaRouter(
-    initialLocation: widget.initialLocation,
+    initialLocation:
+        widget.initialLocation ??
+        locationOf(
+          board: ref.read(selectedBoardProvider),
+          thread: ref.read(selectedThreadSummaryProvider),
+        ),
   );
 
   @override

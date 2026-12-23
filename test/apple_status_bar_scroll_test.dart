@@ -58,6 +58,49 @@ void main() {
     expect(controller.offset, 0);
   });
 
+  testWidgets('a list inside a tab stays put under a dialog', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.iOS),
+        home: Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => Material(
+              child: AppleStatusBarScroll(
+                controller: controller,
+                child: ListView(
+                  controller: controller,
+                  children: const [SizedBox(height: 4000)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    controller.jumpTo(400);
+    await tester.pump();
+
+    showDialog<void>(
+      context: tester.element(find.byType(ListView)),
+      builder: (_) => const SizedBox(),
+    ).ignore();
+    await tester.pump(const Duration(seconds: 1));
+    await _tapStatusBar(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(controller.offset, 400);
+
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await _tapStatusBar(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(controller.offset, 0);
+  });
+
   testWidgets('Android ignores the status bar scroll-to-top call', (
     tester,
   ) async {

@@ -36,7 +36,7 @@ class _AppleStatusBarScrollState extends State<AppleStatusBarScroll>
   @override
   void handleStatusBarTap() {
     if (Theme.of(context).platform != TargetPlatform.iOS) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (!_isOnTop(context)) return;
     if (!TickerMode.of(context)) return;
     final controller = widget.controller;
     if (!controller.hasClients) return;
@@ -47,6 +47,15 @@ class _AppleStatusBarScrollState extends State<AppleStatusBarScroll>
       duration: const Duration(milliseconds: 1000),
       curve: Curves.easeOutCirc,
     );
+  }
+
+  /// Whether nothing covers this page, in its own tab or above all tabs.
+  static bool _isOnTop(BuildContext context) {
+    final route = ModalRoute.of(context);
+    if (route == null) return true;
+    final navigator = route.navigator;
+    return route.isCurrent &&
+        (navigator == null || _isOnTop(navigator.context));
   }
 
   @override

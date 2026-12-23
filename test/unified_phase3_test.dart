@@ -311,7 +311,7 @@ void main() {
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(db),
-            catalogProvider.overrideWith((_) async => const []),
+            catalogProvider.overrideWith((_, _) async => const []),
           ],
           child: MaterialApp(
             theme: OrbixaTheme.dark(),
@@ -322,7 +322,7 @@ void main() {
                     ref.read(selectedBoardProvider.notifier).state = board;
                   }
                 });
-                return const Scaffold(body: CatalogPane());
+                return const Scaffold(body: SelectedCatalogPane());
               },
             ),
           ),
@@ -449,7 +449,7 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              catalogProvider.overrideWith((_) async => [thread]),
+              catalogProvider.overrideWith((_, _) async => [thread]),
             ],
             child: MaterialApp(
               theme: OrbixaTheme.dark(),
@@ -464,7 +464,7 @@ void main() {
                           'hide';
                     }
                   });
-                  return const Scaffold(body: CatalogPane());
+                  return const Scaffold(body: SelectedCatalogPane());
                 },
               ),
             ),

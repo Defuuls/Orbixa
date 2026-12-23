@@ -429,7 +429,7 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              activeThreadProvider.overrideWith((_) async => thread),
+              threadProvider.overrideWith((_, _) async => thread),
             ],
             child: MaterialApp(
               theme: OrbixaTheme.dark(),
@@ -441,7 +441,7 @@ void main() {
                           thread;
                     }
                   });
-                  return const Scaffold(body: ThreadPane());
+                  return const Scaffold(body: SelectedThreadPane());
                 },
               ),
             ),
