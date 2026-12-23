@@ -91,10 +91,14 @@ class LibraryService {
       lastReadPostIdFromHistory(_db.getHistory(limit: 500), threadScopedId);
 
   /// Saved posts matching [query]. A blank query matches nothing.
-  List<SearchHit> search(String query, {int limit = 25}) {
+  List<SearchHit> search(
+    String query, {
+    int limit = 25,
+    SearchOrder order = SearchOrder.top,
+  }) {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const [];
-    return _db.searchPosts(trimmed, limit: limit);
+    return _db.searchPosts(trimmed, limit: limit, order: order);
   }
 
   void clearHistoryAndSearch() => _db.clearHistoryAndSearch();
