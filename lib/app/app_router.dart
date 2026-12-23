@@ -10,47 +10,87 @@ import 'orbixa_shell.dart';
 import 'phone_pages.dart';
 import 'providers.dart';
 
-/// The phone tabs, in the order of the tab bar and of the router's branches.
-enum PhoneTab {
-  browse(boardsLocation),
-  media('/media'),
-  settings('/settings');
+/// The parts of the app, in the order of the router's branches. All but
+/// [settings], which the side drawer opens, are tabs of the tab bar.
+enum AppTab {
+  home('/starred', 'Home', Icons.home_outlined, Icons.home_rounded),
+  search('/search', 'Search', Icons.search_rounded, Icons.search_rounded),
+  saved(
+    '/saved',
+    'Saved',
+    Icons.bookmark_border_rounded,
+    Icons.bookmark_rounded,
+  ),
+  media(
+    '/media',
+    'Media',
+    Icons.photo_library_outlined,
+    Icons.photo_library_rounded,
+  ),
+  settings(
+    '/settings',
+    'Settings',
+    Icons.settings_outlined,
+    Icons.settings_rounded,
+  );
 
-  const PhoneTab(this.location);
+  const AppTab(this.location, this.label, this.icon, this.selectedIcon);
 
   /// Where the tab starts.
   final String location;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
 }
-
-/// The list of boards, which every feed sits on top of.
-const String boardsLocation = '/';
 
 String _path(List<String> parts) => parts.map(Uri.encodeComponent).join('/');
 
-/// The feed of [board], or of all starred boards when it is null.
-String feedLocation(Board? board) => board == null
-    ? '/starred'
-    : '/board/${_path([board.sourceId, board.boardId])}';
+/// The feed of [board] in [tab], or where the tab starts when it is null.
+///
+/// Only Home and Search show feeds. A board opened from elsewhere opens in
+/// Home.
+String feedLocation(Board? board, {AppTab tab = AppTab.home}) {
+  final feed = board == null
+      ? null
+      : 'board/${_path([board.sourceId, board.boardId])}';
+  if (tab != AppTab.search)
+    return feed == null ? AppTab.home.location : '/$feed';
+  return feed == null ? tab.location : '${tab.location}/$feed';
+}
 
-/// A thread that was opened from the feed of [feed], so that going back
-/// returns to that feed.
-String threadLocation(ThreadKey thread, {required Board? feed}) =>
-    '${feedLocation(feed)}/thread/'
-    '${_path([thread.sourceId, thread.boardId, thread.threadId])}';
+/// A thread opened in [tab], from the feed of [feed] when there is one, so that
+/// going back returns to where it was opened.
+String threadLocation(
+  ThreadKey thread, {
+  required Board? feed,
+  AppTab tab = AppTab.home,
+}) {
+  final from = tab == AppTab.saved
+      ? tab.location
+      : feedLocation(feed, tab: tab);
+  return '$from/thread/'
+      '${_path([thread.sourceId, thread.boardId, thread.threadId])}';
+}
 
 /// Where the board or thread that was opened last lives.
-String locationOf({required Board? board, required Thread? thread}) {
-  if (thread != null) return threadLocation(threadKeyOf(thread), feed: board);
-  return board != null ? feedLocation(board) : boardsLocation;
+String locationOf({
+  required Board? board,
+  required Thread? thread,
+  AppTab tab = AppTab.home,
+}) {
+  if (thread != null) {
+    return threadLocation(threadKeyOf(thread), feed: board, tab: tab);
+  }
+  return tab == AppTab.saved ? tab.location : feedLocation(board, tab: tab);
 }
 
 /// Builds the in-app router.
 ///
-/// On a phone every feed and thread is its own page, stacked on the list of
-/// boards, and each tab keeps its own stack. A wide screen shows them side by
-/// side instead, see [OrbixaShell]. Media opens above everything, so the pages
-/// stay as they are underneath.
-GoRouter createOrbixaRouter({String initialLocation = boardsLocation}) {
+/// On a phone every feed and thread is its own page, and each tab keeps its own
+/// stack of them. A wide screen shows them side by side instead, see
+/// [OrbixaShell]. Media opens above everything, so the pages stay as they are
+/// underneath.
+GoRouter createOrbixaRouter({String initialLocation = '/'}) {
   GoRoute threadRoute() => GoRoute(
     path: 'thread/:threadSourceId/:threadBoardId/:threadId',
     pageBuilder: (context, state) => NoTransitionPage(
@@ -63,10 +103,35 @@ GoRouter createOrbixaRouter({String initialLocation = boardsLocation}) {
     ),
   );
 
-  // One key for every feed, so picking another board tab changes the page in
-  // place instead of stacking a second one.
-  Page<void> feedPage(BoardKey? board) =>
-      NoTransitionPage(key: const ValueKey('feed'), child: FeedPage(board));
+  // One key for every feed of a tab, so picking another board tab changes the
+  // page in place instead of stacking a second one.
+  Page<void> feedPage(BoardKey? board, AppTab tab) => NoTransitionPage(
+    key: const ValueKey('feed'),
+    child: FeedPage(board, tab: tab),
+  );
+
+  GoRoute boardRoute(String path, AppTab tab) => GoRoute(
+    path: path,
+    pageBuilder: (_, state) => feedPage((
+      sourceId: state.pathParameters['sourceId']!,
+      boardId: state.pathParameters['boardId']!,
+    ), tab),
+    routes: [threadRoute()],
+  );
+
+  StatefulShellBranch branch(
+    AppTab tab,
+    Widget page, {
+    List<RouteBase> routes = const [],
+  }) => StatefulShellBranch(
+    routes: [
+      GoRoute(
+        path: tab.location,
+        pageBuilder: (_, _) => NoTransitionPage(child: page),
+        routes: routes,
+      ),
+    ],
+  );
 
   return GoRouter(
     initialLocation: initialLocation,
@@ -78,47 +143,27 @@ GoRouter createOrbixaRouter({String initialLocation = boardsLocation}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: PhoneTab.browse.location,
-                pageBuilder: (_, _) =>
-                    const NoTransitionPage(child: BoardsPage()),
-                routes: [
-                  GoRoute(
-                    path: 'starred',
-                    pageBuilder: (_, _) => feedPage(null),
-                    routes: [threadRoute()],
-                  ),
-                  GoRoute(
-                    path: 'board/:sourceId/:boardId',
-                    pageBuilder: (_, state) => feedPage((
-                      sourceId: state.pathParameters['sourceId']!,
-                      boardId: state.pathParameters['boardId']!,
-                    )),
-                    routes: [threadRoute()],
-                  ),
-                ],
+                path: AppTab.home.location,
+                pageBuilder: (_, _) => feedPage(null, AppTab.home),
+                routes: [threadRoute()],
               ),
+              boardRoute('/board/:sourceId/:boardId', AppTab.home),
             ],
           ),
-          StatefulShellBranch(
+          branch(
+            AppTab.search,
+            const SearchPage(),
             routes: [
-              GoRoute(
-                path: PhoneTab.media.location,
-                pageBuilder: (_, _) =>
-                    const NoTransitionPage(child: MediaPage()),
-              ),
+              boardRoute('board/:sourceId/:boardId', AppTab.search),
+              threadRoute(),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: PhoneTab.settings.location,
-                pageBuilder: (_, _) =>
-                    const NoTransitionPage(child: SettingsPage()),
-              ),
-            ],
-          ),
+          branch(AppTab.saved, const SavedPage(), routes: [threadRoute()]),
+          branch(AppTab.media, const MediaPage()),
+          branch(AppTab.settings, const SettingsPage()),
         ],
       ),
+      GoRoute(path: '/', redirect: (_, _) => AppTab.home.location),
       // A link to a thread names no feed, so going back shows its own board.
       GoRoute(
         path: '/thread/:sourceId/:boardId/:threadId',

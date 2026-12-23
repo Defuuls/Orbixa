@@ -1,0 +1,238 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:imageboard_database/imageboard_database.dart';
+
+import '../../app/library_service.dart';
+import '../../app/providers.dart';
+import '../../app/widgets/orbixa_search_field.dart';
+import '../../app/widgets/orbixa_status_view.dart';
+import '../../app/widgets/orbixa_tab_strip.dart';
+import '../boards/boards_pane.dart';
+import '../threads/thread_format.dart';
+
+enum _Results { top, latest, boards }
+
+/// Finds boards, and posts that were saved while reading.
+///
+/// Shows the boards of the picked site until something is typed.
+class SearchPane extends ConsumerStatefulWidget {
+  const SearchPane({super.key, this.onBoardSelected, this.onThreadSelected});
+
+  /// Called after a board was opened.
+  final VoidCallback? onBoardSelected;
+
+  /// Called after the thread of a post was opened.
+  final VoidCallback? onThreadSelected;
+
+  /// How long typing has to pause before the saved posts are searched. The
+  /// search runs on the thread that also draws the screen.
+  static const pause = Duration(milliseconds: 250);
+
+  @override
+  ConsumerState<SearchPane> createState() => _SearchPaneState();
+}
+
+class _SearchPaneState extends ConsumerState<SearchPane> {
+  final TextEditingController _field = TextEditingController();
+  Timer? _typing;
+  _Results _open = _Results.top;
+
+  /// What the results are for. Follows the field after a pause.
+  String _query = '';
+  List<SearchHit> _hits = const [];
+
+  @override
+  void dispose() {
+    _typing?.cancel();
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _onTyped(String text) {
+    _typing?.cancel();
+    if (text.trim().isEmpty) {
+      setState(() {
+        _query = '';
+        _hits = const [];
+      });
+      return;
+    }
+    _typing = Timer(SearchPane.pause, () {
+      if (text.trim() == _query || !mounted) return;
+      setState(() {
+        _query = text.trim();
+        _search();
+      });
+    });
+  }
+
+  void _search() {
+    if (_open == _Results.boards) return;
+    _hits = ref
+        .read(libraryServiceProvider)
+        .search(
+          _query,
+          limit: 50,
+          order: _open == _Results.latest
+              ? SearchOrder.latest
+              : SearchOrder.top,
+        );
+  }
+
+  void _show(_Results results) => setState(() {
+    _open = results;
+    _search();
+  });
+
+  void _clear() {
+    _field.clear();
+    _onTyped('');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: OrbixaSearchField(
+            controller: _field,
+            hintText: 'Search boards and saved posts',
+            onChanged: _onTyped,
+          ),
+        ),
+        if (_query.isNotEmpty) ...[
+          OrbixaTabStrip(
+            tabs: const {
+              _Results.top: 'Top',
+              _Results.latest: 'Latest',
+              _Results.boards: 'Boards',
+            },
+            selected: _open,
+            onSelected: _show,
+          ),
+          const Divider(height: 1, thickness: 1),
+        ],
+        Expanded(
+          child: _query.isEmpty || _open == _Results.boards
+              ? BoardsPane(
+                  filter: _query,
+                  onClearFilter: _clear,
+                  onBoardSelected: widget.onBoardSelected,
+                )
+              : _buildPosts(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPosts() {
+    // The best boards come first, so a board is found without changing tabs.
+    final boards = _open == _Results.top
+        ? matchingBoards(
+            ref.watch(boardsProvider).value ?? const [],
+            _query,
+          ).take(3).toList()
+        : const <Never>[];
+    if (boards.isEmpty && _hits.isEmpty) {
+      return OrbixaStatusView(
+        icon: Icons.search_off_rounded,
+        title: 'Nothing found for "$_query"',
+        message: 'Search covers threads you have opened or archived.',
+      );
+    }
+    final starredIds = {
+      for (final f in ref.watch(starredBoardsProvider))
+        '${f.sourceId}:${f.boardId}',
+    };
+    final library = ref.read(libraryServiceProvider);
+    return ListView.separated(
+      // Each query and order starts at the top.
+      key: ValueKey((_query, _open)),
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      itemCount: boards.length + _hits.length,
+      separatorBuilder: (_, _) => const Divider(height: 1, thickness: 1),
+      itemBuilder: (context, index) {
+        if (index < boards.length) {
+          final board = boards[index];
+          return BoardTile(
+            board: board,
+            isStarred: starredIds.contains(board.scopedId),
+            onToggleStar: () => library.toggleBoard(
+              board,
+              sourceName: ref.read(selectedSourceProvider)?.name,
+            ),
+            onTap: () {
+              library.openBoard(board);
+              widget.onBoardSelected?.call();
+            },
+          );
+        }
+        return _HitTile(
+          hit: _hits[index - boards.length],
+          onTap: (hit) {
+            library.openThread(
+              sourceId: hit.sourceId,
+              boardId: hit.boardId,
+              threadId: hit.threadId,
+              title: hit.subject.isEmpty ? null : hit.subject,
+            );
+            widget.onThreadSelected?.call();
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Makes the words that were searched for bold.
+TextSpan _emphasizeMatches(String snippet) {
+  final (first, rest) = switch (snippet.split(SearchHit.matchStart)) {
+    [final first, ...final rest] => (first, rest),
+    _ => ('', const <String>[]),
+  };
+  return TextSpan(
+    children: [
+      TextSpan(text: first),
+      for (final part in rest) ...[
+        TextSpan(
+          text: part.split(SearchHit.matchEnd).first,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        TextSpan(text: part.split(SearchHit.matchEnd).skip(1).join()),
+      ],
+    ],
+  );
+}
+
+class _HitTile extends StatelessWidget {
+  const _HitTile({required this.hit, required this.onTap});
+
+  final SearchHit hit;
+  final ValueChanged<SearchHit> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final postedAt = hit.postedAt;
+    return ListTile(
+      title: Text(
+        [
+          '/${hit.boardId}/',
+          hit.subject.isNotEmpty ? hit.subject : '#${hit.threadId}',
+        ].join(' '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text.rich(
+        _emphasizeMatches(hit.snippet),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: postedAt == null ? null : Text(formatAge(postedAt)),
+      onTap: () => onTap(hit),
+    );
+  }
+}

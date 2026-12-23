@@ -56,8 +56,7 @@ extension on SettingsDestination {
       'Plugins, manual HTTPS sources, and imageboards.net sync',
     SettingsDestination.playback =>
       'Video, keybindings, and catalog swipe gestures',
-    SettingsDestination.about =>
-      'Appearance, favorites, history, version, and onboarding',
+    SettingsDestination.about => 'Appearance, version, and onboarding',
     SettingsDestination.archives =>
       'Auto-archive, quota, filename template, and Portable Vault',
   };
@@ -72,28 +71,19 @@ extension on SettingsDestination {
   };
 }
 
-/// Settings, Plugin Ecosystem Manager, FTS5 Search, Content Filtering, Favorites, and History.
+/// Settings, sources, content filters, storage, and archives.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({
-    super.key,
-    this.destination,
-    this.onNavigateToCatalog,
-    this.onNavigateToThread,
-  });
+  const SettingsScreen({super.key, this.destination});
 
   /// When null, shows the Settings hub (destinations + search). When set, shows
   /// that destination's controls (typically pushed from the hub).
   final SettingsDestination? destination;
-
-  final VoidCallback? onNavigateToCatalog;
-  final VoidCallback? onNavigateToThread;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  String _searchQuery = '';
   String _settingsFilter = '';
   bool _isClearingHistory = false;
   bool _isClearingCache = false;
@@ -102,14 +92,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _isRegisteringSource = false;
   int _storageRefreshTick = 0;
   final TextEditingController _settingsSearchCtrl = TextEditingController();
-  final TextEditingController _searchCtrl = TextEditingController();
   final TextEditingController _muteCtrl = TextEditingController();
   final TextEditingController _highlightCtrl = TextEditingController();
 
   @override
   void dispose() {
     _settingsSearchCtrl.dispose();
-    _searchCtrl.dispose();
     _muteCtrl.dispose();
     _highlightCtrl.dispose();
     super.dispose();
@@ -128,11 +116,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _openDestination(SettingsDestination destination) {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(
-          destination: destination,
-          onNavigateToCatalog: widget.onNavigateToCatalog,
-          onNavigateToThread: widget.onNavigateToThread,
-        ),
+        builder: (_) => SettingsScreen(destination: destination),
       ),
     );
   }
@@ -143,15 +127,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final plugins = registry.allPluginMetadata;
     final sources = ref.watch(sourcesProvider);
     final db = ref.watch(databaseProvider);
-    final favorites = ref.watch(favoritesListProvider);
     final muted = ref.watch(mutedKeywordsProvider);
     final highlighted = ref.watch(highlightedKeywordsProvider);
     final archivesEnabled = ref.watch(archivesEnabledProvider);
     final downloadLocation = ref.watch(downloadLocationProvider);
     final library = ref.watch(libraryServiceProvider);
-    final history = library.recentHistory();
-    final trimmedQuery = _searchQuery.trim();
-    final hits = library.search(trimmedQuery);
 
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -678,66 +658,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
           ),
-        ],
-        if (_showsDestination(SettingsDestination.privacy) &&
-            _showSection('search saved posts index titles filenames')) ...[
-          const SizedBox(height: 16),
-          Text(
-            'Search saved posts',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: 'Search archived titles, posts, filenames...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    )
-                  : null,
-            ),
-            onChanged: (v) => setState(() => _searchQuery = v),
-          ),
-          if (trimmedQuery.isNotEmpty && hits.isEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              'No indexed posts matching "$trimmedQuery".',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ] else if (hits.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            ...hits.map(
-              (h) => ListTile(
-                title: Text(
-                  '/${h.boardId}/ #${h.threadId} • ${h.author}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  h.snippet,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => _openThread(
-                  sourceId: h.sourceId,
-                  boardId: h.boardId,
-                  threadId: h.threadId,
-                  title: h.subject.isNotEmpty
-                      ? h.subject
-                      : '/${h.boardId}/ #${h.threadId}',
-                ),
-              ),
-            ),
-          ],
         ],
         if (_showsDestination(SettingsDestination.privacy) &&
             _showSection(
@@ -1614,79 +1534,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           }),
         ],
         if (_showsDestination(SettingsDestination.about) &&
-            _showSection('favorites saved bookmark star')) ...[
-          const SizedBox(height: 20),
-          Text(
-            'Favorites (${favorites.length})',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          if (favorites.isEmpty)
-            const Text('No favorites saved yet.')
-          else
-            ...favorites.map(
-              (f) => ListTile(
-                leading: Icon(
-                  f.kind == FavoriteKind.board
-                      ? Icons.star_rounded
-                      : Icons.bookmark_rounded,
-                ),
-                title: Text(
-                  f.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  f.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => _openFavorite(f),
-                trailing: IconButton(
-                  tooltip: 'Remove from Favorites',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () {
-                    library.removeFavorite(f.id);
-                  },
-                ),
-              ),
-            ),
-        ],
-        if (_showsDestination(SettingsDestination.about) &&
-            _showSection('history recent visited')) ...[
-          const SizedBox(height: 20),
-          Text(
-            'Recent History (${history.length})',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          if (history.isEmpty)
-            const Text('No browsing history yet.')
-          else
-            ...history.map(
-              (h) => ListTile(
-                leading: const Icon(Icons.history_rounded),
-                title: Text(
-                  h.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  '/${h.boardId}/ #${h.threadId}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () => _openThread(
-                  sourceId: h.sourceId,
-                  boardId: h.boardId,
-                  threadId: h.threadId,
-                  title: h.title,
-                  timestamp: h.visitedAt,
-                ),
-              ),
-            ),
-        ],
-        if (_showsDestination(SettingsDestination.about) &&
             _showSection(
               'about version release testflight android onboarding welcome replay what\'s new changelog notes',
             )) ...[
@@ -2059,51 +1906,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         setState(() => _isClearingCache = false);
       }
     }
-  }
-
-  void _leaveDestinationIfNeeded() {
-    if (widget.destination == null) return;
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
-    }
-  }
-
-  void _openThread({
-    required String sourceId,
-    required String boardId,
-    required String threadId,
-    required String title,
-    DateTime? timestamp,
-  }) {
-    ref
-        .read(libraryServiceProvider)
-        .openThread(
-          sourceId: sourceId,
-          boardId: boardId,
-          threadId: threadId,
-          title: title,
-          timestamp: timestamp,
-        );
-    _leaveDestinationIfNeeded();
-    widget.onNavigateToThread?.call();
-  }
-
-  void _openFavorite(Favorite fav) {
-    if (fav.kind == FavoriteKind.thread && fav.threadId != null) {
-      _openThread(
-        sourceId: fav.sourceId,
-        boardId: fav.boardId,
-        threadId: fav.threadId!,
-        title: fav.title,
-        timestamp: fav.createdAt,
-      );
-      return;
-    }
-
-    ref.read(libraryServiceProvider).openFavoriteBoard(fav, switchSource: true);
-    _leaveDestinationIfNeeded();
-    widget.onNavigateToCatalog?.call();
   }
 }
 

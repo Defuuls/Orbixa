@@ -267,7 +267,7 @@ void main() {
               boardsProvider.overrideWith((_) async => const [board]),
               catalogProvider.overrideWith((_, _) async => const []),
             ],
-            child: const OrbixaApp(),
+            child: const OrbixaApp(initialLocation: '/search'),
           ),
         );
         await tester.pumpAndSettle();

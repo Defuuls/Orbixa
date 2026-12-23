@@ -6,13 +6,15 @@ import 'package:go_router/go_router.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/app_router.dart';
+import 'package:orbixa/app/library_service.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
-import 'package:orbixa/features/boards/boards_pane.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/media/media_library_pane.dart';
 import 'package:orbixa/features/media/media_viewer_screen.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
+import 'package:orbixa/features/saved/saved_pane.dart';
+import 'package:orbixa/features/search/search_pane.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:orbixa/main.dart';
@@ -57,6 +59,8 @@ final Map<String, List<Thread>> _boards = {
 void main() {
   late OrbixaDatabase db;
   late ProviderContainer container;
+  final threadLoads = <String>[];
+  final feedLoads = <String>[];
 
   Future<void> open(
     WidgetTester tester, {
@@ -65,6 +69,8 @@ void main() {
     List<Board> starred = const [],
     void Function(ProviderContainer container)? before,
   }) async {
+    threadLoads.clear();
+    feedLoads.clear();
     db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
     for (final board in starred) {
@@ -88,18 +94,22 @@ void main() {
         databaseProvider.overrideWithValue(db),
         onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
         boardsProvider.overrideWith((_) async => const [_g, _v]),
-        catalogProvider.overrideWith((_, key) async => _boards[key.boardId]!),
+        catalogProvider.overrideWith((_, key) async {
+          feedLoads.add(key.boardId);
+          return _boards[key.boardId]!;
+        }),
         starredCatalogProvider.overrideWith(
           (_) async => StarredCatalogResult(
             threads: _boards.values.expand((t) => t).toList(),
             totalBoards: starred.length,
           ),
         ),
-        threadProvider.overrideWith(
-          (_, key) async => _boards[key.boardId]!.firstWhere(
+        threadProvider.overrideWith((_, key) async {
+          threadLoads.add(key.threadId);
+          return _boards[key.boardId]!.firstWhere(
             (t) => t.threadId == key.threadId,
-          ),
-        ),
+          );
+        }),
       ],
     );
     addTearDown(container.dispose);
@@ -142,6 +152,21 @@ void main() {
       .map((s) => s.position)
       .firstWhere((p) => p.axis == Axis.vertical && p.maxScrollExtent > 0);
 
+  Future<void> openTab(WidgetTester tester, AppTab tab) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(OrbixaTabBar),
+        matching: find.text(tab.label),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openDrawer(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Navigation menu'));
+    await tester.pumpAndSettle();
+  }
+
   Finder openingPost(int threadId) => find.descendant(
     of: find.byType(ThreadPane),
     matching: find.text('Opening post of $threadId'),
@@ -178,64 +203,184 @@ void main() {
       );
     });
 
-    test('start at the thread, else the board, else the boards', () {
+    test('start at the thread, else the board, else Home', () {
       final thread = _thread(_g, 100);
-      expect(locationOf(board: null, thread: null), '/');
+      expect(locationOf(board: null, thread: null), '/starred');
       expect(locationOf(board: _g, thread: null), '/board/fourchan/g');
       expect(
         locationOf(board: _v, thread: thread),
         '/board/fourchan/v/thread/fourchan/g/100',
       );
     });
+
+    test('stay in the tab they were opened in', () {
+      final thread = _thread(_g, 100);
+      String at(AppTab tab, {Board? board, Thread? thread}) =>
+          locationOf(board: board, thread: thread, tab: tab);
+      expect(at(AppTab.search), '/search');
+      expect(at(AppTab.search, board: _g), '/search/board/fourchan/g');
+      expect(
+        at(AppTab.search, board: _g, thread: thread),
+        '/search/board/fourchan/g/thread/fourchan/g/100',
+      );
+      expect(
+        at(AppTab.search, thread: thread),
+        '/search/thread/fourchan/g/100',
+      );
+      expect(at(AppTab.saved, board: _g), '/saved');
+      expect(
+        at(AppTab.saved, board: _g, thread: thread),
+        '/saved/thread/fourchan/g/100',
+      );
+      // Media and Settings show no feeds.
+      expect(at(AppTab.media, board: _g), '/board/fourchan/g');
+    });
   });
 
   group('on a phone', () {
     testWidgets('each board and thread is its own page', (tester) async {
-      await open(tester);
-      expect(location(tester), '/');
-
+      await open(tester, starred: const [_g]);
+      expect(location(tester), '/starred');
+      await openTab(tester, AppTab.search);
+      expect(location(tester), '/search');
       await tapText(tester, '/g/ — Technology');
-      expect(location(tester), '/board/fourchan/g');
+      expect(location(tester), '/search/board/fourchan/g');
       await tapText(tester, 'Thread 100');
-      expect(location(tester), '/board/fourchan/g/thread/fourchan/g/100');
+      expect(
+        location(tester),
+        '/search/board/fourchan/g/thread/fourchan/g/100',
+      );
       expect(openingPost(100), findsOneWidget);
     });
 
-    testWidgets('Back goes thread, feed, boards, then leaves the app', (
+    testWidgets('Back goes thread, feed, Search, Home, then leaves the app', (
       tester,
     ) async {
       final exits = watchExit(tester);
-      await open(tester);
+      await open(tester, starred: const [_v]);
+      await openTab(tester, AppTab.search);
       await tapText(tester, '/g/ — Technology');
       await tapText(tester, 'Thread 100');
 
       await back(tester);
-      expect(find.byType(ThreadPane), findsNothing);
-      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(location(tester), '/search/board/fourchan/g');
       await back(tester);
-      expect(find.byType(CatalogPane), findsNothing);
-      expect(find.byType(BoardsPane), findsOneWidget);
+      expect(location(tester), '/search');
+      expect(find.byType(SearchPane), findsOneWidget);
+      await back(tester);
+      expect(location(tester), '/starred');
       expect(exits, isEmpty);
       await back(tester);
       expect(exits, hasLength(1));
     });
 
     testWidgets('the header arrow goes back one page', (tester) async {
-      await open(tester);
-      await tapText(tester, '/g/ — Technology');
+      await open(tester, at: '/search/board/fourchan/g');
       await tapText(tester, 'Thread 100');
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(location(tester), '/board/fourchan/g');
+      expect(location(tester), '/search/board/fourchan/g');
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(location(tester), '/');
+      expect(location(tester), '/search');
       expect(find.byTooltip('Navigation menu'), findsOneWidget);
     });
 
-    testWidgets('a feed stays where it was under a thread', (tester) async {
-      await open(tester);
+    testWidgets('each tab stays where it was left', (tester) async {
+      await open(tester, starred: const [_g, _v]);
+      await tapText(tester, 'Thread 100');
+      await openTab(tester, AppTab.search);
+      await tapText(tester, '/v/ — Video Games');
+      await tapText(tester, 'Thread 7200');
+      expect(openingPost(7200), findsOneWidget);
+
+      await openTab(tester, AppTab.home);
+      expect(openingPost(100), findsOneWidget);
+      // The header and the next launch follow the tab on the screen.
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Thread 100'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        container.read(selectedThreadSummaryProvider)?.displayTitle,
+        'Thread 100',
+      );
+
+      await openTab(tester, AppTab.search);
+      expect(openingPost(7200), findsOneWidget);
+      expect(container.read(selectedBoardProvider)?.boardId, 'v');
+    });
+
+    testWidgets('pressing the open tab goes back to its start', (tester) async {
+      await open(tester, at: '/search/board/fourchan/g/thread/fourchan/g/100');
+      await openTab(tester, AppTab.search);
+      expect(location(tester), '/search');
+    });
+
+    testWidgets('only the page on top is loaded', (tester) async {
+      await open(tester, at: '/board/fourchan/g/thread/fourchan/g/100');
+      expect(find.byType(CatalogPane, skipOffstage: false), findsNothing);
+      expect(feedLoads, isEmpty);
+      await openTab(tester, AppTab.media);
+      expect(find.byType(CatalogPane, skipOffstage: false), findsNothing);
+      expect(find.byType(ThreadPane, skipOffstage: false), findsOneWidget);
+      await openTab(tester, AppTab.home);
+      await back(tester);
+      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(find.byType(ThreadPane, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('a hidden thread does not refresh itself', (tester) async {
+      await open(tester, at: '/board/fourchan/g/thread/fourchan/g/100');
+      container.read(threadAutoRefreshProvider.notifier).state = true;
+      await tester.pump();
+      threadLoads.clear();
+      await openTab(tester, AppTab.media);
+      await tester.pump(const Duration(seconds: 100));
+      expect(threadLoads, isEmpty);
+      await openTab(tester, AppTab.home);
+      await tester.pump(const Duration(seconds: 46));
+      await tester.pumpAndSettle();
+      expect(threadLoads, ['100']);
+    });
+
+    testWidgets('typed text survives opening a result', (tester) async {
+      await open(tester, at: '/search');
+      await tester.enterText(find.byType(TextField), 'tech');
+      await tester.pump(SearchPane.pause);
+      await tester.pumpAndSettle();
       await tapText(tester, '/g/ — Technology');
+      expect(location(tester), '/search/board/fourchan/g');
+      await back(tester);
+      expect(find.widgetWithText(TextField, 'tech'), findsOneWidget);
+      expect(find.text('/g/ — Technology'), findsOneWidget);
+    });
+
+    testWidgets('a feed opened from Search has no board tabs', (tester) async {
+      await open(tester, at: '/search/board/fourchan/g', starred: const [_v]);
+      expect(find.text('All Starred (1)'), findsNothing);
+    });
+
+    testWidgets('a bookmark opens above Saved', (tester) async {
+      await open(
+        tester,
+        before: (container) => container
+            .read(libraryServiceProvider)
+            .toggleThread(_boards['g']!.first),
+      );
+      await openTab(tester, AppTab.saved);
+      await tapText(tester, 'Thread 100');
+      expect(location(tester), '/saved/thread/fourchan/g/100');
+      expect(openingPost(100), findsOneWidget);
+      await back(tester);
+      expect(find.byType(SavedPane), findsOneWidget);
+    });
+
+    testWidgets('a feed stays where it was under a thread', (tester) async {
+      await open(tester, at: '/board/fourchan/g');
       scrollOf(tester, CatalogPane).jumpTo(600);
       await tester.pumpAndSettle();
       final row = find.textContaining('Thread ').hitTestable().first;
@@ -247,7 +392,7 @@ void main() {
     });
 
     testWidgets('a feed opens where it was left', (tester) async {
-      await open(tester);
+      await open(tester, at: '/search');
       await tapText(tester, '/g/ — Technology');
       await tester.drag(find.byType(CatalogPane), const Offset(0, -500));
       await tester.pumpAndSettle();
@@ -261,8 +406,7 @@ void main() {
     testWidgets('two threads read in turn keep their own places', (
       tester,
     ) async {
-      await open(tester);
-      await tapText(tester, '/g/ — Technology');
+      await open(tester, at: '/board/fourchan/g');
       await tapText(tester, 'Thread 100');
       scrollOf(tester, ThreadPane).jumpTo(500);
       await tester.pumpAndSettle();
@@ -284,8 +428,9 @@ void main() {
       expect(find.byType(CatalogPane, skipOffstage: false), findsOneWidget);
       await tapText(tester, 'All Starred (2)');
       expect(location(tester), '/starred');
+      await tapText(tester, '/v/');
       await back(tester);
-      expect(location(tester), '/');
+      expect(location(tester), '/starred');
     });
 
     testWidgets('a thread opened from Starred goes back to Starred', (
@@ -311,28 +456,85 @@ void main() {
     ) async {
       final exits = watchExit(tester);
       await open(tester, at: '/thread/fourchan/g/100');
+      await openTab(tester, AppTab.media);
+      expect(find.byType(MediaLibraryPane), findsOneWidget);
+      expect(find.byType(ThreadPane), findsNothing);
+      await openDrawer(tester);
       await tapText(tester, 'Settings');
       expect(find.byType(SettingsScreen), findsOneWidget);
-      expect(find.byType(ThreadPane), findsNothing);
-      await tapText(tester, 'Media');
+      expect(find.byType(OrbixaTabBar), findsNothing);
+      await back(tester);
       expect(find.byType(MediaLibraryPane), findsOneWidget);
       await back(tester);
       expect(openingPost(100), findsOneWidget);
       expect(exits, isEmpty);
     });
 
+    testWidgets('the drawer opens a starred board in Home', (tester) async {
+      await open(tester, at: '/saved', starred: const [_g, _v]);
+      await openDrawer(tester);
+      await tapText(tester, 'Video Games');
+      expect(location(tester), '/board/fourchan/v');
+      expect(find.byType(Drawer), findsNothing);
+    });
+
+    testWidgets('the drawer holds the privacy switches', (tester) async {
+      await open(tester);
+      expect(find.byTooltip('Offline Mode: On'), findsNothing);
+      await openDrawer(tester);
+      await tapText(tester, 'Offline Mode');
+      await tapText(tester, 'Stealth Privacy Mode');
+      expect(container.read(offlineOnlyProvider), isTrue);
+      expect(container.read(stealthPrivacyModeProvider), isTrue);
+      await back(tester);
+      // The header says so while they are on, and leads back to them.
+      final status = find.byTooltip('Offline Mode: On\nStealth Privacy: On');
+      await tester.tap(status);
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+    });
+
+    testWidgets('Back closes the drawer before the page behind it', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        at: '/thread/fourchan/g/100',
+        before: (container) =>
+            container.read(offlineOnlyProvider.notifier).state = true,
+      );
+      await tester.tap(find.byTooltip('Offline Mode: On'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+      await back(tester);
+      expect(find.byType(Drawer), findsNothing);
+      expect(openingPost(100), findsOneWidget);
+    });
+
+    testWidgets('a swipe opens the drawer, or goes back on a page', (
+      tester,
+    ) async {
+      await open(tester, at: '/saved');
+      await tester.fling(find.byType(SavedPane), const Offset(200, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsOneWidget);
+      // Back closes the drawer, and nothing else.
+      await back(tester);
+      expect(find.byType(Drawer), findsNothing);
+      expect(location(tester), '/saved');
+      router(tester).go('/settings');
+      await tester.pumpAndSettle();
+      await tester.flingFrom(const Offset(5, 400), const Offset(200, 0), 800);
+      await tester.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+      expect(location(tester), '/saved');
+    });
+
     testWidgets('the slash key opens the feed with its filter ready', (
       tester,
     ) async {
-      await open(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.slash);
-      await tester.pumpAndSettle();
-      // No board was picked, so there is no feed to filter yet.
-      expect(location(tester), '/starred');
-      expect(tester.takeException(), isNull);
-
+      await open(tester, at: '/saved');
       container.read(selectedBoardProvider.notifier).state = _g;
-      await back(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.slash);
       await tester.pumpAndSettle();
       expect(location(tester), '/board/fourchan/g');
@@ -343,6 +545,40 @@ void main() {
         ),
       );
       expect(field.focusNode!.hasFocus, isTrue);
+    });
+  });
+
+  group('Home without starred boards', () {
+    testWidgets('lets a reader pick boards, then shows their feed', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text('Pick your boards'), findsOneWidget);
+      expect(find.byType(CatalogPane), findsNothing);
+      final done = find.widgetWithText(FilledButton, 'Done');
+      expect(tester.widget<FilledButton>(done).onPressed, isNull);
+
+      // A tap on the row stars it, and the picker stays for the next one.
+      await tapText(tester, '/g/ — Technology');
+      await tester.enterText(find.byType(TextField), 'video');
+      await tester.pumpAndSettle();
+      expect(find.text('/g/ — Technology'), findsNothing);
+      await tapText(tester, '/v/ — Video Games');
+      expect(find.textContaining('2 picked'), findsOneWidget);
+      expect(location(tester), '/starred');
+
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(find.text('All Starred (2)'), findsOneWidget);
+    });
+
+    testWidgets('comes back when the last star is removed', (tester) async {
+      await open(tester, starred: const [_g]);
+      expect(find.byType(CatalogPane), findsOneWidget);
+      container.read(libraryServiceProvider).toggleBoard(_g);
+      await tester.pumpAndSettle();
+      expect(find.text('Pick your boards'), findsOneWidget);
     });
   });
 
@@ -359,7 +595,7 @@ void main() {
       expect(location(tester), '/board/fourchan/g');
       expect(find.text('Technology'), findsOneWidget);
       await back(tester);
-      expect(location(tester), '/');
+      expect(location(tester), '/starred');
     });
 
     testWidgets('to a board open its feed', (tester) async {
@@ -368,9 +604,8 @@ void main() {
       expect(container.read(selectedBoardProvider)?.boardId, 'v');
     });
 
-    testWidgets('that arrive in another tab switch to Browse', (tester) async {
-      await open(tester);
-      await tapText(tester, 'Settings');
+    testWidgets('that arrive in another tab switch to Home', (tester) async {
+      await open(tester, at: '/settings');
       router(tester).go('/thread/fourchan/v/7100');
       await tester.pumpAndSettle();
       expect(openingPost(7100), findsOneWidget);
@@ -379,7 +614,6 @@ void main() {
 
     testWidgets('on a wide screen fill the panes', (tester) async {
       await open(tester, at: '/thread/fourchan/g/200', size: _wide);
-      expect(find.byType(BoardsPane), findsOneWidget);
       expect(find.byType(CatalogPane), findsOneWidget);
       expect(openingPost(200), findsOneWidget);
     });
@@ -402,12 +636,10 @@ void main() {
     testWidgets('back to narrow without a new choice keeps the page', (
       tester,
     ) async {
-      await open(tester);
-      await tapText(tester, '/g/ — Technology');
+      await open(tester, at: '/board/fourchan/g');
       await tapText(tester, 'Thread 100');
       await back(tester);
       await resize(tester, _wide);
-      expect(find.byType(BoardsPane), findsOneWidget);
       expect(find.byType(CatalogPane, skipOffstage: false), findsOneWidget);
       await resize(tester, _phone);
       expect(location(tester), '/board/fourchan/g');
@@ -415,8 +647,8 @@ void main() {
     });
 
     testWidgets('opens what was picked side by side', (tester) async {
-      await open(tester, size: _wide);
-      await tapText(tester, '/g/ — Technology');
+      await open(tester, size: _wide, starred: const [_g]);
+      await tapText(tester, '/g/');
       await tapText(tester, 'Thread 100');
       await resize(tester, _phone);
       expect(location(tester), '/board/fourchan/g/thread/fourchan/g/100');
@@ -424,18 +656,18 @@ void main() {
     });
 
     testWidgets('waits until Settings is closed', (tester) async {
-      await open(tester, size: _wide);
-      await tapText(tester, '/g/ — Technology');
+      await open(tester, size: _wide, starred: const [_g]);
+      await tapText(tester, '/g/');
       await tapText(tester, 'Settings');
       await resize(tester, _phone);
       expect(find.byType(SettingsScreen), findsOneWidget);
-      await tapText(tester, 'Browse');
+      await back(tester);
       expect(location(tester), '/board/fourchan/g');
     });
 
     testWidgets('keeps the media viewer open', (tester) async {
-      await open(tester, size: _wide);
-      await tapText(tester, '/g/ — Technology');
+      await open(tester, size: _wide, starred: const [_g]);
+      await tapText(tester, '/g/');
       await tapText(tester, 'Thread 100');
       router(tester).push<void>('/thread/fourchan/g/100/media/1');
       await tester.pumpAndSettle();
@@ -455,6 +687,85 @@ void main() {
       await back(tester);
       expect(exits, hasLength(1));
       expect(openingPost(100), findsOneWidget);
+    });
+  });
+
+  group('on a wide screen', () {
+    testWidgets('the tabs are the left menu', (tester) async {
+      await open(tester, size: _wide, starred: const [_g]);
+      expect(find.byType(OrbixaTabBar), findsNothing);
+      for (final tab in AppTab.values) {
+        expect(
+          find.descendant(
+            of: find.byType(NavigationRail),
+            matching: find.text(tab.label),
+          ),
+          findsOneWidget,
+        );
+      }
+    });
+
+    testWidgets('Search shows its list, the feed and the thread', (
+      tester,
+    ) async {
+      await open(tester, size: _wide, starred: const [_v]);
+      await tapText(tester, 'Search');
+      expect(find.byType(SearchPane), findsOneWidget);
+      expect(find.byType(CatalogPane), findsNothing);
+      await tapText(tester, '/g/ — Technology');
+      await tapText(tester, 'Thread 100');
+      expect(find.byType(SearchPane), findsOneWidget);
+      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(openingPost(100), findsOneWidget);
+      await resize(tester, _phone);
+      expect(
+        location(tester),
+        '/search/board/fourchan/g/thread/fourchan/g/100',
+      );
+    });
+
+    testWidgets('Saved shows its list beside the thread', (tester) async {
+      await open(
+        tester,
+        size: _wide,
+        before: (container) => container
+            .read(libraryServiceProvider)
+            .toggleThread(_boards['g']!.first),
+      );
+      await tapText(tester, 'Saved');
+      await tapText(tester, 'Thread 100');
+      expect(find.byType(SavedPane), findsOneWidget);
+      expect(find.byType(CatalogPane), findsNothing);
+      expect(openingPost(100), findsOneWidget);
+      await resize(tester, _phone);
+      expect(location(tester), '/saved/thread/fourchan/g/100');
+    });
+
+    testWidgets('picking Search brings back a list that was hidden', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        size: const Size(820, 1100),
+        at: '/thread/fourchan/g/100',
+        before: (container) =>
+            container.read(tabletLeftCollapsedProvider.notifier).state = true,
+      );
+      expect(openingPost(100), findsOneWidget);
+      await tapText(tester, 'Search');
+      expect(find.byType(SearchPane), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await resize(tester, _wide);
+      expect(find.byType(SearchPane), findsOneWidget);
+    });
+
+    testWidgets('Ctrl and a number opens a tab', (tester) async {
+      await open(tester, size: _wide);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedPane), findsOneWidget);
     });
   });
 

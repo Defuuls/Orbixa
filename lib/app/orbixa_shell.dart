@@ -6,15 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
-import '../features/archives/archives_screen.dart';
-import '../features/boards/boards_pane.dart';
+import '../features/boards/home_feed.dart';
 import '../features/catalogs/catalog_pane.dart';
-import '../features/downloads/downloads_screen.dart';
 import '../features/media/clear_media_cache.dart';
-import '../features/media/media_library_pane.dart';
 import '../features/media/pinned_media_overlay.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/whats_new_sheet.dart';
+import '../features/saved/saved_pane.dart';
+import '../features/search/search_pane.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import '../platform/device_performance.dart';
@@ -23,6 +22,7 @@ import 'library_service.dart';
 import 'phone_pages.dart';
 import 'providers.dart';
 import 'theme.dart';
+import 'widgets/orbixa_tab_strip.dart';
 
 /// Everything around the pages: the header, the tab bar or the side menu.
 ///
@@ -51,11 +51,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   // Sub-step within the Media tab: 0 = Library, 1 = Archives, 2 = Downloads
   int _mediaSubTab = 0;
 
-  // 0 = Browse, 1 = Media, 2 = Archives, 3 = Downloads, 4 = Settings
-  int _section = 0;
-  // Portrait iPad overrides. Null follows the selection: boards until a
-  // thread is open, catalog once a board is chosen.
-  bool? _portraitBoardsCollapsed;
+  /// Where the arrow in Settings goes back to.
+  AppTab _tabBeforeSettings = AppTab.home;
+  // Portrait iPad overrides. Null follows the selection: the list of the tab
+  // shows until a thread is open.
+  bool? _portraitSideCollapsed;
   bool? _portraitCatalogCollapsed;
   String? _trackedBoardId;
   String? _trackedThreadId;
@@ -66,8 +66,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   /// router doesn't follow what is opened side by side.
   ({String? board, String? thread})? _selectionWhenWidened;
 
-  PhoneTab get _phoneTab =>
-      PhoneTab.values[widget.navigationShell.currentIndex];
+  AppTab get _tab => AppTab.values[widget.navigationShell.currentIndex];
 
   /// The board of the open feed. Null when it shows all starred boards.
   BoardKey? get _feedBoard {
@@ -90,19 +89,37 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     return null;
   }
 
-  /// Whether the list of boards is open, with nothing on top of it.
-  bool get _onBoards => widget.state.uri.path == boardsLocation;
+  /// Whether a feed or a thread is open on top of the start of its tab. The
+  /// boards of Home are tabs, not pages on top of it.
+  bool get _isDrillIn =>
+      _openThread != null || (_tab == AppTab.search && _feedBoard != null);
 
+  /// The place of the board and thread opened last, in the open tab.
   String get _selectionLocation => locationOf(
     board: ref.read(selectedBoardProvider),
     thread: ref.read(selectedThreadSummaryProvider),
+    tab: _tab,
   );
 
+  final _phoneScaffold = GlobalKey<ScaffoldState>();
+
+  /// Android's Back closes an open drawer first, whatever page is behind it.
+  Future<bool> _closeDrawerOnBack() async {
+    final scaffold = _phoneScaffold.currentState;
+    if (scaffold == null || !scaffold.isDrawerOpen) return false;
+    scaffold.closeDrawer();
+    return true;
+  }
+
   void _handlePhoneBack() {
-    if (_phoneTab != PhoneTab.browse) {
-      _setSection(0);
-    } else if (!_onBoards) {
+    if (_isDrillIn) {
       context.pop();
+    } else if (_tab == AppTab.settings) {
+      _openTab(_tabBeforeSettings);
+    } else if (_tab == AppTab.home) {
+      context.go(AppTab.home.location);
+    } else {
+      _openTab(AppTab.home);
     }
   }
 
@@ -110,28 +127,15 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _section = _firstSectionOf(_phoneTab);
   }
 
   @override
   void didUpdateWidget(OrbixaShell oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.state.uri != oldWidget.state.uri) _phoneBarVisible = true;
-    // A link or a page can switch tabs too, not only the menu.
-    if (_tabOf(_section) != _phoneTab) _section = _firstSectionOf(_phoneTab);
+    final before = AppTab.values[oldWidget.navigationShell.currentIndex];
+    if (before != AppTab.settings) _tabBeforeSettings = before;
   }
-
-  static PhoneTab _tabOf(int section) => switch (section) {
-    0 => PhoneTab.browse,
-    4 => PhoneTab.settings,
-    _ => PhoneTab.media,
-  };
-
-  int _firstSectionOf(PhoneTab tab) => switch (tab) {
-    PhoneTab.browse => 0,
-    PhoneTab.media => 1 + _mediaSubTab,
-    PhoneTab.settings => 4,
-  };
 
   @override
   void dispose() {
@@ -152,65 +156,78 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     }
   }
 
-  /// Opens a part of the app, and [location] in it when given.
-  void _setSection(int section, {String? location}) {
-    final resolved = (section == 2 && !ref.read(archivesEnabledProvider))
-        ? 1
-        : section;
+  /// Opens a tab where it was left. Pressing the open tab again goes back to its
+  /// start.
+  void _openTab(AppTab tab) {
     setState(() {
-      _section = resolved;
       _phoneBarVisible = true;
-      if (_tabOf(resolved) == PhoneTab.media) _mediaSubTab = resolved - 1;
+      // Side by side, picking Search or Saved asks for its list.
+      _portraitSideCollapsed = false;
     });
-    if (location != null) {
-      context.go(location);
-    } else if (_tabOf(resolved) != _phoneTab) {
-      widget.navigationShell.goBranch(_tabOf(resolved).index);
+    if ((tab == AppTab.search || tab == AppTab.saved) &&
+        ref.read(tabletLeftCollapsedProvider)) {
+      ref.read(tabletLeftCollapsedProvider.notifier).state = false;
     }
+    widget.navigationShell.goBranch(tab.index, initialLocation: tab == _tab);
   }
 
-  void _openSelectedFeed() =>
-      _setSection(0, location: feedLocation(ref.read(selectedBoardProvider)));
+  void _openMediaSection(int section) => setState(() => _mediaSubTab = section);
 
-  void _selectStarredBoard(Favorite fav, {bool openCatalog = true}) {
+  void _openSelectedFeed() =>
+      context.go(feedLocation(ref.read(selectedBoardProvider)));
+
+  void _selectStarredBoard(Favorite fav) {
     ref
         .read(libraryServiceProvider)
         .openFavoriteBoard(fav, keepThreadAndFilter: true);
-    if (openCatalog) _openSelectedFeed();
+    _openSelectedFeed();
   }
 
   void _noteSelection(String? boardId, String? threadId) {
     if (boardId == _trackedBoardId && threadId == _trackedThreadId) return;
     _trackedBoardId = boardId;
     _trackedThreadId = threadId;
-    _portraitBoardsCollapsed = null;
+    _portraitSideCollapsed = null;
     _portraitCatalogCollapsed = null;
   }
 
-  ({bool boards, bool catalog, bool thread}) _panes({
+  /// Whether the open tab has a list of its own beside the feed and thread.
+  bool get _hasSidePane => _tab == AppTab.search || _tab == AppTab.saved;
+
+  /// Which panes the open tab shows side by side: its own list, the feed, and
+  /// the thread.
+  ({bool side, bool catalog, bool thread}) _panes({
     required bool compact,
-    required bool persistedBoardsCollapsed,
+    required bool persistedSideCollapsed,
     required bool persistedCatalogCollapsed,
     required bool hasBoard,
     required bool hasThread,
   }) {
-    if (!compact) {
-      final boards = !persistedBoardsCollapsed;
-      final catalog = !persistedCatalogCollapsed;
-      return (boards: boards, catalog: catalog, thread: true);
-    }
-    final boards = !(_portraitBoardsCollapsed ?? hasThread);
-    var catalog = !(_portraitCatalogCollapsed ?? !hasBoard);
-    if (!hasBoard) catalog = false;
-    final thread = hasThread || (!boards && !catalog);
-    return (boards: boards, catalog: catalog, thread: thread);
+    final hasFeed = switch (_tab) {
+      AppTab.home => true,
+      AppTab.search => hasBoard,
+      _ => false,
+    };
+    final sideCollapsed = compact
+        ? _portraitSideCollapsed ?? hasThread
+        : persistedSideCollapsed;
+    final catalogCollapsed = compact
+        ? _portraitCatalogCollapsed ?? false
+        : persistedCatalogCollapsed;
+    final side = _hasSidePane && !sideCollapsed;
+    final catalog = hasFeed && !catalogCollapsed;
+    return (
+      side: side,
+      catalog: catalog,
+      thread: !compact || hasThread || (!side && !catalog),
+    );
   }
 
-  void _toggleLeftPanel(bool isCompactTablet, bool boardsVisible) {
+  void _toggleLeftPanel(bool isCompactTablet, bool sideVisible) {
     if (isCompactTablet) {
-      setState(() => _portraitBoardsCollapsed = boardsVisible);
+      setState(() => _portraitSideCollapsed = sideVisible);
     } else {
-      ref.read(tabletLeftCollapsedProvider.notifier).state = boardsVisible;
+      ref.read(tabletLeftCollapsedProvider.notifier).state = sideVisible;
     }
   }
 
@@ -241,7 +258,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
 
   void _focusCatalogSearch() {
     if (_isTextInputFocused()) return;
-    if (_section != 0 || _onBoards) _openSelectedFeed();
+    if (_tab != AppTab.home || _openThread != null) _openSelectedFeed();
     if (ref.read(tabletCatalogCollapsedProvider)) {
       ref.read(tabletCatalogCollapsedProvider.notifier).state = false;
     }
@@ -264,6 +281,19 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
+  Future<void> _setEphemeral(bool on) async {
+    ref.read(ephemeralModeProvider.notifier).state = on;
+    if (on) return;
+    ref.read(libraryServiceProvider).clearHistoryAndSearch();
+    await clearOrbixaMediaCache(ref);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Ephemeral session ended · Temporary cache cleared'),
+      ),
+    );
+  }
+
   Widget _buildEphemeralToggleButton(BuildContext context) {
     final ephemeral = ref.watch(ephemeralModeProvider);
     final colors = Theme.of(context).colorScheme;
@@ -277,23 +307,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       tooltip: ephemeral
           ? 'Zero-Trace Ephemeral Mode: On'
           : 'Zero-Trace Ephemeral Mode: Off',
-      onPressed: () async {
-        final next = !ephemeral;
-        ref.read(ephemeralModeProvider.notifier).state = next;
-        if (!next) {
-          ref.read(libraryServiceProvider).clearHistoryAndSearch();
-          await clearOrbixaMediaCache(ref);
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Ephemeral session ended · Temporary cache cleared',
-                ),
-              ),
-            );
-          }
-        }
-      },
+      onPressed: () => _setEphemeral(!ephemeral),
     );
   }
 
@@ -339,7 +353,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     _noteSelection(board?.scopedId, thread?.scopedId);
     final panes = _panes(
       compact: isCompactTablet && size.width >= 600,
-      persistedBoardsCollapsed: ref.watch(tabletLeftCollapsedProvider),
+      persistedSideCollapsed: ref.watch(tabletLeftCollapsedProvider),
       persistedCatalogCollapsed: ref.watch(tabletCatalogCollapsedProvider),
       hasBoard: board != null,
       hasThread: thread != null,
@@ -348,9 +362,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-            _toggleLeftPanel(isCompactTablet, panes.boards),
+            _toggleLeftPanel(isCompactTablet, panes.side),
         const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
-            _toggleLeftPanel(isCompactTablet, panes.boards),
+            _toggleLeftPanel(isCompactTablet, panes.side),
         const SingleActivator(
           LogicalKeyboardKey.backslash,
           control: true,
@@ -358,26 +372,18 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             _toggleCatalogPanel(isCompactTablet, panes.catalog),
         const SingleActivator(LogicalKeyboardKey.backslash, meta: true): () =>
             _toggleCatalogPanel(isCompactTablet, panes.catalog),
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            _setSection(0),
-        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
-            _setSection(0),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-            _setSection(1),
-        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
-            _setSection(1),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            _setSection(2),
-        const SingleActivator(LogicalKeyboardKey.digit3, meta: true): () =>
-            _setSection(2),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            _setSection(3),
-        const SingleActivator(LogicalKeyboardKey.digit4, meta: true): () =>
-            _setSection(3),
-        const SingleActivator(LogicalKeyboardKey.digit5, control: true): () =>
-            _setSection(4),
-        const SingleActivator(LogicalKeyboardKey.digit5, meta: true): () =>
-            _setSection(4),
+        for (final (index, key) in const [
+          LogicalKeyboardKey.digit1,
+          LogicalKeyboardKey.digit2,
+          LogicalKeyboardKey.digit3,
+          LogicalKeyboardKey.digit4,
+          LogicalKeyboardKey.digit5,
+        ].indexed) ...{
+          SingleActivator(key, control: true): () =>
+              _openTab(AppTab.values[index]),
+          SingleActivator(key, meta: true): () =>
+              _openTab(AppTab.values[index]),
+        },
         const SingleActivator(LogicalKeyboardKey.keyR, control: true):
             _refreshActiveData,
         const SingleActivator(LogicalKeyboardKey.keyR, meta: true):
@@ -453,7 +459,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     }
     if (before == null) return;
     // Wait while the media viewer or Settings is what the reader looks at.
-    if (_section != 0 || !(ModalRoute.isCurrentOf(context) ?? true)) return;
+    if (_tab == AppTab.media ||
+        _tab == AppTab.settings ||
+        !(ModalRoute.isCurrentOf(context) ?? true)) {
+      return;
+    }
     _selectionWhenWidened = null;
     if (before == selection) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -513,62 +523,30 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
-  Widget _buildPhoneToolsMenu(BuildContext context) {
+  /// Shows which privacy switches are on, and opens the drawer that holds them.
+  Widget _buildPhoneStatusButton() {
     final stealth = ref.watch(stealthPrivacyModeProvider);
-    final ephemeral = ref.watch(ephemeralModeProvider);
     final offlineOnly = ref.watch(offlineOnlyProvider);
-    final colors = Theme.of(context).colorScheme;
-    final anyActive = stealth || ephemeral || offlineOnly;
-    return PopupMenuButton<String>(
-      tooltip: 'Privacy and connection',
+    final ephemeral = ref.watch(ephemeralModeProvider);
+    if (!stealth && !offlineOnly && !ephemeral) {
+      // As wide as the button on the other side, so the title stays centered.
+      return const SizedBox(width: kToolbarHeight);
+    }
+    return IconButton(
+      tooltip: [
+        if (offlineOnly) 'Offline Mode: On',
+        if (stealth) 'Stealth Privacy: On',
+        if (ephemeral) 'Zero-Trace Ephemeral Mode: On',
+      ].join('\n'),
       icon: Icon(
         offlineOnly
             ? Icons.cloud_off_rounded
             : stealth
             ? Icons.visibility_off_rounded
-            : Icons.more_horiz,
-        color: anyActive ? colors.primary : colors.onSurface,
+            : Icons.no_encryption_gmailerrorred_rounded,
+        color: Theme.of(context).colorScheme.primary,
       ),
-      onSelected: (value) async {
-        if (value == 'stealth') {
-          ref.read(stealthPrivacyModeProvider.notifier).state = !stealth;
-        } else if (value == 'offline') {
-          ref.read(offlineOnlyProvider.notifier).state = !offlineOnly;
-        } else if (value == 'ephemeral') {
-          final next = !ephemeral;
-          ref.read(ephemeralModeProvider.notifier).state = next;
-          if (!next) {
-            ref.read(libraryServiceProvider).clearHistoryAndSearch();
-            await clearOrbixaMediaCache(ref);
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Ephemeral session ended · Temporary cache cleared',
-                  ),
-                ),
-              );
-            }
-          }
-        }
-      },
-      itemBuilder: (_) => [
-        CheckedPopupMenuItem<String>(
-          value: 'stealth',
-          checked: stealth,
-          child: const Text('Stealth Privacy Mode'),
-        ),
-        CheckedPopupMenuItem<String>(
-          value: 'ephemeral',
-          checked: ephemeral,
-          child: const Text('Zero-Trace Ephemeral Mode'),
-        ),
-        CheckedPopupMenuItem<String>(
-          value: 'offline',
-          checked: offlineOnly,
-          child: const Text('Offline Mode'),
-        ),
-      ],
+      onPressed: () => _phoneScaffold.currentState!.openDrawer(),
     );
   }
 
@@ -577,32 +555,26 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       ? 0
       : _mediaSubTab;
 
-  Widget _buildPhoneAppBarTitle(BuildContext context) {
-    if (_phoneTab == PhoneTab.settings) {
-      return const Text('Settings');
-    }
-    if (_phoneTab == PhoneTab.media) {
-      final archivesEnabled = ref.watch(archivesEnabledProvider);
-      return _PhoneHeaderTabs(
-        tabs: [
-          const _PhoneHeaderTab(value: 0, label: 'Library'),
-          if (archivesEnabled)
-            const _PhoneHeaderTab(value: 1, label: 'Archives'),
-          const _PhoneHeaderTab(value: 2, label: 'Downloads'),
-        ],
-        selected: _effectiveMediaSubTab,
-        onSelected: (value) => _setSection(1 + value),
-      );
-    }
+  Widget _buildMediaTabs() => OrbixaTabStrip(
+    tabs: {
+      0: 'Library',
+      if (ref.watch(archivesEnabledProvider)) 1: 'Archives',
+      2: 'Downloads',
+    },
+    selected: _effectiveMediaSubTab,
+    onSelected: _openMediaSection,
+  );
 
-    if (_onBoards) {
-      return const Text('Boards');
-    }
+  Widget _buildPhoneAppBarTitle(BuildContext context) {
+    final openTab = _tab;
+    if (openTab == AppTab.media) return _buildMediaTabs();
+    final showsFeed = _feedBoard != null && _tab != AppTab.saved;
+    if (_openThread == null && !showsFeed) return Text(openTab.label);
     final openThread = _openThread;
     if (openThread == null) {
       final key = _feedBoard;
       final board = key == null ? null : ref.watch(boardInfoProvider(key));
-      final title = board != null ? '/${board.boardId}/' : 'Starred';
+      final title = '/${board?.boardId ?? ''}/';
       final subtitle = board != null && board.title.isNotEmpty
           ? board.title
           : null;
@@ -631,7 +603,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             threadKeyOf(thread) == openThread &&
             thread.displayTitle.isNotEmpty
         ? thread.displayTitle
-        : '#${openThread.threadId}';
+        : ref.watch(threadProvider(openThread)).value?.displayTitle ??
+              '#${openThread.threadId}';
     return Text(
       threadLabel,
       maxLines: 1,
@@ -643,14 +616,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   Widget _buildPhoneDrawer(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final archivesEnabled = ref.watch(archivesEnabledProvider);
     final starredBoards = ref.watch(starredBoardsProvider);
-    final selectedBoard = ref.watch(selectedBoardProvider);
-
-    void navigate(int section, {String? location}) {
-      Navigator.of(context).pop();
-      _setSection(section, location: location);
-    }
+    final openBoard = _tab == AppTab.home ? _feedBoard : null;
 
     return Drawer(
       backgroundColor: colors.surface,
@@ -672,35 +639,34 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.explore_outlined),
-              title: const Text('Boards'),
-              selected: _phoneTab == PhoneTab.browse && _onBoards,
-              onTap: () => navigate(0, location: boardsLocation),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Media'),
-              selected: _section == 1,
-              onTap: () => navigate(1),
-            ),
-            if (archivesEnabled)
-              ListTile(
-                leading: const Icon(Icons.inventory_2_outlined),
-                title: const Text('Archives'),
-                selected: _section == 2,
-                onTap: () => navigate(2),
-              ),
-            ListTile(
-              leading: const Icon(Icons.download_outlined),
-              title: const Text('Downloads'),
-              selected: _section == 3,
-              onTap: () => navigate(3),
-            ),
-            ListTile(
               leading: const Icon(Icons.settings_outlined),
               title: const Text('Settings'),
-              selected: _section == 4,
-              onTap: () => navigate(4),
+              selected: _tab == AppTab.settings,
+              onTap: () {
+                _phoneScaffold.currentState!.closeDrawer();
+                if (_tab != AppTab.settings) _openTab(AppTab.settings);
+              },
+            ),
+            const Divider(height: 1),
+            SwitchListTile(
+              secondary: const Icon(Icons.visibility_off_outlined),
+              title: const Text('Stealth Privacy Mode'),
+              value: ref.watch(stealthPrivacyModeProvider),
+              onChanged: (on) =>
+                  ref.read(stealthPrivacyModeProvider.notifier).state = on,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.shield_outlined),
+              title: const Text('Zero-Trace Ephemeral Mode'),
+              value: ref.watch(ephemeralModeProvider),
+              onChanged: _setEphemeral,
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.cloud_off_outlined),
+              title: const Text('Offline Mode'),
+              value: ref.watch(offlineOnlyProvider),
+              onChanged: (on) =>
+                  ref.read(offlineOnlyProvider.notifier).state = on,
             ),
             if (starredBoards.isNotEmpty) ...[
               const Divider(height: 1),
@@ -723,21 +689,15 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     color: colors.primary,
                   ),
                   title: Text(
-                    '/${fav.boardId}/',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    fav.title.isEmpty ? '/${fav.boardId}/' : fav.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: fav.title.isNotEmpty
-                      ? Text(
-                          fav.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
                   selected:
-                      selectedBoard?.scopedId ==
-                      '${fav.sourceId}:${fav.boardId}',
+                      openBoard ==
+                      (sourceId: fav.sourceId, boardId: fav.boardId),
                   onTap: () {
-                    Navigator.of(context).pop();
+                    _phoneScaffold.currentState!.closeDrawer();
                     _selectStarredBoard(fav);
                   },
                 ),
@@ -764,86 +724,93 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   Widget _buildPhoneScaffold(BuildContext context) {
     final glass = OrbixaChrome.floats(context);
     final colors = Theme.of(context).colorScheme;
-    final isBrowsing = _phoneTab == PhoneTab.browse;
-    final isDrillIn = isBrowsing && !_onBoards;
-    final showDrawerMenu = isBrowsing && _onBoards;
+    final isDrillIn = _isDrillIn;
+    final hasBackArrow = isDrillIn || _tab == AppTab.settings;
     return PopScope(
-      // The router goes back within a tab. The other tabs lead back to Browse.
-      canPop: isBrowsing,
+      // The router goes back within a tab. The start of a tab leads to Home,
+      // and a board tab of Home to all starred boards.
+      canPop: _tab == AppTab.home && _feedBoard == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _setSection(0);
+        if (!didPop) _handlePhoneBack();
       },
-      child: Scaffold(
-        extendBody: glass,
-        drawer: _buildPhoneDrawer(context),
-        appBar: AppBar(
-          flexibleSpace: OrbixaChrome(
-            border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-          ),
-          centerTitle: isDrillIn,
-          titleSpacing: isDrillIn || showDrawerMenu ? 0 : 16,
-          leading: isDrillIn
-              ? IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  tooltip: 'Back',
-                  onPressed: _handlePhoneBack,
-                )
-              : showDrawerMenu
-              ? Builder(
-                  builder: (ctx) => IconButton(
+      child: BackButtonListener(
+        onBackButtonPressed: _closeDrawerOnBack,
+        child: Scaffold(
+          key: _phoneScaffold,
+          extendBody: glass,
+          drawer: _buildPhoneDrawer(context),
+          // On a page above another, a swipe goes back instead.
+          drawerEnableOpenDragGesture: !hasBackArrow,
+          appBar: AppBar(
+            flexibleSpace: OrbixaChrome(
+              border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+            ),
+            centerTitle: _tab != AppTab.media,
+            titleSpacing: 0,
+            leading: hasBackArrow
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: 'Back',
+                    onPressed: _handlePhoneBack,
+                  )
+                : IconButton(
                     icon: const Icon(Icons.menu),
                     tooltip: 'Navigation menu',
-                    onPressed: () => Scaffold.of(ctx).openDrawer(),
+                    onPressed: () => _phoneScaffold.currentState!.openDrawer(),
                   ),
-                )
-              : null,
-          title: _buildPhoneAppBarTitle(context),
-          actions: [_buildPhoneToolsMenu(context)],
-        ),
-        body: NotificationListener<UserScrollNotification>(
-          onNotification: _handlePhoneScrollNotification,
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: (_) => _phoneSwipeBackDeltaX = 0,
-            onHorizontalDragUpdate: (details) {
-              _phoneSwipeBackDeltaX += details.delta.dx;
-            },
-            onHorizontalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0;
-              if (velocity > 280 || _phoneSwipeBackDeltaX > 64) {
-                _handlePhoneBack();
-              }
-              _phoneSwipeBackDeltaX = 0;
-            },
-            child: SafeArea(
-              top: false,
-              bottom: false,
-              child: Stack(
-                children: [
-                  Column(
-                    children: [
-                      _buildWhatsNewBanner(context),
-                      Expanded(
-                        child: PhonePagesScope(
-                          visible: true,
-                          mediaSection: _effectiveMediaSubTab,
-                          child: widget.navigationShell,
+            title: _buildPhoneAppBarTitle(context),
+            actions: [_buildPhoneStatusButton()],
+          ),
+          body: NotificationListener<UserScrollNotification>(
+            onNotification: _handlePhoneScrollNotification,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => _phoneSwipeBackDeltaX = 0,
+              onHorizontalDragUpdate: (details) {
+                _phoneSwipeBackDeltaX += details.delta.dx;
+              },
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (velocity > 280 || _phoneSwipeBackDeltaX > 64) {
+                  if (hasBackArrow) {
+                    _handlePhoneBack();
+                  } else {
+                    _phoneScaffold.currentState!.openDrawer();
+                  }
+                }
+                _phoneSwipeBackDeltaX = 0;
+              },
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        _buildWhatsNewBanner(context),
+                        Expanded(
+                          child: PhonePagesScope(
+                            visible: true,
+                            mediaSection: _effectiveMediaSubTab,
+                            child: widget.navigationShell,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  if (ref.watch(pinnedMediaProvider) case final pinned?)
-                    PinnedMediaPipWindow(attachment: pinned),
-                ],
+                      ],
+                    ),
+                    if (ref.watch(pinnedMediaProvider) case final pinned?)
+                      PinnedMediaPipWindow(attachment: pinned),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        bottomNavigationBar: OrbixaTabBar(
-          selectedIndex: _phoneTab.index,
-          visible: _phoneBarVisible,
-          onSelected: (index) =>
-              _setSection(_firstSectionOf(PhoneTab.values[index])),
+          bottomNavigationBar: _tab == AppTab.settings
+              ? null
+              : OrbixaTabBar(
+                  selected: _tab,
+                  visible: _phoneBarVisible,
+                  onSelected: _openTab,
+                ),
         ),
       ),
     );
@@ -921,10 +888,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   for (var i = 0; i < starredBoards.length; i++) ...[
                     if (i > 0) const Divider(height: 1),
                     InkWell(
-                      onTap: () => _selectStarredBoard(
-                        starredBoards[i],
-                        openCatalog: false,
-                      ),
+                      onTap: () => _selectStarredBoard(starredBoards[i]),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -1010,19 +974,19 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final pinnedMedia = ref.watch(pinnedMediaProvider);
     final panes = _panes(
       compact: isCompactTablet,
-      persistedBoardsCollapsed: ref.watch(tabletLeftCollapsedProvider),
+      persistedSideCollapsed: ref.watch(tabletLeftCollapsedProvider),
       persistedCatalogCollapsed: ref.watch(tabletCatalogCollapsedProvider),
       hasBoard: board != null,
       hasThread: thread != null,
     );
-    final showBoards = panes.boards;
+    final showSide = panes.side;
     final showCatalog = panes.catalog;
     final showThread = panes.thread;
     final visiblePaneCount =
-        (showBoards ? 1 : 0) + (showCatalog ? 1 : 0) + (showThread ? 1 : 0);
+        (showSide ? 1 : 0) + (showCatalog ? 1 : 0) + (showThread ? 1 : 0);
     final showRightContextRail =
         viewportWidth >= 1360 &&
-        _section == 0 &&
+        _tab == AppTab.home &&
         pinnedMedia == null &&
         visiblePaneCount <= 2 &&
         (thread != null || starredBoards.isNotEmpty);
@@ -1048,8 +1012,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ? 200.0
         : 160.0;
 
-    final activeDividers = (showBoards ? 1 : 0) + (showCatalog ? 1 : 0);
-    final trailingThread = showThread && (showBoards || showCatalog);
+    final activeDividers = (showSide ? 1 : 0) + (showCatalog ? 1 : 0);
+    final trailingThread = showThread && (showSide || showCatalog);
     final threadReserve = trailingThread ? minThreadWidth : 0.0;
     final reservedCenterMin = showCatalog && showThread ? minCenterWidth : 0.0;
 
@@ -1059,30 +1023,24 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 reservedCenterMin -
                 dividerWidth * (activeDividers > 0 ? activeDividers - 1 : 0))
             .clamp(minLeftWidth, 420.0);
-    final effectiveLeftWidth = showBoards
+    final effectiveLeftWidth = showSide
         ? leftPanelWidth.clamp(minLeftWidth, leftMax)
         : 0.0;
     final centerMax =
         (panelAreaWidth -
                 effectiveLeftWidth -
                 threadReserve -
-                dividerWidth * (showBoards && showCatalog ? 1 : 0))
+                dividerWidth * (showSide && showCatalog ? 1 : 0))
             .clamp(minCenterWidth, 680.0);
     final effectiveCenterWidth = showCatalog
         ? centerPanelWidth.clamp(minCenterWidth, centerMax)
         : 0.0;
     final colors = Theme.of(context).colorScheme;
     final centerSingleColumn = visiblePaneCount == 1 && panelAreaWidth > 680;
-    final sectionTitle = switch (_section) {
-      0 =>
-        board != null
-            ? '/${board.boardId}/${board.title.isNotEmpty ? '  ${board.title}' : ''}'
-            : 'Boards',
-      1 => 'Media',
-      2 => 'Archives',
-      3 => 'Downloads',
-      _ => 'Settings',
-    };
+    final showsFeed = _tab == AppTab.home || _tab == AppTab.search;
+    final sectionTitle = showsFeed && board != null
+        ? '/${board.boardId}/${board.title.isNotEmpty ? '  ${board.title}' : ''}'
+        : _tab.label;
 
     return Scaffold(
       appBar: AppBar(
@@ -1090,12 +1048,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
         title: Row(
           children: [
-            if (_section == 0) ...[
+            if (_hasSidePane)
               IconButton(
-                icon: Icon(showBoards ? Icons.menu : Icons.menu_open, size: 20),
-                tooltip: 'Toggle Boards Panel (Ctrl+B / Cmd+B)',
-                onPressed: () => _toggleLeftPanel(isCompactTablet, showBoards),
+                icon: Icon(showSide ? Icons.menu : Icons.menu_open, size: 20),
+                tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
+                onPressed: () => _toggleLeftPanel(isCompactTablet, showSide),
               ),
+            if (_tab == AppTab.home || _tab == AppTab.search)
               IconButton(
                 icon: Icon(
                   showCatalog
@@ -1107,15 +1066,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 onPressed: () =>
                     _toggleCatalogPanel(isCompactTablet, showCatalog),
               ),
-              const SizedBox(width: 4),
-            ],
+            const SizedBox(width: 4),
             Expanded(
-              child: Text(
-                sectionTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              child: _tab == AppTab.media
+                  ? _buildMediaTabs()
+                  : Text(
+                      sectionTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
             ),
           ],
         ),
@@ -1130,31 +1090,28 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         top: false,
         child: Builder(
           builder: (context) {
-            final archivesEnabled = ref.watch(archivesEnabledProvider);
-            final effectiveSection = (!archivesEnabled && _section == 2)
-                ? 1
-                : _section;
-            final railSections = archivesEnabled
-                ? const [0, 1, 2, 3, 4]
-                : const [0, 1, 3, 4];
-            final railIndex = railSections.indexOf(effectiveSection);
-            final boardsLast = showBoards && !showCatalog && !showThread;
+            final sideLast = showSide && !showCatalog && !showThread;
             final catalogLast = showCatalog && !showThread;
-            final sectionBody = switch (effectiveSection) {
-              0 => Row(
+            final sidePane = _tab == AppTab.search
+                ? const SearchPane()
+                : const SavedPane();
+            final feedPane = _tab == AppTab.home
+                ? HomeFeed(board: board)
+                : const SelectedCatalogPane(showBoardTabs: false);
+            final sectionBody = switch (_tab) {
+              AppTab.media => MediaSections(section: _effectiveMediaSubTab),
+              AppTab.settings => const SettingsScreen(),
+              _ => Row(
                 children: [
-                  if (showBoards) ...[
-                    boardsLast
+                  if (showSide) ...[
+                    sideLast
                         ? _wrapCenteredReadingColumn(
                             context,
-                            const BoardsPane(),
+                            sidePane,
                             centerSingleColumn: centerSingleColumn,
                           )
-                        : SizedBox(
-                            width: effectiveLeftWidth,
-                            child: const BoardsPane(),
-                          ),
-                    if (!boardsLast)
+                        : SizedBox(width: effectiveLeftWidth, child: sidePane),
+                    if (!sideLast)
                       _ResizeDivider(
                         onDrag: (dx) {
                           final current = ref
@@ -1178,12 +1135,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     catalogLast
                         ? _wrapCenteredReadingColumn(
                             context,
-                            const SelectedCatalogPane(),
+                            feedPane,
                             centerSingleColumn: centerSingleColumn,
                           )
                         : SizedBox(
                             width: effectiveCenterWidth,
-                            child: const SelectedCatalogPane(),
+                            child: feedPane,
                           ),
                     if (!catalogLast)
                       _ResizeDivider(
@@ -1215,18 +1172,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     ),
                 ],
               ),
-              1 => const MediaLibraryPane(),
-              2 => const ArchivesScreen(),
-              3 => const DownloadsScreen(),
-              _ => SettingsScreen(
-                onNavigateToCatalog: () {
-                  ref.read(tabletCatalogCollapsedProvider.notifier).state =
-                      false;
-                  _openSelectedFeed();
-                },
-                onNavigateToThread: () =>
-                    _setSection(0, location: _selectionLocation),
-              ),
             };
 
             return Row(
@@ -1235,39 +1180,19 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   extended: isExtendedRail,
                   minWidth: 76,
                   minExtendedWidth: 200,
-                  selectedIndex: railIndex < 0 ? 0 : railIndex,
-                  onDestinationSelected: (idx) =>
-                      _setSection(railSections[idx]),
+                  selectedIndex: _tab.index,
+                  onDestinationSelected: (index) =>
+                      _openTab(AppTab.values[index]),
                   labelType: isExtendedRail
                       ? NavigationRailLabelType.none
                       : NavigationRailLabelType.all,
                   destinations: [
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.view_column_outlined),
-                      selectedIcon: Icon(Icons.view_column_rounded),
-                      label: Text('Browse'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.photo_library_outlined),
-                      selectedIcon: Icon(Icons.photo_library),
-                      label: Text('Media'),
-                    ),
-                    if (archivesEnabled)
-                      const NavigationRailDestination(
-                        icon: Icon(Icons.inventory_2_outlined),
-                        selectedIcon: Icon(Icons.inventory_2),
-                        label: Text('Archives'),
+                    for (final tab in AppTab.values)
+                      NavigationRailDestination(
+                        icon: Icon(tab.icon),
+                        selectedIcon: Icon(tab.selectedIcon),
+                        label: Text(tab.label),
                       ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.download_outlined),
-                      selectedIcon: Icon(Icons.download),
-                      label: Text('Downloads'),
-                    ),
-                    const NavigationRailDestination(
-                      icon: Icon(Icons.settings_outlined),
-                      selectedIcon: Icon(Icons.settings),
-                      label: Text('Settings'),
-                    ),
                   ],
                 ),
                 const VerticalDivider(width: navDividerWidth, thickness: 1),
@@ -1409,76 +1334,6 @@ class _StealthPinGateState extends ConsumerState<_StealthPinGate> {
   }
 }
 
-class _PhoneHeaderTab {
-  const _PhoneHeaderTab({required this.value, required this.label});
-
-  final int value;
-  final String label;
-}
-
-/// X-style top tab strip with blue active underline (used on Media tab).
-class _PhoneHeaderTabs extends StatelessWidget {
-  const _PhoneHeaderTabs({
-    required this.tabs,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final List<_PhoneHeaderTab> tabs;
-  final int selected;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final tab in tabs)
-            InkWell(
-              onTap: () => onSelected(tab.value),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      tab.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: tab.value == selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: tab.value == selected
-                            ? colors.onSurface
-                            : colors.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      height: 3,
-                      width: tab.value == selected ? 32 : 0,
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class _WideContextModule extends StatelessWidget {
   const _WideContextModule({
     required this.title,
@@ -1524,19 +1379,19 @@ class _WideContextModule extends StatelessWidget {
 class OrbixaTabBar extends StatelessWidget {
   const OrbixaTabBar({
     super.key,
-    required this.selectedIndex,
+    required this.selected,
     required this.onSelected,
     this.visible = true,
   });
 
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
+  final AppTab selected;
+  final ValueChanged<AppTab> onSelected;
   final bool visible;
 
-  static const _tabs = <(IconData, IconData, String)>[
-    (Icons.explore_outlined, Icons.explore_rounded, 'Browse'),
-    (Icons.photo_library_outlined, Icons.photo_library_rounded, 'Media'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
+  /// Settings opens from the side drawer.
+  static final _tabs = [
+    for (final tab in AppTab.values)
+      if (tab != AppTab.settings) tab,
   ];
 
   @override
@@ -1551,15 +1406,15 @@ class OrbixaTabBar extends StatelessWidget {
       height: compact ? 42 : 52,
       child: Row(
         children: [
-          for (var i = 0; i < _tabs.length; i++)
+          for (final tab in _tabs)
             Expanded(
               child: _OrbixaTab(
-                icon: _tabs[i].$1,
-                selectedIcon: _tabs[i].$2,
-                label: _tabs[i].$3,
-                selected: selectedIndex == i,
+                icon: tab.icon,
+                selectedIcon: tab.selectedIcon,
+                label: tab.label,
+                selected: selected == tab,
                 compact: compact,
-                onTap: () => onSelected(i),
+                onTap: () => onSelected(tab),
               ),
             ),
         ],

@@ -439,7 +439,7 @@ void main() {
           catalogProvider.overrideWith((_, _) async => threads),
           threadProvider.overrideWith((_, _) async => heavy),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await _flushRealIo(tester);

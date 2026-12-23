@@ -104,6 +104,7 @@ final boardThreadServiceProvider = Provider<BoardThreadService>((ref) {
     database: ref.watch(databaseProvider),
     registry: ref.watch(pluginRegistryProvider),
     isEphemeral: () => ref.read(ephemeralModeProvider),
+    onHistoryRecorded: () => ref.invalidate(historyProvider),
     archiveFallbackUrls: () => ref.read(archiveFallbackChainProvider),
     clientFactory: proxyEnabled
         ? (plugin, baseUrl) {
@@ -500,7 +501,11 @@ final threadScrollPositionsProvider =
       ThreadScrollPositionsNotifier.new,
     );
 
-final catalogFilterProvider = StateProvider<String>((ref) => '');
+/// What is typed in the filter of a feed. Null is the feed of all starred
+/// boards.
+final catalogFilterProvider = StateProvider.family<String, BoardKey?>(
+  (ref, feed) => '',
+);
 
 NotifierProvider<_PersistedValueNotifier<bool>, bool> _persistedBoolProvider(
   String key,
@@ -686,7 +691,11 @@ final browserBookmarksProvider =
     );
 
 final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
-final boardPageNumberProvider = StateProvider<int>((ref) => 1);
+
+/// The open page of a board that is read page by page.
+final boardPageNumberProvider = StateProvider.family<int, BoardKey>(
+  (ref, board) => 1,
+);
 
 class _PersistedStringListNotifier extends Notifier<List<String>> {
   _PersistedStringListNotifier(this._key);
@@ -1180,6 +1189,11 @@ final downloadsListProvider = StateProvider<List<Download>>((ref) {
 final archiveSnapshotsProvider = StateProvider<List<ArchiveSnapshot>>((ref) {
   return ref.read(archiveServiceProvider).getLocalSnapshots();
 });
+
+/// Threads that were read, newest first.
+final historyProvider = Provider<List<BrowsingHistory>>(
+  (ref) => ref.watch(databaseProvider).getHistory(limit: 100),
+);
 
 final favoritesListProvider = StateProvider<List<Favorite>>((ref) {
   return ref.read(databaseProvider).getFavorites();

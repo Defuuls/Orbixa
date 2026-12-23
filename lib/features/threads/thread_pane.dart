@@ -147,7 +147,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   void _syncAutoRefreshTimer(bool enabled) {
     if (enabled) {
       _autoRefreshTimer ??= Timer.periodic(const Duration(seconds: 45), (_) {
-        if (mounted) {
+        // Not while another tab or the media viewer covers the thread.
+        if (mounted && TickerMode.valuesOf(context).enabled) {
           unawaited(_refreshActiveThread());
         }
       });

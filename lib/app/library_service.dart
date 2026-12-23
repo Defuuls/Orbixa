@@ -83,9 +83,6 @@ class LibraryService {
 
   // --- History and search ---
 
-  List<BrowsingHistory> recentHistory({int limit = 20}) =>
-      _db.getHistory(limit: limit);
-
   /// The last post read in a thread, or null if it was never opened.
   String? lastReadPostId(String threadScopedId) =>
       lastReadPostIdFromHistory(_db.getHistory(limit: 500), threadScopedId);
@@ -101,20 +98,26 @@ class LibraryService {
     return _db.searchPosts(trimmed, limit: limit, order: order);
   }
 
-  void clearHistoryAndSearch() => _db.clearHistoryAndSearch();
+  void clearHistoryAndSearch() {
+    _db.clearHistoryAndSearch();
+    _ref.invalidate(historyProvider);
+  }
 
   // --- Opening ---
 
   /// Shows [board], or all starred boards when it is null.
   ///
-  /// By default this starts fresh: it clears the catalog filter and closes the
-  /// open thread. Pass [keepThreadAndFilter] for board tabs that sit beside an
-  /// open thread.
+  /// By default this starts fresh: it clears the filter of that feed, goes to
+  /// its first page and closes the open thread. Pass [keepThreadAndFilter] for board tabs that sit beside
+  /// an open thread.
   void openBoard(Board? board, {bool keepThreadAndFilter = false}) {
     _ref.read(selectedBoardProvider.notifier).state = board;
-    _ref.read(boardPageNumberProvider.notifier).state = 1;
     if (keepThreadAndFilter) return;
-    _ref.read(catalogFilterProvider.notifier).state = '';
+    final feed = board == null ? null : boardKeyOf(board);
+    if (feed != null) {
+      _ref.read(boardPageNumberProvider(feed).notifier).state = 1;
+    }
+    _ref.read(catalogFilterProvider(feed).notifier).state = '';
     _ref.read(selectedThreadSummaryProvider.notifier).state = null;
   }
 
@@ -128,7 +131,8 @@ class LibraryService {
     openBoardById(
       sourceId: favorite.sourceId,
       boardId: favorite.boardId,
-      title: favorite.title,
+      // A starred board is saved as "/g/ — Technology".
+      title: favorite.title.replaceFirst('/${favorite.boardId}/ — ', ''),
       keepThreadAndFilter: keepThreadAndFilter,
       switchSource: switchSource,
     );
@@ -165,7 +169,6 @@ class LibraryService {
       boardId: boardId,
       keepThreadAndFilter: true,
     );
-    _ref.read(catalogFilterProvider.notifier).state = '';
     _ref.read(selectedThreadSummaryProvider.notifier).state = threadStub(
       (sourceId: sourceId, boardId: boardId, threadId: threadId),
       title: title,

@@ -76,7 +76,8 @@ List<Thread> _catalog() {
   ];
 }
 
-Thread _thread() {
+Thread _thread({DateTime? startedAt}) {
+  final start = startedAt ?? DateTime(2026, 12, 23, 9);
   final op = _catalog().first.opPost;
   Post reply(
     int id,
@@ -88,7 +89,7 @@ Thread _thread() {
     boardId: 'g',
     threadId: '1000',
     postId: '$id',
-    timestamp: DateTime(2026, 12, 23, 9, id - 1000),
+    timestamp: start.add(Duration(minutes: id - 1000)),
     commentText: text,
     replyToIds: [for (final r in replyTo) '$r'],
     attachments: [if (picture) _attachment('1000', id)],
@@ -120,7 +121,17 @@ Thread _thread() {
   );
 }
 
-enum _Page { boards, feed, thread, media, settings }
+enum _Page {
+  picker,
+  home,
+  search,
+  results,
+  saved,
+  thread,
+  media,
+  drawer,
+  settings,
+}
 
 void main() {
   late Directory cacheDir;
@@ -151,7 +162,18 @@ void main() {
           tester,
           layout: layout,
           boards: _boards,
-          starredBoards: _boards.take(2).toList(),
+          starredBoards: page == _Page.picker
+              ? const []
+              : _boards.take(2).toList(),
+          savedThreads: [
+            // Search shows how long ago a post was made.
+            if (page != _Page.picker)
+              _thread(
+                startedAt: DateTime.now().subtract(
+                  const Duration(hours: 3, minutes: 30),
+                ),
+              ),
+          ],
           catalog: _catalog(),
           thread: _thread(),
           mediaCache: cache,
@@ -165,8 +187,16 @@ void main() {
         }
 
         switch (page) {
-          case _Page.boards:
+          case _Page.picker || _Page.home:
             break;
+          case _Page.search:
+            await tap(find.text('Search'));
+          case _Page.results:
+            await tap(find.text('Search'));
+            await tester.enterText(find.byType(TextField), 'drives');
+            await settleScreen(tester);
+          case _Page.saved:
+            await tap(find.text('Saved'));
           case _Page.media:
             await tap(find.text('Media'));
             // The size of the cache is counted once the page opens.
@@ -175,10 +205,13 @@ void main() {
               until: () => find.textContaining('Cache: 0 B').evaluate().isEmpty,
             );
           case _Page.settings:
+            await tap(find.byTooltip('Navigation menu'));
             await tap(find.text('Settings'));
-          case _Page.feed || _Page.thread:
-            await tap(find.text('/g/ — Technology'));
-            if (page == _Page.thread) await tap(find.text(_topics.first.$1));
+          case _Page.drawer:
+            await tap(find.byTooltip('Navigation menu'));
+          case _Page.thread:
+            await tap(find.text('/g/'));
+            await tap(find.text(_topics.first.$1));
         }
         await expectLater(
           find.byType(MaterialApp),
@@ -196,9 +229,10 @@ void main() {
   for (final page in _Page.values) {
     screenshot(TestLayout.iPhone, page);
   }
-  screenshot(TestLayout.iPhone, _Page.feed, theme: ThemeMode.light);
+  screenshot(TestLayout.iPhone, _Page.home, theme: ThemeMode.light);
   screenshot(TestLayout.iPhone, _Page.thread, theme: ThemeMode.light);
-  screenshot(TestLayout.androidPhone, _Page.feed);
+  screenshot(TestLayout.androidPhone, _Page.home);
   screenshot(TestLayout.androidPhone, _Page.thread);
   screenshot(TestLayout.linuxDesktop, _Page.thread);
+  screenshot(TestLayout.linuxDesktop, _Page.search);
 }
