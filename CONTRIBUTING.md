@@ -22,6 +22,18 @@ Ensure formatting matches Dart standards before opening a PR:
 dart format lib test packages integration_test
 ```
 
+Key screens are compared with saved screenshots. The comparison runs on Linux only. After an intended visual change, update the screenshots there and check them in the diff:
+
+```bash
+flutter test --update-goldens test/screenshots
+```
+
+GitHub also fails when the tests run fewer lines than `tool/check_coverage.dart` asks for. To check it locally:
+
+```bash
+flutter test --coverage && dart run tool/check_coverage.dart
+```
+
 ## Adding a New Imageboard Adapter
 
 1. Create your adapter under `lib/plugins/built_in/` (or a declarative config in `lib/plugins/configuration/`) implementing `ImageboardAdapter` from `packages/imageboard_plugin_api`.

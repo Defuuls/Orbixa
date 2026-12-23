@@ -23,6 +23,40 @@ String? videoHardwareDecoder({required bool linux, required bool enabled}) {
   return enabled ? 'auto-safe' : 'no';
 }
 
+/// One queue for the whole app, so only one native player starts or stops at
+/// a time.
+final videoPlaybackTurnsProvider = Provider<PlaybackTurnQueue>(
+  (ref) => PlaybackTurnQueue(),
+);
+
+/// A native player together with the widget that shows its picture.
+typedef VideoPlayback = ({Player player, Widget picture});
+
+/// Creates the native player for one clip. Tests replace it, because libmpv
+/// is not available to them.
+final videoPlaybackFactoryProvider =
+    Provider<VideoPlayback Function({required bool hardwareDecode})>((ref) {
+      return ({required hardwareDecode}) {
+        final player = Player(
+          configuration: const PlayerConfiguration(bufferSize: 4 * 1024 * 1024),
+        );
+        final controller = VideoController(
+          player,
+          configuration: VideoControllerConfiguration(
+            enableHardwareAcceleration: hardwareDecode,
+            hwdec: videoHardwareDecoder(
+              linux: Platform.isLinux,
+              enabled: hardwareDecode,
+            ),
+          ),
+        );
+        return (
+          player: player,
+          picture: Video(controller: controller, controls: NoVideoControls),
+        );
+      };
+    });
+
 /// Cross-platform video player powered by libmpv (`media_kit`).
 ///
 /// It opens MP4, MOV, WebM, MKV, AVI, WMV, MPEG, FLV, and the other containers
@@ -31,7 +65,7 @@ String? videoHardwareDecoder({required bool linux, required bool enabled}) {
 /// with an explicit codec error instead of a blank frame.
 ///
 /// Only the currently active video allocates a native `libmpv` [Player] and
-/// [VideoController] (serialized through [_nativeLifecycleQueue] with a short
+/// [VideoController] (serialized through [videoPlaybackTurnsProvider] with a short
 /// scroll-settle debounce) so rapid concurrent scrolling never exhausts native
 /// decoders or GPU textures.
 class OrbixaVideoPlayer extends ConsumerStatefulWidget {
@@ -56,11 +90,6 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
       <String, ({Uri uri, DateTime cachedAt})>{};
   static const Duration _cacheTtl = Duration(seconds: 60);
-  static final PlaybackTurnQueue _nativeLifecycleQueue = PlaybackTurnQueue();
-
-  static Future<T> _runSerialized<T>(Future<T> Function() action) {
-    return _nativeLifecycleQueue.run(action);
-  }
 
   /// Pre-validates and caches the HTTPS URI and DNS resolution (60s TTL)
   /// without blocking playback on an extra network HEAD round-trip.
@@ -111,8 +140,9 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   late final VideoPlaybackRegistry _registry = ref.read(
     videoPlaybackRegistryProvider,
   );
+  late final PlaybackTurnQueue _turns = ref.read(videoPlaybackTurnsProvider);
   Player? _player;
-  VideoController? _videoController;
+  Widget? _picture;
   StreamSubscription<bool>? _playingSub;
   StreamSubscription<String>? _errorSub;
   StreamSubscription<Duration>? _positionSub;
@@ -274,24 +304,14 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
       final safeUri = await OrbixaVideoPlayer.resolveSafeUri(uri);
       if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) return;
 
-      await OrbixaVideoPlayer._runSerialized<void>(() async {
+      await _turns.run<void>(() async {
         if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           return;
         }
-        final player = Player(
-          configuration: const PlayerConfiguration(bufferSize: 4 * 1024 * 1024),
+        final playback = ref.read(videoPlaybackFactoryProvider)(
+          hardwareDecode: ref.read(videoHardwareDecodeProvider),
         );
-        final hwDecode = ref.read(videoHardwareDecodeProvider);
-        final controller = VideoController(
-          player,
-          configuration: VideoControllerConfiguration(
-            enableHardwareAcceleration: hwDecode,
-            hwdec: videoHardwareDecoder(
-              linux: Platform.isLinux,
-              enabled: hwDecode,
-            ),
-          ),
-        );
+        final player = playback.player;
 
         if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           await player.dispose();
@@ -299,7 +319,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         }
 
         _player = player;
-        _videoController = controller;
+        _picture = playback.picture;
         _playingSub = player.stream.playing.listen((playing) {
           if (!mounted || _disposed) return;
           if (playing && !_shouldPlay) {
@@ -351,7 +371,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
           await _cancelSubs();
           _player = null;
-          _videoController = null;
+          _picture = null;
           await _disposePlayerSafely(player);
           return;
         }
@@ -361,7 +381,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           if (!mounted || _disposed || !_shouldPlay || epoch != _initEpoch) {
             await _cancelSubs();
             _player = null;
-            _videoController = null;
+            _picture = null;
             await _disposePlayerSafely(player);
             return;
           }
@@ -378,23 +398,19 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         }
       });
     } on _VideoCodecException catch (e) {
-      if (epoch == _initEpoch) {
-        _teardownPlayer(preserveError: true);
-      }
-      if (mounted && !_disposed && epoch == _initEpoch) {
-        setState(() => _error = e.message);
-      }
-      return;
+      _failStart(epoch, e.message);
     } catch (e, st) {
       logOrbixaError('OrbixaVideoPlayer.init', e, st);
-      if (epoch == _initEpoch) {
-        _teardownPlayer(preserveError: true);
-      }
-      if (mounted && !_disposed && epoch == _initEpoch) {
-        final userError = describeOrbixaError(e, resource: 'video');
-        setState(() => _error = userError.message);
-      }
+      _failStart(epoch, describeOrbixaError(e, resource: 'video').message);
     }
+  }
+
+  /// Shows why the start numbered [epoch] failed, unless a newer one replaced
+  /// it. The check comes first, because the teardown ends the epoch.
+  void _failStart(int epoch, String message) {
+    if (epoch != _initEpoch) return;
+    _teardownPlayer(preserveError: true);
+    if (mounted && !_disposed) setState(() => _error = message);
   }
 
   /// Resolves when libmpv publishes a real video track, or when it reports
@@ -463,7 +479,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     final player = _player;
     final wasInitialized = _initialized;
     _player = null;
-    _videoController = null;
+    _picture = null;
     _initialized = false;
     _isPlaying = false;
     if (!preserveError) {
@@ -481,11 +497,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           atEnd ? Duration.zero : pos,
         );
       }
-      unawaited(
-        OrbixaVideoPlayer._runSerialized<void>(
-          () => _disposePlayerSafely(player),
-        ),
-      );
+      unawaited(_turns.run<void>(() => _disposePlayerSafely(player)));
     }
   }
 
@@ -620,7 +632,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           ),
         ],
       );
-    } else if (!_initialized || _videoController == null) {
+    } else if (!_initialized || _picture == null) {
       final isLoading = _shouldPlay;
       content = MouseRegion(
         cursor: isLoading ? SystemMouseCursors.basic : SystemMouseCursors.click,
@@ -701,7 +713,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Video(controller: _videoController!, controls: NoVideoControls),
+              _picture!,
               if (!_isPlaying)
                 MouseRegion(
                   cursor: SystemMouseCursors.click,

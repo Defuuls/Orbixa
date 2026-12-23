@@ -188,6 +188,18 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         .saveOffset(targetId, _scrollController.offset);
   }
 
+  /// Same as [_saveCurrentScrollOffset], for use while building, when a
+  /// provider can't be changed. The offset is read now, because the next
+  /// thread reuses the scroll view.
+  void _saveScrollOffsetAfterBuild(String? scopedId) {
+    if (scopedId == null || !_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
+    final positions = ref.read(threadScrollPositionsProvider.notifier);
+    scheduleMicrotask(() {
+      if (mounted) positions.saveOffset(scopedId, offset);
+    });
+  }
+
   @override
   void dispose() {
     _saveCurrentScrollOffset();
@@ -466,7 +478,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     }
 
     if (_lastThreadScopedId != summary.scopedId) {
-      _saveCurrentScrollOffset(_lastThreadScopedId);
+      _saveScrollOffsetAfterBuild(_lastThreadScopedId);
       _lastThreadScopedId = summary.scopedId;
       _restoredThreadScopedId = null;
       _postKeys.clear();
@@ -562,16 +574,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         final savedOffset = ref
             .read(threadScrollPositionsProvider.notifier)
             .getOffset(thread.scopedId);
-        if (savedOffset > 0) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || !_scrollController.hasClients) return;
-            final maxExtent = _scrollController.position.maxScrollExtent;
-            final target = savedOffset.clamp(0.0, maxExtent);
-            if (target > 0) {
-              _scrollController.jumpTo(target);
-            }
-          });
-        }
+        // Also when nothing was saved: the scroll view can carry over from the
+        // last thread, and a thread that was never read starts at the top.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scrollController.hasClients) return;
+          final position = _scrollController.position;
+          final target = savedOffset.clamp(0.0, position.maxScrollExtent);
+          if (target != position.pixels) _scrollController.jumpTo(target);
+        });
       }
 
       if (_knownPostIds.isEmpty) {
@@ -2619,46 +2629,43 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   }
 
   Future<void> _showMuteKeywordDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    try {
-      final keyword = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Mute Keyword'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Keyword',
-              hintText: 'Enter keyword to mute',
-            ),
-            onSubmitted: (value) => Navigator.pop(ctx, value.trim()),
+    var typed = '';
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mute Keyword'),
+        content: TextField(
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Keyword',
+            hintText: 'Enter keyword to mute',
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('Mute'),
-            ),
-          ],
+          onChanged: (value) => typed = value,
+          onSubmitted: (value) => Navigator.pop(ctx, value),
         ),
-      );
-      if (keyword == null || keyword.isEmpty) return;
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, typed),
+            child: const Text('Mute'),
+          ),
+        ],
+      ),
+    );
+    final keyword = entered?.trim() ?? '';
+    if (keyword.isEmpty || !mounted) return;
 
-      final current = ref.read(mutedKeywordsProvider);
-      if (!current.contains(keyword)) {
-        ref.read(mutedKeywordsProvider.notifier).state = [...current, keyword];
-      }
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Muted keyword: $keyword')));
-      }
-    } finally {
-      controller.dispose();
+    final current = ref.read(mutedKeywordsProvider);
+    if (!current.contains(keyword)) {
+      ref.read(mutedKeywordsProvider.notifier).state = [...current, keyword];
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Muted keyword: $keyword')));
     }
   }
 }

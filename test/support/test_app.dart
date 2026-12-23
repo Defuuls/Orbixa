@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
@@ -81,6 +82,7 @@ class TestLayoutVariant extends TestVariant<TestLayout> {
 /// Opens the whole app on [layout] with in-memory storage and fixed content.
 ///
 /// The caller must run under a [TestLayoutVariant] so the platform matches.
+/// Pass [settle] when the screen never goes idle, such as while images load.
 Future<void> pumpOrbixaApp(
   WidgetTester tester, {
   required TestLayout layout,
@@ -88,12 +90,15 @@ Future<void> pumpOrbixaApp(
   List<Board> starredBoards = const [],
   List<Thread> catalog = const [],
   Thread? thread,
+  DiskMediaCache? mediaCache,
+  Map<String, Object> savedSettings = const {},
+  Future<void> Function(WidgetTester tester)? settle,
 }) async {
   assert(
     defaultTargetPlatform == layout.platform,
     'Run this test with a TestLayoutVariant that includes ${layout.name}.',
   );
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(savedSettings);
   final prefs = await SharedPreferences.getInstance();
   final db = OrbixaDatabase.openInMemory();
   addTearDown(db.close);
@@ -137,11 +142,13 @@ Future<void> pumpOrbixaApp(
           ),
         ),
         activeThreadProvider.overrideWith((_) async => thread),
+        if (mediaCache != null)
+          diskMediaCacheProvider.overrideWithValue(mediaCache),
       ],
       child: const OrbixaApp(),
     ),
   );
-  await tester.pumpAndSettle();
+  await (settle?.call(tester) ?? tester.pumpAndSettle());
 }
 
 /// Expects [finder] to match a control whose center receives a tap.

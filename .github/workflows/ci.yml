@@ -28,6 +28,15 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Run unit, widget, and benchmark tests with coverage
         run: flutter test --coverage
+      - name: Check test coverage
+        run: dart run tool/check_coverage.dart
+      - name: Keep screenshots that differ
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: screenshot-differences
+          path: test/screenshots/failures/
+          if-no-files-found: ignore
 
   android-build:
     runs-on: ubuntu-latest
