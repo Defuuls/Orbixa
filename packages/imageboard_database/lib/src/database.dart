@@ -14,6 +14,7 @@ class SearchHit {
     required this.subject,
     required this.author,
     required this.snippet,
+    this.postedAt,
   });
 
   final String scopedId;
@@ -24,7 +25,11 @@ class SearchHit {
   final String subject;
   final String author;
   final String snippet;
+  final DateTime? postedAt;
 }
+
+/// How search results are sorted: best match first, or newest first.
+enum SearchOrder { top, latest }
 
 /// Persistent SQLite + FTS5 database for Orbixa.
 class OrbixaDatabase {
@@ -587,7 +592,13 @@ class OrbixaDatabase {
     );
   }
 
-  List<SearchHit> searchPosts(String query, {int limit = 50}) {
+  /// Saved posts that hold every word of [query], or a word that starts with
+  /// it, in the title, name, text or file names.
+  List<SearchHit> searchPosts(
+    String query, {
+    int limit = 50,
+    SearchOrder order = SearchOrder.top,
+  }) {
     final sanitized = query
         .trim()
         .replaceAll('"', '')
@@ -598,13 +609,34 @@ class OrbixaDatabase {
     if (sanitized.isEmpty) return const <SearchHit>[];
 
     final safeLimit = limit.clamp(1, 500);
+    // A match in the title counts most. The first five columns are ids and
+    // can't match.
+    final (score, sorting) = switch (order) {
+      SearchOrder.top => (
+        'bm25(search_index, 0, 0, 0, 0, 0, 5.0, 1.0, 1.0, 1.0)',
+        'score, posted_at DESC',
+      ),
+      SearchOrder.latest => ('0', 'posted_at DESC'),
+    };
+    // Sorts first and cuts the snippets after, because a common word matches
+    // thousands of posts and only a few are shown.
     final rows = _db.select(
       '''
-      SELECT scoped_id, source_id, board_id, thread_id, post_id, subject, author,
+      WITH hits AS MATERIALIZED (
+        SELECT search_index.rowid AS hit, p.timestamp AS posted_at,
+               $score AS score
+        FROM search_index
+        LEFT JOIN posts p ON p.scoped_id = search_index.scoped_id
+        WHERE search_index MATCH ?1
+        ORDER BY $sorting
+        LIMIT ?2
+      )
+      SELECT search_index.*, hits.posted_at,
              snippet(search_index, 7, '[', ']', '...', 18) AS snippet
-      FROM search_index
-      WHERE search_index MATCH ?
-      LIMIT ?;
+      FROM hits
+      JOIN search_index ON search_index.rowid = hits.hit
+      WHERE search_index MATCH ?1
+      ORDER BY $sorting;
       ''',
       [sanitized, safeLimit],
     );
@@ -620,6 +652,9 @@ class OrbixaDatabase {
             subject: (r['subject'] as String?) ?? '',
             author: (r['author'] as String?) ?? '',
             snippet: (r['snippet'] as String?) ?? '',
+            postedAt: r['posted_at'] == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(r['posted_at'] as int),
           ),
         )
         .toList();
