@@ -134,7 +134,6 @@ List<InlineSpan> buildLinkifiedSpans(
       highlightStyle ??
       (baseStyle ?? const TextStyle()).copyWith(
         backgroundColor: const Color(0x55F2C57C),
-        color: const Color(0xFFF2C57C),
         fontWeight: FontWeight.w700,
       );
 

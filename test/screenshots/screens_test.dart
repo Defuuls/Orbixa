@@ -246,7 +246,11 @@ void main() {
   for (final page in _Page.values) {
     screenshot(TestLayout.iPhone, page);
   }
-  screenshot(TestLayout.iPhone, _Page.home, theme: ThemeMode.light);
+  // The white theme on each kind of page.
+  for (final page in [_Page.home, _Page.search, _Page.saved, _Page.settings]) {
+    screenshot(TestLayout.iPhone, page, theme: ThemeMode.light);
+  }
+  screenshot(TestLayout.linuxDesktop, _Page.home, theme: ThemeMode.light);
   screenshot(TestLayout.iPhone, _Page.thread, theme: ThemeMode.light);
   screenshot(TestLayout.androidPhone, _Page.home);
   screenshot(TestLayout.androidPhone, _Page.thread);

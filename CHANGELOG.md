@@ -53,6 +53,7 @@ A redesign: new Home, Search, Saved and Media tabs, a new post row with avatars,
 
 ### Fixed
 - **Clock and battery in the light theme**: They are dark again instead of white on white.
+- **Highlighted keywords in the light theme**: They can be read again instead of being pale gold on white.
 - **Tab names**: A screen reader says each tab's name once.
 - **"New threads" count**: Threads that only moved down because others came in above them are no longer counted.
 - **Request limit behind a proxy**: The limit on requests per site now also applies when the built-in proxy is on.
