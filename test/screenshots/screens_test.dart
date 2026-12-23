@@ -130,6 +130,7 @@ Thread _thread() {
 enum _Page {
   picker,
   home,
+  scrolled,
   search,
   results,
   saved,
@@ -188,6 +189,12 @@ void main() {
         switch (page) {
           case _Page.picker || _Page.home:
             break;
+          case _Page.scrolled:
+            await tester.drag(
+              find.text(_topics.first.$1).first,
+              const Offset(0, -200),
+            );
+            await settleScreen(tester);
           case _Page.search:
             await tap(find.text('Search'));
           case _Page.results:

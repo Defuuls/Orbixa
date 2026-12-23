@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -61,6 +62,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   String? _trackedThreadId;
   double _phoneSwipeBackDeltaX = 0;
   bool _phoneBarVisible = true;
+  ScrollDirection _phoneScrollDirection = ScrollDirection.idle;
 
   /// What was open when the wide layout appeared, or null on a phone. The
   /// router doesn't follow what is opened side by side.
@@ -708,15 +710,31 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
-  bool _handlePhoneScrollNotification(UserScrollNotification notification) {
+  /// Hides tabs while the reader moves down a page, and brings them back on the
+  /// way up or at the top.
+  bool _handlePhoneScroll(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) return false;
-    final direction = notification.direction;
-    if (direction == ScrollDirection.reverse &&
-        notification.metrics.pixels > 24 &&
-        _phoneBarVisible) {
-      setState(() => _phoneBarVisible = false);
-    } else if (direction == ScrollDirection.forward && !_phoneBarVisible) {
-      setState(() => _phoneBarVisible = true);
+    if (notification is UserScrollNotification) {
+      _phoneScrollDirection = notification.direction;
+    }
+    final atTop = notification.metrics.pixels <= 24;
+    final visible = switch (_phoneScrollDirection) {
+      _ when atTop => true,
+      ScrollDirection.reverse => false,
+      ScrollDirection.forward => true,
+      ScrollDirection.idle => _phoneBarVisible,
+    };
+    if (visible == _phoneBarVisible) return false;
+    void show() {
+      if (mounted) setState(() => _phoneBarVisible = visible);
+    }
+
+    // A list that gets shorter moves the page while it is being laid out.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => show());
+    } else {
+      show();
     }
     return false;
   }
@@ -761,8 +779,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             title: _buildPhoneAppBarTitle(context),
             actions: [_buildPhoneStatusButton()],
           ),
-          body: NotificationListener<UserScrollNotification>(
-            onNotification: _handlePhoneScrollNotification,
+          body: NotificationListener<ScrollNotification>(
+            onNotification: _handlePhoneScroll,
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onHorizontalDragStart: (_) => _phoneSwipeBackDeltaX = 0,
@@ -1374,8 +1392,8 @@ class _WideContextModule extends StatelessWidget {
   }
 }
 
-/// Phone tab bar. Monochrome selected icons on a floating bar (iOS/macOS/Linux)
-/// or docked bar (Android), shrinking smoothly while scrolling down.
+/// The phone's tabs. On iPhone they float, and scrolling down leaves only Home
+/// and Search. On Android they sit on the bottom edge and shrink instead.
 class OrbixaTabBar extends StatelessWidget {
   const OrbixaTabBar({
     super.key,
@@ -1386,6 +1404,8 @@ class OrbixaTabBar extends StatelessWidget {
 
   final AppTab selected;
   final ValueChanged<AppTab> onSelected;
+
+  /// Whether every tab shows at full size.
   final bool visible;
 
   /// Settings opens from the side drawer.
@@ -1394,54 +1414,75 @@ class OrbixaTabBar extends StatelessWidget {
       if (tab != AppTab.settings) tab,
   ];
 
+  static const _collapsedTabs = [AppTab.home, AppTab.search];
+
+  static const _duration = Duration(milliseconds: 200);
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final glass = OrbixaChrome.floats(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final compact = !visible;
-    final row = AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      height: compact ? 42 : 52,
-      child: Row(
-        children: [
-          for (final tab in _tabs)
-            Expanded(
-              child: _OrbixaTab(
-                icon: tab.icon,
-                selectedIcon: tab.selectedIcon,
-                label: tab.label,
-                selected: selected == tab,
-                compact: compact,
-                onTap: () => onSelected(tab),
-              ),
-            ),
-        ],
-      ),
+    // A screen reader needs every tab within reach at all times.
+    final compact = !visible && !MediaQuery.accessibleNavigationOf(context);
+
+    Widget tabButton(AppTab tab, {bool showLabel = true}) => _OrbixaTab(
+      icon: tab.icon,
+      selectedIcon: tab.selectedIcon,
+      label: tab.label,
+      selected: selected == tab,
+      compact: compact,
+      showLabel: showLabel,
+      onTap: () => onSelected(tab),
+    );
+    final row = Row(
+      children: [for (final tab in _tabs) Expanded(child: tabButton(tab))],
     );
     if (!glass) {
       return OrbixaChrome(
         border: Border(top: BorderSide(color: colors.outlineVariant)),
         child: Padding(
           padding: EdgeInsets.only(bottom: bottom),
-          child: row,
+          child: AnimatedContainer(
+            duration: _duration,
+            curve: Curves.easeOutCubic,
+            height: compact ? 42 : 52,
+            child: row,
+          ),
         ),
       );
     }
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      padding: EdgeInsets.fromLTRB(
-        compact ? 44 : 12,
-        0,
-        compact ? 44 : 12,
-        bottom + (compact ? 6 : 8),
-      ),
-      child: OrbixaChrome(
-        radius: BorderRadius.circular(28),
-        border: Border.all(color: colors.outlineVariant),
-        child: row,
+
+    Widget floating(Widget child) => OrbixaChrome(
+      radius: BorderRadius.circular(28),
+      border: Border.all(color: colors.outlineVariant),
+      child: child,
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 8),
+      child: SizedBox(
+        height: 52,
+        child: AnimatedSwitcher(
+          duration: _duration,
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: compact
+              ? Row(
+                  key: const ValueKey('collapsed'),
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final tab in _collapsedTabs)
+                      SizedBox.square(
+                        dimension: 52,
+                        child: floating(tabButton(tab, showLabel: false)),
+                      ),
+                  ],
+                )
+              : KeyedSubtree(
+                  key: const ValueKey('expanded'),
+                  child: floating(row),
+                ),
+        ),
       ),
     );
   }
@@ -1455,6 +1496,7 @@ class _OrbixaTab extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.compact = false,
+    this.showLabel = true,
   });
 
   final IconData icon;
@@ -1463,6 +1505,7 @@ class _OrbixaTab extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool compact;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1484,22 +1527,27 @@ class _OrbixaTab extends StatelessWidget {
           children: [
             Icon(
               selected ? selectedIcon : icon,
-              size: compact ? 18 : 22,
+              size: compact && showLabel ? 18 : 22,
               color: color,
             ),
-            SizedBox(height: compact ? 1 : 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  color: color,
-                  fontSize: compact ? 9.5 : 11,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            if (showLabel) ...[
+              SizedBox(height: compact ? 1 : 2),
+              // The button already carries the name, so read it out once.
+              ExcludeSemantics(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: color,
+                      fontSize: compact ? 9.5 : 11,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
