@@ -43,6 +43,20 @@ class PinnedHostClient {
   final DateTime expiresAt;
 }
 
+typedef _Waiting = ({Completer<void> turn, Duration interval});
+
+/// Requests to one host that wait for their turn.
+class _WaitingLine {
+  final Queue<_Waiting> foreground = Queue<_Waiting>();
+  final Queue<_Waiting> background = Queue<_Waiting>();
+  bool isMoving = false;
+
+  bool get isNotEmpty => foreground.isNotEmpty || background.isNotEmpty;
+
+  _Waiting takeFirst() =>
+      (foreground.isNotEmpty ? foreground : background).removeFirst();
+}
+
 /// Process-wide (or test-isolated) networking coordinator shared across
 /// [AppPluginHttpClient] instances.
 ///
@@ -116,6 +130,7 @@ class OrbixaHttpCoordinator {
       dnsResolver.lookup(host);
 
   final Map<String, DateTime> _nextSlotByHost = <String, DateTime>{};
+  final Map<String, _WaitingLine> _waitingByHost = <String, _WaitingLine>{};
   final LinkedHashMap<String, ConditionalCacheEntry> _conditionalCache =
       LinkedHashMap<String, ConditionalCacheEntry>();
   final LinkedHashMap<String, PinnedHostClient> _pinnedPool =
@@ -136,34 +151,67 @@ class OrbixaHttpCoordinator {
     return defaultApiInterval;
   }
 
-  /// Reserves the next rate-limit slot for [host] synchronously before awaiting
-  /// any required delay, preventing concurrent `Future.wait` bursts from
-  /// stampeding a single host.
+  /// Waits until a request to [host] may be sent, one at a time and at least
+  /// its minimum interval apart.
+  ///
+  /// Requests that a reader waits for go before [background] ones, such as
+  /// the boards of the Home feed, also when those asked first.
   Future<void> acquireRateLimitSlot(
     String host, {
     Duration? minInterval,
+    bool background = false,
   }) async {
     final normalized = host.toLowerCase();
     final interval = minInterval ?? minIntervalForHost(normalized);
-    final now = _clock();
-    final earliest = _nextSlotByHost[normalized];
 
     if (interval <= Duration.zero) {
       // Still respect any active Retry-After backoff window even on CDNs.
+      final now = _clock();
+      final earliest = _nextSlotByHost[normalized];
       if (earliest != null && earliest.isAfter(now)) {
         await _delay(earliest.difference(now));
       }
       return;
     }
 
-    final scheduled = (earliest == null || !earliest.isAfter(now))
-        ? now
-        : earliest;
-    _nextSlotByHost[normalized] = scheduled.add(interval);
+    final line = _waitingByHost.putIfAbsent(normalized, _WaitingLine.new);
+    final turn = Completer<void>();
+    (background ? line.background : line.foreground).add((
+      turn: turn,
+      interval: interval,
+    ));
+    if (!line.isMoving) unawaited(_serveLine(normalized, line));
+    await turn.future;
+  }
 
-    final wait = scheduled.difference(now);
-    if (wait > Duration.zero) {
-      await _delay(wait);
+  /// Lets the requests in [line] go, each when its time has come. Who goes is
+  /// decided then, not when the wait starts.
+  Future<void> _serveLine(String host, _WaitingLine line) async {
+    line.isMoving = true;
+    try {
+      while (line.isNotEmpty) {
+        var now = _clock();
+        var due = _nextSlotByHost[host];
+        // A Retry-After that comes in during the wait moves the slot again.
+        while (due != null && due.isAfter(now)) {
+          final waitedFor = due;
+          await _delay(waitedFor.difference(now));
+          now = _clock();
+          due = _nextSlotByHost[host];
+          if (due == null || !due.isAfter(waitedFor)) break;
+        }
+        final next = line.takeFirst();
+        final start = due == null || due.isBefore(now) ? now : due;
+        _nextSlotByHost[host] = start.add(next.interval);
+        next.turn.complete();
+      }
+    } finally {
+      line.isMoving = false;
+      if (line.isNotEmpty) {
+        unawaited(_serveLine(host, line));
+      } else {
+        _waitingByHost.remove(host);
+      }
     }
   }
 

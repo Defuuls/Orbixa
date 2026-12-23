@@ -160,9 +160,11 @@ Future<void> pumpOrbixaApp(
         boardsProvider.overrideWith((_) async => boards),
         catalogProvider.overrideWith((_, _) async => catalog),
         starredCatalogProvider.overrideWith(
-          (_) async => StarredCatalogResult(
-            threads: catalog,
-            totalBoards: starredBoards.length,
+          (_) => Stream.value(
+            StarredCatalogResult(
+              threads: catalog,
+              totalBoards: starredBoards.length,
+            ),
           ),
         ),
         threadProvider.overrideWith((_, _) async => thread),

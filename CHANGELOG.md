@@ -26,6 +26,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ### Changed
 - **New post row**: Posts have an avatar and a row with replies, media, bookmark and share. In feeds the avatar is the board. In threads its colour follows the poster ID, and it is grey when the site gives none. Posts show their age, and holding it shows the full date.
+- **Faster Home**: Home shows each starred board as soon as it answers, instead of waiting for the slowest. New threads wait behind the pill, which now also takes you to the top. Boards loaded in the last minute aren't asked again, and a thread you tap goes ahead of them.
 - **Bookmarks**: Saved threads are called bookmarks everywhere, instead of favorites.
 - **Side drawer**: Settings, the privacy switches and your starred boards are in the side drawer. The header shows an icon while a privacy switch is on.
 - **Settings**: Favorites, history and the search over saved posts moved out of Settings, to the Saved and Search tabs.
@@ -46,6 +47,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Media decode discipline**: The viewer paints a disk-cached thumbnail while the original downloads, placeholder and full decodes honor `DevicePerformance.maxDecodeEdge`, and catalog/thread tiles cancel unfinished image fetches when they leave the cache extent.
 
 ### Fixed
+- **"New threads" count**: Threads that only moved down because others came in above them are no longer counted.
+- **Request limit behind a proxy**: The limit on requests per site now also applies when the built-in proxy is on.
 - **iPhone header**: On iPhone and narrow Linux windows, the header no longer covers the top of each page. The source picker, board and catalog filters, refresh, and board tabs can be tapped again.
 - **Slow long threads**: The database now has an index for looking up images. Redrawing a long thread stays much faster as more posts are saved.
 - **"Seen in other threads"**: Opening a match now also switches to its source and board, even when that board isn't loaded yet.

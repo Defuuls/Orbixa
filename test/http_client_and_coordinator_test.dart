@@ -37,6 +37,81 @@ void main() {
       },
     );
 
+    group('who goes first', () {
+      const host = 'a.4cdn.org';
+      late DateTime now;
+      late List<Completer<void>> waits;
+      late OrbixaHttpCoordinator coordinator;
+      late List<String> sent;
+
+      setUp(() {
+        now = DateTime.utc(2026, 12, 23);
+        waits = [];
+        sent = [];
+        coordinator = OrbixaHttpCoordinator(
+          clock: () => now,
+          delay: (d) {
+            final wait = Completer<void>();
+            waits.add(wait);
+            return wait.future.then((_) => now = now.add(d));
+          },
+        );
+      });
+
+      void ask(String name, {bool background = false}) => unawaited(
+        coordinator
+            .acquireRateLimitSlot(host, background: background)
+            .then((_) => sent.add('$name@${now.second}')),
+      );
+
+      Future<void> nextSecond() async {
+        waits.last.complete();
+        await pumpEventQueue();
+      }
+
+      test('a tapped thread passes boards that asked before it', () async {
+        for (final board in ['g', 'p', 'v']) {
+          ask(board, background: true);
+        }
+        await pumpEventQueue();
+        ask('thread');
+        ask('second thread');
+        for (var i = 0; i < 4; i++) {
+          await nextSecond();
+        }
+        expect(sent, ['g@0', 'thread@1', 'second thread@2', 'p@3', 'v@4']);
+      });
+
+      test('a Retry-After during the wait is kept to', () async {
+        ask('g', background: true);
+        ask('p', background: true);
+        await pumpEventQueue();
+        coordinator.recordRetryAfter(host, '10');
+        await nextSecond();
+        expect(sent, ['g@0']);
+        await nextSecond();
+        expect(sent, ['g@0', 'p@10']);
+      });
+
+      test('the limit still holds after the line was empty', () async {
+        ask('g');
+        await pumpEventQueue();
+        ask('thread');
+        await pumpEventQueue();
+        expect(sent, ['g@0']);
+        await nextSecond();
+        expect(sent, ['g@0', 'thread@1']);
+      });
+
+      test('another host does not wait', () async {
+        ask('g');
+        ask('p');
+        await pumpEventQueue();
+        await coordinator.acquireRateLimitSlot('chan.example');
+        expect(sent, ['g@0']);
+      });
+    });
+
     test('catalog prefetch still sees 4chan API hosts at 1 req/s', () {
       final coordinator = OrbixaHttpCoordinator();
       expect(

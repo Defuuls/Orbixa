@@ -53,6 +53,7 @@ class AppPluginHttpClient implements PluginHttpClient {
     this.resolveDns = true,
     this.maxResponseBytes = 25 * 1024 * 1024,
     this.enableConditionalCache = true,
+    this.isBackground = false,
   }) : _dio =
            dio ??
            Dio(
@@ -79,6 +80,22 @@ class AppPluginHttpClient implements PluginHttpClient {
                  )),
        _pinnedDioBuilder = pinnedDioBuilder ?? _defaultPinnedDioBuilder;
 
+  AppPluginHttpClient._inBackground(AppPluginHttpClient other)
+    : _dio = other._dio,
+      _customDio = other._customDio,
+      _guard = other._guard,
+      _coordinator = other._coordinator,
+      _pinnedDioBuilder = other._pinnedDioBuilder,
+      plugin = other.plugin,
+      sourceBaseUrl = other.sourceBaseUrl,
+      resolveDns = other.resolveDns,
+      maxResponseBytes = other.maxResponseBytes,
+      enableConditionalCache = other.enableConditionalCache,
+      isBackground = true;
+
+  /// The same client, but its requests let everyone else's go first.
+  AppPluginHttpClient inBackground() => AppPluginHttpClient._inBackground(this);
+
   final Dio _dio;
   final bool _customDio;
   final PluginSecurityGuard _guard;
@@ -89,6 +106,9 @@ class AppPluginHttpClient implements PluginHttpClient {
   final bool resolveDns;
   final int maxResponseBytes;
   final bool enableConditionalCache;
+
+  /// Whether nobody is waiting for the answers on screen.
+  final bool isBackground;
   static const int _maxRedirects = 5;
   static const Set<int> _redirectStatuses = {301, 302, 303, 307, 308};
 
@@ -204,7 +224,10 @@ class AppPluginHttpClient implements PluginHttpClient {
       }
 
       if (applyApiRateLimit) {
-        await _coordinator.acquireRateLimitSlot(currentUri.host);
+        await _coordinator.acquireRateLimitSlot(
+          currentUri.host,
+          background: isBackground,
+        );
       } else {
         await _coordinator.acquireRateLimitSlot(
           currentUri.host,

@@ -61,6 +61,23 @@ class BoardThreadService {
   final Map<String, DateTime> _cachedAtByKey = <String, DateTime>{};
   final Map<String, BoardPage> _boardPagesByKey = <String, BoardPage>{};
 
+  /// Catalogs loaded from the site since the app started, the newest last.
+  final Map<String, CachedFetchResult<List<Thread>>> _liveCatalogs = {};
+  static const int _maxLiveCatalogs = 24;
+  final Map<String, Future<CachedFetchResult<List<Thread>>>> _catalogsInFlight =
+      {};
+
+  PluginHttpClient _client(
+    ImageboardAdapter adapter,
+    ImageboardSource source, {
+    required bool background,
+  }) {
+    final client = _clientFactory(adapter.metadata, source.baseUrl);
+    return background && client is AppPluginHttpClient
+        ? client.inBackground()
+        : client;
+  }
+
   ImageboardAdapter _requireAdapter(ImageboardSource source) {
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
@@ -274,19 +291,74 @@ class BoardThreadService {
     if (peeked != null) {
       yield peeked;
     }
+    yield await refreshCatalog(source, board);
+  }
+
+  /// Asks the site for the catalog of [board]. Gives the saved copy, with the
+  /// error, when that fails and there is one.
+  ///
+  /// With [background], requests that the reader waits for go first.
+  Future<CachedFetchResult<List<Thread>>> refreshCatalog(
+    ImageboardSource source,
+    Board board, {
+    bool background = false,
+  }) {
+    final cacheKey = _catalogKey(source.id, board.boardId);
+    final running = _catalogsInFlight[cacheKey];
+    // A reader doesn't join a request that may wait at the back of the line.
+    if (background && running != null) return running;
+    late final Future<CachedFetchResult<List<Thread>>> request;
+    request = _fetchCatalog(source, board, cacheKey, background: background)
+        .whenComplete(() {
+          if (identical(_catalogsInFlight[cacheKey], request)) {
+            _catalogsInFlight.remove(cacheKey);
+          }
+        });
+    return _catalogsInFlight[cacheKey] = request;
+  }
+
+  /// The newest catalog known without asking the site: the one last loaded
+  /// since the app started, else the saved copy.
+  CachedFetchResult<List<Thread>>? lastKnownCatalog(
+    ImageboardSource source,
+    Board board,
+  ) =>
+      _liveCatalogs[_catalogKey(source.id, board.boardId)] ??
+      peekCatalog(source, board);
+
+  void _rememberLive(String cacheKey, CachedFetchResult<List<Thread>> catalog) {
+    _liveCatalogs
+      ..remove(cacheKey)
+      ..[cacheKey] = catalog;
+    while (_liveCatalogs.length > _maxLiveCatalogs) {
+      _liveCatalogs.remove(_liveCatalogs.keys.first);
+    }
+  }
+
+  Future<CachedFetchResult<List<Thread>>> _fetchCatalog(
+    ImageboardSource source,
+    Board board,
+    String cacheKey, {
+    required bool background,
+  }) async {
     final adapter = _requireAdapter(source);
     try {
       final threads = await adapter.getCatalog(
         source,
         board,
-        _clientFactory(adapter.metadata, source.baseUrl),
+        _client(adapter, source, background: background),
       );
       if (!(isEphemeral?.call() ?? false)) {
         _db.cacheCatalog(threads);
       }
       final now = DateTime.now();
       _cachedAtByKey[cacheKey] = now;
-      yield CachedFetchResult<List<Thread>>(data: threads, fetchedAt: now);
+      final live = CachedFetchResult<List<Thread>>(
+        data: threads,
+        fetchedAt: now,
+      );
+      _rememberLive(cacheKey, live);
+      return live;
     } catch (e, st) {
       logOrbixaError(
         'BoardThreadService.loadCatalog(${source.id}/${board.boardId})',
@@ -298,13 +370,12 @@ class BoardThreadService {
           userError.kind != OrbixaErrorKind.securityBlocked) {
         final cached = _db.getCachedCatalog(source.id, board.boardId);
         if (cached.isNotEmpty) {
-          yield CachedFetchResult<List<Thread>>(
+          return CachedFetchResult<List<Thread>>(
             data: cached,
             fetchedAt: _catalogFetchedAt(cacheKey, cached),
             isFromCache: true,
             liveError: e,
           );
-          return;
         }
       }
       rethrow;
@@ -617,7 +688,7 @@ class BoardThreadService {
         source,
         board,
         threadId,
-        _clientFactory(adapter.metadata, source.baseUrl),
+        _client(adapter, source, background: true),
       );
       if (!(isEphemeral?.call() ?? false)) {
         _db.cacheThread(thread);

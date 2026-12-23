@@ -55,6 +55,26 @@ void main() {
       expect(diff.pillLabel, '2 new threads');
     });
 
+    test('threads that only shift down are not counted', () {
+      final old = [for (var i = 0; i < 100; i++) thread('$i', 'T$i')];
+      final diff = diffCatalogRefresh(old, [
+        thread('new', 'New'),
+        old[70],
+        ...old.where((t) => t.threadId != '70'),
+      ]);
+      expect(diff.newThreadCount, 1);
+      expect(diff.bumpedThreadCount, 1);
+      expect(diff.droppedThreadCount, 0);
+    });
+
+    test('a reversed feed moves all but one', () {
+      final old = [for (var i = 0; i < 5; i++) thread('$i', 'T$i')];
+      expect(
+        diffCatalogRefresh(old, old.reversed.toList()).bumpedThreadCount,
+        4,
+      );
+    });
+
     test('does not hold when order and membership are unchanged', () {
       final threads = [thread('1', 'Alpha'), thread('2', 'Bravo')];
       final diff = diffCatalogRefresh(threads, [
@@ -222,7 +242,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          starredCatalogProvider.overrideWith((_) async => result),
+          starredCatalogProvider.overrideWith((_) => Stream.value(result)),
         ],
       );
       addTearDown(container.dispose);
