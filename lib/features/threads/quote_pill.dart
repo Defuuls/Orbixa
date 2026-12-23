@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/widgets/linkified_text.dart';
-import 'thread_format.dart';
 
 /// A tappable `>>123` link. Hovering shows the quoted post.
 class QuotePill extends StatefulWidget {

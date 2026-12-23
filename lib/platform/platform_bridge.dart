@@ -216,6 +216,21 @@ class PlatformBridge {
     }
   }
 
+  /// Opens the system share sheet with [link]. Returns false when this device
+  /// has none, as on Linux.
+  Future<bool> shareLink(Uri link) async {
+    try {
+      final opened = await _channel.invokeMethod<bool>('shareLink', {
+        'url': link.toString(),
+      });
+      return opened ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Opens an external HTTP/HTTPS [url] in the system browser.
   Future<bool> openExternalUrl(String url) async {
     final uri = Uri.tryParse(url.trim());

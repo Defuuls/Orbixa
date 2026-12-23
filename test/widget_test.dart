@@ -301,17 +301,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Orbixa Fav Test'), findsOneWidget);
 
-      // 3. Favorite the thread via the Thread options overflow menu.
-      await tester.tap(find.byTooltip('Thread options').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save to Favorites'));
+      // 3. Bookmark the thread from its row.
+      await tester.tap(find.byTooltip('Bookmark').first);
       await tester.pumpAndSettle();
       expect(db.getFavorites().length, 2);
 
       // 4. Tap the thread -> automatically switches to Thread tab.
       await tester.tap(find.text('Orbixa Fav Test'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Remove from Favorites'), findsWidgets);
+      expect(find.byTooltip('Remove bookmark'), findsWidgets);
 
       // 5. The Saved tab lists the thread, and opens it.
       final navBar = find.byType(OrbixaTabBar);
@@ -413,7 +411,12 @@ void main() {
     );
     expect(frame.height / frame.width, closeTo(1600 / 1200, 0.02));
     final pane = tester.getRect(find.byType(CatalogPane));
-    expect((frame.center.dx - pane.center.dx).abs(), lessThan(12));
+    // Centered in the column beside the avatar.
+    const avatarColumn = 52.0;
+    expect(
+      (frame.center.dx - pane.center.dx - avatarColumn / 2).abs(),
+      lessThan(12),
+    );
     expect(frame.left - pane.left, greaterThan(0));
     expect(pane.right - frame.right, greaterThan(0));
     expect(find.text('Orbixa Full Height'), findsOneWidget);
@@ -506,7 +509,12 @@ void main() {
     final pane = tester.getRect(find.byType(CatalogPane));
     expect(frame.height / frame.width, closeTo(568 / 320, 0.02));
     expect(frame.height, lessThanOrEqualTo(460));
-    expect((frame.center.dx - pane.center.dx).abs(), lessThan(12));
+    // Centered in the column beside the avatar.
+    const avatarColumn = 52.0;
+    expect(
+      (frame.center.dx - pane.center.dx - avatarColumn / 2).abs(),
+      lessThan(12),
+    );
     expect(frame.left - pane.left, greaterThan(80));
     expect(pane.right - frame.right, greaterThan(80));
     final badge = tester.getRect(find.text('Video'));
@@ -1700,6 +1708,10 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
       );
       await tester.pump(const Duration(milliseconds: 600));
+      // The list moves toward a far post one frame at a time.
+      for (var frame = 0; frame < 6; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(find.text('No.9817'), findsOneWidget);
     },
   );

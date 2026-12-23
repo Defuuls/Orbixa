@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/format.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
@@ -29,16 +30,6 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
-  }
-
-  String _formatTimestamp(DateTime dt) {
-    final local = dt.toLocal();
-    final y = local.year.toString().padLeft(4, '0');
-    final m = local.month.toString().padLeft(2, '0');
-    final d = local.day.toString().padLeft(2, '0');
-    final hh = local.hour.toString().padLeft(2, '0');
-    final mm = local.minute.toString().padLeft(2, '0');
-    return '$y-$m-$d $hh:$mm';
   }
 
   ArchiveSnapshot? _findSelectedSnapshot(List<ArchiveSnapshot> snapshots) {
@@ -191,7 +182,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media\nCaptured ${_formatTimestamp(snap.capturedAt)}',
+                        '/${snap.boardId}/ • ${snap.postCount} posts • ${snap.attachmentCount} media\nCaptured ${formatPostTime(snap.capturedAt)}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -269,7 +260,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                     ),
                   ),
                   Text(
-                    _formatTimestamp(post.timestamp),
+                    formatPostTime(post.timestamp),
                     style: Theme.of(ctx).textTheme.bodySmall,
                   ),
                 ],

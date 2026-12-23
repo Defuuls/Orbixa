@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/networking/app_http_client.dart';
@@ -286,14 +287,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     _transformationController.dispose();
     _pageController.dispose();
     super.dispose();
-  }
-
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    }
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   Future<void> _downloadCurrent(Attachment current) async {
@@ -1264,7 +1257,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                 Text('Dimensions: ${att.width} x ${att.height}'),
                 if (aspectLabel != null) Text('Aspect $aspectLabel'),
               ],
-              Text('Size: ${_formatBytes(att.fileSizeBytes)}'),
+              Text('Size: ${formatBytes(att.fileSizeBytes)}'),
               Text('Logical ID: ${att.attachmentId}'),
               const SizedBox(height: 14),
               Text(

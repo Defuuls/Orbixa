@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -294,7 +295,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(Icons.auto_delete_outlined),
                   title: const Text('Cache & Search Retention'),
                   subtitle: Text(
-                    '${db.indexedPostCount} cached posts • Favorited threads & snapshots are kept',
+                    '${db.indexedPostCount} cached posts • Bookmarked threads & snapshots are kept',
                   ),
                   trailing: DropdownButton<int>(
                     value: _knownValue(
@@ -558,7 +559,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   secondary: const Icon(Icons.auto_awesome_outlined),
                   title: const Text('Auto-Archive Watched Threads'),
                   subtitle: const Text(
-                    'Automatically preserve favorited threads near bump limit.',
+                    'Automatically preserve bookmarked threads near bump limit.',
                   ),
                   value: ref.watch(autoArchiveWatchedProvider),
                   onChanged: (val) {
@@ -634,8 +635,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: const Text('Portable Vault Backup'),
                   subtitle: Text(
                     PlatformBridge.prefersSaveDialogForTextExport
-                        ? 'Save or import a Vault JSON file (favorites, snapshots, preferences).'
-                        : 'Share or import a Vault JSON file (favorites, snapshots, preferences).',
+                        ? 'Save or import a Vault JSON file (bookmarks, starred boards, snapshots, preferences).'
+                        : 'Share or import a Vault JSON file (bookmarks, starred boards, snapshots, preferences).',
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1228,7 +1229,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       DropdownMenuItem(value: 'hide', child: Text('Hide')),
                       DropdownMenuItem(
                         value: 'favorite',
-                        child: Text('Favorite'),
+                        child: Text('Bookmark'),
                       ),
                       DropdownMenuItem(value: 'none', child: Text('None')),
                     ],
@@ -1260,7 +1261,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       DropdownMenuItem(
                         value: 'favorite',
-                        child: Text('Favorite'),
+                        child: Text('Bookmark'),
                       ),
                       DropdownMenuItem(value: 'none', child: Text('None')),
                     ],
@@ -1794,7 +1795,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Imported ${res.favoritesRestored} favorites, ${res.snapshotsRestored} snapshots, ${res.prefsRestored} settings.',
+            'Imported ${res.favoritesRestored} bookmarks and stars, ${res.snapshotsRestored} snapshots, ${res.prefsRestored} settings.',
           ),
         ),
       );
@@ -1977,16 +1978,6 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
     return (dbBytes: dbBytes, mediaBytes: mediaBytes);
   }
 
-  String _formatSize(int bytes) {
-    if (bytes <= 0) return '0 B';
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -2011,7 +2002,7 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
                         label: 'SQLite Database',
                         value: widget.dbPath.isEmpty && dbBytes == 0
                             ? 'In-Memory'
-                            : _formatSize(dbBytes),
+                            : formatBytes(dbBytes),
                         color: colors.primary,
                       ),
                     ),
@@ -2019,7 +2010,7 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
                     Expanded(
                       child: _StorageMetricTile(
                         label: 'Media & Cache',
-                        value: _formatSize(mediaBytes),
+                        value: formatBytes(mediaBytes),
                         color: colors.secondary,
                       ),
                     ),

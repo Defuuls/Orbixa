@@ -3,10 +3,12 @@ library;
 
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/features/threads/post_row.dart';
 
 import '../support/screenshots.dart';
 import '../support/test_app.dart';
@@ -15,6 +17,9 @@ import '../support/test_app.dart';
 /// update them on Linux with the Flutter version that CI uses:
 ///
 ///     flutter test --update-goldens test/screenshots
+/// The time in every picture, so that "4m" stays "4m".
+final _now = DateTime(2026, 12, 23, 12, 30);
+
 const _boards = [
   Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
   Board(sourceId: 'fourchan', boardId: 'p', title: 'Photography'),
@@ -49,8 +54,6 @@ Attachment _attachment(String threadId, int id) => Attachment(
 );
 
 List<Thread> _catalog() {
-  // Half a minute in, so a slow run doesn't tip "4m" over to "5m".
-  final now = DateTime.now().subtract(const Duration(seconds: 30));
   return [
     for (final (i, (subject, text)) in _topics.indexed)
       Thread(
@@ -60,7 +63,7 @@ List<Thread> _catalog() {
         subject: subject,
         replyCount: 142 - i * 40,
         imageCount: 31 - i * 9,
-        lastModified: now.subtract(Duration(minutes: 4 + i * 13)),
+        lastModified: _now.subtract(Duration(minutes: 4 + i * 13)),
         opPost: Post(
           sourceId: 'fourchan',
           boardId: 'g',
@@ -76,21 +79,22 @@ List<Thread> _catalog() {
   ];
 }
 
-Thread _thread({DateTime? startedAt}) {
-  final start = startedAt ?? DateTime(2026, 12, 23, 9);
+Thread _thread() {
   final op = _catalog().first.opPost;
   Post reply(
     int id,
     String text, {
     List<int> replyTo = const [],
     bool picture = false,
+    String? posterId,
   }) => Post(
     sourceId: 'fourchan',
     boardId: 'g',
     threadId: '1000',
     postId: '$id',
-    timestamp: start.add(Duration(minutes: id - 1000)),
+    timestamp: op.timestamp.add(Duration(minutes: id - 1000)),
     commentText: text,
+    posterId: posterId,
     replyToIds: [for (final r in replyTo) '$r'],
     attachments: [if (picture) _attachment('1000', id)],
   );
@@ -109,11 +113,13 @@ Thread _thread({DateTime? startedAt}) {
         1007,
         '>>1000\nOne mini PC and two drives. Under ten watts.',
         replyTo: [1000],
+        posterId: 'Kq3xPz9A',
       ),
       reply(
         1014,
         '>>1007\nWhich model? Mine idles at twenty.',
         replyTo: [1007],
+        posterId: 'v7LmT0eR',
       ),
       reply(1021, 'A rack is overkill, but it looks great.', picture: true),
       reply(1028, '>be me\n>buy a rack\nNo regrets.'),
@@ -128,6 +134,7 @@ enum _Page {
   results,
   saved,
   thread,
+  replies,
   media,
   drawer,
   settings,
@@ -148,7 +155,7 @@ void main() {
     final name = '${layout.name}_${page.name}_${theme.name}';
     testWidgets(
       name,
-      (tester) async {
+      (tester) => withClock(Clock.fixed(_now), () async {
         final cache = DiskMediaCache(cacheDirectory: cacheDir.path);
         await tester.runAsync(
           () => seedPictures(cache, [
@@ -165,15 +172,7 @@ void main() {
           starredBoards: page == _Page.picker
               ? const []
               : _boards.take(2).toList(),
-          savedThreads: [
-            // Search shows how long ago a post was made.
-            if (page != _Page.picker)
-              _thread(
-                startedAt: DateTime.now().subtract(
-                  const Duration(hours: 3, minutes: 30),
-                ),
-              ),
-          ],
+          savedThreads: [if (page != _Page.picker) _thread()],
           catalog: _catalog(),
           thread: _thread(),
           mediaCache: cache,
@@ -209,9 +208,16 @@ void main() {
             await tap(find.text('Settings'));
           case _Page.drawer:
             await tap(find.byTooltip('Navigation menu'));
-          case _Page.thread:
+          case _Page.thread || _Page.replies:
             await tap(find.text('/g/'));
             await tap(find.text(_topics.first.$1));
+            if (page == _Page.replies) {
+              await tester.drag(
+                find.byType(PostRow).first,
+                const Offset(0, -470),
+              );
+              await settleScreen(tester);
+            }
         }
         await expectLater(
           find.byType(MaterialApp),
@@ -220,7 +226,7 @@ void main() {
         // The app holds timers for images and refresh; let them go.
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 5));
-      },
+      }),
       variant: TestLayoutVariant({layout}),
       skip: !Platform.isLinux,
     );

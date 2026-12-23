@@ -659,14 +659,14 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                             width: 48,
                             height: 48,
                             child: CircularProgressIndicator(
-                              color: OrbixaTheme.celestialGold,
+                              color: OrbixaTheme.accentBlue,
                             ),
                           )
                         else
                           const Icon(
                             Icons.play_circle_outline,
                             size: 68,
-                            color: OrbixaTheme.celestialGold,
+                            color: OrbixaTheme.accentBlue,
                           ),
                         const SizedBox(height: 10),
                         Text(
@@ -728,7 +728,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                       child: const Icon(
                         Icons.play_arrow_rounded,
                         size: 46,
-                        color: OrbixaTheme.celestialGold,
+                        color: OrbixaTheme.accentBlue,
                       ),
                     ),
                   ),
@@ -778,7 +778,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                     value: sliderValue,
                                     min: 0,
                                     max: maxMs,
-                                    activeColor: OrbixaTheme.celestialGold,
+                                    activeColor: OrbixaTheme.accentBlue,
                                     inactiveColor: Colors.white24,
                                     onChangeStart: (v) {
                                       _hudTimer?.cancel();
@@ -847,7 +847,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                   icon: Icon(
                                     Icons.repeat_rounded,
                                     color: _isLooping
-                                        ? OrbixaTheme.celestialGold
+                                        ? OrbixaTheme.accentBlue
                                         : Colors.white70,
                                   ),
                                   tooltip: _isLooping ? 'Loop On' : 'Loop Off',
@@ -902,7 +902,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                           child: Text(
                                             '${_playbackSpeed}x',
                                             style: const TextStyle(
-                                              color: OrbixaTheme.celestialGold,
+                                              color: OrbixaTheme.accentBlue,
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                             ),

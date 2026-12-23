@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/library_service.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
-import 'thread_format.dart';
 
 /// X-style 16px-rounded multi-image collage with 2px inner gaps (2, 3, or 4 items).
 class PostMediaCollage extends StatelessWidget {
@@ -183,9 +183,8 @@ class PostAttachmentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isVideo = attachment.mediaKind == MediaKind.video;
-    final sizeLabel = formatBytes(attachment.fileSizeBytes);
-    final metaText = sizeLabel.isNotEmpty
-        ? '${attachment.fullFilename} ($sizeLabel)'
+    final metaText = attachment.fileSizeBytes > 0
+        ? '${attachment.fullFilename} (${formatBytes(attachment.fileSizeBytes)})'
         : attachment.fullFilename;
     final hasDims =
         attachment.width != null &&

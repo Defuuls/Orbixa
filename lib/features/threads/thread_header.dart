@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
-import '../../app/library_service.dart';
+import '../../app/format.dart';
+import '../../app/post_actions.dart';
 import '../../app/providers.dart';
-import 'thread_format.dart';
 
 /// Title, counts and tools above the posts of a thread.
 class ThreadHeader extends ConsumerWidget {
@@ -36,7 +36,7 @@ class ThreadHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
-    final isFavorited = ref
+    final isBookmarked = ref
         .watch(favoritesListProvider)
         .any((f) => f.id == thread.scopedId);
     final archiveProgress = ref.watch(archiveProgressProvider);
@@ -55,7 +55,6 @@ class ThreadHeader extends ConsumerWidget {
       0,
       (sum, a) => sum + a.fileSizeBytes,
     );
-    final costLabel = formatBytes(estimatedBytes);
 
     final isLocallyArchived = matchingSnap != null;
     final String statePillLabel;
@@ -76,7 +75,7 @@ class ThreadHeader extends ConsumerWidget {
       '/${thread.boardId}/ #${thread.threadId}',
       '${thread.posts.length} posts',
       '${attachments.length} media',
-      if (costLabel.isNotEmpty) 'Archive · $costLabel',
+      if (estimatedBytes > 0) 'Archive · ${formatBytes(estimatedBytes)}',
     ];
 
     final metaStyle = Theme.of(
@@ -133,21 +132,12 @@ class ThreadHeader extends ConsumerWidget {
       IconButton(
         visualDensity: VisualDensity.compact,
         icon: Icon(
-          isFavorited ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
+          isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
           size: 20,
-          color: isFavorited ? colors.primary : colors.onSurfaceVariant,
+          color: isBookmarked ? colors.primary : colors.onSurfaceVariant,
         ),
-        tooltip: isFavorited ? 'Remove from Favorites' : 'Add to Favorites',
-        onPressed: () {
-          final saved = ref.read(libraryServiceProvider).toggleThread(thread);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                saved ? 'Saved to Favorites' : 'Removed from Favorites',
-              ),
-            ),
-          );
-        },
+        tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
+        onPressed: () => toggleBookmark(context, ref, thread),
       ),
       IconButton(
         visualDensity: VisualDensity.compact,

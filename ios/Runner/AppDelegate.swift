@@ -109,6 +109,14 @@ import UniformTypeIdentifiers
         } else {
           result("\(shortVersion)+\(buildNumber)")
         }
+      case "shareLink":
+        guard let args = call.arguments as? [String: Any],
+              let rawUrl = args["url"] as? String,
+              let url = URL(string: rawUrl) else {
+          result(false)
+          return
+        }
+        self?.shareLink(url, result: result)
       case "openExternalUrl":
         guard let args = call.arguments as? [String: Any],
               let rawUrl = args["url"] as? String,
@@ -216,18 +224,38 @@ import UniformTypeIdentifiers
         self?.pendingExportResult = nil
         callback?(completed ? "shared" : "cancelled")
       }
-      if let popover = activity.popoverPresentationController {
-        popover.sourceView = presenter.view
-        popover.sourceRect = CGRect(
-          x: presenter.view.bounds.midX,
-          y: presenter.view.bounds.midY,
-          width: 1,
-          height: 1
-        )
-        popover.permittedArrowDirections = []
-      }
-      presenter.present(activity, animated: true)
+      self.presentShareSheet(activity, from: presenter)
     }
+  }
+
+  private func shareLink(_ url: URL, result: @escaping FlutterResult) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self, let presenter = self.topViewController() else {
+        result(false)
+        return
+      }
+      let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+      self.presentShareSheet(activity, from: presenter)
+      result(true)
+    }
+  }
+
+  /// iPad shows the sheet as a popover and crashes when it has no anchor.
+  private func presentShareSheet(
+    _ activity: UIActivityViewController,
+    from presenter: UIViewController
+  ) {
+    if let popover = activity.popoverPresentationController {
+      popover.sourceView = presenter.view
+      popover.sourceRect = CGRect(
+        x: presenter.view.bounds.midX,
+        y: presenter.view.bounds.midY,
+        width: 1,
+        height: 1
+      )
+      popover.permittedArrowDirections = []
+    }
+    presenter.present(activity, animated: true)
   }
 
   private func topViewController() -> UIViewController? {

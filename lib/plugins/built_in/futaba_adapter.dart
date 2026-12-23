@@ -191,6 +191,14 @@ class FutabaAdapter extends ImageboardAdapter {
   }
 
   @override
+  Uri? threadPageUrl(
+    ImageboardSource source,
+    String boardId,
+    String threadId, {
+    String? postId,
+  }) => sitePageUrl(source.baseUrl, [boardId, 'res', '$threadId.htm']);
+
+  @override
   Future<Thread> getThread(
     ImageboardSource source,
     Board board,

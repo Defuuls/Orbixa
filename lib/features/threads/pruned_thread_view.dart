@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
-import 'thread_format.dart';
 
 /// Shown for a thread its board has deleted. Offers a saved copy or an archive.
 class PrunedThreadView extends ConsumerStatefulWidget {

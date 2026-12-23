@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/orbixa_avatar.dart';
+import '../../app/widgets/post_layout.dart';
 import 'comment_span.dart';
 import 'post_media.dart';
 import 'quote_pill.dart';
 import 'seen_media.dart';
-import 'thread_format.dart';
 import 'thread_view.dart';
 
 /// What a post can ask the thread page to do.
@@ -18,6 +20,8 @@ class PostRowActions {
     required this.onOpenMedia,
     required this.onThumbnailFailed,
     required this.onToggleChain,
+    required this.onToggleBookmark,
+    required this.onShare,
   });
 
   /// Shows a quoted post without leaving the current one.
@@ -28,6 +32,12 @@ class PostRowActions {
 
   /// Lists only a post and the replies below it, or everything again.
   final void Function(Post post) onToggleChain;
+
+  /// Bookmarks the whole thread. Single posts can't be bookmarked.
+  final VoidCallback onToggleBookmark;
+
+  /// Null when the thread has no known web address.
+  final void Function(Post post)? onShare;
 }
 
 /// One post of a thread: author line, quotes, text, media and replies.
@@ -42,6 +52,7 @@ class PostRow extends StatelessWidget {
     required this.thumbnailGeneration,
     required this.isFocused,
     required this.isChainRoot,
+    required this.isBookmarked,
     required this.actions,
   });
 
@@ -59,6 +70,9 @@ class PostRow extends StatelessWidget {
   /// Selected with the keyboard.
   final bool isFocused;
   final bool isChainRoot;
+
+  /// Whether the thread is bookmarked, shown on the first post.
+  final bool isBookmarked;
   final PostRowActions actions;
 
   @override
@@ -68,37 +82,59 @@ class PostRow extends StatelessWidget {
     final subject = post.subject?.trim() ?? '';
     final replies = view.repliesTo[post.postId] ?? const <String>[];
 
-    final row = Container(
+    final onShare = actions.onShare;
+    final actionBar = PostActionBar(
+      replies: replies.isEmpty ? null : replies.length,
+      repliesTooltip: isChainRoot ? 'Show all posts' : 'Isolate reply chain',
+      onReplies: () => actions.onToggleChain(post),
+      isShowingReplies: isChainRoot,
+      // The first post lists the media of the whole thread above.
+      media: post.isOp || post.attachments.isEmpty
+          ? null
+          : post.attachments.length,
+      isBookmarked: isBookmarked,
+      onBookmark: post.isOp ? actions.onToggleBookmark : null,
+      onShare: onShare == null ? null : () => onShare(post),
+    );
+
+    final row = DecoratedBox(
+      position: DecorationPosition.foreground,
       decoration: isFocused
           ? BoxDecoration(
               color: colors.onSurface.withValues(alpha: 0.04),
               border: Border(left: BorderSide(color: colors.primary, width: 3)),
             )
-          : null,
-      padding: EdgeInsets.fromLTRB(isFocused ? 13 : 16, 12, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+          : const BoxDecoration(),
+      child: PostLayout(
+        avatar: OrbixaAvatar.poster(post.posterId),
+        header: _PostAuthorLine(post: post),
+        isWide: post.isOp,
+        actions: actionBar.isEmpty
+            ? null
+            : post.isOp
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: colors.outlineVariant)),
+                ),
+                child: actionBar,
+              )
+            : actionBar,
         children: [
           if (subject.isNotEmpty) ...[
+            SizedBox(height: post.isOp ? 12 : 2),
             Text(
               subject,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 4),
           ],
-          _PostAuthorLine(post: post),
           if (post.replyToIds.isNotEmpty) ...[
             const SizedBox(height: 2),
-            Wrap(
-              spacing: 8,
-              runSpacing: 2,
-              children: [for (final id in post.replyToIds) _quotePill(id)],
-            ),
+            _quotePills(post.replyToIds),
           ],
           if (post.commentText.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             SelectableText.rich(
               buildCommentSpan(
                 context,
@@ -113,6 +149,10 @@ class PostRow extends StatelessWidget {
           if (post.attachments.isNotEmpty) ...[
             const SizedBox(height: 10),
             _media(),
+          ],
+          if (replies.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _quotePills(replies),
           ],
           if (post.isOp) ...[
             const SizedBox(height: 12),
@@ -130,22 +170,6 @@ class PostRow extends StatelessWidget {
               media: mediaCount,
             ),
           ],
-          if (replies.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _ReplyCountButton(
-                  count: replies.length,
-                  isActive: isChainRoot,
-                  onTap: () => actions.onToggleChain(post),
-                ),
-                for (final id in replies) _quotePill(id),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -153,6 +177,12 @@ class PostRow extends StatelessWidget {
         ? Opacity(opacity: 0.45, child: row)
         : row;
   }
+
+  Widget _quotePills(List<String> postIds) => Wrap(
+    spacing: 8,
+    runSpacing: 2,
+    children: [for (final id in postIds) _quotePill(id)],
+  );
 
   Widget _quotePill(String postId) {
     final target = view.postById[postId];
@@ -219,6 +249,7 @@ class _PostAuthorLine extends ConsumerWidget {
     final posterId = post.posterId ?? '';
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Wrap(
@@ -253,27 +284,19 @@ class _PostAuthorLine extends ConsumerWidget {
                   style: detail,
                 ),
               if (posterId.isNotEmpty) Text('ID:$posterId', style: detail),
+              PostAge(post.timestamp),
               Text(
                 'No.${post.postId}',
                 style: detail?.copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-              Text('· ${formatPostTime(post.timestamp)}', style: detail),
             ],
           ),
         ),
-        PopupMenuButton<VoidCallback>(
-          icon: Icon(
-            Icons.more_horiz_rounded,
-            size: 18,
-            color: colors.onSurfaceVariant,
-          ),
+        PostMenuButton(
           tooltip: 'Post options',
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-          onSelected: (action) => action(),
-          itemBuilder: (_) => [
+          items: [
             if (posterId.isNotEmpty)
               PopupMenuItem(
                 value: () => _mute(
@@ -381,51 +404,6 @@ class _ThreadCounts extends StatelessWidget {
         spacing: 16,
         runSpacing: 4,
         children: [count(replies, 'Replies'), count(media, 'Media')],
-      ),
-    );
-  }
-}
-
-/// "3 replies". Tapping lists only this post and the replies below it.
-class _ReplyCountButton extends StatelessWidget {
-  const _ReplyCountButton({
-    required this.count,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  final int count;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = isActive
-        ? theme.colorScheme.primary
-        : theme.colorScheme.onSurfaceVariant;
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: Tooltip(
-        message: isActive ? 'Show all posts' : 'Isolate reply chain',
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.chat_bubble_outline_rounded, size: 14, color: color),
-              const SizedBox(width: 4),
-              Text(
-                '$count ${count == 1 ? 'reply' : 'replies'}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

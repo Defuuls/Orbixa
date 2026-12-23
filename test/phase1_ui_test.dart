@@ -91,7 +91,9 @@ void main() {
         subject: 'Masonry Test',
         replyCount: 42,
         imageCount: 12,
-        lastModified: DateTime.now().subtract(const Duration(minutes: 15)),
+        lastModified: DateTime.now().subtract(
+          const Duration(minutes: 15, seconds: 30),
+        ),
         opPost: Post(
           sourceId: 'fourchan',
           boardId: 'g',
@@ -258,7 +260,7 @@ void main() {
       final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(
         materialApp.theme?.scaffoldBackgroundColor,
-        OrbixaTheme.sepiaPaper,
+        OrbixaTheme.lightCanvas,
       );
     });
   });

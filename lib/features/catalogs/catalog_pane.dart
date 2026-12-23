@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
+import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
@@ -312,6 +313,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
         : ref.watch(boardPageNumberProvider(feedKey));
     final activeThread = ref.watch(selectedThreadSummaryProvider);
     final favorites = ref.watch(favoritesListProvider);
+    final links = ref.watch(threadLinksProvider);
     final snapshots = ref.watch(archiveSnapshotsProvider);
     final archivedThreadIds = {
       for (final s in snapshots) '${s.sourceId}:${s.boardId}:${s.threadId}',
@@ -628,24 +630,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       child: child,
                     );
 
-                    if (cardStyle == CatalogCardStyle.fullHeightMedia) {
-                      final row = TimelineThreadRow(
-                        thread: thread,
-                        attachment: opAttachment,
-                        selected: selected,
-                        isFavorite: isFav,
-                        isLocallyArchived: isLocallyArchived,
-                        showBoardBadge: showAllStarred,
-                        fullHeightMedia: true,
-                        highlightKeywords: highlightedKeywords,
-                        onTap: onSelect,
-                        onToggleFavorite: onToggleFav,
-                        onHide: onHideThread,
-                      );
-                      return _wrapCatalogPrefetch(thread, wrapWithSwipe(row));
-                    }
-
-                    if (viewMode == CatalogViewMode.masonryGrid) {
+                    final isFullHeight =
+                        cardStyle == CatalogCardStyle.fullHeightMedia;
+                    if (!isFullHeight &&
+                        viewMode == CatalogViewMode.masonryGrid) {
                       return _wrapCatalogPrefetch(
                         thread,
                         MediaWallTile(
@@ -658,6 +646,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       );
                     }
 
+                    final link = links.of(thread);
                     return _wrapCatalogPrefetch(
                       thread,
                       wrapWithSwipe(
@@ -665,13 +654,15 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           thread: thread,
                           attachment: opAttachment,
                           selected: selected,
-                          isFavorite: isFav,
+                          isBookmarked: isFav,
                           isLocallyArchived: isLocallyArchived,
-                          showBoardBadge: showAllStarred,
-                          fullHeightMedia: false,
+                          fullHeightMedia: isFullHeight,
                           highlightKeywords: highlightedKeywords,
                           onTap: onSelect,
-                          onToggleFavorite: onToggleFav,
+                          onToggleBookmark: onToggleFav,
+                          onShare: link == null
+                              ? null
+                              : () => sharePostLink(context, ref, link),
                           onHide: onHideThread,
                         ),
                       ),
