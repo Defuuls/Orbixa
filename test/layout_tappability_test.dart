@@ -1,0 +1,146 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/app/orbixa_shell.dart';
+import 'package:orbixa/features/boards/boards_pane.dart';
+
+import 'support/test_app.dart';
+
+const _tech = Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology');
+const _photo = Board(sourceId: 'fourchan', boardId: 'p', title: 'Photography');
+
+Thread _thread() {
+  Post post(int id, String text, {bool isOp = false}) => Post(
+    sourceId: 'fourchan',
+    boardId: 'g',
+    threadId: '9001',
+    postId: '$id',
+    timestamp: DateTime(2026, 12, 23, 9, id - 9001),
+    subject: isOp ? 'Home server general' : null,
+    commentText: text,
+    isOp: isOp,
+  );
+
+  final posts = [
+    post(9001, 'Post what you are running.', isOp: true),
+    for (var i = 1; i <= 20; i++) post(9001 + i, 'Reply number $i'),
+  ];
+  return Thread(
+    sourceId: 'fourchan',
+    boardId: 'g',
+    threadId: '9001',
+    subject: 'Home server general',
+    replyCount: 20,
+    opPost: posts.first,
+    posts: posts,
+  );
+}
+
+Future<void> _open(WidgetTester tester, TestLayout layout) {
+  final thread = _thread();
+  return pumpOrbixaApp(
+    tester,
+    layout: layout,
+    boards: const [_tech, _photo],
+    starredBoards: const [_tech, _photo],
+    catalog: [thread],
+    thread: thread,
+  );
+}
+
+Finder _field(String hint) => find.byWidgetPredicate(
+  (w) => w is TextField && (w.decoration?.hintText ?? '').startsWith(hint),
+  description: 'text field "$hint"',
+);
+
+void main() {
+  final phones = TestLayoutVariant({
+    TestLayout.iPhone,
+    TestLayout.androidPhone,
+    TestLayout.narrowLinuxWindow,
+  });
+
+  testWidgets('Phone: page content starts below the header', (tester) async {
+    await _open(tester, phones.current);
+
+    final header = tester.getRect(find.byType(AppBar).first);
+    final page = tester.getRect(find.byType(BoardsPane));
+    expect(header.bottom, greaterThanOrEqualTo(phones.current.topInset + 56));
+    expect(page.top, greaterThanOrEqualTo(header.bottom));
+  }, variant: phones);
+
+  testWidgets('Phone: every main control can be tapped', (tester) async {
+    await _open(tester, phones.current);
+
+    for (final tab in ['Browse', 'Media', 'Settings']) {
+      expectTappable(
+        find.descendant(
+          of: find.byType(OrbixaTabBar),
+          matching: find.text(tab),
+        ),
+        reason: '$tab tab',
+      );
+    }
+    expectTappable(
+      find.byTooltip('Navigation menu'),
+      reason: 'Navigation menu',
+    );
+    expectTappable(
+      find.byType(DropdownButtonFormField<String>),
+      reason: 'Source picker',
+    );
+    expectTappable(
+      find.byTooltip('Sync from imageboards.net'),
+      reason: 'Sync sources',
+    );
+    expectTappable(_field('Filter boards'), reason: 'Board filter');
+
+    await tester.tap(find.text('/g/ — Technology'));
+    await tester.pumpAndSettle();
+    expectTappable(find.byTooltip('Back'), reason: 'Back');
+    expectTappable(_field('Filter /g/'), reason: 'Catalog filter');
+    expectTappable(find.byTooltip('Refresh'), reason: 'Refresh');
+    expectTappable(
+      find.byTooltip('Switch to Media Grid View'),
+      reason: 'Grid toggle',
+    );
+    expectTappable(find.text('/p/'), reason: 'Starred board tab');
+
+    await tester.tap(find.text('Home server general').hitTestable().first);
+    await tester.pumpAndSettle();
+    expectTappable(
+      find.text('All Starred (2)'),
+      reason: 'Starred boards in a thread',
+    );
+    expectTappable(find.byTooltip('Add to Favorites'), reason: 'Bookmark');
+
+    await tester.tap(find.text('Media').last);
+    await tester.pumpAndSettle();
+    expectTappable(
+      find.byWidgetPredicate((w) => w is SegmentedButton),
+      reason: 'Media grid and wall switch',
+    );
+
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    expectTappable(_field('Search settings'), reason: 'Settings search');
+  }, variant: phones);
+
+  final desktop = TestLayoutVariant({TestLayout.linuxDesktop});
+  testWidgets('Desktop: every main control can be tapped', (tester) async {
+    await _open(tester, desktop.current);
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expectTappable(_field('Filter boards'), reason: 'Board filter');
+    await tester.tap(find.text('/g/ — Technology').hitTestable().first);
+    await tester.pumpAndSettle();
+    expectTappable(_field('Filter /g/'), reason: 'Catalog filter');
+    expectTappable(
+      find.byTooltip('Switch to Media Grid View'),
+      reason: 'Grid toggle',
+    );
+    await tester.tap(find.text('Home server general').hitTestable().first);
+    await tester.pumpAndSettle();
+    expectTappable(find.byTooltip('Add to Favorites'), reason: 'Bookmark');
+  }, variant: desktop);
+}

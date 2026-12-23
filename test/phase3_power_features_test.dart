@@ -13,10 +13,7 @@ import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:orbixa/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 void main() {
   group('Phase 3 Power Features & Polish', () {
@@ -266,9 +263,7 @@ void main() {
             overrides: [
               databaseProvider.overrideWithValue(db),
               sharedPreferencesProvider.overrideWithValue(prefs),
-              onboardingCompletedProvider.overrideWith(
-                _CompletedOnboarding.new,
-              ),
+              onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
               boardsProvider.overrideWith((_) async => const [board]),
               catalogProvider.overrideWith((_) async => const []),
             ],

@@ -20,10 +20,7 @@ import 'package:orbixa/services/vault_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 void main() {
   group('Unified Roadmap Phase 1', () {
@@ -57,9 +54,7 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              onboardingCompletedProvider.overrideWith(
-                _CompletedOnboarding.new,
-              ),
+              onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
               boardsProvider.overrideWith((_) async => const []),
             ],
             child: const OrbixaApp(),

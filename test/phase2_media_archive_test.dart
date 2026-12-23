@@ -13,10 +13,7 @@ import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 void main() {
   group('Phase 2 Media & Archiving UX', () {
@@ -366,7 +363,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             downloadsDirectoryProvider.overrideWithValue(tempDir.path),
             cacheDirectoryProvider.overrideWithValue(tempDir.path),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           ],
           child: const MaterialApp(home: Scaffold(body: SettingsScreen())),
         ),
