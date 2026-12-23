@@ -49,7 +49,7 @@ class ThreadHeader extends ConsumerWidget {
   final VoidCallback onShowNewReplies;
 
   /// Room for the new replies button, kept when there is none.
-  static const double _titleHeight = 44;
+  static const double _titleHeight = 48;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,7 +119,6 @@ class ThreadHeader extends ConsumerWidget {
                 ),
                 if (newReplyCount > 0)
                   Container(
-                    height: _titleHeight,
                     padding: const EdgeInsets.only(left: 8),
                     constraints: BoxConstraints(maxWidth: constraints.maxWidth),
                     child: RefreshPill(
