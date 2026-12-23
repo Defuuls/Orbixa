@@ -21,6 +21,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **In-app media routes**: Opening media from a thread, quote preview, archive, or the library uses `/thread/:sourceId/:boardId/:threadId/media/:attachmentId`. Catalog and thread panes stay mounted, and opening that path directly rebuilds the viewer from the cached thread.
 
 ### Changed
+- **X reader visual system**: Dark and light palettes follow the X reader tokens. Catalog defaults to hairline OP rows, thread posts drop cards, phone chrome uses drill-in headers and an icon-only tab bar, and refresh pills use the same capsule. Boards, catalog, and thread headers stay below the app bar. Read-only.
 - **Cache-first first paint**: Previously visited boards, catalogs, pages, and threads paint from SQLite immediately with the existing cache notice, then replace with the live payload. The pane stays filled while revalidating. A pruned 404 or security block still shows recovery actions instead of a silent stale thread. Offline Mode still reads cache only.
 - **Settings destinations**: Settings is a hub with Privacy, Network, Sources, Playback, About, and gated Archives & Backup destinations. Hub search still surfaces matching controls across destinations; dual “Privacy” homes are one Privacy destination.
 - **Archive settings gating**: Auto-archive, quota, filename template, and Portable Vault settings appear only when **Enable Archive Feature** is on.

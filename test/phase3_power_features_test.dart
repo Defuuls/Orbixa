@@ -109,16 +109,17 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        // Zero Layout Shift: 1600x800 (2:1) attachment reserves 110x55
+        // Content-width media keeps the OP attachment aspect.
         final sizedBox = tester.widget<SizedBox>(
           find
-              .ancestor(
+              .descendant(
                 of: find.bySemanticsLabel('Open image diagram.png'),
                 matching: find.byType(SizedBox),
               )
               .first,
         );
-        expect(sizedBox.width, 110);
+        expect(sizedBox.width, greaterThan(110));
+        expect(sizedBox.height! / sizedBox.width!, closeTo(800 / 1600, 0.05));
 
         expect(find.text('OP post text only.'), findsOneWidget);
         expect(find.text('Post with media.'), findsOneWidget);

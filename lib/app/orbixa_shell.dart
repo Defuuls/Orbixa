@@ -460,41 +460,55 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       return const Text('Settings');
     }
     if (_phoneTabIndex == 1) {
-      final archivesEnabled = ref.watch(archivesEnabledProvider);
-      final effectiveSubTab = (!archivesEnabled && _mediaSubTab == 1)
-          ? 0
-          : _mediaSubTab;
-      return _PhoneCrumbs(
-        crumbs: [
-          const _PhoneCrumb(value: 0, label: 'Library', enabled: true),
-          if (archivesEnabled)
-            const _PhoneCrumb(value: 1, label: 'Archives', enabled: true),
-          const _PhoneCrumb(value: 2, label: 'Downloads', enabled: true),
-        ],
-        selected: effectiveSubTab,
-        onSelected: (value) => _setSection(1 + value),
-      );
+      return const Text('Media');
     }
 
     final board = ref.watch(selectedBoardProvider);
     final thread = ref.watch(selectedThreadSummaryProvider);
-    final starredBoards = ref.watch(starredBoardsProvider);
-    return _PhoneCrumbs(
-      crumbs: [
-        const _PhoneCrumb(value: 0, label: 'Boards', enabled: true),
-        _PhoneCrumb(
-          value: 1,
-          label: board == null ? 'Catalog' : '/${board.boardId}/',
-          enabled: board != null || starredBoards.isNotEmpty,
-        ),
-        _PhoneCrumb(
-          value: 2,
-          label: thread == null ? 'Thread' : '#${thread.threadId}',
-          enabled: thread != null,
-        ),
-      ],
-      selected: _browseStep,
-      onSelected: (value) => setState(() => _browseStep = value),
+    if (_browseStep == 2) {
+      final title = thread?.displayTitle.trim();
+      if (title != null && title.isNotEmpty) {
+        return Text(title, maxLines: 1, overflow: TextOverflow.ellipsis);
+      }
+      return Text(thread == null ? 'Thread' : '#${thread.threadId}');
+    }
+    if (_browseStep == 1) {
+      if (board != null) return Text('/${board.boardId}/');
+      return const Text('Catalog');
+    }
+    return Image.asset(
+      'assets/icons/orbixa-192.png',
+      width: 28,
+      height: 28,
+      filterQuality: FilterQuality.medium,
+    );
+  }
+
+  PreferredSizeWidget? _buildPhoneAppBarBottom(BuildContext context) {
+    if (_phoneTabIndex != 1) return null;
+    final archivesEnabled = ref.watch(archivesEnabledProvider);
+    final effectiveSubTab = (!archivesEnabled && _mediaSubTab == 1)
+        ? 0
+        : _mediaSubTab;
+    final tabs = <(int, String)>[
+      (0, 'Library'),
+      if (archivesEnabled) (1, 'Archives'),
+      (2, 'Downloads'),
+    ];
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(44),
+      child: Row(
+        children: [
+          for (final tab in tabs)
+            Expanded(
+              child: _UnderlineTab(
+                label: tab.$2,
+                selected: effectiveSubTab == tab.$1,
+                onTap: () => _setSection(1 + tab.$1),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -524,7 +538,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         extendBodyBehindAppBar: glass,
         appBar: AppBar(
           flexibleSpace: const OrbixaChrome(),
-          centerTitle: false,
+          centerTitle: true,
           titleSpacing: 4,
           leading: _phoneTabIndex == 0 && _browseStep > 0
               ? IconButton(
@@ -532,9 +546,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   tooltip: 'Back',
                   onPressed: () => setState(() => _browseStep -= 1),
                 )
-              : null,
+              : Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: OrbixaIdentityMark(label: 'O', size: 32),
+                ),
           title: _buildPhoneAppBarTitle(context),
           actions: [_buildPhoneToolsMenu(context)],
+          bottom: _buildPhoneAppBarBottom(context),
         ),
         body: GestureDetector(
           behavior: HitTestBehavior.translucent,
@@ -550,7 +568,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             _phoneSwipeBackDeltaX = 0;
           },
           child: SafeArea(
-            top: false,
+            // Floating chrome draws the body under the app bar. Keep the
+            // first boards, catalog, and thread rows below that bar.
+            top: glass,
             bottom: false,
             child: Stack(
               children: [
@@ -620,7 +640,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   Widget _buildTabletScaffold(BuildContext context, double viewportWidth) {
     const navRailWidth = 76.0;
     const navDividerWidth = 1.0;
-    const dividerWidth = 24.0;
+    const dividerWidth = 12.0;
 
     final isCompactTablet = viewportWidth < 1100;
     final source = ref.watch(selectedSourceProvider);
@@ -679,52 +699,49 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final effectiveCenterWidth = showCatalog
         ? centerPanelWidth.clamp(minCenterWidth, centerMax)
         : 0.0;
-    final breadcrumbParts = <String>[
-      if (source != null) source.name,
-      if (board != null) '/${board.boardId}/',
-      if (thread != null) '#${thread.threadId}',
-    ];
+    final columnTitle = switch (_tabletSection) {
+      1 => 'Media',
+      2 => 'Archives',
+      3 => 'Downloads',
+      4 => 'Settings',
+      _ =>
+        thread != null
+            ? (thread.displayTitle.trim().isNotEmpty
+                  ? thread.displayTitle
+                  : '#${thread.threadId}')
+            : board != null
+            ? '/${board.boardId}/'
+            : source?.name ?? 'Boards',
+    };
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            if (_tabletSection == 0) ...[
-              IconButton(
-                icon: Icon(showBoards ? Icons.menu : Icons.menu_open),
-                tooltip: 'Toggle Boards Panel (Ctrl+B / Cmd+B)',
-                onPressed: () => _toggleLeftPanel(isCompactTablet, showBoards),
-              ),
-              IconButton(
-                icon: Icon(
-                  showCatalog
-                      ? Icons.view_sidebar_rounded
-                      : Icons.view_sidebar_outlined,
-                ),
-                tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
-                onPressed: () =>
-                    _toggleCatalogPanel(isCompactTablet, showCatalog),
-              ),
-            ],
-            const SizedBox(width: 4),
-            const Text('Orbixa'),
-            if (breadcrumbParts.isNotEmpty) ...[
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  '• ${breadcrumbParts.join(' • ')}',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w400,
+        centerTitle: true,
+        title: Text(columnTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        leading: _tabletSection == 0
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(showBoards ? Icons.menu : Icons.menu_open),
+                    tooltip: 'Toggle Boards Panel (Ctrl+B / Cmd+B)',
+                    onPressed: () =>
+                        _toggleLeftPanel(isCompactTablet, showBoards),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ],
-        ),
+                  IconButton(
+                    icon: Icon(
+                      showCatalog
+                          ? Icons.view_sidebar_rounded
+                          : Icons.view_sidebar_outlined,
+                    ),
+                    tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
+                    onPressed: () =>
+                        _toggleCatalogPanel(isCompactTablet, showCatalog),
+                  ),
+                ],
+              )
+            : null,
+        leadingWidth: _tabletSection == 0 ? 112 : null,
       ),
       body: SafeArea(
         top: false,
@@ -918,20 +935,12 @@ class _ResizeDivider extends StatelessWidget {
     return Semantics(
       label: 'Resize panel',
       child: SizedBox(
-        width: 24,
+        width: 12,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            Container(width: 1, color: dividerColor.withValues(alpha: 0.4)),
-            Container(
-              width: 4,
-              height: 36,
-              decoration: BoxDecoration(
-                color: dividerColor,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
+            Container(width: 1, color: dividerColor),
             Positioned(
               left: -10,
               right: -10,
@@ -1025,92 +1034,50 @@ class _StealthPinGateState extends ConsumerState<_StealthPinGate> {
   }
 }
 
-class _PhoneCrumb {
-  const _PhoneCrumb({
-    required this.value,
+class _UnderlineTab extends StatelessWidget {
+  const _UnderlineTab({
     required this.label,
-    required this.enabled,
-  });
-
-  final int value;
-  final String label;
-  final bool enabled;
-}
-
-/// One-line place switcher used as the phone app bar title.
-class _PhoneCrumbs extends StatelessWidget {
-  const _PhoneCrumbs({
-    required this.crumbs,
     required this.selected,
-    required this.onSelected,
+    required this.onTap,
   });
 
-  final List<_PhoneCrumb> crumbs;
-  final int selected;
-  final ValueChanged<int> onSelected;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        for (var i = 0; i < crumbs.length; i++) ...[
-          if (i > 0)
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 16,
-              color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: selected ? colors.onSurface : colors.onSurfaceVariant,
+              fontSize: 15,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             ),
-          Flexible(
-            child: _CrumbButton(
-              crumb: crumbs[i],
-              selected: crumbs[i].value == selected,
-              onSelected: onSelected,
+          ),
+          const SizedBox(height: 8),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: 3,
+            width: selected ? 32 : 0,
+            decoration: BoxDecoration(
+              color: colors.onSurface,
+              borderRadius: BorderRadius.circular(2),
             ),
           ),
         ],
-      ],
-    );
-  }
-}
-
-class _CrumbButton extends StatelessWidget {
-  const _CrumbButton({
-    required this.crumb,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  final _PhoneCrumb crumb;
-  final bool selected;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: selected ? colors.primary : colors.onSurface,
-        disabledForegroundColor: colors.onSurface.withValues(alpha: 0.38),
-        textStyle: TextStyle(
-          fontSize: 15,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          decoration: selected ? TextDecoration.underline : null,
-          decorationThickness: 2,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        minimumSize: const Size(0, 36),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        visualDensity: VisualDensity.compact,
       ),
-      onPressed: crumb.enabled ? () => onSelected(crumb.value) : null,
-      child: Text(crumb.label, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
   }
 }
 
-/// Phone tab bar. A short underline marks the current tab, instead of a pill
-/// behind the icon.
+/// Phone tab bar. Icon-only, floating on iOS, monochrome selected state.
 class OrbixaTabBar extends StatelessWidget {
   const OrbixaTabBar({
     super.key,
@@ -1122,7 +1089,7 @@ class OrbixaTabBar extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   static const _tabs = <(IconData, IconData, String)>[
-    (Icons.explore_outlined, Icons.explore_rounded, 'Browse'),
+    (Icons.home_outlined, Icons.home_rounded, 'Browse'),
     (Icons.photo_library_outlined, Icons.photo_library_rounded, 'Media'),
     (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
   ];
@@ -1132,9 +1099,8 @@ class OrbixaTabBar extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final glass = OrbixaChrome.floats(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final labelHeight = MediaQuery.textScalerOf(context).scale(14);
     final row = SizedBox(
-      height: (28 + labelHeight).clamp(48.0, 72.0),
+      height: 52,
       child: Row(
         children: [
           for (var i = 0; i < _tabs.length; i++)
@@ -1160,7 +1126,7 @@ class OrbixaTabBar extends StatelessWidget {
       );
     }
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 8),
+      padding: EdgeInsets.fromLTRB(28, 0, 28, bottom + 10),
       child: OrbixaChrome(
         radius: BorderRadius.circular(28),
         border: Border.all(color: colors.outlineVariant),
@@ -1188,7 +1154,7 @@ class _OrbixaTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final color = selected ? colors.primary : colors.onSurfaceVariant;
+    final color = selected ? colors.onSurface : colors.onSurfaceVariant;
     return Semantics(
       button: true,
       selected: selected,
@@ -1200,34 +1166,8 @@ class _OrbixaTab extends StatelessWidget {
           }
           onTap();
         },
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(selected ? selectedIcon : icon, size: 22, color: color),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              width: selected ? 16 : 0,
-              height: 2,
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
+        child: Center(
+          child: Icon(selected ? selectedIcon : icon, size: 26, color: color),
         ),
       ),
     );

@@ -424,7 +424,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.about) &&
             _showSection(
-              'appearance theme dark light amoled sepia orange reading',
+              'appearance theme dark light black white reading',
             )) ...[
           const SizedBox(height: 16),
           Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
@@ -455,7 +455,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       final isSelected = activeTheme == mode;
                       final swatchColor = switch (mode) {
                         OrbixaThemeMode.dark => OrbixaTheme.amoled,
-                        OrbixaThemeMode.light => OrbixaTheme.sepiaPaper,
+                        OrbixaThemeMode.light => OrbixaTheme.lightCanvas,
                       };
                       return ChoiceChip(
                         selected: isSelected,
@@ -1706,7 +1706,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(Icons.info_outline),
                   title: Text('Orbixa ${ref.watch(appVersionProvider)}'),
                   subtitle: const Text(
-                    'Light is sepia with orange. Dark is black with orange, on iOS and Android. Android installs from the signed GitHub Release APK and its SHA-256 file. iOS installs from TestFlight.',
+                    'Light is white. Dark is black. Both use the reader palette on iOS and Android. Android installs from the signed GitHub Release APK and its SHA-256 file. iOS installs from TestFlight.',
                   ),
                 ),
                 const Divider(height: 1),
@@ -2386,14 +2386,15 @@ class _SectionHeaderWithReset extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Row(
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 8,
+      runSpacing: 4,
       children: [
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        ),
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
         if (isModified)
           Container(
-            margin: const EdgeInsets.only(right: 6),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: colors.primaryContainer,
@@ -2407,7 +2408,16 @@ class _SectionHeaderWithReset extends StatelessWidget {
               ),
             ),
           ),
-        TextButton(onPressed: onReset, child: const Text('Reset to Default')),
+        TextButton(
+          onPressed: onReset,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: const Text('Reset to Default'),
+        ),
       ],
     );
   }

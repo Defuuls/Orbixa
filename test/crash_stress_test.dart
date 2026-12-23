@@ -71,7 +71,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
@@ -198,12 +198,12 @@ void main() {
       }
 
       for (var i = 0; i < 8; i++) {
-        await tester.tap(find.text(i.isEven ? 'Media' : 'Browse'));
+        await tester.tap(find.bySemanticsLabel(i.isEven ? 'Media' : 'Browse'));
         await tester.pump();
         expect(tester.takeException(), isNull);
       }
 
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.bySemanticsLabel('Settings'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },

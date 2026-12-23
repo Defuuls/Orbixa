@@ -470,7 +470,7 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    await tester.tap(find.text('Media'));
+    await tester.tap(find.bySemanticsLabel('Media'));
     await _flushRealIo(tester);
     expect(tester.takeException(), isNull);
     expect(find.textContaining('files'), findsWidgets);

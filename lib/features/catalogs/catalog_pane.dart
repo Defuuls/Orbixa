@@ -25,8 +25,8 @@ const double kCatalogGridColumnTargetWidth = 190;
 /// Fallback catalog thumb height when the OP attachment omits width/height.
 const double kCatalogCardFallbackImageHeight = 122;
 
-const double kCatalogGridPadding = 12;
-const double kCatalogGridSpacing = 10;
+const double kCatalogGridPadding = 2;
+const double kCatalogGridSpacing = 2;
 
 /// Column count for the catalog dense grid from the pane's current width.
 int catalogGridColumnCount(double maxWidth) {
@@ -410,9 +410,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                   focusNode: _filterFocusNode,
                   decoration: InputDecoration(
                     hintText: showAllStarred
-                        ? 'Filter ${starredBoards.length} starred boards...'
-                        : 'Filter /${board!.boardId}/...',
-                    prefixIcon: const Icon(Icons.search),
+                        ? 'Search ${starredBoards.length} starred boards'
+                        : 'Search /${board!.boardId}/',
+                    prefixIcon: const Icon(Icons.search, size: 20),
                     suffixIcon: filter.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.close),
@@ -424,7 +424,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             },
                           )
                         : null,
-                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                   onChanged: (v) =>
@@ -529,20 +528,20 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     if (starredBoards.isNotEmpty) const SizedBox(width: 6),
                   ],
                   if (starredBoards.isNotEmpty)
-                    ChoiceChip(
-                      label: Text('All Starred (${starredBoards.length})'),
+                    _CatalogUnderlineTab(
+                      label: 'All Starred',
                       selected: showAllStarred,
-                      onSelected: (_) {
+                      onTap: () {
                         ref.read(selectedBoardProvider.notifier).state = null;
                       },
                     ),
-                  for (final fav in starredBoards) ...[
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: Text('/${fav.boardId}/'),
+                  for (final fav in starredBoards)
+                    _CatalogUnderlineTab(
+                      key: ValueKey('catalog_star_tab_/${fav.boardId}/'),
+                      label: '/${fav.boardId}/',
                       selected:
                           board?.scopedId == '${fav.sourceId}:${fav.boardId}',
-                      onSelected: (_) {
+                      onTap: () {
                         final loadedBoards =
                             ref.read(boardsProvider).asData?.value ??
                             const <Board>[];
@@ -563,7 +562,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         ref.read(boardPageNumberProvider.notifier).state = 1;
                       },
                     ),
-                  ],
                 ],
               ),
             ),
@@ -930,163 +928,17 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     return _wrapCatalogPrefetch(
                       thread,
                       wrapWithSwipe(
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            side: BorderSide(
-                              color: selected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).dividerColor,
-                              width: selected ? 1.5 : 1,
-                            ),
-                          ),
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(18),
-                              onTap: onSelect,
-                              child: Padding(
-                                padding: const EdgeInsets.all(10),
-                                child: LayoutBuilder(
-                                  builder: (context, cardConstraints) {
-                                    final favButton = IconButton(
-                                      icon: Icon(
-                                        isFav
-                                            ? Icons.bookmark_rounded
-                                            : Icons.bookmark_border_rounded,
-                                        color: isFav
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.primary
-                                            : null,
-                                      ),
-                                      tooltip: isFav
-                                          ? 'Remove from Favorites'
-                                          : 'Save to Favorites',
-                                      onPressed: onToggleFav,
-                                    );
-                                    final optionsButton =
-                                        PopupMenuButton<String>(
-                                          icon: const Icon(
-                                            Icons.more_vert_rounded,
-                                            size: 20,
-                                          ),
-                                          tooltip: 'Thread options',
-                                          constraints: const BoxConstraints(
-                                            minWidth: 44,
-                                            minHeight: 44,
-                                          ),
-                                          onSelected: (value) {
-                                            if (value == 'hide') {
-                                              onHideThread();
-                                            }
-                                          },
-                                          itemBuilder: (_) => const [
-                                            PopupMenuItem<String>(
-                                              value: 'hide',
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    Icons
-                                                        .visibility_off_outlined,
-                                                    size: 18,
-                                                  ),
-                                                  SizedBox(width: 8),
-                                                  Text('Hide thread'),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        );
-
-                                    return Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (thumb != null) ...[
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            child: OrbixaCachedImage(
-                                              url: thumb,
-                                              fallbackUrl:
-                                                  opAttachment != null &&
-                                                      opAttachment.mediaKind !=
-                                                          MediaKind.video
-                                                  ? opAttachment.mediaUrl
-                                                  : null,
-                                              width: 68,
-                                              height: 68,
-                                              fit: BoxFit.cover,
-                                              errorWidget: Container(
-                                                width: 68,
-                                                height: 68,
-                                                color: Colors.black26,
-                                                child: const Icon(
-                                                  Icons.image_not_supported,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                        ],
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                thread.displayTitle,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleSmall
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                              ),
-                                              if (thread
-                                                  .opPost
-                                                  .commentText
-                                                  .isNotEmpty) ...[
-                                                const SizedBox(height: 3),
-                                                LinkifiedText(
-                                                  thread.opPost.commentText,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  highlightKeywords:
-                                                      highlightedKeywords,
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.bodySmall,
-                                                ),
-                                              ],
-                                              const SizedBox(height: 6),
-                                              _ThreadStatPills(
-                                                thread: thread,
-                                                showBoardBadge: showAllStarred,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [favButton, optionsButton],
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
+                        _CatalogOpRow(
+                          thread: thread,
+                          attachment: opAttachment,
+                          selected: selected,
+                          isFavorite: isFav,
+                          isLocallyArchived: isLocallyArchived,
+                          showBoardBadge: showAllStarred,
+                          highlightKeywords: highlightedKeywords,
+                          onTap: onSelect,
+                          onToggleFavorite: onToggleFav,
+                          onHide: onHideThread,
                         ),
                       ),
                     );
@@ -1188,14 +1040,19 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
                                   padding: EdgeInsets.fromLTRB(
-                                    12,
                                     0,
-                                    12,
+                                    0,
+                                    0,
                                     bottomPadding,
                                   ),
                                   itemCount: filtered.length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 8),
+                                  separatorBuilder: (_, _) => Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outlineVariant,
+                                  ),
                                   itemBuilder: buildThreadItem,
                                 ),
                         ),
@@ -1207,13 +1064,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           left: 0,
                           right: 0,
                           child: Center(
-                            child: FilledButton.icon(
+                            child: OrbixaUpdateCapsule(
                               key: const ValueKey('catalog_refresh_pill'),
-                              icon: const Icon(
-                                Icons.arrow_upward_rounded,
-                                size: 18,
-                              ),
-                              label: Text(_pendingPillLabel),
+                              label: _pendingPillLabel,
                               onPressed: _applyPendingCatalog,
                             ),
                           ),
@@ -1306,30 +1159,272 @@ class _StatPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeColors = OrbixaThemeColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: themeColors.statPillBg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 11, color: themeColors.statPillFg),
-            const SizedBox(width: 3),
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 14, color: muted),
+          const SizedBox(width: 3),
+        ],
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: muted,
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            height: 1.2,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CatalogUnderlineTab extends StatelessWidget {
+  const _CatalogUnderlineTab({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                fontSize: 15,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              height: 3,
+              width: selected ? 28 : 0,
+              decoration: BoxDecoration(
+                color: colors.onSurface,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
           ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: themeColors.statPillFg,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              height: 1.2,
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogOpRow extends StatelessWidget {
+  const _CatalogOpRow({
+    required this.thread,
+    required this.attachment,
+    required this.selected,
+    required this.isFavorite,
+    this.isLocallyArchived = false,
+    required this.showBoardBadge,
+    this.highlightKeywords = const <String>[],
+    required this.onTap,
+    required this.onToggleFavorite,
+    required this.onHide,
+  });
+
+  final Thread thread;
+  final Attachment? attachment;
+  final bool selected;
+  final bool isFavorite;
+  final bool isLocallyArchived;
+  final bool showBoardBadge;
+  final List<String> highlightKeywords;
+  final VoidCallback onTap;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final thumbnailUrl = attachment?.thumbnailUrl;
+    final mediaUrl = attachment?.mediaUrl;
+    final isVideo = attachment?.mediaKind == MediaKind.video;
+    final primaryUrl = (thumbnailUrl != null && thumbnailUrl.isNotEmpty)
+        ? thumbnailUrl
+        : (!isVideo && mediaUrl != null && mediaUrl.isNotEmpty
+              ? mediaUrl
+              : null);
+    final author = thread.opPost.author;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Material(
+        color: selected
+            ? colors.onSurface.withValues(alpha: 0.04)
+            : colors.surface,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                OrbixaIdentityMark(label: author),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: author,
+                                    style: TextStyle(
+                                      color: colors.onSurface,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.33,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        '  /${thread.boardId}/  ·  ${_formatRelativeBump(thread.lastModified ?? thread.opPost.timestamp)}',
+                                    style: TextStyle(
+                                      color: colors.onSurfaceVariant,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w400,
+                                      height: 1.33,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              isFavorite
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_border_rounded,
+                              size: 18,
+                              color: isFavorite
+                                  ? colors.onSurface
+                                  : colors.onSurfaceVariant,
+                            ),
+                            tooltip: isFavorite
+                                ? 'Remove from Favorites'
+                                : 'Save to Favorites',
+                            onPressed: onToggleFavorite,
+                          ),
+                          PopupMenuButton<String>(
+                            icon: Icon(
+                              Icons.more_horiz,
+                              size: 18,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            tooltip: 'Thread options',
+                            onSelected: (value) {
+                              if (value == 'hide') {
+                                onHide();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem<String>(
+                                value: 'hide',
+                                child: Text('Hide thread'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Text(
+                        thread.displayTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      if (thread.opPost.commentText.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        LinkifiedText(
+                          thread.opPost.commentText,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          highlightKeywords: highlightKeywords,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(fontSize: 15, height: 1.33),
+                        ),
+                      ],
+                      if (primaryUrl != null) ...[
+                        const SizedBox(height: 12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: AspectRatio(
+                            aspectRatio: (attachment?.aspectRatio ?? 16 / 9)
+                                .clamp(0.45, 2.2),
+                            child: Consumer(
+                              builder: (context, ref, _) {
+                                final blurred = ref.watch(
+                                  stealthPrivacyModeProvider,
+                                );
+                                return StealthImageWrapper(
+                                  blurred: blurred,
+                                  child: OrbixaCachedImage(
+                                    url: primaryUrl,
+                                    fallbackUrl: !isVideo ? mediaUrl : null,
+                                    fit: BoxFit.cover,
+                                    errorWidget: Container(
+                                      color: colors.surfaceContainerHighest,
+                                      alignment: Alignment.center,
+                                      child: Icon(
+                                        Icons.image_not_supported_outlined,
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      _ThreadStatPills(
+                        thread: thread,
+                        showBoardBadge: showBoardBadge,
+                      ),
+                      if (isLocallyArchived || thread.isArchived) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Saved',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1404,18 +1499,9 @@ class _MasonryCatalogCard extends StatelessWidget {
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: Card(
-        elevation: selected ? 3 : 0,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: selected ? colors.primary : Theme.of(context).dividerColor,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
+      child: Material(
+        color: colors.surface,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -1566,66 +1652,43 @@ class _MasonryCatalogCard extends StatelessWidget {
                             ),
                           ),
                         Positioned(
-                          top: 4,
-                          right: 4,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.surface.withValues(alpha: 0.78),
-                              borderRadius: BorderRadius.circular(999),
+                          top: 0,
+                          right: 0,
+                          child: PopupMenuButton<String>(
+                            icon: const Icon(
+                              Icons.more_horiz,
+                              size: 18,
+                              color: Colors.white,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    isFavorite
-                                        ? Icons.bookmark_rounded
-                                        : Icons.bookmark_border_rounded,
-                                    size: 18,
-                                    color: isFavorite ? colors.primary : null,
-                                  ),
-                                  tooltip: isFavorite
+                            tooltip: 'Thread options',
+                            onSelected: (value) {
+                              if (value == 'favorite') {
+                                onToggleFavorite();
+                              } else if (value == 'hide') {
+                                onHide();
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem<String>(
+                                value: 'favorite',
+                                child: Text(
+                                  isFavorite
                                       ? 'Remove from Favorites'
                                       : 'Save to Favorites',
-                                  onPressed: onToggleFavorite,
                                 ),
-                                PopupMenuButton<String>(
-                                  icon: const Icon(
-                                    Icons.more_vert_rounded,
-                                    size: 18,
-                                  ),
-                                  tooltip: 'Thread options',
-                                  onSelected: (value) {
-                                    if (value == 'hide') {
-                                      onHide();
-                                    }
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem<String>(
-                                      value: 'hide',
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.visibility_off_outlined,
-                                            size: 18,
-                                          ),
-                                          SizedBox(width: 8),
-                                          Text('Hide thread'),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                              ),
+                              const PopupMenuItem<String>(
+                                value: 'hide',
+                                child: Text('Hide thread'),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1635,7 +1698,7 @@ class _MasonryCatalogCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                                 fontSize: 13,
                                 height: 1.25,
                               ),
@@ -1718,111 +1781,108 @@ class _FullHeightThreadCard extends StatelessWidget {
       // then sit on the trailing edge, because the card stretches the stack
       // and the stack aligned its child bottom-right. Keep the file's
       // orientation and center that frame in the card.
-      mediaSection = LayoutBuilder(
-        builder: (context, constraints) {
-          const maxMediaHeight = 460.0;
-          final maxWidth =
-              constraints.maxWidth.isFinite && constraints.maxWidth > 0
-              ? constraints.maxWidth
-              : 320.0;
-          final aspect = hasDimensions
-              ? (width / height).clamp(0.45, 2.4)
-              : 16 / 9;
-          var frameWidth = maxWidth;
-          var frameHeight = frameWidth / aspect;
-          if (frameHeight > maxMediaHeight) {
-            frameHeight = maxMediaHeight;
-            frameWidth = frameHeight * aspect;
-          }
-          final image = OrbixaCachedImage(
-            url: primaryUrl,
-            fallbackUrl: thumbnailUrl != primaryUrl ? thumbnailUrl : null,
-            width: frameWidth,
-            height: frameHeight,
-            fit: BoxFit.cover,
-            errorWidget: Container(
+      mediaSection = Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const maxMediaHeight = 460.0;
+            final maxWidth =
+                constraints.maxWidth.isFinite && constraints.maxWidth > 0
+                ? constraints.maxWidth
+                : 320.0;
+            final aspect = hasDimensions
+                ? (width / height).clamp(0.45, 2.4)
+                : 16 / 9;
+            var frameWidth = maxWidth;
+            var frameHeight = frameWidth / aspect;
+            if (frameHeight > maxMediaHeight) {
+              frameHeight = maxMediaHeight;
+              frameWidth = frameHeight * aspect;
+            }
+            final image = OrbixaCachedImage(
+              url: primaryUrl,
+              fallbackUrl: thumbnailUrl != primaryUrl ? thumbnailUrl : null,
               width: frameWidth,
               height: frameHeight,
-              color: Colors.black26,
-              alignment: Alignment.center,
-              child: const Icon(Icons.image_not_supported),
-            ),
-          );
-          return Align(
-            alignment: Alignment.center,
-            child: SizedBox(
-              width: frameWidth,
-              height: frameHeight,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  image,
-                  if (isVideo)
-                    const Positioned(
-                      right: 8,
-                      bottom: 8,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Color(0xA6000000),
-                          borderRadius: BorderRadius.all(Radius.circular(16)),
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.play_arrow_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 2),
-                              Text(
-                                'Video',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              fit: BoxFit.cover,
+              errorWidget: Container(
+                width: frameWidth,
+                height: frameHeight,
+                color: Colors.black26,
+                alignment: Alignment.center,
+                child: const Icon(Icons.image_not_supported),
               ),
-            ),
-          );
-        },
+            );
+            return Align(
+              alignment: Alignment.center,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  width: frameWidth,
+                  height: frameHeight,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      image,
+                      if (isVideo)
+                        const Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Color(0xA6000000),
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(16),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'Video',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       );
     }
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: Card(
-        elevation: selected ? 4 : 0,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).dividerColor,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ?mediaSection,
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1831,7 +1891,8 @@ class _FullHeightThreadCard extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
                       ),
                     ),
                     if (thread.opPost.commentText.isNotEmpty) ...[

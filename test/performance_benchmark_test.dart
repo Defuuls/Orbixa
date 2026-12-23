@@ -148,11 +148,7 @@ void main() {
     expect(find.text('Benchmark Thread #0'), findsOneWidget);
     expect(sw.elapsedMilliseconds, lessThan(3000));
 
-    await tester.fling(
-      find.byType(CustomScrollView),
-      const Offset(0, -1200),
-      1500,
-    );
+    await tester.fling(find.byType(ListView), const Offset(0, -1200), 1500);
     await tester.pumpAndSettle();
   });
 }

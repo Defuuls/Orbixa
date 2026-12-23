@@ -331,7 +331,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Switch to Compact List View'));
+      await tester.tap(find.byTooltip('Switch to Dense Grid View'));
       await tester.pump();
 
       final container = ProviderScope.containerOf(
@@ -339,7 +339,7 @@ void main() {
       );
       expect(
         container.read(boardLayoutProfilesProvider)[board.scopedId],
-        'compact',
+        'masonry',
       );
     });
 

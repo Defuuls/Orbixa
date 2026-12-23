@@ -109,7 +109,9 @@ void main() {
     required List<Thread> threads,
     required Size size,
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'orbixa_catalog_view_mode': 'masonryGrid',
+    });
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
     tester.view.physicalSize = size;
@@ -125,6 +127,8 @@ void main() {
     );
     addTearDown(container.dispose);
     container.read(selectedBoardProvider.notifier).state = board;
+    container.read(catalogViewModeProvider.notifier).state =
+        CatalogViewMode.masonryGrid;
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -149,7 +153,7 @@ void main() {
     );
 
     expect(find.byType(CustomScrollView), findsOneWidget);
-    final cards = find.byType(Card);
+    final cards = find.byTooltip('Thread options');
     expect(cards, findsNWidgets(4));
     final first = tester.getRect(cards.at(0));
     final second = tester.getRect(cards.at(1));
@@ -173,7 +177,7 @@ void main() {
     );
 
     expect(catalogGridColumnCount(800), 4);
-    final cards = find.byType(Card);
+    final cards = find.byTooltip('Thread options');
     expect(cards, findsNWidgets(5));
     final one = tester.getRect(cards.at(0));
     final four = tester.getRect(cards.at(3));

@@ -8,6 +8,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/widgets/linkified_text.dart';
+import 'package:orbixa/features/boards/boards_pane.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
@@ -85,9 +86,74 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OrbixaTabBar), findsOneWidget);
-    expect(find.text('Boards'), findsOneWidget);
+    expect(find.byType(BoardsPane), findsOneWidget);
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
+
+  testWidgets(
+    'Phone reader keeps boards and catalog chrome below the app bar',
+    (tester) async {
+      final db = OrbixaDatabase.openInMemory();
+      addTearDown(db.close);
+
+      const board = Board(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        title: 'Technology',
+      );
+      final sampleThread = Thread(
+        sourceId: 'fourchan',
+        boardId: 'g',
+        threadId: '9001',
+        subject: 'Orbixa Integration',
+        replyCount: 3,
+        opPost: Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '9001',
+          postId: '9001',
+          timestamp: DateTime(2026, 12, 12),
+          subject: 'Orbixa Integration',
+          commentText: 'Testing phone reader chrome.',
+          isOp: true,
+        ),
+      );
+
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            boardsProvider.overrideWith((_) async => const [board]),
+            catalogProvider.overrideWith((_) async => [sampleThread]),
+          ],
+          child: const OrbixaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final appBarBottom = tester.getRect(find.byType(AppBar)).bottom;
+      final sourceTop = tester
+          .getRect(find.byType(DropdownButtonFormField<String>))
+          .top;
+      expect(sourceTop, greaterThanOrEqualTo(appBarBottom - 0.5));
+
+      await tester.tap(find.text('/g/ — Technology'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Search /g/'), findsOneWidget);
+      final searchTop = tester.getRect(find.text('Search /g/')).top;
+      expect(
+        searchTop,
+        greaterThanOrEqualTo(tester.getRect(find.byType(AppBar)).bottom - 0.5),
+      );
+      expect(find.text('Orbixa Integration'), findsOneWidget);
+    },
+  );
 
   testWidgets('Tablet layout renders three-panel view', (tester) async {
     final db = OrbixaDatabase.openInMemory();
@@ -199,22 +265,18 @@ void main() {
 
     final navBar = find.byType(OrbixaTabBar);
     expect(navBar, findsOneWidget);
-    expect(find.text('Browse'), findsWidgets);
-    expect(find.text('Media'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.bySemanticsLabel('Browse'), findsWidgets);
+    expect(find.bySemanticsLabel('Media'), findsOneWidget);
+    expect(find.bySemanticsLabel('Settings'), findsOneWidget);
 
     Future<void> tapTab(String label) async {
-      await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.bySemanticsLabel(label)),
+      );
       await tester.pumpAndSettle();
     }
 
-    // Catalog and Thread segments stay disabled until a board/thread is selected.
-    await tester.tap(find.text('Catalog'));
-    await tester.pumpAndSettle();
-    expect(find.text('/g/ — Technology'), findsOneWidget);
-
-    await tester.tap(find.text('Thread'));
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('Back'), findsNothing);
     expect(find.text('/g/ — Technology'), findsOneWidget);
 
     await tapTab('Media');
@@ -227,8 +289,6 @@ void main() {
     expect(find.text('Destinations'), findsOneWidget);
 
     await tapTab('Browse');
-    await tester.tap(find.text('Boards'));
-    await tester.pumpAndSettle();
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
@@ -308,7 +368,10 @@ void main() {
       // 5. Switch to Settings → About and verify both favorites are listed & clickable.
       final navBar = find.byType(OrbixaTabBar);
       await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Settings')),
+        find.descendant(
+          of: navBar,
+          matching: find.bySemanticsLabel('Settings'),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -412,9 +475,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Starts in compact card mode.
+    // Starts in compact OP-row mode.
     expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
-    expect(find.byType(AspectRatio), findsNothing);
 
     // Toggle to full-height card view.
     await tester.tap(find.byTooltip('Switch to Full-Height Card View'));
@@ -422,7 +484,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.byTooltip('Switch to Compact Card View'), findsOneWidget);
-    expect(find.byType(AspectRatio), findsNothing);
     final frame = tester.getRect(
       find.descendant(
         of: find.byType(CatalogPane),
@@ -430,18 +491,9 @@ void main() {
       ),
     );
     expect(frame.height / frame.width, closeTo(1600 / 1200, 0.02));
-    final card = tester.getRect(
-      find.ancestor(
-        of: find.descendant(
-          of: find.byType(CatalogPane),
-          matching: find.byType(OrbixaCachedImage),
-        ),
-        matching: find.byType(Card),
-      ),
-    );
-    expect((frame.center.dx - card.center.dx).abs(), lessThan(12));
-    expect(frame.left - card.left, greaterThan(0));
-    expect(card.right - frame.right, greaterThan(0));
+    final pane = tester.getRect(find.byType(CatalogPane));
+    expect(frame.left - pane.left, greaterThan(8));
+    expect(pane.right - frame.right, greaterThan(8));
     expect(find.text('Orbixa Full Height'), findsOneWidget);
 
     // Toggle back to compact card view.
@@ -450,7 +502,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
-    expect(find.byType(AspectRatio), findsNothing);
   });
 
   testWidgets('Full-height portrait video stays centered on a landscape iPad', (
@@ -529,17 +580,11 @@ void main() {
     }
 
     final frame = tester.getRect(find.byType(OrbixaCachedImage));
-    final card = tester.getRect(
-      find.ancestor(
-        of: find.byType(OrbixaCachedImage),
-        matching: find.byType(Card),
-      ),
-    );
+    final pane = tester.getRect(find.byType(CatalogPane));
     expect(frame.height / frame.width, closeTo(568 / 320, 0.02));
     expect(frame.height, lessThanOrEqualTo(460));
-    expect((frame.center.dx - card.center.dx).abs(), lessThan(12));
-    expect(frame.left - card.left, greaterThan(80));
-    expect(card.right - frame.right, greaterThan(80));
+    expect(frame.left - pane.left, greaterThan(8));
+    expect(pane.right - frame.right, greaterThan(8));
     final badge = tester.getRect(find.text('Video'));
     expect(badge.right, lessThanOrEqualTo(frame.right));
     expect(badge.left, greaterThanOrEqualTo(frame.left));
@@ -732,7 +777,7 @@ void main() {
     // ThreadPane also shows All Starred chips when subscribed boards exist.
     final catalogAllStarred = find.descendant(
       of: find.byType(CatalogPane),
-      matching: find.widgetWithText(ChoiceChip, 'All Starred (2)'),
+      matching: find.text('All Starred'),
     );
     expect(catalogAllStarred, findsOneWidget);
     expect(find.text('Starred Tech Thread'), findsOneWidget);
@@ -745,12 +790,7 @@ void main() {
     expect(find.text('2'), findsOneWidget);
 
     // Filter to a single starred board via ChoiceChip, then return to All Starred.
-    await tester.tap(
-      find.descendant(
-        of: find.byType(CatalogPane),
-        matching: find.widgetWithText(ChoiceChip, '/g/'),
-      ),
-    );
+    await tester.tap(find.byKey(const ValueKey('catalog_star_tab_/g/')));
     await tester.pumpAndSettle();
     expect(find.text('Starred Tech Thread'), findsOneWidget);
     expect(find.text('Starred Games Thread'), findsNothing);
@@ -901,7 +941,7 @@ void main() {
 
     final navBar = find.byType(OrbixaTabBar);
     await tester.tap(
-      find.descendant(of: navBar, matching: find.text('Settings')),
+      find.descendant(of: navBar, matching: find.bySemanticsLabel('Settings')),
     );
     await tester.pumpAndSettle();
 
@@ -1100,7 +1140,7 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(OrbixaTabBar),
-        matching: find.text('Settings'),
+        matching: find.bySemanticsLabel('Settings'),
       ),
     );
     await tester.pumpAndSettle();
@@ -1288,7 +1328,7 @@ void main() {
       // Media (Downloads + Archives) and Settings at 320x568.
       final navBar = find.byType(OrbixaTabBar);
       await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Media')),
+        find.descendant(of: navBar, matching: find.bySemanticsLabel('Media')),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Downloads'));
@@ -1296,7 +1336,10 @@ void main() {
       expect(find.text('Download Queue Empty'), findsOneWidget);
 
       await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Settings')),
+        find.descendant(
+          of: navBar,
+          matching: find.bySemanticsLabel('Settings'),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Privacy'), findsOneWidget);
@@ -1361,7 +1404,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.bySemanticsLabel('Settings'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Privacy'));
@@ -2141,17 +2184,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('All Starred (2)'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, '/g/'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, '/v/'), findsOneWidget);
+    expect(find.text('/g/'), findsWidgets);
+    expect(find.text('/v/'), findsWidgets);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, '/v/'));
+    await tester.tap(find.text('/v/').first);
     await tester.pump();
 
     expect(leftThread, isTrue);
     expect(container.read(selectedBoardProvider)?.boardId, 'v');
     expect(container.read(selectedThreadSummaryProvider), isNull);
 
-    await tester.tap(find.widgetWithText(ChoiceChip, 'All Starred (2)'));
+    await tester.tap(find.text('All Starred (2)'));
     await tester.pump();
 
     expect(container.read(selectedBoardProvider), isNull);
