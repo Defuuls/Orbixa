@@ -208,7 +208,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       },
                     )
                   : null,
-              border: const OutlineInputBorder(),
               isDense: true,
             ),
             onChanged: (v) =>
@@ -424,7 +423,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.about) &&
             _showSection(
-              'appearance theme dark light amoled sepia orange reading',
+              'appearance theme dark light amoled black white reading',
             )) ...[
           const SizedBox(height: 16),
           Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
@@ -455,7 +454,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       final isSelected = activeTheme == mode;
                       final swatchColor = switch (mode) {
                         OrbixaThemeMode.dark => OrbixaTheme.amoled,
-                        OrbixaThemeMode.light => OrbixaTheme.sepiaPaper,
+                        OrbixaThemeMode.light => OrbixaTheme.lightCanvas,
                       };
                       return ChoiceChip(
                         selected: isSelected,
@@ -824,7 +823,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             labelText: 'Enter PIN',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                         actions: [
@@ -931,7 +929,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           maxLines: 2,
                           decoration: const InputDecoration(
                             labelText: 'Comma-separated base URLs',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                         actions: [
@@ -1265,7 +1262,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   decoration: InputDecoration(
                                     labelText: entry.key,
                                     isDense: true,
-                                    border: const OutlineInputBorder(),
                                   ),
                                 ),
                               );
@@ -1706,7 +1702,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(Icons.info_outline),
                   title: Text('Orbixa ${ref.watch(appVersionProvider)}'),
                   subtitle: const Text(
-                    'Light is sepia with orange. Dark is black with orange, on iOS and Android. Android installs from the signed GitHub Release APK and its SHA-256 file. iOS installs from TestFlight.',
+                    'Dark is true black. Light is white with cool gray, on iOS and Android. Android installs from the signed GitHub Release APK and its SHA-256 file. iOS installs from TestFlight.',
                   ),
                 ),
                 const Divider(height: 1),

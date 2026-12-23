@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,7 @@ import '../../services/contact_sheet_exporter.dart';
 import 'hover_scrub_video_thumbnail.dart';
 import 'library_video_poster.dart';
 import 'media_diff_viewer_screen.dart';
-import 'media_viewer_screen.dart';
+import 'media_route.dart';
 import 'orbixa_local_image.dart';
 import 'stealth_image_wrapper.dart';
 
@@ -466,12 +467,15 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                             });
                                             return;
                                           }
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute<void>(
-                                              builder: (_) => MediaViewerScreen(
-                                                attachments: attachments,
-                                                initialIndex: pair.index,
-                                              ),
+                                          unawaited(
+                                            openOrbixaMedia(
+                                              context,
+                                              sourceId: entry.sourceId,
+                                              boardId: entry.boardId,
+                                              threadId: entry.threadId,
+                                              attachmentId: entry.attachmentId,
+                                              attachments: attachments,
+                                              initialIndex: pair.index,
                                             ),
                                           );
                                         },

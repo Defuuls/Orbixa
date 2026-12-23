@@ -109,16 +109,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        // Zero Layout Shift: 1600x800 (2:1) attachment reserves 110x55
-        final sizedBox = tester.widget<SizedBox>(
-          find
-              .ancestor(
-                of: find.bySemanticsLabel('Open image diagram.png'),
-                matching: find.byType(SizedBox),
-              )
-              .first,
+        // Full-width attachment reserves 2:1 aspect ratio
+        final mediaSize = tester.getSize(
+          find.bySemanticsLabel('Open image diagram.png'),
         );
-        expect(sizedBox.width, 110);
+        expect(mediaSize.width, greaterThan(200));
+        expect(mediaSize.width / mediaSize.height, closeTo(2.0, 0.1));
 
         expect(find.text('OP post text only.'), findsOneWidget);
         expect(find.text('Post with media.'), findsOneWidget);

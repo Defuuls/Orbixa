@@ -6,7 +6,6 @@ import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../platform/device_performance.dart';
-import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
@@ -25,8 +24,8 @@ const double kCatalogGridColumnTargetWidth = 190;
 /// Fallback catalog thumb height when the OP attachment omits width/height.
 const double kCatalogCardFallbackImageHeight = 122;
 
-const double kCatalogGridPadding = 12;
-const double kCatalogGridSpacing = 10;
+const double kCatalogGridPadding = 2;
+const double kCatalogGridSpacing = 2;
 
 /// Column count for the catalog dense grid from the pane's current width.
 int catalogGridColumnCount(double maxWidth) {
@@ -412,10 +411,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     hintText: showAllStarred
                         ? 'Filter ${starredBoards.length} starred boards...'
                         : 'Filter /${board!.boardId}/...',
-                    prefixIcon: const Icon(Icons.search),
+                    prefixIcon: const Icon(Icons.search, size: 20),
                     suffixIcon: filter.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.close),
+                            icon: const Icon(Icons.close, size: 18),
                             tooltip: 'Clear filter',
                             onPressed: () {
                               _filterCtrl.clear();
@@ -424,7 +423,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             },
                           )
                         : null,
-                    border: const OutlineInputBorder(),
                     isDense: true,
                   ),
                   onChanged: (v) =>
@@ -441,8 +439,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                   size: 22,
                 ),
                 tooltip: viewMode == CatalogViewMode.masonryGrid
-                    ? 'Switch to Compact List View'
-                    : 'Switch to Dense Grid View',
+                    ? 'Switch to Timeline View'
+                    : 'Switch to Media Grid View',
                 onPressed: () {
                   final next = viewMode == CatalogViewMode.masonryGrid
                       ? CatalogViewMode.compactList
@@ -507,42 +505,51 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
           ),
         ),
         if (starredBoards.isNotEmpty || hiddenThreadIds.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+            ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
                   if (hiddenThreadIds.isNotEmpty) ...[
-                    ActionChip(
-                      avatar: const Icon(
-                        Icons.visibility_off_outlined,
-                        size: 16,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: ActionChip(
+                        avatar: const Icon(
+                          Icons.visibility_off_outlined,
+                          size: 16,
+                        ),
+                        label: Text('${hiddenThreadIds.length} hidden • Show'),
+                        tooltip: 'Restore hidden threads',
+                        onPressed: () {
+                          ref.read(hiddenThreadIdsProvider.notifier).state =
+                              const <String>[];
+                        },
                       ),
-                      label: Text('${hiddenThreadIds.length} hidden • Show'),
-                      tooltip: 'Restore hidden threads',
-                      onPressed: () {
-                        ref.read(hiddenThreadIdsProvider.notifier).state =
-                            const <String>[];
-                      },
                     ),
-                    if (starredBoards.isNotEmpty) const SizedBox(width: 6),
+                    if (starredBoards.isNotEmpty) const SizedBox(width: 8),
                   ],
                   if (starredBoards.isNotEmpty)
-                    ChoiceChip(
-                      label: Text('All Starred (${starredBoards.length})'),
+                    _CatalogBoardTab(
+                      label: 'All Starred (${starredBoards.length})',
                       selected: showAllStarred,
-                      onSelected: (_) {
+                      onTap: () {
                         ref.read(selectedBoardProvider.notifier).state = null;
                       },
                     ),
-                  for (final fav in starredBoards) ...[
-                    const SizedBox(width: 6),
-                    ChoiceChip(
-                      label: Text('/${fav.boardId}/'),
+                  for (final fav in starredBoards)
+                    _CatalogBoardTab(
+                      label: '/${fav.boardId}/',
                       selected:
                           board?.scopedId == '${fav.sourceId}:${fav.boardId}',
-                      onSelected: (_) {
+                      onTap: () {
                         final loadedBoards =
                             ref.read(boardsProvider).asData?.value ??
                             const <Board>[];
@@ -563,11 +570,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                         ref.read(boardPageNumberProvider.notifier).state = 1;
                       },
                     ),
-                  ],
                 ],
               ),
             ),
-          ),
+          )
+        else
+          const Divider(height: 1, thickness: 1),
         if (!showAllStarred && usePaged && board != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -895,34 +903,31 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     }
 
                     if (cardStyle == CatalogCardStyle.fullHeightMedia) {
-                      final card = _FullHeightThreadCard(
+                      final row = _TimelineThreadRow(
                         thread: thread,
                         attachment: opAttachment,
                         selected: selected,
                         isFavorite: isFav,
+                        isLocallyArchived: isLocallyArchived,
                         showBoardBadge: showAllStarred,
+                        fullHeightMedia: true,
                         highlightKeywords: highlightedKeywords,
                         onTap: onSelect,
                         onToggleFavorite: onToggleFav,
                         onHide: onHideThread,
                       );
-                      return _wrapCatalogPrefetch(thread, wrapWithSwipe(card));
+                      return _wrapCatalogPrefetch(thread, wrapWithSwipe(row));
                     }
 
                     if (viewMode == CatalogViewMode.masonryGrid) {
                       return _wrapCatalogPrefetch(
                         thread,
-                        _MasonryCatalogCard(
+                        _MediaWallTile(
                           thread: thread,
                           attachment: opAttachment,
                           selected: selected,
-                          isFavorite: isFav,
                           isLocallyArchived: isLocallyArchived,
-                          showBoardBadge: showAllStarred,
-                          highlightKeywords: highlightedKeywords,
                           onTap: onSelect,
-                          onToggleFavorite: onToggleFav,
-                          onHide: onHideThread,
                         ),
                       );
                     }
@@ -930,163 +935,18 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     return _wrapCatalogPrefetch(
                       thread,
                       wrapWithSwipe(
-                        Card(
-                          clipBehavior: Clip.antiAlias,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            side: BorderSide(
-                              color: selected
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).dividerColor,
-                              width: selected ? 1.5 : 1,
-                            ),
-                          ),
-                          child: MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(18),
-                              onTap: onSelect,
-                              child: Padding(
-                                padding: const EdgeInsets.all(10),
-                                child: LayoutBuilder(
-                                  builder: (context, cardConstraints) {
-                                    final favButton = IconButton(
-                                      icon: Icon(
-                                        isFav
-                                            ? Icons.bookmark_rounded
-                                            : Icons.bookmark_border_rounded,
-                                        color: isFav
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.primary
-                                            : null,
-                                      ),
-                                      tooltip: isFav
-                                          ? 'Remove from Favorites'
-                                          : 'Save to Favorites',
-                                      onPressed: onToggleFav,
-                                    );
-                                    final optionsButton =
-                                        PopupMenuButton<String>(
-                                          icon: const Icon(
-                                            Icons.more_vert_rounded,
-                                            size: 20,
-                                          ),
-                                          tooltip: 'Thread options',
-                                          constraints: const BoxConstraints(
-                                            minWidth: 44,
-                                            minHeight: 44,
-                                          ),
-                                          onSelected: (value) {
-                                            if (value == 'hide') {
-                                              onHideThread();
-                                            }
-                                          },
-                                          itemBuilder: (_) => const [
-                                            PopupMenuItem<String>(
-                                              value: 'hide',
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(
-                                                    Icons
-                                                        .visibility_off_outlined,
-                                                    size: 18,
-                                                  ),
-                                                  SizedBox(width: 8),
-                                                  Text('Hide thread'),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        );
-
-                                    return Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        if (thumb != null) ...[
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            child: OrbixaCachedImage(
-                                              url: thumb,
-                                              fallbackUrl:
-                                                  opAttachment != null &&
-                                                      opAttachment.mediaKind !=
-                                                          MediaKind.video
-                                                  ? opAttachment.mediaUrl
-                                                  : null,
-                                              width: 68,
-                                              height: 68,
-                                              fit: BoxFit.cover,
-                                              errorWidget: Container(
-                                                width: 68,
-                                                height: 68,
-                                                color: Colors.black26,
-                                                child: const Icon(
-                                                  Icons.image_not_supported,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                        ],
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                thread.displayTitle,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleSmall
-                                                    ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
-                                              ),
-                                              if (thread
-                                                  .opPost
-                                                  .commentText
-                                                  .isNotEmpty) ...[
-                                                const SizedBox(height: 3),
-                                                LinkifiedText(
-                                                  thread.opPost.commentText,
-                                                  maxLines: 2,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  highlightKeywords:
-                                                      highlightedKeywords,
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.bodySmall,
-                                                ),
-                                              ],
-                                              const SizedBox(height: 6),
-                                              _ThreadStatPills(
-                                                thread: thread,
-                                                showBoardBadge: showAllStarred,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [favButton, optionsButton],
-                                        ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
+                        _TimelineThreadRow(
+                          thread: thread,
+                          attachment: opAttachment,
+                          selected: selected,
+                          isFavorite: isFav,
+                          isLocallyArchived: isLocallyArchived,
+                          showBoardBadge: showAllStarred,
+                          fullHeightMedia: false,
+                          highlightKeywords: highlightedKeywords,
+                          onTap: onSelect,
+                          onToggleFavorite: onToggleFav,
+                          onHide: onHideThread,
                         ),
                       ),
                     );
@@ -1094,6 +954,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
                   final bottomPadding =
                       12.0 + MediaQuery.paddingOf(context).bottom;
+                  final isDark =
+                      Theme.of(context).brightness == Brightness.dark;
                   return Stack(
                     children: [
                       AppleStatusBarScroll(
@@ -1118,7 +980,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                     SliverPadding(
                                       padding: EdgeInsets.fromLTRB(
                                         kCatalogGridPadding,
-                                        0,
+                                        kCatalogGridPadding,
                                         kCatalogGridPadding,
                                         bottomPadding,
                                       ),
@@ -1187,15 +1049,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                       .scrollCacheExtent,
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
-                                  padding: EdgeInsets.fromLTRB(
-                                    12,
-                                    0,
-                                    12,
-                                    bottomPadding,
+                                  padding: EdgeInsets.only(
+                                    bottom: bottomPadding,
                                   ),
                                   itemCount: filtered.length,
                                   separatorBuilder: (_, _) =>
-                                      const SizedBox(height: 8),
+                                      const Divider(height: 1, thickness: 1),
                                   itemBuilder: buildThreadItem,
                                 ),
                         ),
@@ -1203,15 +1062,32 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       if (_pendingChangeCount > 0 &&
                           _pendingPillLabel.isNotEmpty)
                         Positioned(
-                          top: 8,
+                          top: 10,
                           left: 0,
                           right: 0,
                           child: Center(
                             child: FilledButton.icon(
                               key: const ValueKey('catalog_refresh_pill'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: isDark
+                                    ? const Color(0xFF16181C)
+                                    : const Color(0xFF0F1419),
+                                foregroundColor: Colors.white,
+                                side: BorderSide(
+                                  color: isDark
+                                      ? const Color(0xFF2F3336)
+                                      : Colors.transparent,
+                                ),
+                                elevation: 2,
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 8,
+                                ),
+                              ),
                               icon: const Icon(
                                 Icons.arrow_upward_rounded,
-                                size: 18,
+                                size: 16,
                               ),
                               label: Text(_pendingPillLabel),
                               onPressed: _applyPendingCatalog,
@@ -1226,6 +1102,53 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CatalogBoardTab extends StatelessWidget {
+  const _CatalogBoardTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? colors.onSurface : colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              height: 3,
+              width: selected ? 32 : 0,
+              decoration: BoxDecoration(
+                color: colors.primary,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1262,28 +1185,20 @@ class _ThreadStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: colors.primary),
-          const SizedBox(width: 3),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colors.primary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: colors.onSurfaceVariant),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1298,81 +1213,84 @@ String _formatRelativeBump(DateTime? dt) {
   return '${(diff.inDays / 30).floor()}mo';
 }
 
-class _StatPill extends StatelessWidget {
-  const _StatPill({required this.label, this.icon});
-
-  final String label;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final themeColors = OrbixaThemeColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: themeColors.statPillBg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 11, color: themeColors.statPillFg),
-            const SizedBox(width: 3),
-          ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: themeColors.statPillFg,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              height: 1.2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ThreadStatPills extends StatelessWidget {
-  const _ThreadStatPills({required this.thread, required this.showBoardBadge});
+class _ThreadMetaRow extends StatelessWidget {
+  const _ThreadMetaRow({
+    required this.thread,
+    required this.showBoardBadge,
+    this.isLocallyArchived = false,
+  });
 
   final Thread thread;
   final bool showBoardBadge;
+  final bool isLocallyArchived;
 
   @override
   Widget build(BuildContext context) {
-    final bumpLabel = _formatRelativeBump(
-      thread.lastModified ?? thread.opPost.timestamp,
+    final colors = Theme.of(context).colorScheme;
+    final metaStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+      fontSize: 13,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Wrap(
-      spacing: 5,
+      spacing: 16,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (showBoardBadge) _StatPill(label: '/${thread.boardId}/'),
-        _StatPill(
-          icon: Icons.chat_bubble_outline_rounded,
-          label: '${thread.replyCount}',
+        if (showBoardBadge) Text('/${thread.boardId}/', style: metaStyle),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 15,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 4),
+            Text('${thread.replyCount}', style: metaStyle),
+          ],
         ),
-        _StatPill(icon: Icons.image_outlined, label: '${thread.imageCount}'),
-        if (bumpLabel.isNotEmpty)
-          _StatPill(icon: Icons.schedule_rounded, label: bumpLabel),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.image_outlined,
+              size: 15,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(width: 4),
+            Text('${thread.imageCount}', style: metaStyle),
+          ],
+        ),
+        if (isLocallyArchived)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.inventory_2_outlined,
+                size: 14,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Text('Saved', style: metaStyle),
+            ],
+          ),
         ..._buildStatusBadges(context, thread),
       ],
     );
   }
 }
 
-class _MasonryCatalogCard extends StatelessWidget {
-  const _MasonryCatalogCard({
+/// X-style full-bleed hairline timeline row for a catalog OP thread.
+class _TimelineThreadRow extends StatelessWidget {
+  const _TimelineThreadRow({
     required this.thread,
     required this.attachment,
     required this.selected,
     required this.isFavorite,
-    this.isLocallyArchived = false,
+    required this.isLocallyArchived,
     required this.showBoardBadge,
+    required this.fullHeightMedia,
     this.highlightKeywords = const <String>[],
     required this.onTap,
     required this.onToggleFavorite,
@@ -1385,10 +1303,299 @@ class _MasonryCatalogCard extends StatelessWidget {
   final bool isFavorite;
   final bool isLocallyArchived;
   final bool showBoardBadge;
+  final bool fullHeightMedia;
   final List<String> highlightKeywords;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
   final VoidCallback onHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final mediaUrl = attachment?.mediaUrl;
+    final thumbnailUrl = attachment?.thumbnailUrl;
+    final isImage = attachment?.mediaKind == MediaKind.image;
+    final isVideo = attachment?.mediaKind == MediaKind.video;
+    final primaryUrl = fullHeightMedia && isImage
+        ? ((mediaUrl != null && mediaUrl.isNotEmpty) ? mediaUrl : thumbnailUrl)
+        : ((thumbnailUrl != null && thumbnailUrl.isNotEmpty)
+              ? thumbnailUrl
+              : (!isVideo && mediaUrl != null && mediaUrl.isNotEmpty
+                    ? mediaUrl
+                    : null));
+    final width = attachment?.width;
+    final height = attachment?.height;
+    final hasDimensions =
+        width != null && height != null && width > 0 && height > 0;
+    final bumpLabel = _formatRelativeBump(
+      thread.lastModified ?? thread.opPost.timestamp,
+    );
+
+    Widget? mediaSection;
+    if (primaryUrl != null && primaryUrl.isNotEmpty) {
+      mediaSection = LayoutBuilder(
+        builder: (context, constraints) {
+          final maxMediaHeight = fullHeightMedia ? 460.0 : 320.0;
+          final maxWidth =
+              constraints.maxWidth.isFinite && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : 320.0;
+          final aspect = hasDimensions
+              ? (width / height).clamp(0.45, 2.4)
+              : 16 / 9;
+          var frameWidth = maxWidth;
+          var frameHeight = frameWidth / aspect;
+          if (frameHeight > maxMediaHeight) {
+            frameHeight = maxMediaHeight;
+            if (fullHeightMedia) {
+              frameWidth = frameHeight * aspect;
+            }
+          }
+          if (frameHeight < 120.0) {
+            frameHeight = 120.0;
+          }
+          return Consumer(
+            builder: (context, ref, _) {
+              final blurred = ref.watch(stealthPrivacyModeProvider);
+              final animatedThumbs = ref.watch(
+                animatedCatalogThumbnailsProvider,
+              );
+              final image = (isVideo && attachment != null && animatedThumbs)
+                  ? HoverScrubVideoThumbnail(
+                      attachment: attachment!,
+                      width: frameWidth,
+                      height: frameHeight,
+                      fit: BoxFit.cover,
+                    )
+                  : OrbixaCachedImage(
+                      url: primaryUrl,
+                      fallbackUrl: !isVideo && mediaUrl != primaryUrl
+                          ? mediaUrl
+                          : (thumbnailUrl != primaryUrl ? thumbnailUrl : null),
+                      width: frameWidth,
+                      height: frameHeight,
+                      fit: BoxFit.cover,
+                      errorWidget: Container(
+                        width: frameWidth,
+                        height: frameHeight,
+                        color: colors.surfaceContainer,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.image_not_supported_outlined,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+              return Align(
+                alignment: Alignment.center,
+                child: Container(
+                  width: frameWidth,
+                  height: frameHeight,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: colors.outlineVariant),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      StealthImageWrapper(blurred: blurred, child: image),
+                      if (isVideo)
+                        const Positioned(
+                          left: 10,
+                          bottom: 10,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Color(0xB3000000),
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(6),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.play_arrow_rounded,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                  SizedBox(width: 2),
+                                  Text(
+                                    'Video',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
+    }
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Material(
+        color: selected
+            ? colors.onSurface.withValues(alpha: 0.05)
+            : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              thread.displayTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: colors.onSurface,
+                                height: 1.25,
+                              ),
+                            ),
+                          ),
+                          if (bumpLabel.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              '· $bumpLabel',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w400,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      icon: Icon(
+                        Icons.more_horiz_rounded,
+                        size: 20,
+                        color: colors.onSurfaceVariant,
+                      ),
+                      tooltip: 'Thread options',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                      onSelected: (value) {
+                        if (value == 'favorite') {
+                          onToggleFavorite();
+                        } else if (value == 'hide') {
+                          onHide();
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem<String>(
+                          value: 'favorite',
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isFavorite
+                                    ? Icons.bookmark_rounded
+                                    : Icons.bookmark_border_rounded,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                isFavorite
+                                    ? 'Remove from Favorites'
+                                    : 'Save to Favorites',
+                              ),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'hide',
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.visibility_off_outlined, size: 18),
+                              SizedBox(width: 8),
+                              Text('Hide thread'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (thread.opPost.commentText.isNotEmpty &&
+                    thread.opPost.commentText.trim() !=
+                        thread.displayTitle.trim()) ...[
+                  const SizedBox(height: 4),
+                  LinkifiedText(
+                    thread.opPost.commentText,
+                    maxLines: fullHeightMedia ? 5 : 3,
+                    overflow: TextOverflow.ellipsis,
+                    highlightKeywords: highlightKeywords,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+                if (mediaSection != null) ...[
+                  const SizedBox(height: 10),
+                  mediaSection,
+                ],
+                const SizedBox(height: 10),
+                _ThreadMetaRow(
+                  thread: thread,
+                  showBoardBadge: showBoardBadge,
+                  isLocallyArchived: isLocallyArchived,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tight X profile-media style grid tile: no card chrome, no bookmark overlay.
+class _MediaWallTile extends StatelessWidget {
+  const _MediaWallTile({
+    required this.thread,
+    required this.attachment,
+    required this.selected,
+    this.isLocallyArchived = false,
+    required this.onTap,
+  });
+
+  final Thread thread;
+  final Attachment? attachment;
+  final bool selected;
+  final bool isLocallyArchived;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1404,502 +1611,115 @@ class _MasonryCatalogCard extends StatelessWidget {
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: Card(
-        elevation: selected ? 3 : 0,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: selected ? colors.primary : Theme.of(context).dividerColor,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final imageHeight = catalogCardImageHeight(
-                cardWidth: constraints.maxWidth,
-                attachment: attachment,
-              );
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: imageHeight,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (primaryUrl != null)
-                          Consumer(
-                            builder: (context, ref, _) {
-                              final blurred = ref.watch(
-                                stealthPrivacyModeProvider,
-                              );
-                              final animatedThumbs = ref.watch(
-                                animatedCatalogThumbnailsProvider,
-                              );
-                              final thumb =
-                                  (isVideo &&
-                                      attachment != null &&
-                                      animatedThumbs)
-                                  ? HoverScrubVideoThumbnail(
-                                      attachment: attachment!,
-                                      width: double.infinity,
-                                      height: imageHeight,
-                                      fit: BoxFit.cover,
-                                    )
-                                  : OrbixaCachedImage(
-                                      url: primaryUrl,
-                                      fallbackUrl: !isVideo ? mediaUrl : null,
-                                      width: double.infinity,
-                                      height: imageHeight,
-                                      fit: BoxFit.cover,
-                                      errorWidget: Container(
-                                        color: colors.surfaceContainerHighest,
-                                        alignment: Alignment.center,
-                                        child: Icon(
-                                          Icons.image_not_supported_outlined,
-                                          color: colors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    );
-                              return StealthImageWrapper(
-                                blurred: blurred,
-                                child: thumb,
-                              );
-                            },
-                          )
-                        else
-                          Container(
-                            color: colors.surfaceContainerHighest.withValues(
-                              alpha: 0.65,
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.article_outlined,
-                              size: 28,
-                              color: colors.onSurfaceVariant.withValues(
-                                alpha: 0.7,
-                              ),
-                            ),
-                          ),
-                        if (isLocallyArchived || thread.isArchived)
-                          Positioned(
-                            top: 8,
-                            left: 8,
-                            child: Tooltip(
-                              message: 'Archived locally',
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: colors.surface.withValues(alpha: 0.84),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 7,
-                                      height: 7,
-                                      decoration: BoxDecoration(
-                                        color: colors.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      'Saved',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelSmall
-                                          ?.copyWith(
-                                            fontSize: 10,
-                                            color: colors.onSurface,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (isVideo)
-                          Positioned(
-                            left: 6,
-                            bottom: 6,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.68),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.play_arrow_rounded,
-                                      size: 13,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 2),
-                                    Text(
-                                      'Video',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          top: 4,
-                          right: 4,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.surface.withValues(alpha: 0.78),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    isFavorite
-                                        ? Icons.bookmark_rounded
-                                        : Icons.bookmark_border_rounded,
-                                    size: 18,
-                                    color: isFavorite ? colors.primary : null,
-                                  ),
-                                  tooltip: isFavorite
-                                      ? 'Remove from Favorites'
-                                      : 'Save to Favorites',
-                                  onPressed: onToggleFavorite,
-                                ),
-                                PopupMenuButton<String>(
-                                  icon: const Icon(
-                                    Icons.more_vert_rounded,
-                                    size: 18,
-                                  ),
-                                  tooltip: 'Thread options',
-                                  onSelected: (value) {
-                                    if (value == 'hide') {
-                                      onHide();
-                                    }
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem<String>(
-                                      value: 'hide',
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.visibility_off_outlined,
-                                            size: 18,
-                                          ),
-                                          SizedBox(width: 8),
-                                          Text('Hide thread'),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          thread.displayTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                                height: 1.25,
-                              ),
-                        ),
-                        if (thread.opPost.commentText.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          LinkifiedText(
-                            thread.opPost.commentText,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            highlightKeywords: highlightKeywords,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontSize: 11.5,
-                                  color: colors.onSurfaceVariant,
-                                  height: 1.3,
-                                ),
-                          ),
-                        ],
-                        const SizedBox(height: 6),
-                        _ThreadStatPills(
-                          thread: thread,
-                          showBoardBadge: showBoardBadge,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FullHeightThreadCard extends StatelessWidget {
-  const _FullHeightThreadCard({
-    required this.thread,
-    required this.attachment,
-    required this.selected,
-    required this.isFavorite,
-    required this.showBoardBadge,
-    this.highlightKeywords = const <String>[],
-    required this.onTap,
-    required this.onToggleFavorite,
-    required this.onHide,
-  });
-
-  final Thread thread;
-  final Attachment? attachment;
-  final bool selected;
-  final bool isFavorite;
-  final bool showBoardBadge;
-  final List<String> highlightKeywords;
-  final VoidCallback onTap;
-  final VoidCallback onToggleFavorite;
-  final VoidCallback onHide;
-
-  @override
-  Widget build(BuildContext context) {
-    final mediaUrl = attachment?.mediaUrl;
-    final thumbnailUrl = attachment?.thumbnailUrl;
-    final isImage = attachment?.mediaKind == MediaKind.image;
-    final isVideo = attachment?.mediaKind == MediaKind.video;
-    final primaryUrl = isImage
-        ? ((mediaUrl != null && mediaUrl.isNotEmpty) ? mediaUrl : thumbnailUrl)
-        : ((thumbnailUrl != null && thumbnailUrl.isNotEmpty)
-              ? thumbnailUrl
-              : null);
-    final width = attachment?.width;
-    final height = attachment?.height;
-    final hasDimensions =
-        width != null && height != null && width > 0 && height > 0;
-
-    Widget? mediaSection;
-    if (primaryUrl != null && primaryUrl.isNotEmpty) {
-      // A portrait clip (phone video) used to shrink to its aspect ratio and
-      // then sit on the trailing edge, because the card stretches the stack
-      // and the stack aligned its child bottom-right. Keep the file's
-      // orientation and center that frame in the card.
-      mediaSection = LayoutBuilder(
-        builder: (context, constraints) {
-          const maxMediaHeight = 460.0;
-          final maxWidth =
-              constraints.maxWidth.isFinite && constraints.maxWidth > 0
-              ? constraints.maxWidth
-              : 320.0;
-          final aspect = hasDimensions
-              ? (width / height).clamp(0.45, 2.4)
-              : 16 / 9;
-          var frameWidth = maxWidth;
-          var frameHeight = frameWidth / aspect;
-          if (frameHeight > maxMediaHeight) {
-            frameHeight = maxMediaHeight;
-            frameWidth = frameHeight * aspect;
-          }
-          final image = OrbixaCachedImage(
-            url: primaryUrl,
-            fallbackUrl: thumbnailUrl != primaryUrl ? thumbnailUrl : null,
-            width: frameWidth,
-            height: frameHeight,
-            fit: BoxFit.cover,
-            errorWidget: Container(
-              width: frameWidth,
-              height: frameHeight,
-              color: Colors.black26,
-              alignment: Alignment.center,
-              child: const Icon(Icons.image_not_supported),
-            ),
-          );
-          return Align(
-            alignment: Alignment.center,
-            child: SizedBox(
-              width: frameWidth,
-              height: frameHeight,
+      child: GestureDetector(
+        onTap: onTap,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final imageHeight = catalogCardImageHeight(
+              cardWidth: constraints.maxWidth,
+              attachment: attachment,
+            );
+            return Container(
+              height: imageHeight,
+              decoration: BoxDecoration(
+                border: selected
+                    ? Border.all(color: colors.primary, width: 2)
+                    : null,
+              ),
+              clipBehavior: Clip.antiAlias,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  image,
+                  if (primaryUrl != null)
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final blurred = ref.watch(stealthPrivacyModeProvider);
+                        final animatedThumbs = ref.watch(
+                          animatedCatalogThumbnailsProvider,
+                        );
+                        final thumb =
+                            (isVideo && attachment != null && animatedThumbs)
+                            ? HoverScrubVideoThumbnail(
+                                attachment: attachment!,
+                                width: double.infinity,
+                                height: imageHeight,
+                                fit: BoxFit.cover,
+                              )
+                            : OrbixaCachedImage(
+                                url: primaryUrl,
+                                fallbackUrl: !isVideo ? mediaUrl : null,
+                                width: double.infinity,
+                                height: imageHeight,
+                                fit: BoxFit.cover,
+                                errorWidget: Container(
+                                  color: colors.surfaceContainer,
+                                  alignment: Alignment.center,
+                                  child: Icon(
+                                    Icons.image_not_supported_outlined,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              );
+                        return StealthImageWrapper(
+                          blurred: blurred,
+                          child: thumb,
+                        );
+                      },
+                    )
+                  else
+                    Container(
+                      color: colors.surfaceContainer,
+                      padding: const EdgeInsets.all(8),
+                      alignment: Alignment.bottomLeft,
+                      child: Text(
+                        thread.displayTitle,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   if (isVideo)
                     const Positioned(
-                      right: 8,
-                      bottom: 8,
+                      left: 6,
+                      bottom: 6,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Color(0xA6000000),
-                          borderRadius: BorderRadius.all(Radius.circular(16)),
+                          color: Color(0xB3000000),
+                          borderRadius: BorderRadius.all(Radius.circular(4)),
                         ),
                         child: Padding(
                           padding: EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
+                            horizontal: 5,
+                            vertical: 2,
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.play_arrow_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 2),
-                              Text(
-                                'Video',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
+                          child: Icon(
+                            Icons.play_arrow_rounded,
+                            size: 14,
+                            color: Colors.white,
                           ),
+                        ),
+                      ),
+                    ),
+                  if (isLocallyArchived || thread.isArchived)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          shape: BoxShape.circle,
                         ),
                       ),
                     ),
                 ],
               ),
-            ),
-          );
-        },
-      );
-    }
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: Card(
-        elevation: selected ? 4 : 0,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(
-            color: selected
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).dividerColor,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ?mediaSection,
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      thread.displayTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (thread.opPost.commentText.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      LinkifiedText(
-                        thread.opPost.commentText,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        highlightKeywords: highlightKeywords,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _ThreadStatPills(
-                            thread: thread,
-                            showBoardBadge: showBoardBadge,
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            isFavorite
-                                ? Icons.bookmark_rounded
-                                : Icons.bookmark_border_rounded,
-                            color: isFavorite
-                                ? Theme.of(context).colorScheme.primary
-                                : null,
-                          ),
-                          tooltip: isFavorite
-                              ? 'Remove from Favorites'
-                              : 'Save to Favorites',
-                          onPressed: onToggleFavorite,
-                        ),
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert_rounded, size: 20),
-                          tooltip: 'Thread options',
-                          constraints: const BoxConstraints(
-                            minWidth: 44,
-                            minHeight: 44,
-                          ),
-                          onSelected: (value) {
-                            if (value == 'hide') {
-                              onHide();
-                            }
-                          },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem<String>(
-                              value: 'hide',
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.visibility_off_outlined, size: 18),
-                                  SizedBox(width: 8),
-                                  Text('Hide thread'),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

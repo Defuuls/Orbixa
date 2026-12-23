@@ -776,11 +776,11 @@ final catalogViewModeProvider =
     NotifierProvider<_PersistedValueNotifier<CatalogViewMode>, CatalogViewMode>(
       () => _PersistedValueNotifier<CatalogViewMode>(
         key: _prefCatalogViewModeKey,
-        defaultValue: CatalogViewMode.masonryGrid,
+        defaultValue: CatalogViewMode.compactList,
         read: (prefs, k) =>
-            prefs.getString(k) == CatalogViewMode.compactList.name
-            ? CatalogViewMode.compactList
-            : CatalogViewMode.masonryGrid,
+            prefs.getString(k) == CatalogViewMode.masonryGrid.name
+            ? CatalogViewMode.masonryGrid
+            : CatalogViewMode.compactList,
         write: (prefs, k, v) => prefs.setString(k, v.name),
       ),
     );

@@ -263,104 +263,102 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   message:
                       'Queued, active, and completed downloads will appear here.',
                 )
-              : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                    12,
-                    12,
-                    12,
-                    12 + MediaQuery.paddingOf(context).bottom,
+              : ListView.separated(
+                  padding: EdgeInsets.only(
+                    bottom: 12 + MediaQuery.paddingOf(context).bottom,
                   ),
                   itemCount: downloads.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     final item = downloads[index];
                     final isIndeterminate =
                         item.status == DownloadStatus.downloading &&
                         item.progress == null;
-                    return Card(
-                      child: ListTile(
-                        title: Text(
-                          item.filename,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _statusLine(item),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                    return ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      title: Text(
+                        item.filename,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _statusLine(item),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (item.status == DownloadStatus.failed &&
+                              item.errorMessage != null &&
+                              item.errorMessage!.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                item.errorMessage!,
+                                style: TextStyle(
+                                  color: colors.error,
+                                  fontSize: 12,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            if (item.status == DownloadStatus.failed &&
-                                item.errorMessage != null &&
-                                item.errorMessage!.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  item.errorMessage!,
-                                  style: TextStyle(
-                                    color: colors.error,
-                                    fontSize: 12,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                          if (isIndeterminate)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: LinearProgressIndicator(),
+                            )
+                          else if (item.progress != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: LinearProgressIndicator(
+                                value: item.progress,
                               ),
-                            if (isIndeterminate)
-                              const Padding(
-                                padding: EdgeInsets.only(top: 6),
-                                child: LinearProgressIndicator(),
-                              )
-                            else if (item.progress != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: LinearProgressIndicator(
-                                  value: item.progress,
-                                ),
-                              ),
-                          ],
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (item.status == DownloadStatus.queued ||
-                                item.status == DownloadStatus.paused ||
-                                item.status == DownloadStatus.failed)
-                              IconButton(
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                tooltip: 'Start / Resume',
-                                onPressed: () async {
-                                  final svc = ref.read(downloadServiceProvider);
-                                  _ensureProgressPolling(ref);
-                                  await svc.processDownload(item);
-                                  _refreshProviders(ref);
-                                },
-                              ),
-                            if (item.status == DownloadStatus.downloading)
-                              IconButton(
-                                icon: const Icon(Icons.pause_rounded),
-                                tooltip: 'Pause',
-                                onPressed: () {
-                                  final svc = ref.read(downloadServiceProvider);
-                                  svc.pause(item);
-                                  ref
-                                      .read(downloadsListProvider.notifier)
-                                      .state = svc
-                                      .getQueue();
-                                },
-                              ),
+                            ),
+                        ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (item.status == DownloadStatus.queued ||
+                              item.status == DownloadStatus.paused ||
+                              item.status == DownloadStatus.failed)
                             IconButton(
-                              icon: const Icon(Icons.close_rounded),
-                              tooltip: 'Cancel',
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              tooltip: 'Start / Resume',
+                              onPressed: () async {
+                                final svc = ref.read(downloadServiceProvider);
+                                _ensureProgressPolling(ref);
+                                await svc.processDownload(item);
+                                _refreshProviders(ref);
+                              },
+                            ),
+                          if (item.status == DownloadStatus.downloading)
+                            IconButton(
+                              icon: const Icon(Icons.pause_rounded),
+                              tooltip: 'Pause',
                               onPressed: () {
                                 final svc = ref.read(downloadServiceProvider);
-                                svc.cancel(item);
+                                svc.pause(item);
                                 ref.read(downloadsListProvider.notifier).state =
                                     svc.getQueue();
                               },
                             ),
-                          ],
-                        ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            tooltip: 'Cancel',
+                            onPressed: () {
+                              final svc = ref.read(downloadServiceProvider);
+                              svc.cancel(item);
+                              ref.read(downloadsListProvider.notifier).state =
+                                  svc.getQueue();
+                            },
+                          ),
+                        ],
                       ),
                     );
                   },

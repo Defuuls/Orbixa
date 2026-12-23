@@ -399,7 +399,6 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
                   decoration: const InputDecoration(
                     isDense: true,
                     hintText: 'Add keyword to highlight...',
-                    border: OutlineInputBorder(),
                   ),
                   onSubmitted: _addKeyword,
                 ),

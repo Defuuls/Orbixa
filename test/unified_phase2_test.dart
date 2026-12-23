@@ -452,6 +452,16 @@ void main() {
 
         expect(find.text('1 post hidden by active filters'), findsOneWidget);
         expect(find.text('HideMe123'), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('Duplicate'),
+          250,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         expect(find.text('Duplicate'), findsOneWidget);
         expect(find.text('Seen in 1 other thread'), findsWidgets);
       },
