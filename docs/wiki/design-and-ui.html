@@ -187,22 +187,41 @@
           <ul>
             <li>
               <strong>Compact View</strong> (<code>CatalogCardStyle.compact</code>)
-              — Dense rows with a <code>68&times;68</code> thumbnail, thread
-              title, comment snippet, reply/image counts, and favorite toggle.
+              — The title, the first lines and a picture of limited height.
             </li>
             <li>
               <strong>Full-Height Media View</strong>
-              (<code>CatalogCardStyle.fullHeightMedia</code>) — Full-width
-              cards rendered by <code>_FullHeightThreadCard</code> that display
-              the OP image at full natural height (<code>BoxFit.fitWidth</code>
-              and <code>AspectRatio</code> when dimensions are available) above
-              the thread summary and metadata.
+              (<code>CatalogCardStyle.fullHeightMedia</code>) — The same row
+              with more text and the picture at its own shape.
             </li>
             <li>
               <strong>Per-Thread Hiding:</strong> Individual threads can be
               hidden from <code>CatalogPane</code> via
               <code>hiddenThreadIdsProvider</code> (persisted in
               <code>SharedPreferences</code>).
+            </li>
+          </ul>
+
+          <h2>Post Row (<code>PostLayout</code>)</h2>
+          <p>
+            Feeds (<code>TimelineThreadRow</code>) and threads
+            (<code>PostRow</code>) share one layout in
+            <code>lib/app/widgets/post_layout.dart</code>: an avatar, a first
+            line, the post, and <code>PostActionBar</code>.
+          </p>
+          <ul>
+            <li>
+              <strong>Avatar:</strong> The board in feeds. In threads, a colour
+              that follows the poster ID, or grey when the site gives none.
+            </li>
+            <li>
+              <strong>Actions:</strong> Replies, media, bookmark and share.
+              Bookmarks cover whole threads, so replies have no bookmark button.
+            </li>
+            <li>
+              <strong>Share:</strong> Opens the system share sheet, or copies
+              the link where there is none. The button is hidden when
+              <code>ImageboardAdapter.threadPageUrl</code> gives no address.
             </li>
           </ul>
 

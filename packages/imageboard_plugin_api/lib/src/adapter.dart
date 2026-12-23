@@ -70,6 +70,18 @@ abstract class ImageboardAdapter {
     PluginHttpClient client,
   );
 
+  /// Address of a thread's own web page, for sharing. With [postId] it points at
+  /// that post where the site supports it.
+  ///
+  /// Null when the plugin doesn't know what the page is called, which hides the
+  /// share button.
+  Uri? threadPageUrl(
+    ImageboardSource source,
+    String boardId,
+    String threadId, {
+    String? postId,
+  }) => null;
+
   /// Optional search within a board.
   Future<List<Thread>> searchBoard(
     ImageboardSource source,
@@ -86,6 +98,28 @@ abstract class ImageboardAdapter {
       return subj.contains(q) || comment.contains(q);
     }).toList();
   }
+}
+
+/// A page on the site at [baseUrl], without any sign-in or query it carries.
+/// Null when [baseUrl] isn't a web address.
+Uri? sitePageUrl(
+  String baseUrl,
+  List<String> pathSegments, {
+  String? fragment,
+}) {
+  final base = Uri.tryParse(baseUrl);
+  if (base == null ||
+      base.host.isEmpty ||
+      !(base.isScheme('https') || base.isScheme('http'))) {
+    return null;
+  }
+  return Uri(
+    scheme: base.scheme,
+    host: base.host,
+    port: base.hasPort ? base.port : null,
+    pathSegments: pathSegments,
+    fragment: fragment,
+  );
 }
 
 /// Contract for external archive providers (e.g. Desuarchive / Fireden / custom).

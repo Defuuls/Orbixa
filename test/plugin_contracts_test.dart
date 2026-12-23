@@ -271,6 +271,87 @@ void main() {
     expect(snap.title, 'Archived Thread');
   });
 
+  group('thread page address', () {
+    ImageboardSource site(String baseUrl) => ImageboardSource(
+      id: 'site',
+      name: 'Site',
+      baseUrl: baseUrl,
+      softwareType: SourceSoftwareType.vichan,
+      pluginId: 'any',
+    );
+    String? address(
+      ImageboardAdapter adapter,
+      String baseUrl, {
+      String? post,
+    }) => adapter
+        .threadPageUrl(site(baseUrl), 'g', '100', postId: post)
+        ?.toString();
+
+    test('4chan', () {
+      final adapter = FourChanAdapter();
+      for (final base in ['https://a.4cdn.org', 'https://boards.4chan.org/']) {
+        expect(address(adapter, base), 'https://boards.4chan.org/g/thread/100');
+        expect(
+          address(adapter, base, post: '105'),
+          'https://boards.4chan.org/g/thread/100#p105',
+        );
+      }
+      expect(address(adapter, 'https://other.example'), isNull);
+      expect(address(adapter, 'https://not4chan.org'), isNull);
+    });
+
+    test('vichan and LynxChan', () {
+      for (final adapter in [VichanAdapter(), LynxchanAdapter()]) {
+        expect(
+          address(adapter, 'https://chan.example/'),
+          'https://chan.example/g/res/100.html',
+        );
+        expect(
+          address(adapter, 'https://chan.example:8443', post: '105'),
+          'https://chan.example:8443/g/res/100.html#105',
+        );
+      }
+    });
+
+    test('Futaba has no address for a single post', () {
+      expect(
+        address(FutabaAdapter(), 'https://may.2chan.net', post: '105'),
+        'https://may.2chan.net/g/res/100.htm',
+      );
+    });
+
+    test('unknown for textboards', () {
+      expect(address(TextboardAdapter(), 'https://text.example'), isNull);
+    });
+
+    test('a configured plugin needs a page template', () {
+      ConfigDrivenAdapter adapter(String? template) => ConfigDrivenAdapter(
+        ConfigurationAdapterConfig.fromJson({
+          'pluginId': 'custom.demo',
+          'name': 'Demo Board',
+          'domain': 'demo.example.org',
+          'threadPageTemplate': ?template,
+        }),
+      );
+      const base = 'https://demo.example.org';
+      expect(address(adapter(null), base), isNull);
+      expect(address(adapter('/{board}/t/{thread}'), base), '$base/g/t/100');
+    });
+
+    test('never carries a password, a query or odd characters', () {
+      expect(
+        sitePageUrl('https://me:secret@chan.example/?key=1', [
+          'a b',
+          '../x',
+        ]).toString(),
+        'https://chan.example/a%20b/..%2Fx',
+      );
+      for (final base in ['', 'chan.example', 'file:///etc', 'ftp://a.b']) {
+        expect(sitePageUrl(base, ['g']), isNull, reason: base);
+      }
+    });
+  });
+
   test('ConfigDrivenAdapter parses custom JSON endpoints', () async {
     final adapter = ConfigDrivenAdapter(
       ConfigurationAdapterConfig.fromJson({

@@ -15,6 +15,7 @@ class ConfigurationAdapterConfig {
     required this.boardsPath,
     required this.catalogPathTemplate,
     required this.threadPathTemplate,
+    this.threadPageTemplate,
   });
 
   final String pluginId;
@@ -23,6 +24,10 @@ class ConfigurationAdapterConfig {
   final String boardsPath;
   final String catalogPathTemplate;
   final String threadPathTemplate;
+
+  /// Path of a thread's web page, such as `/{board}/thread/{thread}`. Without it
+  /// threads can't be shared.
+  final String? threadPageTemplate;
 
   factory ConfigurationAdapterConfig.fromJson(Map<String, dynamic> json) {
     return ConfigurationAdapterConfig(
@@ -35,6 +40,7 @@ class ConfigurationAdapterConfig {
       threadPathTemplate:
           (json['threadPathTemplate'] as String?) ??
           '/{board}/thread/{thread}.json',
+      threadPageTemplate: json['threadPageTemplate'] as String?,
     );
   }
 }
@@ -167,6 +173,24 @@ class ConfigDrivenAdapter extends ImageboardAdapter {
   ) async {
     final catalog = await getCatalog(source, board, client);
     return BoardPage(pageNumber: page, threads: catalog, hasNextPage: false);
+  }
+
+  @override
+  Uri? threadPageUrl(
+    ImageboardSource source,
+    String boardId,
+    String threadId, {
+    String? postId,
+  }) {
+    final template = config.threadPageTemplate;
+    if (template == null) return null;
+    final path = template
+        .replaceAll('{board}', boardId)
+        .replaceAll('{thread}', threadId);
+    return sitePageUrl(source.baseUrl, [
+      for (final part in path.split('/'))
+        if (part.isNotEmpty) part,
+    ]);
   }
 
   @override

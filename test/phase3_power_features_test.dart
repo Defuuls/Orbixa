@@ -135,8 +135,8 @@ void main() {
         await tester.pump();
         expect(find.text('OP post text only.'), findsOneWidget);
 
-        // Isolate reply chain on post 301 ("1 reply")
-        final replyBadge = find.text('1 reply').last;
+        // Isolate the reply chain on post 301, which has one reply.
+        final replyBadge = find.byTooltip('Isolate reply chain').last;
         await tester.ensureVisible(replyBadge);
         await tester.pump();
         await tester.tap(replyBadge);

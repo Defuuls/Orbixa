@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 
+import '../../app/format.dart';
 import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_search_field.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../app/widgets/orbixa_tab_strip.dart';
 import '../boards/boards_pane.dart';
-import '../threads/thread_format.dart';
 
 enum _Results { top, latest, boards }
 

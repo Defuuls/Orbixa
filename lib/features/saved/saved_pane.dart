@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../app/widgets/orbixa_tab_strip.dart';
-import '../threads/thread_format.dart';
 
 enum _SavedPart { bookmarks, history }
 

@@ -737,7 +737,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(bridge.importCalls, 1);
         expect(db.getFavorites(), hasLength(1));
-        expect(find.textContaining('Imported 1 favorites'), findsOneWidget);
+        expect(
+          find.textContaining('Imported 1 bookmarks and stars'),
+          findsOneWidget,
+        );
       },
     );
   });

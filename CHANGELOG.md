@@ -11,6 +11,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Home, Search, Saved and Media tabs**: Home shows the newest threads of your starred boards, with a tab for each board. Search finds boards and saved posts. Saved holds bookmarked threads and reading history. Each tab stays where you left it. On a wide screen the tabs are the left menu.
 - **Board picker**: Home asks you to pick boards when you haven't starred any.
 - **Sorted search**: Results show the best matches first, with a **Latest** choice for the newest posts.
+- **Share a thread or post**: A share button opens the system share sheet with the link, or copies it on Linux. It is hidden for sites whose thread addresses aren't known.
 - **Encrypted DNS (DoH)**: API, image, download, and video preflight lookups use DNS-over-HTTPS by default (Cloudflare, with Quad9 and Google as options). Resolver IPs are hardcoded; SSRF checks and DNS IP pinning still run on the answers. Settings can disable DoH or fall back to system DNS.
 - **Sources hub**: Settings → Sources adds **Add Manual HTTPS Source** and **Sync from imageboards.net**, with the same CTAs when a plugin has no conforming sites yet.
 - **dHash → filter bridge**: Media metadata and long-press expose **Copy dHash** and **Add filter rule** for perceptual-hash Filter Manager rules.
@@ -24,6 +25,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **In-app media routes**: Opening media from a thread, quote preview, archive, or the library uses `/thread/:sourceId/:boardId/:threadId/media/:attachmentId`. Catalog and thread panes stay mounted, and opening that path directly rebuilds the viewer from the cached thread.
 
 ### Changed
+- **New post row**: Posts have an avatar and a row with replies, media, bookmark and share. In feeds the avatar is the board. In threads its colour follows the poster ID, and it is grey when the site gives none. Posts show their age, and holding it shows the full date.
+- **Bookmarks**: Saved threads are called bookmarks everywhere, instead of favorites.
 - **Side drawer**: Settings, the privacy switches and your starred boards are in the side drawer. The header shows an icon while a privacy switch is on.
 - **Settings**: Favorites, history and the search over saved posts moved out of Settings, to the Saved and Search tabs.
 - **Less memory on phones**: A page under another one is unloaded, and a thread in a hidden tab stops refreshing itself. Both come back where you left them.

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/format.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../platform/platform_bridge.dart';
@@ -37,14 +38,6 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
     if (mounted) {
       setState(() => _cacheSizeBytes = size);
     }
-  }
-
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    }
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
   Future<void> _clearCache() async {
@@ -347,7 +340,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
-                '${mediaFiles.length} files • ${_formatBytes(totalMediaBytes)} (Cache: ${_formatBytes(_cacheSizeBytes)})',
+                '${mediaFiles.length} files • ${formatBytes(totalMediaBytes)} (Cache: ${formatBytes(_cacheSizeBytes)})',
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),

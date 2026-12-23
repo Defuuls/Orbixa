@@ -149,6 +149,10 @@ class MainActivity : FlutterActivity() {
                         val rawUrl = call.argument<String>("url") ?: ""
                         result.success(openExternalUrl(rawUrl))
                     }
+                    "shareLink" -> {
+                        val url = call.argument<String>("url") ?: ""
+                        result.success(shareLink(url))
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -224,6 +228,20 @@ class MainActivity : FlutterActivity() {
                 return
             }
             callback.success(readTextUri(uri))
+        }
+    }
+
+    private fun shareLink(url: String): Boolean {
+        if (url.isBlank()) return false
+        return try {
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, url)
+            }
+            startActivity(Intent.createChooser(send, null))
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

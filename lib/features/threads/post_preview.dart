@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/format.dart';
 import '../../app/widgets/linkified_text.dart';
 import 'comment_span.dart';
 import 'post_media.dart';
-import 'thread_format.dart';
 import 'thread_view.dart';
 
 /// Shows a quoted post without leaving the current one: as a sheet on phones,

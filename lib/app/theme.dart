@@ -87,19 +87,6 @@ class OrbixaTheme {
   static const Color lightText = Color(0xFF0F1419);
   static const Color lightMuted = Color(0xFF536471);
 
-  /// Legacy aliases kept for backwards compatibility with older call sites.
-  static const Color orange = accentBlue;
-  static const Color orangeDeep = accentBlueDeep;
-  static const Color sepiaPaper = lightCanvas;
-  static const Color sepiaCard = lightModule;
-  static const Color deepVoid = amoled;
-  static const Color plumSurface = Color(0xFF0A0A0A);
-  static const Color plumCard = darkModule;
-  static const Color gengarEye = accentBlue;
-  static const Color celestialGold = accentBlue;
-  static const Color starlightText = darkText;
-  static const Color lavenderMuted = darkMuted;
-
   static ThemeData forMode(
     OrbixaThemeMode mode, {
     bool increasedContrast = false,

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
+import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/cache_status_banner.dart';
@@ -163,7 +165,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     final changed = failed
         ? _failedThumbKeys.add(key)
         : _failedThumbKeys.remove(key);
-    if (changed && mounted) {
+    if (!changed || !mounted) return;
+    // A picture with a blank address fails while the list is being built.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
       setState(() {});
     }
   }
@@ -830,6 +839,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   ) {
     final highlightedKeywords = ref.watch(highlightedKeywordsProvider);
     final thread = view.thread;
+    final links = ref.watch(threadLinksProvider);
+    final isBookmarked = ref
+        .watch(favoritesListProvider)
+        .any((f) => f.id == thread.scopedId);
     final newPostId =
         firstPostIdAfter(thread.posts, _lastVisitPostId) ?? _firstNewPostId;
     final actions = PostRowActions(
@@ -843,6 +856,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             ? null
             : post.postId;
       }),
+      onToggleBookmark: () => toggleBookmark(context, ref, thread),
+      onShare: links.of(thread) == null
+          ? null
+          : (post) =>
+                sharePostLink(context, ref, links.of(thread, post: post)!),
     );
 
     return ListView.separated(
@@ -871,6 +889,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           thumbnailGeneration: _thumbRetryGeneration,
           isFocused: index == _focusedPostIndex,
           isChainRoot: post.postId == _isolatedRootPostId,
+          isBookmarked: isBookmarked,
           actions: actions,
         );
         if (post.postId != newPostId) return row;

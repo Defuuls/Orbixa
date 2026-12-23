@@ -115,7 +115,7 @@ void main() {
       find.text('All Starred (2)'),
       reason: 'Starred boards in a thread',
     );
-    expectTappable(find.byTooltip('Add to Favorites'), reason: 'Bookmark');
+    expectTappable(find.byTooltip('Bookmark'), reason: 'Bookmark');
 
     await tester.tap(find.text('Media').last);
     await tester.pumpAndSettle();
@@ -143,6 +143,6 @@ void main() {
     );
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
-    expectTappable(find.byTooltip('Add to Favorites'), reason: 'Bookmark');
+    expectTappable(find.byTooltip('Bookmark'), reason: 'Bookmark');
   }, variant: desktop);
 }

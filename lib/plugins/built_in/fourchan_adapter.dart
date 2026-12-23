@@ -234,6 +234,28 @@ class FourChanAdapter extends ImageboardAdapter {
     );
   }
 
+  /// Other sites with this API name their pages differently, so only 4chan's
+  /// own threads have a known address.
+  @override
+  Uri? threadPageUrl(
+    ImageboardSource source,
+    String boardId,
+    String threadId, {
+    String? postId,
+  }) {
+    final host = Uri.tryParse(source.baseUrl)?.host ?? '';
+    final isFourChan = const [
+      '4chan.org',
+      '4cdn.org',
+    ].any((domain) => host == domain || host.endsWith('.$domain'));
+    if (!isFourChan) return null;
+    return sitePageUrl('https://boards.4chan.org', [
+      boardId,
+      'thread',
+      threadId,
+    ], fragment: postId == null ? null : 'p$postId');
+  }
+
   @override
   Future<Thread> getThread(
     ImageboardSource source,

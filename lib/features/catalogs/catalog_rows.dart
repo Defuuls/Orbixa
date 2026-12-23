@@ -4,12 +4,15 @@ import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/providers.dart';
 import '../../app/widgets/linkified_text.dart';
+import '../../app/widgets/orbixa_avatar.dart';
+import '../../app/widgets/post_layout.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
 import '../media/stealth_image_wrapper.dart';
 import 'catalog_layout.dart';
 
-List<Widget> _buildStatusBadges(BuildContext context, Thread thread) {
+/// "Sticky", "Locked", "Archived" and "Saved" above a thread, as they apply.
+List<Widget> _statusBadges(Thread thread, {required bool isLocallyArchived}) {
   final badges = <Widget>[];
   if (thread.isSticky) {
     badges.add(
@@ -26,6 +29,14 @@ List<Widget> _buildStatusBadges(BuildContext context, Thread thread) {
       const _ThreadStatusBadge(
         label: 'Archived',
         icon: Icons.inventory_2_outlined,
+      ),
+    );
+  }
+  if (isLocallyArchived) {
+    badges.add(
+      const _ThreadStatusBadge(
+        label: 'Saved',
+        icon: Icons.download_done_rounded,
       ),
     );
   }
@@ -59,111 +70,35 @@ class _ThreadStatusBadge extends StatelessWidget {
   }
 }
 
-String _formatRelativeBump(DateTime? dt) {
-  if (dt == null) return '';
-  final diff = DateTime.now().difference(dt);
-  if (diff.inSeconds < 60) return 'now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-  if (diff.inHours < 24) return '${diff.inHours}h';
-  if (diff.inDays < 30) return '${diff.inDays}d';
-  return '${(diff.inDays / 30).floor()}mo';
-}
-
-class _ThreadMetaRow extends StatelessWidget {
-  const _ThreadMetaRow({
-    required this.thread,
-    required this.showBoardBadge,
-    this.isLocallyArchived = false,
-  });
-
-  final Thread thread;
-  final bool showBoardBadge;
-  final bool isLocallyArchived;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final metaStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: colors.onSurfaceVariant,
-      fontSize: 13,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return Wrap(
-      spacing: 16,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (showBoardBadge) Text('/${thread.boardId}/', style: metaStyle),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 15,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 4),
-            Text('${thread.replyCount}', style: metaStyle),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.image_outlined,
-              size: 15,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 4),
-            Text('${thread.imageCount}', style: metaStyle),
-          ],
-        ),
-        if (isLocallyArchived)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.inventory_2_outlined,
-                size: 14,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 4),
-              Text('Saved', style: metaStyle),
-            ],
-          ),
-        ..._buildStatusBadges(context, thread),
-      ],
-    );
-  }
-}
-
-/// X-style full-bleed hairline timeline row for a catalog OP thread.
+/// A thread in a feed: its board, title, first lines, picture and counts.
 class TimelineThreadRow extends StatelessWidget {
   const TimelineThreadRow({
     super.key,
     required this.thread,
     required this.attachment,
     required this.selected,
-    required this.isFavorite,
+    required this.isBookmarked,
     required this.isLocallyArchived,
-    required this.showBoardBadge,
     required this.fullHeightMedia,
     this.highlightKeywords = const <String>[],
     required this.onTap,
-    required this.onToggleFavorite,
+    required this.onToggleBookmark,
+    required this.onShare,
     required this.onHide,
   });
 
   final Thread thread;
   final Attachment? attachment;
   final bool selected;
-  final bool isFavorite;
+  final bool isBookmarked;
   final bool isLocallyArchived;
-  final bool showBoardBadge;
   final bool fullHeightMedia;
   final List<String> highlightKeywords;
   final VoidCallback onTap;
-  final VoidCallback onToggleFavorite;
+  final VoidCallback onToggleBookmark;
+
+  /// Null when the thread has no known web address.
+  final VoidCallback? onShare;
   final VoidCallback onHide;
 
   @override
@@ -184,9 +119,8 @@ class TimelineThreadRow extends StatelessWidget {
     final height = attachment?.height;
     final hasDimensions =
         width != null && height != null && width > 0 && height > 0;
-    final bumpLabel = _formatRelativeBump(
-      thread.lastModified ?? thread.opPost.timestamp,
-    );
+    final lastPostAt = thread.lastModified ?? thread.opPost.timestamp;
+    final badges = _statusBadges(thread, isLocallyArchived: isLocallyArchived);
 
     Widget? mediaSection;
     if (primaryUrl != null && primaryUrl.isNotEmpty) {
@@ -313,127 +247,86 @@ class TimelineThreadRow extends StatelessWidget {
             : Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              thread.displayTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: colors.onSurface,
-                                height: 1.25,
-                              ),
-                            ),
-                          ),
-                          if (bumpLabel.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '· $bumpLabel',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w400,
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      icon: Icon(
-                        Icons.more_horiz_rounded,
-                        size: 20,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      tooltip: 'Thread options',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onSelected: (value) {
-                        if (value == 'favorite') {
-                          onToggleFavorite();
-                        } else if (value == 'hide') {
-                          onHide();
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem<String>(
-                          value: 'favorite',
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isFavorite
-                                    ? Icons.bookmark_rounded
-                                    : Icons.bookmark_border_rounded,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                isFavorite
-                                    ? 'Remove from Favorites'
-                                    : 'Save to Favorites',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem<String>(
-                          value: 'hide',
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.visibility_off_outlined, size: 18),
-                              SizedBox(width: 8),
-                              Text('Hide thread'),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                if (thread.opPost.commentText.isNotEmpty &&
-                    thread.opPost.commentText.trim() !=
-                        thread.displayTitle.trim()) ...[
-                  const SizedBox(height: 4),
-                  LinkifiedText(
-                    thread.opPost.commentText,
-                    maxLines: fullHeightMedia ? 5 : 3,
-                    overflow: TextOverflow.ellipsis,
-                    highlightKeywords: highlightKeywords,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-                if (mediaSection != null) ...[
-                  const SizedBox(height: 10),
-                  mediaSection,
-                ],
-                const SizedBox(height: 10),
-                _ThreadMetaRow(
-                  thread: thread,
-                  showBoardBadge: showBoardBadge,
-                  isLocallyArchived: isLocallyArchived,
+          child: PostLayout(
+            note: badges.isEmpty ? null : Wrap(spacing: 12, children: badges),
+            avatar: OrbixaAvatar.board(
+              sourceId: thread.sourceId,
+              boardId: thread.boardId,
+            ),
+            header: _header(context, lastPostAt),
+            actions: PostActionBar(
+              replies: thread.replyCount,
+              media: thread.imageCount,
+              isBookmarked: isBookmarked,
+              onBookmark: onToggleBookmark,
+              onShare: onShare,
+            ),
+            children: [
+              if (thread.opPost.commentText.isNotEmpty &&
+                  thread.opPost.commentText.trim() !=
+                      thread.displayTitle.trim()) ...[
+                const SizedBox(height: 2),
+                LinkifiedText(
+                  thread.opPost.commentText,
+                  maxLines: fullHeightMedia ? 5 : 3,
+                  overflow: TextOverflow.ellipsis,
+                  highlightKeywords: highlightKeywords,
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ],
-            ),
+              if (mediaSection != null) ...[
+                const SizedBox(height: 10),
+                mediaSection,
+              ],
+            ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _header(BuildContext context, DateTime lastPostAt) {
+    final title = Text(
+      thread.displayTitle,
+      semanticsLabel: '/${thread.boardId}/ ${thread.displayTitle}',
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+        color: Theme.of(context).colorScheme.onSurface,
+        height: 1.25,
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final age = PostAge(lastPostAt);
+              final isTight =
+                  constraints.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(120);
+              return isTight
+                  ? Wrap(spacing: 6, children: [title, age])
+                  : Row(
+                      children: [
+                        Flexible(child: title),
+                        const SizedBox(width: 6),
+                        age,
+                      ],
+                    );
+            },
+          ),
+        ),
+        PostMenuButton(
+          tooltip: 'Thread options',
+          items: [
+            PopupMenuItem(value: onHide, child: const Text('Hide thread')),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -612,7 +505,7 @@ class SwipeableThread extends ConsumerWidget {
             borderRadius: BorderRadius.circular(18),
           ),
           child: Text(
-            action.toUpperCase(),
+            action == 'favorite' ? 'BOOKMARK' : action.toUpperCase(),
             style: Theme.of(
               context,
             ).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700),
