@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 /// Difference between the catalog currently on screen and a freshly fetched catalog.
@@ -33,7 +34,8 @@ class CatalogRefreshDiff {
   }
 }
 
-/// Counts new thread ids and threads whose bump position changed.
+/// Counts new thread ids and threads that moved past others. A thread that only
+/// shifts because others came in above it hasn't moved.
 CatalogRefreshDiff diffCatalogRefresh(
   List<Thread> onScreen,
   List<Thread> fetched,
@@ -42,18 +44,19 @@ CatalogRefreshDiff diffCatalogRefresh(
     for (var i = 0; i < onScreen.length; i++) onScreen[i].scopedId: i,
   };
   var newThreadCount = 0;
-  var bumpedThreadCount = 0;
   final seen = <String>{};
-  for (var i = 0; i < fetched.length; i++) {
-    final id = fetched[i].scopedId;
-    seen.add(id);
+  final keptIndexes = <int>[];
+  for (final thread in fetched) {
+    final id = thread.scopedId;
+    if (!seen.add(id)) continue;
     final oldIndex = previousIndex[id];
     if (oldIndex == null) {
       newThreadCount += 1;
-    } else if (oldIndex != i) {
-      bumpedThreadCount += 1;
+    } else {
+      keptIndexes.add(oldIndex);
     }
   }
+  final bumpedThreadCount = keptIndexes.length - _longestRise(keptIndexes);
   var droppedThreadCount = 0;
   for (final thread in onScreen) {
     if (!seen.contains(thread.scopedId)) droppedThreadCount += 1;
@@ -63,6 +66,22 @@ CatalogRefreshDiff diffCatalogRefresh(
     bumpedThreadCount: bumpedThreadCount,
     droppedThreadCount: droppedThreadCount,
   );
+}
+
+/// Length of the longest increasing run in [values], gaps allowed: the most
+/// threads that can have kept their order.
+int _longestRise(List<int> values) {
+  // tails[n] is the lowest value that a run of n + 1 values can end with.
+  final tails = <int>[];
+  for (final value in values) {
+    final at = lowerBound(tails, value);
+    if (at == tails.length) {
+      tails.add(value);
+    } else {
+      tails[at] = value;
+    }
+  }
+  return tails.length;
 }
 
 String catalogRefreshViewKey({

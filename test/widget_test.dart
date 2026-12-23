@@ -281,8 +281,9 @@ void main() {
             boardsProvider.overrideWith((_) async => const [board]),
             catalogProvider.overrideWith((_, _) async => [sampleThread]),
             starredCatalogProvider.overrideWith(
-              (_) async =>
-                  StarredCatalogResult(threads: [sampleThread], totalBoards: 1),
+              (_) => Stream.value(
+                StarredCatalogResult(threads: [sampleThread], totalBoards: 1),
+              ),
             ),
             threadProvider.overrideWith((_, _) async => sampleThread),
           ],
@@ -693,9 +694,8 @@ void main() {
           onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [boardG, boardV]),
           starredCatalogProvider.overrideWith(
-            (_) async => StarredCatalogResult(
-              threads: [threadG, threadV],
-              totalBoards: 2,
+            (_) => Stream.value(
+              StarredCatalogResult(threads: [threadG, threadV], totalBoards: 2),
             ),
           ),
           catalogProvider.overrideWith((_, _) async => [threadG]),
@@ -1812,17 +1812,19 @@ void main() {
             onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const <Board>[]),
             starredCatalogProvider.overrideWith(
-              (_) async => StarredCatalogResult(
-                threads: [threadG],
-                totalBoards: 2,
-                failures: [
-                  StarredBoardFailure(
-                    sourceId: 'fourchan',
-                    boardId: 'v',
-                    title: 'Video Games',
-                    error: Exception('timeout'),
-                  ),
-                ],
+              (_) => Stream.value(
+                StarredCatalogResult(
+                  threads: [threadG],
+                  totalBoards: 2,
+                  failures: [
+                    StarredBoardFailure(
+                      sourceId: 'fourchan',
+                      boardId: 'v',
+                      title: 'Video Games',
+                      error: Exception('timeout'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1847,23 +1849,25 @@ void main() {
             onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const <Board>[]),
             starredCatalogProvider.overrideWith(
-              (_) async => StarredCatalogResult(
-                threads: const <Thread>[],
-                totalBoards: 2,
-                failures: [
-                  StarredBoardFailure(
-                    sourceId: 'fourchan',
-                    boardId: 'g',
-                    title: 'Technology',
-                    error: Exception('offline'),
-                  ),
-                  StarredBoardFailure(
-                    sourceId: 'fourchan',
-                    boardId: 'v',
-                    title: 'Video Games',
-                    error: Exception('offline'),
-                  ),
-                ],
+              (_) => Stream.value(
+                StarredCatalogResult(
+                  threads: const <Thread>[],
+                  totalBoards: 2,
+                  failures: [
+                    StarredBoardFailure(
+                      sourceId: 'fourchan',
+                      boardId: 'g',
+                      title: 'Technology',
+                      error: Exception('offline'),
+                    ),
+                    StarredBoardFailure(
+                      sourceId: 'fourchan',
+                      boardId: 'v',
+                      title: 'Video Games',
+                      error: Exception('offline'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1918,7 +1922,10 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      final result = await container.read(starredCatalogProvider.future);
+      container.listen(starredCatalogProvider, (_, _) {});
+      await pumpEventQueue();
+      final result = container.read(starredCatalogProvider).requireValue;
+      expect(result.isComplete, isTrue);
       expect(result.totalBoards, 2);
       expect(result.threads, hasLength(1));
       expect(result.threads.first.boardId, 'g');
@@ -2111,10 +2118,10 @@ class _PartialFailBoardThreadService extends BoardThreadService {
     : super(registry: PluginRegistry());
 
   @override
-  Future<List<Thread>> loadCatalog(
+  Future<CachedFetchResult<List<Thread>>> refreshCatalog(
     ImageboardSource source,
     Board board, {
-    bool offlineOnly = false,
+    bool background = false,
   }) async {
     if (board.boardId == 'v') {
       throw Exception('503 Service Unavailable');
@@ -2129,16 +2136,19 @@ class _PartialFailBoardThreadService extends BoardThreadService {
       commentText: 'OK',
       isOp: true,
     );
-    return [
-      Thread(
-        sourceId: source.id,
-        boardId: board.boardId,
-        threadId: '1',
-        subject: op.subject,
-        opPost: op,
-        posts: [op],
-      ),
-    ];
+    return CachedFetchResult(
+      fetchedAt: DateTime(2026, 12, 14),
+      data: [
+        Thread(
+          sourceId: source.id,
+          boardId: board.boardId,
+          threadId: '1',
+          subject: op.subject,
+          opPost: op,
+          posts: [op],
+        ),
+      ],
+    );
   }
 }
 

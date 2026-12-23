@@ -14,7 +14,6 @@ import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
-import '../../services/board_thread_service.dart';
 import '../media/orbixa_cached_image.dart';
 import 'catalog_layout.dart';
 import 'catalog_prefetch.dart';
@@ -70,6 +69,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
   _SavedCopyKey? _savedCopyKey;
   List<Thread>? _savedCopyThreads;
   List<Thread>? _heldThreads;
+
+  /// The loaded feed that [_heldThreads] was last compared with.
+  List<Thread>? _comparedLive;
   bool _holdUntilApply = false;
   bool _refreshInFlight = false;
   int _pendingChangeCount = 0;
@@ -153,6 +155,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     if (_catalogViewKey == viewKey) return;
     _catalogViewKey = viewKey;
     _heldThreads = null;
+    _comparedLive = null;
     _holdUntilApply = false;
     _refreshInFlight = false;
     _pendingChangeCount = 0;
@@ -175,7 +178,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       _pendingChangeCount = 0;
       _pendingPillLabel = '';
       _heldThreads = null;
+      ref.read(starredFeedOnScreenProvider).threads = null;
     });
+    // The new threads are at the top.
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
   bool _providerBusy(AsyncValue<dynamic> value) =>
@@ -189,8 +195,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     _armCatalogRefreshHold();
     try {
       if (showAllStarred) {
-        final pending = ref.refresh(starredCatalogProvider.future);
-        await pending;
+        await _refreshStarred();
       } else if (usePaged) {
         final pending = ref.refresh(
           boardPageProvider((
@@ -228,25 +233,16 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
   /// typing in the filter or scrolling redraws the page many times.
   List<Thread>? _savedCopy({
     required String viewKey,
-    required List<Favorite>? boards,
-    required List<ImageboardSource> sources,
     required ImageboardSource? source,
     required Board? board,
     required int? page,
   }) {
-    final key = (
-      viewKey: viewKey,
-      boards: boards,
-      sources: sources,
-      source: source,
-    );
+    final key = (viewKey: viewKey, source: source);
     if (key == _savedCopyKey) return _savedCopyThreads;
     _savedCopyKey = key;
     final service = ref.read(boardThreadServiceProvider);
     List<Thread>? threads;
-    if (boards != null) {
-      threads = _mergeSavedBoards(service, boards, sources);
-    } else if (source != null && board != null) {
+    if (source != null && board != null) {
       threads = page != null
           ? service.peekBoardPage(source, board, page)?.data.threads
           : service.peekCatalog(source, board)?.data;
@@ -254,32 +250,108 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     return _savedCopyThreads = (threads?.isEmpty ?? true) ? null : threads;
   }
 
-  /// Threads of every starred board, newest first.
-  List<Thread> _mergeSavedBoards(
-    BoardThreadService service,
-    List<Favorite> boards,
-    List<ImageboardSource> sources,
+  /// Decides whether a board's feed shows what just loaded or keeps what the
+  /// reader has on screen.
+  void _trackBoardFeed(
+    AsyncValue<List<Thread>> threadsAsync,
+    CacheNotice? cacheNotice,
   ) {
-    final sourcesById = {for (final s in sources) s.id: s};
-    final merged = <String, Thread>{};
-    for (final favorite in boards) {
-      final source = sourcesById[favorite.sourceId];
-      if (source == null) continue;
-      final saved = service.peekCatalog(
-        source,
-        Board(
-          sourceId: favorite.sourceId,
-          boardId: favorite.boardId,
-          title: favorite.title,
-        ),
-      );
-      for (final thread in saved?.data ?? const <Thread>[]) {
-        merged.putIfAbsent(thread.scopedId, () => thread);
-      }
+    if (_providerBusy(threadsAsync) &&
+        _heldThreads != null &&
+        _heldThreads!.isNotEmpty) {
+      _holdUntilApply = true;
+      _refreshInFlight = true;
+    } else if (_refreshInFlight && !_providerBusy(threadsAsync)) {
+      _refreshInFlight = false;
     }
-    DateTime bumped(Thread t) => t.lastModified ?? t.opPost.timestamp;
-    return merged.values.toList()
-      ..sort((a, b) => bumped(b).compareTo(bumped(a)));
+
+    final liveThreads = threadsAsync.asData?.value;
+    final cacheRevalidating = cacheNotice?.isRevalidating ?? false;
+    final fetchSettled =
+        !_providerBusy(threadsAsync) &&
+        (threadsAsync.hasValue || threadsAsync.hasError) &&
+        !cacheRevalidating;
+    if (threadsAsync.hasError) {
+      _holdUntilApply = false;
+      _pendingChangeCount = 0;
+      _pendingPillLabel = '';
+    } else if (!_refreshInFlight &&
+        fetchSettled &&
+        liveThreads != null &&
+        _holdUntilApply &&
+        _heldThreads != null) {
+      final diff = diffCatalogRefresh(_heldThreads!, liveThreads);
+      if (diff.shouldHold) {
+        _pendingChangeCount = diff.pillCount;
+        _pendingPillLabel = diff.pillLabel;
+      } else {
+        _holdUntilApply = false;
+        _pendingChangeCount = 0;
+        _pendingPillLabel = '';
+        _heldThreads = List<Thread>.of(liveThreads);
+      }
+    } else if (!_holdUntilApply && fetchSettled && liveThreads != null) {
+      _heldThreads = List<Thread>.of(liveThreads);
+    }
+  }
+
+  /// Decides what the Home feed shows while boards come in one by one: what
+  /// the reader has on screen stays, and the rest waits behind the pill.
+  void _trackStarredFeed(StarredCatalogResult result, List<Favorite> starred) {
+    final onScreen = ref.read(starredFeedOnScreenProvider);
+    final live = result.threads;
+    if (live.isEmpty) {
+      _showStarred(onScreen, null);
+      return;
+    }
+    final boards = {for (final f in starred) (f.sourceId, f.boardId)};
+    final held = (_heldThreads ?? onScreen.threads)
+        ?.where((t) => boards.contains((t.sourceId, t.boardId)))
+        .toList();
+    // With nothing saved, boards flow in for a reader who hasn't scrolled yet.
+    final isAtTop =
+        !_scrollController.hasClients || _scrollController.offset <= 0;
+    final flowsIn = result.startedEmpty && isAtTop && _pendingChangeCount == 0;
+    if (held == null || held.isEmpty || flowsIn) {
+      _showStarred(onScreen, live);
+      return;
+    }
+    if (identical(live, _comparedLive) && held.length == _heldThreads?.length) {
+      return;
+    }
+    final diff = diffCatalogRefresh(held, live);
+    if (!diff.shouldHold) {
+      _showStarred(onScreen, live);
+      return;
+    }
+    _comparedLive = live;
+    _heldThreads = onScreen.threads = held;
+    _holdUntilApply = true;
+    _pendingChangeCount = diff.pillCount;
+    _pendingPillLabel = diff.pillLabel;
+  }
+
+  void _showStarred(StarredFeedOnScreen onScreen, List<Thread>? threads) {
+    _heldThreads = onScreen.threads = threads;
+    _comparedLive = threads;
+    _holdUntilApply = threads != null;
+    _pendingChangeCount = 0;
+    _pendingPillLabel = '';
+  }
+
+  /// Loads the starred boards again and waits for the last one.
+  Future<void> _refreshStarred() async {
+    ref.invalidate(starredCatalogProvider);
+    final done = Completer<void>();
+    final subscription = ref.listenManual(starredCatalogProvider, (_, next) {
+      final isDone = next.hasError || (next.value?.isComplete ?? false);
+      if (!next.isLoading && isDone && !done.isCompleted) done.complete();
+    }, fireImmediately: true);
+    try {
+      await done.future;
+    } finally {
+      subscription.close();
+    }
   }
 
   @override
@@ -374,11 +446,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
         sources.where((s) => s.id == board?.sourceId).firstOrNull ??
         ref.watch(selectedSourceProvider);
     // Only looked at while the live feed loads.
-    final cachedPaint = threadsAsync.isLoading && !threadsAsync.hasError
+    final cachedPaint =
+        !showAllStarred && threadsAsync.isLoading && !threadsAsync.hasError
         ? _savedCopy(
             viewKey: viewKey,
-            boards: showAllStarred ? starredBoards : null,
-            sources: sources,
             source: source,
             board: board,
             page: usePaged ? pageNum : null,
@@ -391,49 +462,12 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
     _resetHoldForView(viewKey);
 
-    if (_providerBusy(threadsAsync) &&
-        _heldThreads != null &&
-        _heldThreads!.isNotEmpty) {
-      _holdUntilApply = true;
-      _refreshInFlight = true;
-    } else if (_refreshInFlight && !_providerBusy(threadsAsync)) {
-      _refreshInFlight = false;
-    }
-
-    final liveThreads = threadsAsync.asData?.value;
-    final cacheRevalidating = catalogCacheNotice?.isRevalidating ?? false;
-    final fetchSettled =
-        !_providerBusy(threadsAsync) &&
-        (threadsAsync.hasValue || threadsAsync.hasError) &&
-        !cacheRevalidating;
-    if (threadsAsync.hasError) {
-      _holdUntilApply = false;
-      _pendingChangeCount = 0;
-      _pendingPillLabel = '';
-    } else if (showAllStarred && (starredResult?.allFailed ?? false)) {
-      _holdUntilApply = false;
-      _pendingChangeCount = 0;
-      _pendingPillLabel = '';
-      if (liveThreads != null) {
-        _heldThreads = List<Thread>.of(liveThreads);
+    if (showAllStarred) {
+      if (starredResult != null) {
+        _trackStarredFeed(starredResult, starredBoards);
       }
-    } else if (!_refreshInFlight &&
-        fetchSettled &&
-        liveThreads != null &&
-        _holdUntilApply &&
-        _heldThreads != null) {
-      final diff = diffCatalogRefresh(_heldThreads!, liveThreads);
-      if (diff.shouldHold) {
-        _pendingChangeCount = diff.pillCount;
-        _pendingPillLabel = diff.pillLabel;
-      } else {
-        _holdUntilApply = false;
-        _pendingChangeCount = 0;
-        _pendingPillLabel = '';
-        _heldThreads = List<Thread>.of(liveThreads);
-      }
-    } else if (!_holdUntilApply && fetchSettled && liveThreads != null) {
-      _heldThreads = List<Thread>.of(liveThreads);
+    } else {
+      _trackBoardFeed(threadsAsync, catalogCacheNotice);
     }
 
     final AsyncValue<List<Thread>> viewThreads =
@@ -468,7 +502,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
           CatalogPageBar(board: boardKeyOf(board), pageCount: board.pages),
         if (showAllStarred &&
             starredFailures.isNotEmpty &&
-            !(starredResult?.allFailed ?? false))
+            starredResult!.threads.isNotEmpty)
           CatalogFailureBar(
             message: _formatStarredFailureSummary(
               starredFailures,
@@ -538,6 +572,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               }).toList();
 
               if (filtered.isEmpty) {
+                if (q.isEmpty && !(starredResult?.isComplete ?? true)) {
+                  return const Center(child: CircularProgressIndicator());
+                }
                 if (showAllStarred && (starredResult?.allFailed ?? false)) {
                   return OrbixaStatusView(
                     icon: Icons.cloud_off_rounded,
@@ -774,6 +811,20 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                 ),
                         ),
                       ),
+                      if (starredResult != null && !starredResult.isComplete)
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: LinearProgressIndicator(
+                            minHeight: 2,
+                            value:
+                                1 -
+                                starredResult.waitingBoards /
+                                    starredResult.totalBoards,
+                            semanticsLabel: 'Loading starred boards',
+                          ),
+                        ),
                       if (_pendingChangeCount > 0 &&
                           _pendingPillLabel.isNotEmpty)
                         Positioned(
@@ -802,9 +853,4 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 }
 
 /// What the saved copy of the feed was read for.
-typedef _SavedCopyKey = ({
-  String viewKey,
-  List<Favorite>? boards,
-  List<ImageboardSource> sources,
-  ImageboardSource? source,
-});
+typedef _SavedCopyKey = ({String viewKey, ImageboardSource? source});

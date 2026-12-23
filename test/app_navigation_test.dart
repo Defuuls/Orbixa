@@ -99,9 +99,11 @@ void main() {
           return _boards[key.boardId]!;
         }),
         starredCatalogProvider.overrideWith(
-          (_) async => StarredCatalogResult(
-            threads: _boards.values.expand((t) => t).toList(),
-            totalBoards: starred.length,
+          (_) => Stream.value(
+            StarredCatalogResult(
+              threads: _boards.values.expand((t) => t).toList(),
+              totalBoards: starred.length,
+            ),
           ),
         ),
         threadProvider.overrideWith((_, key) async {

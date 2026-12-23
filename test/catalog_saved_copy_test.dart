@@ -8,6 +8,8 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/catalogs/catalog_rows.dart';
+import 'package:orbixa/plugins/registry/plugin_registry.dart';
+import 'package:orbixa/services/board_thread_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/counting_database.dart';
@@ -63,6 +65,18 @@ Favorite _starred(String boardId) => Favorite(
   createdAt: DateTime(2026, 12, 23),
 );
 
+/// Sites that never answer.
+class _SilentSites extends BoardThreadService {
+  _SilentSites({required super.database, required super.registry});
+
+  @override
+  Future<CachedFetchResult<List<Thread>>> refreshCatalog(
+    ImageboardSource source,
+    Board board, {
+    bool background = false,
+  }) => Completer<CachedFetchResult<List<Thread>>>().future;
+}
+
 void main() {
   late ReadCounter counter;
   late OrbixaDatabase db;
@@ -89,8 +103,8 @@ void main() {
         catalogProvider.overrideWith(
           (_, _) => Completer<List<Thread>>().future,
         ),
-        starredCatalogProvider.overrideWith(
-          (_) => Completer<StarredCatalogResult>().future,
+        boardThreadServiceProvider.overrideWithValue(
+          _SilentSites(database: db, registry: PluginRegistry()),
         ),
       ],
     );

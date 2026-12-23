@@ -125,6 +125,8 @@ final boardThreadServiceProvider = Provider<BoardThreadService>((ref) {
             );
             return AppPluginHttpClient(
               dio: dio,
+              // A proxy changes the route, not how often a site may be asked.
+              coordinator: OrbixaHttpCoordinator.shared,
               plugin: plugin,
               sourceBaseUrl: baseUrl,
             );
@@ -1040,94 +1042,151 @@ class StarredCatalogResult {
     required this.threads,
     this.failures = const <StarredBoardFailure>[],
     this.totalBoards = 0,
+    this.waitingBoards = 0,
+    this.startedEmpty = false,
   });
 
   final List<Thread> threads;
   final List<StarredBoardFailure> failures;
   final int totalBoards;
 
+  /// Boards that haven't answered yet. Their last known threads are included.
+  final int waitingBoards;
+
+  /// Whether nothing was known about any board before this load.
+  final bool startedEmpty;
+
+  bool get isComplete => waitingBoards == 0;
   bool get hasFailures => failures.isNotEmpty;
   bool get allFailed => totalBoards > 0 && failures.length >= totalBoards;
 }
 
-/// Combined starred-board catalog. CatalogPane holds card order after refresh
-/// and still surfaces [StarredCatalogResult.failures] from the latest fetch.
-final starredCatalogProvider = FutureProvider<StarredCatalogResult>((
+/// How long a board of the Home feed counts as up to date.
+const starredBoardFreshFor = Duration(minutes: 1);
+
+/// Threads of every starred board, newest first.
+///
+/// Gives what is known at once, then again each time a board answers. A board
+/// that was loaded less than [starredBoardFreshFor] ago isn't asked again. The
+/// requests let the ones that a reader waits for go first. CatalogPane holds
+/// changes back until the reader asks for them.
+final starredCatalogProvider = StreamProvider<StarredCatalogResult>((
   ref,
-) async {
+) async* {
   final starred = ref.watch(starredBoardsProvider);
   if (starred.isEmpty) {
-    return const StarredCatalogResult(threads: <Thread>[]);
+    yield const StarredCatalogResult(threads: <Thread>[]);
+    return;
   }
-
   final sourcesById = {for (final s in ref.watch(sourcesProvider)) s.id: s};
-  final service = ref.read(boardThreadServiceProvider);
+  final offlineOnly = ref.watch(offlineOnlyProvider);
+  final service = ref.watch(boardThreadServiceProvider);
 
-  final results = await Future.wait(
-    starred.map((fav) async {
-      final source = sourcesById[fav.sourceId];
-      if (source == null) {
-        return (
-          threads: const <Thread>[],
-          failure: StarredBoardFailure(
-            sourceId: fav.sourceId,
-            boardId: fav.boardId,
-            title: fav.title,
-            error: StateError('Source "${fav.sourceId}" is not configured.'),
-          ),
-        );
-      }
-      final board = Board(
-        sourceId: fav.sourceId,
-        boardId: fav.boardId,
-        title: fav.title,
-      );
-      try {
-        final threads = await service.loadCatalog(
-          source,
-          board,
-          offlineOnly: ref.read(offlineOnlyProvider),
-        );
-        return (threads: threads, failure: null);
-      } catch (e) {
-        return (
-          threads: const <Thread>[],
-          failure: StarredBoardFailure(
-            sourceId: fav.sourceId,
-            boardId: fav.boardId,
-            title: fav.title,
-            error: e,
-          ),
-        );
-      }
-    }),
-  );
-
-  final merged = <Thread>[];
+  final threadsByBoard = <String, List<Thread>>{};
   final failures = <StarredBoardFailure>[];
-  final seen = <String>{};
-  for (final entry in results) {
-    final failure = entry.failure;
-    if (failure != null) {
-      failures.add(failure);
+  StarredBoardFailure failure(Favorite board, Object error) =>
+      StarredBoardFailure(
+        sourceId: board.sourceId,
+        boardId: board.boardId,
+        title: board.title,
+        error: error,
+      );
+
+  final toAsk = <({Favorite favorite, ImageboardSource source, Board board})>[];
+  for (final favorite in starred) {
+    final source = sourcesById[favorite.sourceId];
+    if (source == null) {
+      failures.add(
+        failure(
+          favorite,
+          StateError('Source "${favorite.sourceId}" is not configured.'),
+        ),
+      );
+      continue;
     }
-    for (final thread in entry.threads) {
-      if (seen.add(thread.scopedId)) {
-        merged.add(thread);
-      }
+    final board = Board(
+      sourceId: favorite.sourceId,
+      boardId: favorite.boardId,
+      title: favorite.title,
+    );
+    final known = service.lastKnownCatalog(source, board);
+    threadsByBoard[favorite.id] = known?.data ?? const <Thread>[];
+    final isFresh =
+        known != null &&
+        !known.isFromCache &&
+        DateTime.now().difference(known.fetchedAt) < starredBoardFreshFor;
+    if (!offlineOnly && !isFresh) {
+      toAsk.add((favorite: favorite, source: source, board: board));
     }
   }
-  merged.sort((a, b) {
-    final aTime = a.lastModified ?? a.opPost.timestamp;
-    final bTime = b.lastModified ?? b.opPost.timestamp;
-    return bTime.compareTo(aTime);
-  });
-  return StarredCatalogResult(
-    threads: merged,
-    failures: failures,
+  final startedEmpty = threadsByBoard.values.every((t) => t.isEmpty);
+  var waiting = toAsk.length;
+
+  StarredCatalogResult result() => StarredCatalogResult(
+    threads: _newestFirst(threadsByBoard.values),
+    failures: List.of(failures),
     totalBoards: starred.length,
+    waitingBoards: waiting,
+    startedEmpty: startedEmpty,
   );
+
+  yield result();
+
+  final answers = Stream.fromFutures([
+    for (final ask in toAsk)
+      () async {
+        try {
+          final answer = await service.refreshCatalog(
+            ask.source,
+            ask.board,
+            background: true,
+          );
+          return (
+            favorite: ask.favorite,
+            threads: answer.data,
+            error: answer.liveError,
+          );
+        } catch (e) {
+          return (
+            favorite: ask.favorite,
+            threads: null as List<Thread>?,
+            error: e,
+          );
+        }
+      }(),
+  ]);
+  await for (final answer in answers) {
+    waiting -= 1;
+    final error = answer.error;
+    if (error != null) {
+      failures.add(failure(answer.favorite, error));
+    } else {
+      threadsByBoard[answer.favorite.id] = answer.threads!;
+    }
+    yield result();
+  }
 });
+
+/// All threads once, by their last post.
+List<Thread> _newestFirst(Iterable<List<Thread>> boards) {
+  final byId = <String, Thread>{};
+  for (final thread in boards.expand((threads) => threads)) {
+    byId.putIfAbsent(thread.scopedId, () => thread);
+  }
+  DateTime lastPost(Thread t) => t.lastModified ?? t.opPost.timestamp;
+  return byId.values.toList()
+    ..sort((a, b) => lastPost(b).compareTo(lastPost(a)));
+}
+
+/// The Home feed as the reader last saw it. It outlives the page, so coming
+/// back from a thread doesn't bring in threads that still wait behind the pill.
+class StarredFeedOnScreen {
+  List<Thread>? threads;
+}
+
+final starredFeedOnScreenProvider = Provider<StarredFeedOnScreen>(
+  (_) => StarredFeedOnScreen(),
+);
 
 /// One page of a board that is read page by page.
 typedef BoardPageKey = ({BoardKey board, int page});
