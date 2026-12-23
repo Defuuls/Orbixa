@@ -5,7 +5,9 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
-## [Unreleased]
+## [21.0] — Sapphire Nocturne (`#1C2E5E`) - 2026-12-23
+
+A redesign: new Home, Search, Saved and Media tabs, a new post row with avatars, a faster Home, and a new desktop layout. Settings are now in the side drawer.
 
 ### Added
 - **Home, Search, Saved and Media tabs**: Home shows the newest threads of your starred boards, with a tab for each board. Search finds boards and saved posts. Saved holds bookmarked threads and reading history. Each tab stays where you left it. On a wide screen the tabs are the left menu.
@@ -30,7 +32,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Faster Home**: Home shows each starred board as soon as it answers, instead of waiting for the slowest. New threads wait behind the pill, which now also takes you to the top. Boards loaded in the last minute aren't asked again, and a thread you tap goes ahead of them.
 - **Bookmarks**: Saved threads are called bookmarks everywhere, instead of favorites.
 - **Bottom bar**: On iPhone, scrolling down leaves only Home and Search, so more of the page shows. Scrolling up brings every tab back. The Android bar still shrinks, now also on the first scroll from the top.
-- **Desktop**: Home, Search and Saved are one centred column between a larger menu and a panel with your starred boards. A thread opens beside the column instead of leaving an empty pane.
+- **Desktop**: From 600 pixels wide the tabs are a side menu. Home, Search and Saved are one centred column between the menu and a panel with your starred boards. A thread opens beside the column instead of leaving an empty pane.
 - **Font**: Text uses the Inter font on every device.
 - **Side drawer**: Settings, the privacy switches and your starred boards are in the side drawer. The header shows an icon while a privacy switch is on.
 - **Settings**: Favorites, history and the search over saved posts moved out of Settings, to the Saved and Search tabs. Settings are flat rows instead of cards.
@@ -45,7 +47,6 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **macOS decode budgets**: Large Apple windows (≥ 1400×900) share the Debian desktop image-cache and decode caps instead of phone/pad limits.
 - **Resume All**: Fans work through `maxConcurrentDownloads` instead of a serial 350 ms loop.
 - **Download errors**: Failures use `describeOrbixaError` / `OrbixaError` copy instead of raw exception strings.
-- **Desktop / wide-window shell**: Viewports ≥ 600px use `NavigationRail` again with resizable boards | catalog | thread panes (2-pane adaptive below 1100px; 3-pane at ≥ 1100px). Phone bottom tabs and breadcrumbs stay on narrow layouts only.
 - **Pinned reference media**: Wide layouts use the locked side-pane; floating PiP remains on phone-width windows.
 - **Debian / desktop chrome honesty**: Wide windows no longer claim the phone tab bar as the desktop UX; Save to Folder stays the desktop export path.
 - **Media decode discipline**: The viewer paints a disk-cached thumbnail while the original downloads, placeholder and full decodes honor `DevicePerformance.maxDecodeEdge`, and catalog/thread tiles cancel unfinished image fetches when they leave the cache extent.
