@@ -36,6 +36,9 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **Debian / desktop chrome honesty**: Wide windows no longer claim the phone tab bar as the desktop UX; Save to Folder stays the desktop export path.
 - **Media decode discipline**: The viewer paints a disk-cached thumbnail while the original downloads, placeholder and full decodes honor `DevicePerformance.maxDecodeEdge`, and catalog/thread tiles cancel unfinished image fetches when they leave the cache extent.
 
+### Fixed
+- **iPhone header**: On iPhone and narrow Linux windows, the header no longer covers the top of each page. The source picker, board and catalog filters, refresh, and board tabs can be tapped again.
+
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 
 Point release. The shade stays Prismatic Pearl.

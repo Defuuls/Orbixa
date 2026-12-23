@@ -18,10 +18,7 @@ import 'package:orbixa/plugins/built_in/textboard_adapter.dart';
 import 'package:orbixa/plugins/built_in/vichan_adapter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 void main() {
   group('Accessibility guideline checks (U4)', () {
@@ -62,9 +59,7 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              onboardingCompletedProvider.overrideWith(
-                _CompletedOnboarding.new,
-              ),
+              onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
               boardsProvider.overrideWith((_) async => const [board]),
               catalogProvider.overrideWith((_) async => [thread]),
               activeThreadProvider.overrideWith((_) async => thread),

@@ -708,7 +708,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       },
       child: Scaffold(
         extendBody: glass,
-        extendBodyBehindAppBar: glass,
         drawer: _buildPhoneDrawer(context),
         appBar: AppBar(
           flexibleSpace: OrbixaChrome(

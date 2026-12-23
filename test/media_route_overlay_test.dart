@@ -16,10 +16,7 @@ import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:orbixa/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 void main() {
   const board = Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology');
@@ -110,7 +107,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith(
             (_) async => catalog ?? catalogThreads(),

@@ -13,10 +13,7 @@ import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:orbixa/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 void main() {
   group('Phase 1 UI/UX improvements', () {
@@ -48,7 +45,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           ],
           child: const MaterialApp(home: Scaffold(body: SettingsScreen())),
         ),
@@ -189,9 +186,7 @@ void main() {
           ProviderScope(
             overrides: [
               databaseProvider.overrideWithValue(db),
-              onboardingCompletedProvider.overrideWith(
-                _CompletedOnboarding.new,
-              ),
+              onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
               activeThreadProvider.overrideWith((_) async => thread),
             ],
             child: MaterialApp(
@@ -252,7 +247,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
           ],
           child: const OrbixaApp(),

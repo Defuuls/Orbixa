@@ -1,0 +1,158 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_database/imageboard_database.dart';
+import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
+import 'package:orbixa/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Skips onboarding so a test starts on the reader itself.
+class CompletedOnboarding extends OnboardingController {
+  @override
+  bool build() => true;
+}
+
+/// A device the whole app is opened on, including its system insets.
+///
+/// Widget tests default to Android with no notch, which hides layout bugs that
+/// only appear on other platforms.
+enum TestLayout {
+  iPhone(
+    platform: TargetPlatform.iOS,
+    size: Size(393, 852),
+    topInset: 59,
+    bottomInset: 34,
+  ),
+  androidPhone(
+    platform: TargetPlatform.android,
+    size: Size(412, 915),
+    topInset: 32,
+    bottomInset: 24,
+  ),
+  narrowLinuxWindow(platform: TargetPlatform.linux, size: Size(420, 900)),
+  linuxDesktop(platform: TargetPlatform.linux, size: Size(1280, 900));
+
+  const TestLayout({
+    required this.platform,
+    required this.size,
+    this.topInset = 0,
+    this.bottomInset = 0,
+  });
+
+  final TargetPlatform platform;
+  final Size size;
+  final double topInset;
+  final double bottomInset;
+}
+
+/// Runs a widget test once per [TestLayout], with that layout's platform.
+class TestLayoutVariant extends TestVariant<TestLayout> {
+  TestLayoutVariant(this.values);
+
+  @override
+  final Set<TestLayout> values;
+
+  TestLayout? _current;
+
+  /// The layout of the test that is running now.
+  TestLayout get current => _current!;
+
+  @override
+  String describeValue(TestLayout value) => value.name;
+
+  @override
+  Future<TargetPlatform?> setUp(TestLayout value) async {
+    _current = value;
+    final previous = debugDefaultTargetPlatformOverride;
+    debugDefaultTargetPlatformOverride = value.platform;
+    return previous;
+  }
+
+  @override
+  Future<void> tearDown(TestLayout value, TargetPlatform? memento) async {
+    _current = null;
+    debugDefaultTargetPlatformOverride = memento;
+  }
+}
+
+/// Opens the whole app on [layout] with in-memory storage and fixed content.
+///
+/// The caller must run under a [TestLayoutVariant] so the platform matches.
+Future<void> pumpOrbixaApp(
+  WidgetTester tester, {
+  required TestLayout layout,
+  List<Board> boards = const [],
+  List<Board> starredBoards = const [],
+  List<Thread> catalog = const [],
+  Thread? thread,
+}) async {
+  assert(
+    defaultTargetPlatform == layout.platform,
+    'Run this test with a TestLayoutVariant that includes ${layout.name}.',
+  );
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final db = OrbixaDatabase.openInMemory();
+  addTearDown(db.close);
+  for (final board in starredBoards) {
+    db.upsertFavorite(
+      Favorite(
+        id: 'board:${board.scopedId}',
+        kind: FavoriteKind.board,
+        sourceId: board.sourceId,
+        boardId: board.boardId,
+        title: '/${board.boardId}/ — ${board.title}',
+        subtitle: board.sourceId,
+        createdAt: DateTime(2026, 12, 23),
+      ),
+    );
+  }
+
+  final insets = FakeViewPadding(
+    top: layout.topInset,
+    bottom: layout.bottomInset,
+  );
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = layout.size
+    ..padding = insets
+    ..viewPadding = insets;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
+        boardsProvider.overrideWith((_) async => boards),
+        catalogProvider.overrideWith((_) async => catalog),
+        starredCatalogProvider.overrideWith(
+          (_) async => StarredCatalogResult(
+            threads: catalog,
+            totalBoards: starredBoards.length,
+          ),
+        ),
+        activeThreadProvider.overrideWith((_) async => thread),
+      ],
+      child: const OrbixaApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Expects [finder] to match a control whose center receives a tap.
+///
+/// `findsOneWidget` also passes for a control that is covered by a bar, so use
+/// this for anything the reader has to reach.
+void expectTappable(Finder finder, {required String reason}) {
+  expect(finder, findsWidgets, reason: '$reason is missing');
+  expect(
+    finder.hitTestable(),
+    findsWidgets,
+    reason: '$reason is covered or off screen',
+  );
+}

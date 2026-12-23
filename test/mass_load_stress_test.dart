@@ -15,10 +15,7 @@ import 'package:orbixa/main.dart';
 import 'package:orbixa/services/download_service.dart';
 import 'package:path/path.dart' as p;
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 /// 1x1 PNG. Extra bytes are appended per download so hashes differ.
 final Uint8List _png = Uint8List.fromList(const <int>[
@@ -437,7 +434,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => threads),
           activeThreadProvider.overrideWith((_) async => heavy),

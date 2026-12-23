@@ -19,10 +19,7 @@ import 'package:orbixa/plugins/registry/plugin_registry.dart';
 import 'package:orbixa/services/board_thread_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _CompletedOnboarding extends OnboardingController {
-  @override
-  bool build() => true;
-}
+import 'support/test_app.dart';
 
 void main() {
   test('a far image steps the thread toward the post that owns it', () {
@@ -72,7 +69,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith(
             (ref) async => const [
               Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
@@ -101,7 +98,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith(
             (ref) async => const [
               Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
@@ -157,7 +154,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => [sampleThread]),
         ],
@@ -185,7 +182,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith(
             (_) async => const [
               Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
@@ -266,7 +263,7 @@ void main() {
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(db),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
             catalogProvider.overrideWith((_) async => [sampleThread]),
             starredCatalogProvider.overrideWith(
@@ -402,7 +399,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => [sampleThread]),
         ],
@@ -504,7 +501,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => [sampleThread]),
         ],
@@ -592,7 +589,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [nsfwBoard]),
           catalogProvider.overrideWith((_) async => [spoilerThread]),
           activeThreadProvider.overrideWith((_) async => spoilerThread),
@@ -703,7 +700,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [boardG, boardV]),
           starredCatalogProvider.overrideWith(
             (_) async => StarredCatalogResult(
@@ -838,7 +835,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => [thread1, thread2]),
         ],
@@ -880,7 +877,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const []),
         ],
         child: const OrbixaApp(),
@@ -929,7 +926,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
           ],
           child: const OrbixaApp(),
@@ -994,7 +991,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith(
             (_) async => const [
               Board(sourceId: 'fourchan', boardId: 'g', title: 'Technology'),
@@ -1078,7 +1075,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const []),
         ],
         child: const OrbixaApp(),
@@ -1123,7 +1120,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
           ],
           child: const OrbixaApp(),
@@ -1175,7 +1172,7 @@ void main() {
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(db),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
           ],
           child: const OrbixaApp(),
@@ -1307,7 +1304,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const []),
         ],
         child: const OrbixaApp(),
@@ -1341,7 +1338,7 @@ void main() {
         ProviderScope(
           overrides: [
             databaseProvider.overrideWithValue(db),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
             platformBridgeProvider.overrideWithValue(_FakePlatformBridge()),
           ],
@@ -1418,7 +1415,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const []),
             selectedThreadSummaryProvider.overrideWithBuild(
               (_, _) => sampleThread,
@@ -1520,7 +1517,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
-          onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_) async => [sampleThread]),
           activeThreadProvider.overrideWith((_) async => sampleThread),
@@ -1597,7 +1594,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
             catalogProvider.overrideWith((_) async => [sampleThread]),
             activeThreadProvider.overrideWith((_) async => sampleThread),
@@ -1626,7 +1623,7 @@ void main() {
           overrides: [
             databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const [board]),
             catalogProvider.overrideWith((_) async => [sampleThread]),
             activeThreadProvider.overrideWith((_) async => sampleThread),
@@ -1854,7 +1851,7 @@ void main() {
           key: const ValueKey('starred-partial'),
           overrides: [
             databaseProvider.overrideWithValue(db),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const <Board>[]),
             starredCatalogProvider.overrideWith(
               (_) async => StarredCatalogResult(
@@ -1889,7 +1886,7 @@ void main() {
           key: const ValueKey('starred-full'),
           overrides: [
             databaseProvider.overrideWithValue(db),
-            onboardingCompletedProvider.overrideWith(_CompletedOnboarding.new),
+            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
             boardsProvider.overrideWith((_) async => const <Board>[]),
             starredCatalogProvider.overrideWith(
               (_) async => StarredCatalogResult(
