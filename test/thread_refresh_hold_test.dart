@@ -185,6 +185,7 @@ void main() {
 
   // A Mac test of 21.0 found both controls lying over the text of posts.
   for (final (width, textScale) in [
+    (140.0, 1.0),
     (320.0, 1.0),
     (390.0, 1.0),
     (390.0, 1.5),
