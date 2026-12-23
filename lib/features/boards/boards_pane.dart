@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../platform/device_performance.dart';
 import '../../app/widgets/cache_status_banner.dart';
@@ -343,36 +344,18 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                               ? 'Unsubscribe from /${board.boardId}/'
                               : 'Subscribe to /${board.boardId}/',
                           onPressed: () {
-                            final db = ref.read(databaseProvider);
-                            final favId = 'board:${board.scopedId}';
-                            if (isSubscribed) {
-                              db.removeFavorite(favId);
-                            } else {
-                              db.upsertFavorite(
-                                Favorite(
-                                  id: favId,
-                                  kind: FavoriteKind.board,
-                                  sourceId: board.sourceId,
-                                  boardId: board.boardId,
-                                  title: '/${board.boardId}/ — ${board.title}',
-                                  subtitle:
-                                      selectedSource?.name ?? board.sourceId,
-                                  createdAt: DateTime.now(),
-                                ),
-                              );
-                            }
-                            ref.read(favoritesListProvider.notifier).state = db
-                                .getFavorites();
+                            ref
+                                .read(libraryServiceProvider)
+                                .toggleBoard(
+                                  board,
+                                  sourceName: selectedSource?.name,
+                                );
                           },
                         ),
                       ],
                     ),
                     onTap: () {
-                      ref.read(selectedBoardProvider.notifier).state = board;
-                      ref.read(selectedThreadSummaryProvider.notifier).state =
-                          null;
-                      ref.read(catalogFilterProvider.notifier).state = '';
-                      ref.read(boardPageNumberProvider.notifier).state = 1;
+                      ref.read(libraryServiceProvider).openBoard(board);
                       widget.onBoardSelected?.call();
                     },
                   );

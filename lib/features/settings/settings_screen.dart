@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
@@ -147,11 +148,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final highlighted = ref.watch(highlightedKeywordsProvider);
     final archivesEnabled = ref.watch(archivesEnabledProvider);
     final downloadLocation = ref.watch(downloadLocationProvider);
-    final history = db.getHistory(limit: 20);
+    final library = ref.watch(libraryServiceProvider);
+    final history = library.recentHistory();
     final trimmedQuery = _searchQuery.trim();
-    final hits = trimmedQuery.isEmpty
-        ? const []
-        : db.searchPosts(trimmedQuery, limit: 25);
+    final hits = library.search(trimmedQuery);
 
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -779,7 +779,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onChanged: (v) async {
                     ref.read(ephemeralModeProvider.notifier).state = v;
                     if (!v) {
-                      ref.read(databaseProvider).clearHistoryAndSearch();
+                      library.clearHistoryAndSearch();
                       await clearOrbixaMediaCache(ref);
                     }
                   },
@@ -1646,9 +1646,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   tooltip: 'Remove from Favorites',
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () {
-                    db.removeFavorite(f.id);
-                    ref.read(favoritesListProvider.notifier).state = db
-                        .getFavorites();
+                    library.removeFavorite(f.id);
                   },
                 ),
               ),
@@ -1942,7 +1940,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         database: db,
         prefs: prefs,
       );
-      ref.read(favoritesListProvider.notifier).state = db.getFavorites();
+      ref.read(libraryServiceProvider).reloadFavorites();
       ref.read(archiveSnapshotsProvider.notifier).state = db
           .getArchiveSnapshots();
       if (!mounted) return;
@@ -1986,7 +1984,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     setState(() => _isClearingHistory = true);
     try {
-      db.clearHistoryAndSearch();
+      ref.read(libraryServiceProvider).clearHistoryAndSearch();
       ref.read(browserHistoryProvider.notifier).clear();
       ref.read(browserScrollPositionsProvider.notifier).clear();
       ref.read(browserLastUrlProvider.notifier).state = null;
@@ -2078,35 +2076,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     required String title,
     DateTime? timestamp,
   }) {
-    final sources = ref.read(sourcesProvider);
-    final sourceMatch = sources.where((s) => s.id == sourceId);
-    if (sourceMatch.isNotEmpty) {
-      ref.read(selectedSourceProvider.notifier).state = sourceMatch.first;
-    }
-
-    final loadedBoards = ref.read(boardsProvider).value ?? const <Board>[];
-    final board = loadedBoards.firstWhere(
-      (b) => b.sourceId == sourceId && b.boardId == boardId,
-      orElse: () => Board(sourceId: sourceId, boardId: boardId, title: boardId),
-    );
-    ref.read(selectedBoardProvider.notifier).state = board;
-    ref.read(catalogFilterProvider.notifier).state = '';
-    ref.read(boardPageNumberProvider.notifier).state = 1;
-    ref.read(selectedThreadSummaryProvider.notifier).state = Thread(
-      sourceId: sourceId,
-      boardId: boardId,
-      threadId: threadId,
-      subject: title,
-      opPost: Post(
-        sourceId: sourceId,
-        boardId: boardId,
-        threadId: threadId,
-        postId: threadId,
-        timestamp: timestamp ?? DateTime.now(),
-        subject: title,
-        isOp: true,
-      ),
-    );
+    ref
+        .read(libraryServiceProvider)
+        .openThread(
+          sourceId: sourceId,
+          boardId: boardId,
+          threadId: threadId,
+          title: title,
+          timestamp: timestamp,
+        );
     _leaveDestinationIfNeeded();
     widget.onNavigateToThread?.call();
   }
@@ -2123,25 +2101,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       return;
     }
 
-    final sources = ref.read(sourcesProvider);
-    final sourceMatch = sources.where((s) => s.id == fav.sourceId);
-    if (sourceMatch.isNotEmpty) {
-      ref.read(selectedSourceProvider.notifier).state = sourceMatch.first;
-    }
-
-    final loadedBoards = ref.read(boardsProvider).value ?? const <Board>[];
-    final board = loadedBoards.firstWhere(
-      (b) => b.sourceId == fav.sourceId && b.boardId == fav.boardId,
-      orElse: () => Board(
-        sourceId: fav.sourceId,
-        boardId: fav.boardId,
-        title: fav.kind == FavoriteKind.board ? fav.title : fav.boardId,
-      ),
-    );
-    ref.read(selectedBoardProvider.notifier).state = board;
-    ref.read(catalogFilterProvider.notifier).state = '';
-    ref.read(boardPageNumberProvider.notifier).state = 1;
-    ref.read(selectedThreadSummaryProvider.notifier).state = null;
+    ref.read(libraryServiceProvider).openFavoriteBoard(fav, switchSource: true);
     _leaveDestinationIfNeeded();
     widget.onNavigateToCatalog?.call();
   }

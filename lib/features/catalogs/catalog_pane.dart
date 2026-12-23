@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
@@ -541,7 +542,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       label: 'All Starred (${starredBoards.length})',
                       selected: showAllStarred,
                       onTap: () {
-                        ref.read(selectedBoardProvider.notifier).state = null;
+                        ref
+                            .read(libraryServiceProvider)
+                            .openBoard(null, keepThreadAndFilter: true);
                       },
                     ),
                   for (final fav in starredBoards)
@@ -550,24 +553,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       selected:
                           board?.scopedId == '${fav.sourceId}:${fav.boardId}',
                       onTap: () {
-                        final loadedBoards =
-                            ref.read(boardsProvider).asData?.value ??
-                            const <Board>[];
-                        final match = loadedBoards.where(
-                          (b) =>
-                              b.sourceId == fav.sourceId &&
-                              b.boardId == fav.boardId,
-                        );
-                        final targetBoard = match.isNotEmpty
-                            ? match.first
-                            : Board(
-                                sourceId: fav.sourceId,
-                                boardId: fav.boardId,
-                                title: fav.title,
-                              );
-                        ref.read(selectedBoardProvider.notifier).state =
-                            targetBoard;
-                        ref.read(boardPageNumberProvider.notifier).state = 1;
+                        ref
+                            .read(libraryServiceProvider)
+                            .openFavoriteBoard(fav, keepThreadAndFilter: true);
                       },
                     ),
                 ],
@@ -780,7 +768,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     final opAttachment = thread.opPost.attachments.isNotEmpty
                         ? thread.opPost.attachments.first
                         : null;
-                    final thumb = opAttachment?.thumbnailUrl;
                     final isFav = favoriteIds.contains(thread.scopedId);
                     final isLocallyArchived = archivedThreadIds.contains(
                       thread.scopedId,
@@ -793,27 +780,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     }
 
                     void onToggleFav() {
-                      final db = ref.read(databaseProvider);
-                      if (isFav) {
-                        db.removeFavorite(thread.scopedId);
-                      } else {
-                        db.upsertFavorite(
-                          Favorite(
-                            id: thread.scopedId,
-                            kind: FavoriteKind.thread,
-                            sourceId: thread.sourceId,
-                            boardId: thread.boardId,
-                            threadId: thread.threadId,
-                            title: thread.displayTitle,
-                            subtitle:
-                                '/${thread.boardId}/ • ${thread.replyCount} replies',
-                            thumbnailUrl: thumb,
-                            createdAt: DateTime.now(),
-                          ),
-                        );
-                      }
-                      ref.read(favoritesListProvider.notifier).state = db
-                          .getFavorites();
+                      ref.read(libraryServiceProvider).toggleThread(thread);
                     }
 
                     void onHideThread() {

@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:imageboard_database/imageboard_database.dart';
-import 'package:imageboard_models/imageboard_models.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app/orbixa_shell.dart';
+import 'app/library_service.dart';
 import 'app/providers.dart';
 import 'app/theme.dart';
 import 'core/networking/encrypted_dns.dart';
@@ -137,28 +137,18 @@ class _OrbixaRootGateState extends ConsumerState<OrbixaRootGate> {
     final threadId = widget.initialThreadId;
     if (sourceId == null || boardId == null) return;
 
-    final sources = ref.read(sourcesProvider);
-    final source = sources.where((s) => s.id == sourceId).firstOrNull;
-    if (source != null) {
-      ref.read(selectedSourceProvider.notifier).state = source;
-    }
-    ref.read(selectedBoardProvider.notifier).state = Board(
-      sourceId: sourceId,
-      boardId: boardId,
-      title: boardId,
-    );
+    final library = ref.read(libraryServiceProvider);
     if (threadId != null) {
-      ref.read(selectedThreadSummaryProvider.notifier).state = Thread(
+      library.openThread(
         sourceId: sourceId,
         boardId: boardId,
         threadId: threadId,
-        opPost: Post(
-          sourceId: sourceId,
-          boardId: boardId,
-          threadId: threadId,
-          postId: threadId,
-          timestamp: DateTime.now(),
-        ),
+      );
+    } else {
+      library.openBoardById(
+        sourceId: sourceId,
+        boardId: boardId,
+        keepThreadAndFilter: true,
       );
     }
   }
