@@ -2,7 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// SQLite schema & migrations for Orbixa (all 14 planned tables + FTS5).
 class OrbixaSchema {
-  static const int currentVersion = 4;
+  static const int currentVersion = 5;
 
   static void migrate(Database db) {
     db.execute('PRAGMA foreign_keys = ON;');
@@ -20,6 +20,11 @@ class OrbixaSchema {
     }
     if (current < 4) {
       _migrateV4(db);
+    }
+    if (current < 5) {
+      _migrateV5(db);
+    }
+    if (current < currentVersion) {
       db.execute('PRAGMA user_version = $currentVersion;');
     }
   }
@@ -379,5 +384,16 @@ class OrbixaSchema {
         created_at INTEGER NOT NULL
       );
     ''');
+  }
+
+  /// Indexes media by attachment. The thread page looks up every image this
+  /// way, and without an index each lookup scans the whole table.
+  static void _migrateV5(Database db) {
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_attachments_attachment ON attachments(attachment_id, source_id);',
+    );
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_media_files_attachment ON media_files(attachment_id, source_id);',
+    );
   }
 }
