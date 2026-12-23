@@ -53,8 +53,9 @@ Future<void> seedPictures(DiskMediaCache cache, List<String> urls) async {
 ///
 /// Waits for the pictures themselves, because loading takes longer on a busy
 /// machine and a blank tile would fail the comparison.
-Future<void> settleScreen(WidgetTester tester) async {
+Future<void> settleScreen(WidgetTester tester, {bool Function()? until}) async {
   bool loading() =>
+      !(until?.call() ?? true) ||
       find.byType(CircularProgressIndicator).evaluate().isNotEmpty ||
       tester.widgetList<RawImage>(find.byType(RawImage)).any((i) {
         return i.image == null;
@@ -66,6 +67,6 @@ Future<void> settleScreen(WidgetTester tester) async {
     );
     await tester.pump(const Duration(milliseconds: 200));
   }
-  expect(loading(), isFalse, reason: 'pictures never finished loading');
+  expect(loading(), isFalse, reason: 'the screen never finished loading');
   await tester.pump(const Duration(milliseconds: 400));
 }

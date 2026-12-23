@@ -22,7 +22,9 @@ Future<void> openOrbixaHyperlink(
   PlatformBridge bridge = const PlatformBridge(),
   bool useInternalBrowser = true,
 }) async {
-  final nav = useInternalBrowser ? Navigator.maybeOf(context) : null;
+  final nav = useInternalBrowser
+      ? Navigator.maybeOf(context, rootNavigator: true)
+      : null;
   if (nav != null) {
     await nav.push(
       MaterialPageRoute<void>(

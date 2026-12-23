@@ -325,7 +325,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   }
 
   void _openOfflineSnapshot(BuildContext context, ArchiveSnapshot snap) {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (ctx) => Scaffold(
           appBar: AppBar(

@@ -97,6 +97,7 @@ class ThreadPane extends ConsumerStatefulWidget {
 class _ThreadPaneState extends ConsumerState<ThreadPane> {
   final ScrollController _scrollController = ScrollController();
   final Map<String, GlobalKey> _postKeys = {};
+  late final ThreadScrollPositionsNotifier _positions;
   bool _positionRestored = false;
   final Set<String> _knownPostIds = {};
   int _newRepliesCount = 0;
@@ -132,6 +133,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   void initState() {
     super.initState();
     final summary = widget.thread;
+    _positions = ref.read(threadScrollPositionsProvider.notifier);
     _lastVisitPostId = ref
         .read(libraryServiceProvider)
         .lastReadPostId(summary.scopedId);
@@ -221,9 +223,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
 
   void _saveScrollOffset() {
     if (!_scrollController.hasClients) return;
-    ref
-        .read(threadScrollPositionsProvider.notifier)
-        .saveOffset(widget.thread.scopedId, _scrollController.offset);
+    _positions.saveOffset(widget.thread.scopedId, _scrollController.offset);
   }
 
   /// Leaving in the middle of a scroll still remembers the position. It is
@@ -232,9 +232,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   void deactivate() {
     if (_scrollController.hasClients) {
       final offset = _scrollController.offset;
-      final positions = ref.read(threadScrollPositionsProvider.notifier);
       scheduleMicrotask(
-        () => positions.saveOffset(widget.thread.scopedId, offset),
+        () => _positions.saveOffset(widget.thread.scopedId, offset),
       );
     }
     super.deactivate();
@@ -586,9 +585,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   void _trackThread(Thread thread) {
     if (!_positionRestored) {
       _positionRestored = true;
-      final savedOffset = ref
-          .read(threadScrollPositionsProvider.notifier)
-          .getOffset(thread.scopedId);
+      final savedOffset = _positions.getOffset(thread.scopedId);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_scrollController.hasClients) return;
         final position = _scrollController.position;

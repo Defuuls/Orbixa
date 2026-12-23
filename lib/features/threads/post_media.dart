@@ -311,6 +311,7 @@ class PostAttachmentTile extends StatelessWidget {
               onTap: () {
                 showModalBottomSheet<void>(
                   context: context,
+                  useRootNavigator: true,
                   showDragHandle: true,
                   builder: (ctx) => SafeArea(
                     child: ListView(

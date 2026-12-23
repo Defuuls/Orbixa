@@ -900,7 +900,9 @@ final offlineOnlyProvider = _persistedBoolProvider(
   false,
 );
 
-final catalogSearchFocusTriggerProvider = StateProvider<int>((ref) => 0);
+/// Set to true to put the cursor in the feed's filter. The feed clears it, also
+/// when it opens a moment later.
+final catalogFilterFocusRequestProvider = StateProvider<bool>((ref) => false);
 
 final boardsProvider = FutureProvider<List<Board>>((ref) async {
   final source = ref.watch(selectedSourceProvider);
@@ -965,16 +967,25 @@ ImageboardSource? _sourceFor(Ref ref, String sourceId) =>
     ) ??
     ref.watch(selectedSourceProvider);
 
-/// Everything known about a board, read without reloading when it changes.
-Board _boardFor(Ref ref, BoardKey key) {
+/// Everything known about a board: from the site's list of boards, else from
+/// when it was picked. A board from a link may be only its ids at first.
+final boardInfoProvider = Provider.autoDispose.family<Board, BoardKey>((
+  ref,
+  key,
+) {
   bool matches(Board board) => boardKeyOf(board) == key;
-  final selected = ref.read(selectedBoardProvider);
+  final listed = (ref.watch(boardsProvider).value ?? const <Board>[])
+      .where(matches)
+      .firstOrNull;
+  if (listed != null) return listed;
+  final selected = ref.watch(selectedBoardProvider);
   if (selected != null && matches(selected)) return selected;
-  return (ref.read(boardsProvider).value ?? const <Board>[])
-          .where(matches)
-          .firstOrNull ??
-      Board(sourceId: key.sourceId, boardId: key.boardId, title: key.boardId);
-}
+  return Board(
+    sourceId: key.sourceId,
+    boardId: key.boardId,
+    title: key.boardId,
+  );
+});
 
 /// Live catalog of one board. CatalogPane holds the on-screen order after a
 /// user refresh until the reader applies the pending payload.
@@ -990,7 +1001,7 @@ final catalogProvider = FutureProvider.autoDispose
             .read(boardThreadServiceProvider)
             .watchCatalogWithMeta(
               source,
-              _boardFor(ref, key),
+              ref.read(boardInfoProvider(key)),
               offlineOnly: offlineOnly,
             ),
         cacheKey: catalogCacheKey(source.id, key.boardId),
@@ -1126,7 +1137,7 @@ final boardPageProvider = FutureProvider.autoDispose
             .read(boardThreadServiceProvider)
             .watchBoardPageWithMeta(
               source,
-              _boardFor(ref, key.board),
+              ref.read(boardInfoProvider(key.board)),
               key.page,
               offlineOnly: offlineOnly,
             ),
@@ -1151,7 +1162,9 @@ final threadProvider = FutureProvider.autoDispose.family<Thread?, ThreadKey>((
         .read(boardThreadServiceProvider)
         .watchThreadWithMeta(
           source,
-          _boardFor(ref, (sourceId: key.sourceId, boardId: key.boardId)),
+          ref.read(
+            boardInfoProvider((sourceId: key.sourceId, boardId: key.boardId)),
+          ),
           key.threadId,
           offlineOnly: offlineOnly,
         ),

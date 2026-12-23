@@ -42,6 +42,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **"Seen in other threads"**: Opening a match now also switches to its source and board, even when that board isn't loaded yet.
 - **Reading position**: Each thread keeps its own reading position. A thread opened for the first time starts at the top, even when the previous thread was scrolled down.
 - **Videos that can't play**: A video that fails to open, or has no playable picture, now shows an error with **Retry**. Before, it kept loading forever.
+- **Boards from other sites**: A starred board now loads from its own site. Before, a board tab could ask the site picked in the list of boards instead.
+- **Narrowing a window**: A board or thread picked in the wide layout now stays open when the window becomes narrow. Before, the narrow layout went back to its last page.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 

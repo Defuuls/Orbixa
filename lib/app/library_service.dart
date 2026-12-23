@@ -162,22 +162,33 @@ class LibraryService {
       keepThreadAndFilter: true,
     );
     _ref.read(catalogFilterProvider.notifier).state = '';
-    _ref.read(selectedThreadSummaryProvider.notifier).state = Thread(
-      sourceId: sourceId,
-      boardId: boardId,
-      threadId: threadId,
-      subject: title,
-      opPost: Post(
-        sourceId: sourceId,
-        boardId: boardId,
-        threadId: threadId,
-        postId: threadId,
-        timestamp: timestamp ?? DateTime.now(),
-        subject: title,
-        isOp: true,
-      ),
+    _ref.read(selectedThreadSummaryProvider.notifier).state = threadStub(
+      (sourceId: sourceId, boardId: boardId, threadId: threadId),
+      title: title,
+      timestamp: timestamp,
     );
   }
+
+  /// A thread known only by its ids, to show until its posts load.
+  static Thread threadStub(
+    ThreadKey key, {
+    String? title,
+    DateTime? timestamp,
+  }) => Thread(
+    sourceId: key.sourceId,
+    boardId: key.boardId,
+    threadId: key.threadId,
+    subject: title,
+    opPost: Post(
+      sourceId: key.sourceId,
+      boardId: key.boardId,
+      threadId: key.threadId,
+      postId: key.threadId,
+      timestamp: timestamp ?? DateTime.now(),
+      subject: title,
+      isOp: true,
+    ),
+  );
 
   void _selectSource(String sourceId) {
     final source = _ref

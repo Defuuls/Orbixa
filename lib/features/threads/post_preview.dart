@@ -69,6 +69,7 @@ void showPostPreview(
     final stack = <Post>[post];
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(

@@ -72,6 +72,16 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     _catalogPrefetch = CatalogPrefetchController(
       onPrefetch: _prefetchHoveredCatalogThread,
     );
+    if (ref.read(catalogFilterFocusRequestProvider)) _takeFilterFocusSoon();
+  }
+
+  void _takeFilterFocusSoon() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(catalogFilterFocusRequestProvider.notifier).state = false;
+      _filterFocusNode.requestFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -415,10 +425,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
         ? AsyncData<List<Thread>>(_heldThreads!)
         : paintedThreads;
 
-    ref.listen<int>(catalogSearchFocusTriggerProvider, (_, _) {
-      if (mounted) {
-        _filterFocusNode.requestFocus();
-      }
+    ref.listen(catalogFilterFocusRequestProvider, (_, requested) {
+      if (requested) _takeFilterFocusSoon();
     });
 
     void refresh() => unawaited(
