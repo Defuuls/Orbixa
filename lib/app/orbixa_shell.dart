@@ -17,6 +17,7 @@ import '../features/onboarding/whats_new_sheet.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/threads/thread_pane.dart';
 import '../platform/device_performance.dart';
+import 'library_service.dart';
 import 'providers.dart';
 import 'theme.dart';
 
@@ -120,16 +121,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   }
 
   void _selectStarredBoard(Favorite fav, {bool openCatalog = true}) {
-    final loadedBoards =
-        ref.read(boardsProvider).asData?.value ?? const <Board>[];
-    final match = loadedBoards.where(
-      (b) => b.sourceId == fav.sourceId && b.boardId == fav.boardId,
-    );
-    final targetBoard = match.isNotEmpty
-        ? match.first
-        : Board(sourceId: fav.sourceId, boardId: fav.boardId, title: fav.title);
-    ref.read(selectedBoardProvider.notifier).state = targetBoard;
-    ref.read(boardPageNumberProvider.notifier).state = 1;
+    ref
+        .read(libraryServiceProvider)
+        .openFavoriteBoard(fav, keepThreadAndFilter: true);
     if (openCatalog) {
       _setSection(0, browseStep: 1);
     }
@@ -240,7 +234,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         final next = !ephemeral;
         ref.read(ephemeralModeProvider.notifier).state = next;
         if (!next) {
-          ref.read(databaseProvider).clearHistoryAndSearch();
+          ref.read(libraryServiceProvider).clearHistoryAndSearch();
           await clearOrbixaMediaCache(ref);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -461,7 +455,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           final next = !ephemeral;
           ref.read(ephemeralModeProvider.notifier).state = next;
           if (!next) {
-            ref.read(databaseProvider).clearHistoryAndSearch();
+            ref.read(libraryServiceProvider).clearHistoryAndSearch();
             await clearOrbixaMediaCache(ref);
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(

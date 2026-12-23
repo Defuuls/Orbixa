@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
@@ -125,10 +126,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       value.isLoading || value.isRefreshing || value.isReloading;
 
   String? _historyLastReadPostId(String scopedId) {
-    return lastReadPostIdFromHistory(
-      ref.read(databaseProvider).getHistory(limit: 500),
-      scopedId,
-    );
+    return ref.read(libraryServiceProvider).lastReadPostId(scopedId);
   }
 
   void _resetHoldForThread(String scopedId) {
@@ -386,26 +384,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   }
 
   void _browseSubscribedBoard(Favorite? favorite) {
+    final library = ref.read(libraryServiceProvider);
     if (favorite == null) {
-      ref.read(selectedBoardProvider.notifier).state = null;
+      library.openBoard(null);
     } else {
-      final loaded = ref.read(boardsProvider).asData?.value ?? const <Board>[];
-      final match = loaded.where(
-        (board) =>
-            board.sourceId == favorite.sourceId &&
-            board.boardId == favorite.boardId,
-      );
-      ref.read(selectedBoardProvider.notifier).state = match.isNotEmpty
-          ? match.first
-          : Board(
-              sourceId: favorite.sourceId,
-              boardId: favorite.boardId,
-              title: favorite.title,
-            );
-      ref.read(boardPageNumberProvider.notifier).state = 1;
+      library.openFavoriteBoard(favorite);
     }
-    ref.read(catalogFilterProvider.notifier).state = '';
-    ref.read(selectedThreadSummaryProvider.notifier).state = null;
     widget.onBrowseSubscribedBoard?.call();
   }
 
@@ -945,32 +929,15 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                             ? 'Remove from Favorites'
                             : 'Add to Favorites',
                         onPressed: () {
-                          final db = ref.read(databaseProvider);
-                          if (isFavorited) {
-                            db.removeFavorite(thread.scopedId);
-                          } else {
-                            db.upsertFavorite(
-                              Favorite(
-                                id: thread.scopedId,
-                                kind: FavoriteKind.thread,
-                                sourceId: thread.sourceId,
-                                boardId: thread.boardId,
-                                threadId: thread.threadId,
-                                title: thread.displayTitle,
-                                subtitle:
-                                    '/${thread.boardId}/ • ${thread.posts.length} posts',
-                                createdAt: DateTime.now(),
-                              ),
-                            );
-                          }
-                          ref.read(favoritesListProvider.notifier).state = db
-                              .getFavorites();
+                          final saved = ref
+                              .read(libraryServiceProvider)
+                              .toggleThread(thread);
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                isFavorited
-                                    ? 'Removed from Favorites'
-                                    : 'Saved to Favorites',
+                                saved
+                                    ? 'Saved to Favorites'
+                                    : 'Removed from Favorites',
                               ),
                             ),
                           );
@@ -3307,43 +3274,14 @@ class _PostAttachmentTile extends StatelessWidget {
                             ),
                             onTap: () {
                               Navigator.pop(ctx);
-                              final container = ProviderScope.containerOf(
-                                context,
-                              );
-                              final boards =
-                                  container
-                                      .read(boardsProvider)
-                                      .asData
-                                      ?.value ??
-                                  const <Board>[];
-                              final targetBoard = boards.where(
-                                (b) =>
-                                    b.sourceId == m.sourceId &&
-                                    b.boardId == m.boardId,
-                              );
-                              if (targetBoard.isNotEmpty) {
-                                container
-                                        .read(selectedBoardProvider.notifier)
-                                        .state =
-                                    targetBoard.first;
-                              }
-                              container
-                                  .read(selectedThreadSummaryProvider.notifier)
-                                  .state = Thread(
-                                sourceId: m.sourceId,
-                                boardId: m.boardId,
-                                threadId: m.threadId,
-                                subject: m.threadTitle,
-                                replyCount: 0,
-                                opPost: Post(
-                                  sourceId: m.sourceId,
-                                  boardId: m.boardId,
-                                  threadId: m.threadId,
-                                  postId: m.threadId,
-                                  timestamp: DateTime.now(),
-                                  isOp: true,
-                                ),
-                              );
+                              ProviderScope.containerOf(context)
+                                  .read(libraryServiceProvider)
+                                  .openThread(
+                                    sourceId: m.sourceId,
+                                    boardId: m.boardId,
+                                    threadId: m.threadId,
+                                    title: m.threadTitle,
+                                  );
                             },
                           ),
                         ),
