@@ -79,6 +79,14 @@ class TestLayoutVariant extends TestVariant<TestLayout> {
   }
 }
 
+/// Opens Settings from the side drawer of a phone.
+Future<void> openSettings(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Navigation menu'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Settings'));
+  await tester.pumpAndSettle();
+}
+
 /// Opens the whole app on [layout] with in-memory storage and fixed content.
 ///
 /// The caller must run under a [TestLayoutVariant] so the platform matches.
@@ -88,6 +96,7 @@ Future<void> pumpOrbixaApp(
   required TestLayout layout,
   List<Board> boards = const [],
   List<Board> starredBoards = const [],
+  List<Thread> savedThreads = const [],
   List<Thread> catalog = const [],
   Thread? thread,
   DiskMediaCache? mediaCache,
@@ -111,6 +120,21 @@ Future<void> pumpOrbixaApp(
         boardId: board.boardId,
         title: '/${board.boardId}/ — ${board.title}',
         subtitle: board.sourceId,
+        createdAt: DateTime(2026, 12, 23),
+      ),
+    );
+  }
+  for (final thread in savedThreads) {
+    db.cacheThread(thread);
+    db.upsertFavorite(
+      Favorite(
+        id: thread.scopedId,
+        kind: FavoriteKind.thread,
+        sourceId: thread.sourceId,
+        boardId: thread.boardId,
+        threadId: thread.threadId,
+        title: thread.displayTitle,
+        subtitle: '/${thread.boardId}/ • ${thread.replyCount} replies',
         createdAt: DateTime(2026, 12, 23),
       ),
     );

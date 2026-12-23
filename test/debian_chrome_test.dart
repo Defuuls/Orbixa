@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orbixa/app/app_router.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/theme.dart';
 import 'package:orbixa/features/media/orbixa_video_player.dart';
@@ -14,7 +15,7 @@ void main() {
         home: Scaffold(
           body: const SizedBox.expand(),
           bottomNavigationBar: OrbixaTabBar(
-            selectedIndex: 0,
+            selected: AppTab.home,
             onSelected: (_) {},
           ),
         ),
@@ -38,7 +39,7 @@ void main() {
         home: Scaffold(
           body: const SizedBox.expand(),
           bottomNavigationBar: OrbixaTabBar(
-            selectedIndex: 0,
+            selected: AppTab.home,
             onSelected: (_) {},
           ),
         ),
@@ -58,7 +59,7 @@ void main() {
         home: Scaffold(
           body: const SizedBox.expand(),
           bottomNavigationBar: OrbixaTabBar(
-            selectedIndex: 0,
+            selected: AppTab.home,
             onSelected: (_) {},
           ),
         ),

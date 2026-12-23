@@ -95,7 +95,7 @@ void main() {
     WidgetTester tester, {
     required OrbixaDatabase db,
     required Thread thread,
-    String initialLocation = '/',
+    String initialLocation = '/search',
     List<Thread>? catalog,
   }) async {
     SharedPreferences.setMockInitialValues({});

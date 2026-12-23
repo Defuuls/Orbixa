@@ -4,6 +4,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/orbixa_tab_strip.dart';
 
 /// Filter field and layout buttons above the feed.
 class CatalogToolbar extends ConsumerWidget {
@@ -27,7 +28,10 @@ class CatalogToolbar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final board = this.board;
-    final filter = ref.watch(catalogFilterProvider);
+    final filterProvider = catalogFilterProvider(
+      board == null ? null : boardKeyOf(board),
+    );
+    final filter = ref.watch(filterProvider);
     final usePaged = ref.watch(usePagedBoardViewProvider);
     final cardStyle = ref.watch(catalogCardStyleProvider);
     return Padding(
@@ -49,14 +53,13 @@ class CatalogToolbar extends ConsumerWidget {
                         tooltip: 'Clear filter',
                         onPressed: () {
                           controller.clear();
-                          ref.read(catalogFilterProvider.notifier).state = '';
+                          ref.read(filterProvider.notifier).state = '';
                         },
                       )
                     : null,
                 isDense: true,
               ),
-              onChanged: (v) =>
-                  ref.read(catalogFilterProvider.notifier).state = v,
+              onChanged: (v) => ref.read(filterProvider.notifier).state = v,
             ),
           ),
           const SizedBox(width: 4),
@@ -132,17 +135,27 @@ class CatalogToolbar extends ConsumerWidget {
 
 /// Tabs of the starred boards, and a chip that brings hidden threads back.
 class CatalogBoardTabs extends ConsumerWidget {
-  const CatalogBoardTabs({super.key, required this.board, this.onSelected});
+  const CatalogBoardTabs({
+    super.key,
+    required this.board,
+    this.showBoards = true,
+    this.onSelected,
+  });
 
   /// The open board, or null for all starred boards.
   final Board? board;
+
+  /// Whether to show the tabs, or only the chip.
+  final bool showBoards;
 
   /// Called after a tab picked another board.
   final VoidCallback? onSelected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final starredBoards = ref.watch(starredBoardsProvider);
+    final starredBoards = showBoards
+        ? ref.watch(starredBoardsProvider)
+        : const <Favorite>[];
     final hiddenThreadIds = ref.watch(hiddenThreadIdsProvider);
     if (starredBoards.isEmpty && hiddenThreadIds.isEmpty) {
       return const Divider(height: 1, thickness: 1);
@@ -176,7 +189,7 @@ class CatalogBoardTabs extends ConsumerWidget {
               if (starredBoards.isNotEmpty) const SizedBox(width: 8),
             ],
             if (starredBoards.isNotEmpty)
-              _CatalogBoardTab(
+              OrbixaTextTab(
                 label: 'All Starred (${starredBoards.length})',
                 selected: board == null,
                 onTap: () {
@@ -187,7 +200,7 @@ class CatalogBoardTabs extends ConsumerWidget {
                 },
               ),
             for (final fav in starredBoards)
-              _CatalogBoardTab(
+              OrbixaTextTab(
                 label: '/${fav.boardId}/',
                 selected: board?.scopedId == '${fav.sourceId}:${fav.boardId}',
                 onTap: () {
@@ -206,13 +219,19 @@ class CatalogBoardTabs extends ConsumerWidget {
 
 /// Previous and next buttons of a board that is read page by page.
 class CatalogPageBar extends ConsumerWidget {
-  const CatalogPageBar({super.key, required this.pageCount});
+  const CatalogPageBar({
+    super.key,
+    required this.board,
+    required this.pageCount,
+  });
 
+  final BoardKey board;
   final int pageCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pageNum = ref.watch(boardPageNumberProvider);
+    final page = boardPageNumberProvider(board);
+    final pageNum = ref.watch(page);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Row(
@@ -220,8 +239,7 @@ class CatalogPageBar extends ConsumerWidget {
         children: [
           OutlinedButton.icon(
             onPressed: pageNum > 1
-                ? () => ref.read(boardPageNumberProvider.notifier).state =
-                      pageNum - 1
+                ? () => ref.read(page.notifier).state = pageNum - 1
                 : null,
             icon: const Icon(Icons.chevron_left),
             label: const Text('Prev'),
@@ -236,8 +254,7 @@ class CatalogPageBar extends ConsumerWidget {
           ),
           OutlinedButton.icon(
             onPressed: pageNum < pageCount
-                ? () => ref.read(boardPageNumberProvider.notifier).state =
-                      pageNum + 1
+                ? () => ref.read(page.notifier).state = pageNum + 1
                 : null,
             icon: const Icon(Icons.chevron_right),
             label: const Text('Next'),
@@ -287,53 +304,6 @@ class CatalogFailureBar extends StatelessWidget {
               TextButton(onPressed: onRetry, child: const Text('Retry')),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CatalogBoardTab extends StatelessWidget {
-  const _CatalogBoardTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? colors.onSurface : colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 6),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              height: 3,
-              width: selected ? 32 : 0,
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ],
         ),
       ),
     );

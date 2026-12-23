@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/app/app_router.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/widgets/linkified_text.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
+import 'package:orbixa/features/search/search_pane.dart';
 import 'package:orbixa/features/settings/settings_screen.dart';
 import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:orbixa/main.dart';
@@ -82,7 +84,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(OrbixaTabBar), findsOneWidget);
-    expect(find.text('Boards'), findsOneWidget);
+    expect(find.text('Pick your boards'), findsOneWidget);
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
@@ -105,18 +107,24 @@ void main() {
             ],
           ),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.byType(OrbixaTabBar), findsNothing);
     expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.text('Select a board to browse its catalog.'), findsOneWidget);
+    expect(find.byType(SearchPane), findsOneWidget);
+    expect(find.byType(CatalogPane), findsNothing);
     expect(
       find.text('Select a thread from the catalog to read.'),
       findsOneWidget,
     );
+
+    await tester.tap(find.text('/g/ — Technology'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(SearchPane), findsOneWidget);
+    expect(find.byType(CatalogPane), findsOneWidget);
   });
 
   testWidgets('End-to-end board -> catalog flow', (tester) async {
@@ -158,7 +166,7 @@ void main() {
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_, _) async => [sampleThread]),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
@@ -168,7 +176,7 @@ void main() {
     expect(find.text('Orbixa Integration'), findsOneWidget);
   });
 
-  testWidgets('Bottom navigation bar switches across all 3 tabs cleanly', (
+  testWidgets('Bottom navigation bar switches across all 4 tabs cleanly', (
     tester,
   ) async {
     final db = OrbixaDatabase.openInMemory();
@@ -196,36 +204,42 @@ void main() {
 
     final navBar = find.byType(OrbixaTabBar);
     expect(navBar, findsOneWidget);
-    expect(find.text('Browse'), findsWidgets);
-    expect(find.text('Media'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Settings'), findsNothing);
 
     Future<void> tapTab(String label) async {
       await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
       await tester.pumpAndSettle();
     }
 
-    // Browse step 0 shows the Boards header without breadcrumb buttons.
-    expect(find.text('Boards'), findsOneWidget);
+    expect(find.text('Pick your boards'), findsOneWidget);
+
+    await tapTab('Search');
     expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('Pick your boards'), findsNothing);
+
+    await tapTab('Saved');
+    expect(find.text('No bookmarks yet'), findsOneWidget);
 
     await tapTab('Media');
     expect(find.text('Library'), findsOneWidget);
     expect(find.text('Archives'), findsNothing);
     expect(find.text('Downloads'), findsOneWidget);
 
-    await tapTab('Settings');
+    await openSettings(tester);
     expect(find.text('Privacy'), findsOneWidget);
     expect(find.text('Destinations'), findsOneWidget);
+    expect(navBar, findsNothing);
 
-    await tapTab('Browse');
-    expect(find.text('Boards'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.text('Library'), findsOneWidget);
+
+    await tapTab('Home');
+    expect(find.text('Pick your boards'), findsOneWidget);
   });
 
   testWidgets(
-    'Phone flow: subscribe board, open catalog, favorite thread, open from Settings',
+    'Phone flow: subscribe board, open catalog, favorite thread, open from Saved',
     (tester) async {
       final db = OrbixaDatabase.openInMemory();
       addTearDown(db.close);
@@ -272,7 +286,7 @@ void main() {
             ),
             threadProvider.overrideWith((_, _) async => sampleThread),
           ],
-          child: const OrbixaApp(),
+          child: const OrbixaApp(initialLocation: '/search'),
         ),
       );
       await tester.pumpAndSettle();
@@ -299,47 +313,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byTooltip('Remove from Favorites'), findsWidgets);
 
-      // 5. Switch to Settings → About and verify both favorites are listed & clickable.
+      // 5. The Saved tab lists the thread, and opens it.
       final navBar = find.byType(OrbixaTabBar);
       await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Settings')),
+        find.descendant(of: navBar, matching: find.text('Saved')),
       );
       await tester.pumpAndSettle();
-
-      final hubList = find.descendant(
-        of: find.byType(SettingsScreen),
-        matching: find.byType(Scrollable),
-      );
-      await tester.drag(hubList.first, const Offset(0, -160));
+      await tester.tap(find.text('Orbixa Fav Test'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('About'));
-      await tester.pumpAndSettle();
-
-      // Scroll down to Favorites and tap the saved thread favorite.
-      final settingsList = find
-          .descendant(
-            of: find.byType(SettingsScreen),
-            matching: find.byType(Scrollable),
-          )
-          .last;
-      await tester.scrollUntilVisible(
-        find.text('Favorites (2)'),
-        200,
-        scrollable: settingsList,
-      );
-      expect(find.text('Favorites (2)'), findsOneWidget);
-      final favItem = find.descendant(
-        of: find.byType(SettingsScreen).last,
-        matching: find.text('Orbixa Fav Test'),
-      );
-      await tester.scrollUntilVisible(favItem, 200, scrollable: settingsList);
-      await tester.drag(settingsList, const Offset(0, -140));
-      await tester.pumpAndSettle();
-      await tester.tap(favItem);
-      await tester.pumpAndSettle();
-
-      // Should navigate directly back to Browse -> Thread.
-      expect(tester.widget<OrbixaTabBar>(navBar).selectedIndex, 0);
+      expect(tester.widget<OrbixaTabBar>(navBar).selected, AppTab.saved);
       expect(find.text('No.9001'), findsOneWidget);
     },
   );
@@ -403,7 +385,7 @@ void main() {
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_, _) async => [sampleThread]),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
@@ -505,7 +487,7 @@ void main() {
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_, _) async => [sampleThread]),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
@@ -594,7 +576,7 @@ void main() {
           catalogProvider.overrideWith((_, _) async => [spoilerThread]),
           threadProvider.overrideWith((_, _) async => spoilerThread),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
@@ -839,7 +821,7 @@ void main() {
           boardsProvider.overrideWith((_) async => const [board]),
           catalogProvider.overrideWith((_, _) async => [thread1, thread2]),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
@@ -885,11 +867,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final navBar = find.byType(OrbixaTabBar);
-    await tester.tap(
-      find.descendant(of: navBar, matching: find.text('Settings')),
-    );
-    await tester.pumpAndSettle();
+    await openSettings(tester);
 
     await tester.tap(find.text('Privacy'));
     await tester.pumpAndSettle();
@@ -935,42 +913,28 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(NavigationRail), findsOneWidget);
-      expect(
-        find.text('Select a board to browse its catalog.'),
-        findsOneWidget,
-      );
+      expect(find.text('Pick your boards'), findsOneWidget);
 
       // Collapse and expand Catalog panel.
       await tester.tap(
         find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Select a board to browse its catalog.'), findsNothing);
+      expect(find.text('Pick your boards'), findsNothing);
 
       await tester.tap(
         find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('Select a board to browse its catalog.'),
-        findsOneWidget,
-      );
+      expect(find.text('Pick your boards'), findsOneWidget);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Archives'),
-        ),
-      );
+      await tester.tap(find.text('Media'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archives'));
       await tester.pumpAndSettle();
       expect(find.text('No Archive Snapshots'), findsOneWidget);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Downloads'),
-        ),
-      );
+      await tester.tap(find.text('Downloads'));
       await tester.pumpAndSettle();
       expect(find.text('Download Queue Empty'), findsOneWidget);
       expect(find.text('Local Media'), findsOneWidget);
@@ -998,7 +962,7 @@ void main() {
             ],
           ),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
@@ -1083,13 +1047,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(OrbixaTabBar),
-        matching: find.text('Settings'),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     expect(find.text('Privacy'), findsOneWidget);
     expect(find.text('Destinations'), findsOneWidget);
 
@@ -1137,21 +1095,13 @@ void main() {
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(OrbixaTabBar), findsNothing);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Archives'),
-        ),
-      );
+      await tester.tap(find.text('Media'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Archives'));
       await tester.pumpAndSettle();
       expect(find.text('No Archive Snapshots'), findsOneWidget);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Downloads'),
-        ),
-      );
+      await tester.tap(find.text('Downloads'));
       await tester.pumpAndSettle();
       expect(find.text('Download Queue Empty'), findsOneWidget);
       expect(find.text('Local Media'), findsOneWidget);
@@ -1202,7 +1152,7 @@ void main() {
   );
 
   testWidgets(
-    'Small phone (320x568) renders Onboarding, Browse, Media, and Settings cleanly',
+    'Small phone (320x568) renders Onboarding, Search, Media, and Settings cleanly',
     (tester) async {
       final db = OrbixaDatabase.openInMemory();
       addTearDown(db.close);
@@ -1256,7 +1206,13 @@ void main() {
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
-      // Boards -> Catalog -> Thread with AppBar Back button.
+      // Search -> Catalog -> Thread with AppBar Back button.
+      final navBar = find.byType(OrbixaTabBar);
+      expect(find.text('Pick your boards'), findsOneWidget);
+      await tester.tap(
+        find.descendant(of: navBar, matching: find.text('Search')),
+      );
+      await tester.pumpAndSettle();
       expect(find.text('/b/ — Random Discussion'), findsOneWidget);
       await tester.tap(find.text('/b/ — Random Discussion'));
       await tester.pumpAndSettle();
@@ -1272,7 +1228,6 @@ void main() {
       expect(find.text('Small Phone Thread'), findsOneWidget);
 
       // Media (Downloads + Archives) and Settings at 320x568.
-      final navBar = find.byType(OrbixaTabBar);
       await tester.tap(
         find.descendant(of: navBar, matching: find.text('Media')),
       );
@@ -1281,10 +1236,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Download Queue Empty'), findsOneWidget);
 
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Settings')),
-      );
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       expect(find.text('Privacy'), findsOneWidget);
       expect(find.text('Destinations'), findsOneWidget);
     },
@@ -1347,8 +1299,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Settings'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
 
       await tester.tap(find.text('Privacy'));
       await tester.pumpAndSettle();
@@ -1427,14 +1378,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Disabled by default: hidden from NavigationRail and ThreadPane toolbar.
-      expect(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Archives'),
-        ),
-        findsNothing,
-      );
+      // Disabled by default: hidden from Media and ThreadPane toolbar.
+      await tester.tap(find.text('Media'));
+      await tester.pumpAndSettle();
+      expect(find.text('Downloads'), findsOneWidget);
+      expect(find.text('Archives'), findsNothing);
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
       expect(find.byTooltip('Preserve Thread'), findsNothing);
 
       // Turn on in Settings.
@@ -1458,19 +1408,15 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Archives'),
-        ),
-        findsOneWidget,
-      );
+      await tester.tap(find.text('Media'));
+      await tester.pumpAndSettle();
+      expect(find.text('Archives'), findsOneWidget);
 
-      // Return to Browse and verify ThreadPane toolbar now shows Preserve Thread.
+      // Return to Home and verify ThreadPane toolbar now shows Preserve Thread.
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationRail),
-          matching: find.text('Browse'),
+          matching: find.text('Home'),
         ),
       );
       await tester.pumpAndSettle();
@@ -1522,7 +1468,7 @@ void main() {
           catalogProvider.overrideWith((_, _) async => [sampleThread]),
           threadProvider.overrideWith((_, _) async => sampleThread),
         ],
-        child: const OrbixaApp(),
+        child: const OrbixaApp(initialLocation: '/search'),
       ),
     );
     await tester.pumpAndSettle();
@@ -1599,7 +1545,7 @@ void main() {
             catalogProvider.overrideWith((_, _) async => [sampleThread]),
             threadProvider.overrideWith((_, _) async => sampleThread),
           ],
-          child: const OrbixaApp(),
+          child: const OrbixaApp(initialLocation: '/search'),
         ),
       );
       await tester.pumpAndSettle();

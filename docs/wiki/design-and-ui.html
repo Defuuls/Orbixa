@@ -57,7 +57,8 @@
           <p class="wiki-lead">
             Orbixa uses the same sepia-and-orange light theme and AMOLED-and-orange
             dark theme on iOS and Android. iPhone and iPad share one shell:
-            a breadcrumb row and a Browse, Media, and Settings bar.
+            a header row and a Home, Search, Saved, and Media tab bar. Settings
+            opens from the side drawer.
           </p>
 
           <h2>Sepia and AMOLED palette</h2>
@@ -142,33 +143,38 @@
           <h3>Phone (&lt; 600px)</h3>
           <ul>
             <li>
-              <strong>Browse</strong> — Progressive drill-down across
-              <em>Boards &rarr; Catalog &rarr; Thread</em> in one breadcrumb
-              row. Every board is shown. There is no NSFW switch.
+              <strong>Home</strong> — The newest threads of all starred boards,
+              with a tab for each board. Without starred boards it shows a
+              board picker.
+            </li>
+            <li>
+              <strong>Search</strong> — Boards, the site picker, and a search
+              over saved posts, sorted by <em>Top</em> or <em>Latest</em>.
+            </li>
+            <li>
+              <strong>Saved</strong> — Bookmarked threads and reading history.
             </li>
             <li>
               <strong>Media</strong> — Consolidated hub for <em>Library</em>,
               <em>Archives</em>, and <em>Downloads</em>.
             </li>
             <li>
-              <strong>Settings</strong> — Source management, plugin toggles,
-              cache/history wiping, and diagnostics.
+              <strong>Side drawer</strong> — Settings, the privacy switches, and
+              the starred boards.
             </li>
           </ul>
 
           <h3>Tablet (&ge; 600px) and wide (&ge; 1100px)</h3>
           <ul>
             <li>
-              A navigation rail with resizable boards, catalog, and thread
-              panes. Below 1100px the side panels start collapsed. At 1100px
-              and wider the three panes open together. An iPad keeps a 384 MB
-              image cache and decodes images up to 2560 px.
+              A navigation rail with the same tabs and Settings. A thread opens
+              beside the feed, and Search and Saved add their list as a
+              resizable pane. An iPad keeps a 384 MB image cache and decodes
+              images up to 2560 px.
             </li>
             <li>
-              Section switcher covering Browse, Media, Archives, Downloads, and
-              Settings, with keyboard shortcuts for rapid navigation. Pinned
-              reference media uses a locked side-pane (phone keeps floating
-              PiP).
+              Ctrl or Cmd with 1 to 5 opens a tab. Pinned reference media uses a
+              locked side-pane (phone keeps floating PiP).
             </li>
           </ul>
 

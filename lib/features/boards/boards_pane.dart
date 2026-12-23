@@ -10,27 +10,46 @@ import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../discovery/source_management_actions.dart';
 
-/// Source & Board discovery panel (left column on tablet, tab on phone).
-class BoardsPane extends ConsumerStatefulWidget {
-  const BoardsPane({super.key, this.onBoardSelected});
+/// The boards whose name or description holds [filter].
+List<Board> matchingBoards(List<Board> boards, String filter) {
+  final wanted = filter.trim().toLowerCase();
+  if (wanted.isEmpty) return boards;
+  return [
+    for (final board in boards)
+      if (board.boardId.toLowerCase().contains(wanted) ||
+          board.title.toLowerCase().contains(wanted) ||
+          board.description.toLowerCase().contains(wanted))
+        board,
+  ];
+}
 
+/// The boards of a site, with a picker for the site.
+class BoardsPane extends ConsumerStatefulWidget {
+  const BoardsPane({
+    super.key,
+    this.filter = '',
+    this.onClearFilter,
+    this.onBoardSelected,
+    this.tapStars = false,
+  });
+
+  /// Shows only the boards that match this.
+  final String filter;
+  final VoidCallback? onClearFilter;
+
+  /// Called after a tap opened a board.
   final VoidCallback? onBoardSelected;
+
+  /// Whether a tap on a board stars it instead of opening it.
+  final bool tapStars;
 
   @override
   ConsumerState<BoardsPane> createState() => _BoardsPaneState();
 }
 
 class _BoardsPaneState extends ConsumerState<BoardsPane> {
-  final TextEditingController _searchCtrl = TextEditingController();
-  String _searchQuery = '';
   bool _syncing = false;
   bool _registering = false;
-
-  @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -166,28 +185,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             },
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: 'Filter boards...',
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      tooltip: 'Clear filter',
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    )
-                  : null,
-              isDense: true,
-            ),
-            onChanged: (value) => setState(() => _searchQuery = value),
-          ),
-        ),
         const Divider(height: 1, thickness: 1),
         if (selectedSource != null)
           Builder(
@@ -229,27 +226,14 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 );
               }
 
-              final q = _searchQuery.trim().toLowerCase();
-              final matching = q.isEmpty
-                  ? boards
-                  : boards
-                        .where(
-                          (b) =>
-                              b.boardId.toLowerCase().contains(q) ||
-                              b.title.toLowerCase().contains(q) ||
-                              b.description.toLowerCase().contains(q),
-                        )
-                        .toList();
+              final matching = matchingBoards(boards, widget.filter);
 
               if (matching.isEmpty) {
                 return OrbixaStatusView(
                   icon: Icons.search_off_rounded,
-                  message: 'No boards match "$_searchQuery".',
+                  message: 'No boards match "${widget.filter.trim()}".',
                   actionLabel: 'Clear Filter',
-                  onAction: () {
-                    _searchCtrl.clear();
-                    setState(() => _searchQuery = '');
-                  },
+                  onAction: widget.onClearFilter,
                 );
               }
 
@@ -261,7 +245,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   .toList();
               final visible = [...starred, ...unstarred];
 
-              final colors = Theme.of(context).colorScheme;
               return ListView.separated(
                 cacheExtent: DevicePerformance.current.scrollCacheExtent,
                 padding: EdgeInsets.only(
@@ -276,88 +259,20 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   final isSubscribed = subscribedBoardIds.contains(
                     board.scopedId,
                   );
-                  return ListTile(
-                    selected: isSelected,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    title: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '/${board.boardId}/',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                          TextSpan(
-                            text: ' — ${board.title}',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w400,
-                              color: colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: board.description.isNotEmpty
-                        ? Text(
-                            board.description,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        : null,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (board.isNsfw)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Text(
-                              '18+',
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: colors.error,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                            ),
-                          ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            isSubscribed
-                                ? Icons.star_rounded
-                                : Icons.star_outline_rounded,
-                            size: 20,
-                            color: isSubscribed
-                                ? colors.onSurface
-                                : colors.onSurfaceVariant,
-                          ),
-                          tooltip: isSubscribed
-                              ? 'Unsubscribe from /${board.boardId}/'
-                              : 'Subscribe to /${board.boardId}/',
-                          onPressed: () {
-                            ref
-                                .read(libraryServiceProvider)
-                                .toggleBoard(
-                                  board,
-                                  sourceName: selectedSource?.name,
-                                );
+                  void toggleStar() => ref
+                      .read(libraryServiceProvider)
+                      .toggleBoard(board, sourceName: selectedSource?.name);
+                  return BoardTile(
+                    board: board,
+                    isSelected: isSelected,
+                    isStarred: isSubscribed,
+                    onToggleStar: toggleStar,
+                    onTap: widget.tapStars
+                        ? toggleStar
+                        : () {
+                            ref.read(libraryServiceProvider).openBoard(board);
+                            widget.onBoardSelected?.call();
                           },
-                        ),
-                      ],
-                    ),
-                    onTap: () {
-                      ref.read(libraryServiceProvider).openBoard(board);
-                      widget.onBoardSelected?.call();
-                    },
                   );
                 },
               );
@@ -386,6 +301,94 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
       onBusy: (busy) {
         if (mounted) setState(() => _registering = busy);
       },
+    );
+  }
+}
+
+/// One board: its name, and a button that stars it.
+class BoardTile extends StatelessWidget {
+  const BoardTile({
+    super.key,
+    required this.board,
+    required this.isStarred,
+    required this.onTap,
+    required this.onToggleStar,
+    this.isSelected = false,
+  });
+
+  final Board board;
+  final bool isStarred;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback onToggleStar;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      selected: isSelected,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      title: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '/${board.boardId}/',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: colors.onSurface,
+              ),
+            ),
+            TextSpan(
+              text: ' — ${board.title}',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w400,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: board.description.isNotEmpty
+          ? Text(
+              board.description,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          : null,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (board.isNsfw)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Text(
+                '18+',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.error,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              isStarred ? Icons.star_rounded : Icons.star_outline_rounded,
+              size: 20,
+              color: isStarred ? colors.onSurface : colors.onSurfaceVariant,
+            ),
+            tooltip: isStarred
+                ? 'Unsubscribe from /${board.boardId}/'
+                : 'Subscribe to /${board.boardId}/',
+            onPressed: onToggleStar,
+          ),
+        ],
+      ),
+      onTap: onTap,
     );
   }
 }

@@ -33,6 +33,7 @@ class BoardThreadService {
     required PluginRegistry registry,
     PluginHttpClient Function(Plugin plugin, String baseUrl)? clientFactory,
     this.isEphemeral,
+    this.onHistoryRecorded,
     this.archiveFallbackUrls,
     this.fallbackThreadLoader,
   }) : _db = database,
@@ -46,6 +47,9 @@ class BoardThreadService {
   final PluginRegistry _registry;
   final PluginHttpClient Function(Plugin plugin, String baseUrl) _clientFactory;
   final bool Function()? isEphemeral;
+
+  /// Called after a thread was added to the reading history.
+  final void Function()? onHistoryRecorded;
   final List<String> Function()? archiveFallbackUrls;
   final Future<Thread?> Function(
     ImageboardSource source,
@@ -490,6 +494,7 @@ class BoardThreadService {
                 : null,
           ),
         );
+        onHistoryRecorded?.call();
       }
       yield CachedFetchResult<Thread>(data: thread, fetchedAt: now);
     } catch (e, st) {

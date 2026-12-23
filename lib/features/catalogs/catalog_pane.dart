@@ -24,11 +24,16 @@ import 'catalog_toolbar.dart';
 /// Catalog & paginated board browser with keyword content filtering.
 /// Shows the feed that was opened last: a board, or all starred boards.
 class SelectedCatalogPane extends ConsumerWidget {
-  const SelectedCatalogPane({super.key});
+  const SelectedCatalogPane({super.key, this.showBoardTabs = true});
+
+  /// See [CatalogPane.showBoardTabs].
+  final bool showBoardTabs;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      CatalogPane(board: ref.watch(selectedBoardProvider));
+  Widget build(BuildContext context, WidgetRef ref) => CatalogPane(
+    board: ref.watch(selectedBoardProvider),
+    showBoardTabs: showBoardTabs,
+  );
 }
 
 /// The feed of one board, or of all starred boards.
@@ -36,12 +41,16 @@ class CatalogPane extends ConsumerStatefulWidget {
   const CatalogPane({
     super.key,
     required this.board,
+    this.showBoardTabs = true,
     this.onBoardSelected,
     this.onThreadSelected,
   });
 
   /// The board to show, or null for all starred boards.
   final Board? board;
+
+  /// Whether the starred boards can be picked above the feed.
+  final bool showBoardTabs;
 
   /// Called after one of the board tabs picked another board.
   final VoidCallback? onBoardSelected;
@@ -77,7 +86,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
   void _takeFilterFocusSoon() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      // The feeds of the other tabs are open too, but not on the screen.
+      if (!mounted || !TickerMode.valuesOf(context).enabled) return;
       ref.read(catalogFilterFocusRequestProvider.notifier).state = false;
       _filterFocusNode.requestFocus();
     });
@@ -184,7 +194,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
         final pending = ref.refresh(
           boardPageProvider((
             board: boardKeyOf(board!),
-            page: ref.read(boardPageNumberProvider),
+            page: ref.read(boardPageNumberProvider(boardKeyOf(board))),
           )).future,
         );
         await pending;
@@ -274,7 +284,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
   @override
   Widget build(BuildContext context) {
     final board = widget.board;
-    final filter = ref.watch(catalogFilterProvider);
+    final feedKey = board == null ? null : boardKeyOf(board);
+    final filterProvider = catalogFilterProvider(feedKey);
+    final filter = ref.watch(filterProvider);
     if (_filterCtrl.text != filter) {
       _filterCtrl.value = TextEditingValue(
         text: filter,
@@ -295,7 +307,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       'masonry' => CatalogViewMode.masonryGrid,
       _ => globalViewMode,
     };
-    final pageNum = ref.watch(boardPageNumberProvider);
+    final pageNum = feedKey == null
+        ? 1
+        : ref.watch(boardPageNumberProvider(feedKey));
     final activeThread = ref.watch(selectedThreadSummaryProvider);
     final favorites = ref.watch(favoritesListProvider);
     final snapshots = ref.watch(archiveSnapshotsProvider);
@@ -434,6 +448,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     );
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CatalogToolbar(
           controller: _filterCtrl,
@@ -442,9 +457,13 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
           viewMode: viewMode,
           onRefresh: refresh,
         ),
-        CatalogBoardTabs(board: board, onSelected: widget.onBoardSelected),
+        CatalogBoardTabs(
+          board: board,
+          showBoards: widget.showBoardTabs,
+          onSelected: widget.onBoardSelected,
+        ),
         if (!showAllStarred && usePaged && board != null)
-          CatalogPageBar(pageCount: board.pages),
+          CatalogPageBar(board: boardKeyOf(board), pageCount: board.pages),
         if (showAllStarred &&
             starredFailures.isNotEmpty &&
             !(starredResult?.allFailed ?? false))
@@ -541,7 +560,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                   onAction: () {
                     if (hasFilter) {
                       _filterCtrl.clear();
-                      ref.read(catalogFilterProvider.notifier).state = '';
+                      ref.read(filterProvider.notifier).state = '';
                     } else {
                       refresh();
                     }

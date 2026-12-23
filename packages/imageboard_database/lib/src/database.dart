@@ -24,7 +24,13 @@ class SearchHit {
   final String postId;
   final String subject;
   final String author;
+
+  /// The part of the post around the words found. Each of them stands between
+  /// [matchStart] and [matchEnd], which no post contains.
   final String snippet;
+
+  static const matchStart = '\u{E000}';
+  static const matchEnd = '\u{E001}';
   final DateTime? postedAt;
 }
 
@@ -632,7 +638,8 @@ class OrbixaDatabase {
         LIMIT ?2
       )
       SELECT search_index.*, hits.posted_at,
-             snippet(search_index, 7, '[', ']', '...', 18) AS snippet
+             snippet(search_index, 7, '${SearchHit.matchStart}',
+               '${SearchHit.matchEnd}', '...', 18) AS snippet
       FROM hits
       JOIN search_index ON search_index.rowid = hits.hit
       WHERE search_index MATCH ?1

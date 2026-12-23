@@ -68,8 +68,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.text('Privacy'));
@@ -157,7 +156,7 @@ void main() {
             catalogProvider.overrideWith((_, _) async => threads),
             threadProvider.overrideWith((_, _) async => heavy),
           ],
-          child: const OrbixaApp(),
+          child: const OrbixaApp(initialLocation: '/search'),
         ),
       );
       await tester.pumpAndSettle();
@@ -195,13 +194,14 @@ void main() {
       }
 
       for (var i = 0; i < 8; i++) {
-        await tester.tap(find.text(i.isEven ? 'Media' : 'Browse'));
+        await tester.tap(find.text(i.isEven ? 'Media' : 'Search'));
         await tester.pump();
         expect(tester.takeException(), isNull);
       }
 
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.text('Media'));
       await tester.pumpAndSettle();
+      await openSettings(tester);
       expect(tester.takeException(), isNull);
     },
   );

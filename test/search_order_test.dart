@@ -58,7 +58,10 @@ void main() {
     db.indexPosts([post(1, text: 'My home server is quiet', day: 5)]);
     final hit = db.searchPosts('serv').single;
     expect(hit.postedAt, DateTime(2026, 12, 5));
-    expect(hit.snippet, 'My home [server] is quiet');
+    expect(
+      hit.snippet,
+      'My home ${SearchHit.matchStart}server${SearchHit.matchEnd} is quiet',
+    );
     expect(hit.threadId, '1');
   });
 

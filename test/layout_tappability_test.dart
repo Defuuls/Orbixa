@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
-import 'package:orbixa/features/boards/boards_pane.dart';
+import 'package:orbixa/features/catalogs/catalog_pane.dart';
 
 import 'support/test_app.dart';
 
@@ -64,7 +64,7 @@ void main() {
     await _open(tester, phones.current);
 
     final header = tester.getRect(find.byType(AppBar).first);
-    final page = tester.getRect(find.byType(BoardsPane));
+    final page = tester.getRect(find.byType(CatalogPane));
     expect(header.bottom, greaterThanOrEqualTo(phones.current.topInset + 56));
     expect(page.top, greaterThanOrEqualTo(header.bottom));
   }, variant: phones);
@@ -72,7 +72,7 @@ void main() {
   testWidgets('Phone: every main control can be tapped', (tester) async {
     await _open(tester, phones.current);
 
-    for (final tab in ['Browse', 'Media', 'Settings']) {
+    for (final tab in ['Home', 'Search', 'Saved', 'Media']) {
       expectTappable(
         find.descendant(
           of: find.byType(OrbixaTabBar),
@@ -85,6 +85,11 @@ void main() {
       find.byTooltip('Navigation menu'),
       reason: 'Navigation menu',
     );
+    expectTappable(find.text('/p/'), reason: 'Starred board tab');
+
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+    expectTappable(_field('Search boards'), reason: 'Search field');
     expectTappable(
       find.byType(DropdownButtonFormField<String>),
       reason: 'Source picker',
@@ -93,7 +98,6 @@ void main() {
       find.byTooltip('Sync from imageboards.net'),
       reason: 'Sync sources',
     );
-    expectTappable(_field('Filter boards'), reason: 'Board filter');
 
     await tester.tap(find.text('/g/ — Technology'));
     await tester.pumpAndSettle();
@@ -104,7 +108,6 @@ void main() {
       find.byTooltip('Switch to Media Grid View'),
       reason: 'Grid toggle',
     );
-    expectTappable(find.text('/p/'), reason: 'Starred board tab');
 
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
@@ -121,8 +124,7 @@ void main() {
       reason: 'Media grid and wall switch',
     );
 
-    await tester.tap(find.text('Settings').last);
-    await tester.pumpAndSettle();
+    await openSettings(tester);
     expectTappable(_field('Search settings'), reason: 'Settings search');
   }, variant: phones);
 
@@ -131,8 +133,8 @@ void main() {
     await _open(tester, desktop.current);
 
     expect(find.byType(NavigationRail), findsOneWidget);
-    expectTappable(_field('Filter boards'), reason: 'Board filter');
-    await tester.tap(find.text('/g/ — Technology').hitTestable().first);
+    expectTappable(find.text('/p/'), reason: 'Starred board tab');
+    await tester.tap(find.text('/g/').hitTestable().first);
     await tester.pumpAndSettle();
     expectTappable(_field('Filter /g/'), reason: 'Catalog filter');
     expectTappable(

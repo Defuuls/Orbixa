@@ -159,7 +159,7 @@ void main() {
   });
 
   group('history and search', () {
-    test('history is newest first, limited, and knows the last read post', () {
+    test('history is newest first and knows the last read post', () {
       for (var i = 0; i < 3; i++) {
         db.recordHistory(
           BrowsingHistory(
@@ -173,9 +173,10 @@ void main() {
           ),
         );
       }
-      expect(library.recentHistory(limit: 2).map((h) => h.threadId), [
+      expect(container.read(historyProvider).map((h) => h.threadId), [
         '2',
         '1',
+        '0',
       ]);
       expect(library.lastReadPostId('fourchan:g:1'), '19');
       expect(library.lastReadPostId('fourchan:g:404'), isNull);
@@ -191,8 +192,19 @@ void main() {
     test('clearing empties history and search but keeps favorites', () {
       db.cacheThread(_thread());
       library.toggleThread(_thread());
+      db.recordHistory(
+        BrowsingHistory(
+          id: 'fourchan:g:100',
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '100',
+          title: 'Read before',
+          visitedAt: DateTime(2026, 12, 23),
+        ),
+      );
+      expect(container.read(historyProvider), hasLength(1));
       library.clearHistoryAndSearch();
-      expect(library.recentHistory(), isEmpty);
+      expect(container.read(historyProvider), isEmpty);
       expect(library.search('power'), isEmpty);
       expect(shown(), hasLength(1));
       expect(db.getFavorites(), hasLength(1));
@@ -203,10 +215,11 @@ void main() {
     Board? board() => container.read(selectedBoardProvider);
     Thread? thread() => container.read(selectedThreadSummaryProvider);
 
+    final tech = boardKeyOf(_tech);
     void leaveSomethingOpen() {
       container.read(selectedThreadSummaryProvider.notifier).state = _thread();
-      container.read(catalogFilterProvider.notifier).state = 'servers';
-      container.read(boardPageNumberProvider.notifier).state = 4;
+      container.read(catalogFilterProvider(tech).notifier).state = 'servers';
+      container.read(boardPageNumberProvider(tech).notifier).state = 4;
     }
 
     test('a board opens fresh', () {
@@ -214,17 +227,17 @@ void main() {
       library.openBoard(_tech);
       expect(board(), _tech);
       expect(thread(), isNull);
-      expect(container.read(catalogFilterProvider), '');
-      expect(container.read(boardPageNumberProvider), 1);
+      expect(container.read(catalogFilterProvider(tech)), '');
+      expect(container.read(boardPageNumberProvider(tech)), 1);
     });
 
     test('a board tab can keep the open thread and the filter', () {
       leaveSomethingOpen();
-      library.openBoard(null, keepThreadAndFilter: true);
-      expect(board(), isNull);
+      library.openBoard(_tech, keepThreadAndFilter: true);
+      expect(board(), _tech);
       expect(thread()?.threadId, '100');
-      expect(container.read(catalogFilterProvider), 'servers');
-      expect(container.read(boardPageNumberProvider), 1);
+      expect(container.read(catalogFilterProvider(tech)), 'servers');
+      expect(container.read(boardPageNumberProvider(tech)), 4);
     });
 
     test('a starred board uses the loaded board when there is one', () async {
@@ -252,7 +265,7 @@ void main() {
 
       library.openFavoriteBoard(favorite);
       expect(board()?.scopedId, 'other:b');
-      expect(board()?.title, '/b/ — Elsewhere');
+      expect(board()?.title, 'Elsewhere');
       expect(container.read(selectedSourceProvider)?.id, before);
 
       library.openFavoriteBoard(favorite, switchSource: true);
@@ -281,8 +294,12 @@ void main() {
       expect(thread()?.subject, 'Found it');
       expect(thread()?.opPost.isOp, isTrue);
       expect(thread()?.opPost.timestamp, DateTime(2026, 1, 2));
-      expect(container.read(catalogFilterProvider), '');
-      expect(container.read(boardPageNumberProvider), 1);
+      expect(
+        container.read(catalogFilterProvider(tech)),
+        'servers',
+        reason: 'going back to the board finds it as it was',
+      );
+      expect(container.read(boardPageNumberProvider(tech)), 4);
       await container.pump();
       expect(seen, ['777'], reason: 'the open thread must never blink out');
     });
