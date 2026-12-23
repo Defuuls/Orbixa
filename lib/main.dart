@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:imageboard_database/imageboard_database.dart';
@@ -46,6 +48,12 @@ Future<void> main() async {
   final appVersion =
       await const PlatformBridge().getAppVersion() ?? kDefaultAppVersion;
 
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(const [
+      'Inter',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
+
   runApp(
     ProviderScope(
       overrides: [
@@ -90,22 +98,22 @@ class _OrbixaAppState extends ConsumerState<OrbixaApp> {
   @override
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
-    final theme = OrbixaTheme.forHost(OrbixaTheme.forMode(themeMode));
     return MaterialApp.router(
       title: 'Orbixa',
       debugShowCheckedModeBanner: false,
-      theme: theme,
+      theme: OrbixaTheme.forBrightness(Brightness.light),
+      darkTheme: OrbixaTheme.forBrightness(Brightness.dark),
+      highContrastTheme: OrbixaTheme.forBrightness(
+        Brightness.light,
+        increasedContrast: true,
+      ),
+      highContrastDarkTheme: OrbixaTheme.forBrightness(
+        Brightness.dark,
+        increasedContrast: true,
+      ),
+      themeMode: themeMode.themeMode,
       scrollBehavior: const OrbixaScrollBehavior(),
       routerConfig: _router,
-      builder: (context, child) {
-        final highContrast = MediaQuery.highContrastOf(context);
-        final resolved = highContrast
-            ? OrbixaTheme.forHost(
-                OrbixaTheme.forMode(themeMode, increasedContrast: true),
-              )
-            : theme;
-        return Theme(data: resolved, child: child ?? const SizedBox.shrink());
-      },
     );
   }
 }

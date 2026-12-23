@@ -3,16 +3,19 @@ import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Dark is true black. Light is crisp white. Accent is X blue.
 enum OrbixaThemeMode {
-  dark('Dark', 'Black'),
-  light('Light', 'White');
+  system('Device', 'Follows your device', ThemeMode.system),
+  dark('Dark', 'Black', ThemeMode.dark),
+  light('Light', 'White', ThemeMode.light);
 
-  const OrbixaThemeMode(this.label, this.subtitle);
+  const OrbixaThemeMode(this.label, this.subtitle, this.themeMode);
 
   final String label;
   final String subtitle;
+  final ThemeMode themeMode;
 }
 
 /// Semantic colors that adapt across Orbixa's curated themes.
@@ -87,14 +90,17 @@ class OrbixaTheme {
   static const Color lightText = Color(0xFF0F1419);
   static const Color lightMuted = Color(0xFF536471);
 
-  static ThemeData forMode(
-    OrbixaThemeMode mode, {
+  /// The bundled font, so text looks the same on every device.
+  static const String fontFamily = 'Inter';
+
+  static ThemeData forBrightness(
+    Brightness brightness, {
     bool increasedContrast = false,
   }) {
-    final data = switch (mode) {
-      OrbixaThemeMode.dark => dark(),
-      OrbixaThemeMode.light => light(),
-    };
+    final data = forHost(switch (brightness) {
+      Brightness.dark => dark(),
+      Brightness.light => light(),
+    });
     if (!increasedContrast) return data;
     final scheme = data.colorScheme;
     final boosted = scheme.brightness == Brightness.dark
@@ -225,25 +231,16 @@ class OrbixaTheme {
       borderSide: const BorderSide(color: Colors.transparent),
     );
 
-    final baseType = brightness == Brightness.dark
-        ? Typography.material2021(colorScheme: scheme).white
-        : Typography.material2021(colorScheme: scheme).black;
-
-    // Component styles name the same family as the text theme. Without it they
-    // use the engine's default, which can differ from the text around them.
-    final fontFamily = baseType.bodyMedium?.fontFamily;
+    final typography = Typography.material2021(colorScheme: scheme);
+    final baseType =
+        (brightness == Brightness.dark ? typography.white : typography.black)
+            .apply(fontFamily: fontFamily);
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       colorScheme: scheme,
-      fontFamilyFallback: const [
-        'Inter',
-        '-apple-system',
-        'SF Pro Text',
-        'Roboto',
-        'sans-serif',
-      ],
+      fontFamily: fontFamily,
       textTheme: baseType.copyWith(
         titleLarge: baseType.titleLarge?.copyWith(
           fontSize: 20,
@@ -269,29 +266,34 @@ class OrbixaTheme {
         bodyLarge: baseType.bodyLarge?.copyWith(
           fontSize: 16,
           fontWeight: FontWeight.w400,
+          letterSpacing: 0,
           height: 1.35,
           color: scheme.onSurface,
         ),
         bodyMedium: baseType.bodyMedium?.copyWith(
           fontSize: 15,
           fontWeight: FontWeight.w400,
+          letterSpacing: 0,
           height: 1.33,
           color: scheme.onSurface,
         ),
         bodySmall: baseType.bodySmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w400,
+          letterSpacing: 0,
           height: 1.33,
           color: scheme.onSurfaceVariant,
         ),
         labelMedium: baseType.labelMedium?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w500,
+          letterSpacing: 0,
           color: scheme.onSurfaceVariant,
         ),
         labelSmall: baseType.labelSmall?.copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w400,
+          letterSpacing: 0,
           color: scheme.onSurfaceVariant,
         ),
         labelLarge: baseType.labelLarge?.copyWith(
@@ -321,6 +323,15 @@ class OrbixaTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         surfaceTintColor: Colors.transparent,
+        // The bar is see-through, so Flutter can't tell that it is light and
+        // would draw a white clock and battery on white.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarBrightness: brightness,
+          statusBarIconBrightness: brightness == Brightness.dark
+              ? Brightness.light
+              : Brightness.dark,
+        ),
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
           color: scheme.onSurface,

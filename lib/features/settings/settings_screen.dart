@@ -404,7 +404,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.about) &&
             _showSection(
-              'appearance theme dark light amoled black white reading',
+              'appearance theme device system automatic dark light amoled black white reading',
             )) ...[
           const SizedBox(height: 16),
           Text('Appearance', style: Theme.of(context).textTheme.titleMedium),
@@ -421,7 +421,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Choose a curated palette for catalog browsing and thread reading.',
+                    'Device switches between dark and light when your device does.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -433,23 +433,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     children: OrbixaThemeMode.values.map((mode) {
                       final activeTheme = ref.watch(themeModeProvider);
                       final isSelected = activeTheme == mode;
-                      final swatchColor = switch (mode) {
-                        OrbixaThemeMode.dark => OrbixaTheme.amoled,
-                        OrbixaThemeMode.light => OrbixaTheme.lightCanvas,
-                      };
                       return ChoiceChip(
                         selected: isSelected,
-                        avatar: Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: swatchColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Theme.of(context).colorScheme.outline,
-                            ),
-                          ),
-                        ),
+                        avatar: Icon(switch (mode) {
+                          OrbixaThemeMode.system => Icons.brightness_auto,
+                          OrbixaThemeMode.dark => Icons.dark_mode_outlined,
+                          OrbixaThemeMode.light => Icons.light_mode_outlined,
+                        }, size: 16),
                         label: Text('${mode.label} • ${mode.subtitle}'),
                         onSelected: (_) {
                           ref.read(themeModeProvider.notifier).state = mode;
