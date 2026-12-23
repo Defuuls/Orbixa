@@ -40,6 +40,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 - **iPhone header**: On iPhone and narrow Linux windows, the header no longer covers the top of each page. The source picker, board and catalog filters, refresh, and board tabs can be tapped again.
 - **Slow long threads**: The database now has an index for looking up images. Redrawing a long thread stays much faster as more posts are saved.
 - **"Seen in other threads"**: Opening a match now also switches to its source and board, even when that board isn't loaded yet.
+- **Reading position**: Each thread keeps its own reading position. A thread opened for the first time starts at the top, even when the previous thread was scrolled down.
+- **Videos that can't play**: A video that fails to open, or has no playable picture, now shows an error with **Retry**. Before, it kept loading forever.
 
 ## [20.5] — Prismatic Pearl (`#E6E2DC`) - 2026-12-21
 

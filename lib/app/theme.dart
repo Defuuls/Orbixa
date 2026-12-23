@@ -242,6 +242,10 @@ class OrbixaTheme {
         ? Typography.material2021(colorScheme: scheme).white
         : Typography.material2021(colorScheme: scheme).black;
 
+    // Component styles name the same family as the text theme. Without it they
+    // use the engine's default, which can differ from the text around them.
+    final fontFamily = baseType.bodyMedium?.fontFamily;
+
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
@@ -331,6 +335,7 @@ class OrbixaTheme {
         centerTitle: false,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: scheme.onSurface,
           fontSize: 20,
           fontWeight: FontWeight.w700,
@@ -345,7 +350,11 @@ class OrbixaTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: searchFill,
-        hintStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 15),
+        hintStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: scheme.onSurfaceVariant,
+          fontSize: 15,
+        ),
         prefixIconColor: scheme.onSurfaceVariant,
         suffixIconColor: scheme.onSurfaceVariant,
         contentPadding: const EdgeInsets.symmetric(
@@ -376,6 +385,7 @@ class OrbixaTheme {
         selectedColor: scheme.onSurface,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         subtitleTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: scheme.onSurfaceVariant,
           fontSize: 13,
           height: 1.3,
@@ -389,7 +399,11 @@ class OrbixaTheme {
           tapTargetSize: MaterialTapTargetSize.padded,
           shape: const StadiumBorder(),
           elevation: 0,
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -416,7 +430,10 @@ class OrbixaTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: cardBg,
-        contentTextStyle: TextStyle(color: scheme.onSurface),
+        contentTextStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: scheme.onSurface,
+        ),
         behavior: SnackBarBehavior.floating,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -459,12 +476,17 @@ class OrbixaTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return TextStyle(
+              fontFamily: fontFamily,
               color: scheme.onSurface,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             );
           }
-          return TextStyle(color: scheme.onSurfaceVariant, fontSize: 12);
+          return TextStyle(
+            fontFamily: fontFamily,
+            color: scheme.onSurfaceVariant,
+            fontSize: 12,
+          );
         }),
       ),
       navigationRailTheme: NavigationRailThemeData(
@@ -476,11 +498,13 @@ class OrbixaTheme {
           size: 24,
         ),
         selectedLabelTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: scheme.onSurface,
           fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
         unselectedLabelTextStyle: TextStyle(
+          fontFamily: fontFamily,
           color: scheme.onSurfaceVariant,
           fontSize: 12,
           fontWeight: FontWeight.w400,
@@ -491,11 +515,13 @@ class OrbixaTheme {
         selectedColor: scheme.onSurface,
         secondarySelectedColor: scheme.onSurface,
         labelStyle: TextStyle(
+          fontFamily: fontFamily,
           color: scheme.onSurface,
           fontSize: 13,
           fontWeight: FontWeight.w500,
         ),
         secondaryLabelStyle: TextStyle(
+          fontFamily: fontFamily,
           color: scheme.surface,
           fontSize: 13,
           fontWeight: FontWeight.w700,
