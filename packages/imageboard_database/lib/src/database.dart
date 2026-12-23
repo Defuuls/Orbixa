@@ -412,8 +412,11 @@ class OrbixaDatabase {
     );
     final attRows = _db.select(
       '''
-      SELECT * FROM attachments
-      WHERE source_id = ? AND board_id = ?;
+      SELECT a.* FROM posts p
+      JOIN attachments a
+        ON a.source_id = p.source_id AND a.board_id = p.board_id
+       AND a.thread_id = p.thread_id AND a.post_id = p.post_id
+      WHERE p.source_id = ? AND p.board_id = ? AND p.is_op = 1;
       ''',
       [sourceId, boardId],
     );

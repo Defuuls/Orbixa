@@ -169,41 +169,6 @@ class ThreadReadingControlsBar extends StatelessWidget {
   }
 }
 
-/// "3 new replies", shown while a refresh waits for the reader.
-class NewRepliesPill extends StatelessWidget {
-  const NewRepliesPill({
-    super.key,
-    required this.count,
-    required this.onPressed,
-  });
-
-  final int count;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return FilledButton.icon(
-      key: const ValueKey('thread_refresh_pill'),
-      style: FilledButton.styleFrom(
-        backgroundColor: isDark
-            ? const Color(0xFF16181C)
-            : const Color(0xFF0F1419),
-        foregroundColor: Colors.white,
-        side: BorderSide(
-          color: isDark ? const Color(0xFF2F3336) : Colors.transparent,
-        ),
-        elevation: 2,
-        minimumSize: const Size(0, 38),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      ),
-      icon: const Icon(Icons.arrow_downward_rounded, size: 16),
-      label: Text('$count new replies'),
-      onPressed: onPressed,
-    );
-  }
-}
-
 /// Says how many posts are hidden, with a button to show them.
 class HiddenPostsBar extends StatelessWidget {
   const HiddenPostsBar({

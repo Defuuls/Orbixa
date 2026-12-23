@@ -12,6 +12,7 @@ import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../platform/device_performance.dart';
 import '../media/media_route.dart';
@@ -795,8 +796,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             right: 0,
             top: 10,
             child: Center(
-              child: NewRepliesPill(
-                count: _newRepliesCount,
+              child: RefreshPill(
+                key: const ValueKey('thread_refresh_pill'),
+                icon: Icons.arrow_downward_rounded,
+                label: '$_newRepliesCount new replies',
                 onPressed: () => _showNewReplies(firstNewPostId),
               ),
             ),

@@ -1,53 +1,25 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+
 import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../platform/device_performance.dart';
 import '../../app/widgets/cache_status_banner.dart';
-import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
-import '../media/hover_scrub_video_thumbnail.dart';
+import '../../services/board_thread_service.dart';
 import '../media/orbixa_cached_image.dart';
-import '../media/stealth_image_wrapper.dart';
+import 'catalog_layout.dart';
 import 'catalog_prefetch.dart';
 import 'catalog_refresh.dart';
-
-/// Width of one catalog column before the library wall's 190px density rule
-/// adds another column. Phone panes stay at two columns; wider desktop panes
-/// grow up to six.
-const double kCatalogGridColumnTargetWidth = 190;
-
-/// Fallback catalog thumb height when the OP attachment omits width/height.
-const double kCatalogCardFallbackImageHeight = 122;
-
-const double kCatalogGridPadding = 2;
-const double kCatalogGridSpacing = 2;
-
-/// Column count for the catalog dense grid from the pane's current width.
-int catalogGridColumnCount(double maxWidth) {
-  if (!maxWidth.isFinite || maxWidth <= 0) {
-    return 2;
-  }
-  return (maxWidth / kCatalogGridColumnTargetWidth).floor().clamp(2, 6);
-}
-
-/// Image-box height for a catalog card. Uses the OP attachment aspect when
-/// the API provided dimensions; otherwise [kCatalogCardFallbackImageHeight].
-double catalogCardImageHeight({
-  required double cardWidth,
-  Attachment? attachment,
-}) {
-  final aspect = attachment?.aspectRatio;
-  if (aspect != null && aspect > 0 && cardWidth.isFinite && cardWidth > 0) {
-    return cardWidth / aspect;
-  }
-  return kCatalogCardFallbackImageHeight;
-}
+import 'catalog_rows.dart';
+import 'catalog_toolbar.dart';
 
 /// Catalog & paginated board browser with keyword content filtering.
 class CatalogPane extends ConsumerStatefulWidget {
@@ -65,6 +37,8 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
   final ScrollController _scrollController = ScrollController();
 
   String? _catalogViewKey;
+  _SavedCopyKey? _savedCopyKey;
+  List<Thread>? _savedCopyThreads;
   List<Thread>? _heldThreads;
   bool _holdUntilApply = false;
   bool _refreshInFlight = false;
@@ -203,13 +177,62 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     return '${failures.length} of $totalBoards starred $noun didn\'t load ($boards).';
   }
 
-  void _invalidateCatalog({
-    required bool showAllStarred,
-    required bool usePaged,
+  /// The feed as it was last saved. Read once each time a view opens, because
+  /// typing in the filter or scrolling redraws the page many times.
+  List<Thread>? _savedCopy({
+    required String viewKey,
+    required List<Favorite>? boards,
+    required List<ImageboardSource> sources,
+    required ImageboardSource? source,
+    required Board? board,
+    required int? page,
   }) {
-    unawaited(
-      _refreshCatalog(showAllStarred: showAllStarred, usePaged: usePaged),
+    final key = (
+      viewKey: viewKey,
+      boards: boards,
+      sources: sources,
+      source: source,
     );
+    if (key == _savedCopyKey) return _savedCopyThreads;
+    _savedCopyKey = key;
+    final service = ref.read(boardThreadServiceProvider);
+    List<Thread>? threads;
+    if (boards != null) {
+      threads = _mergeSavedBoards(service, boards, sources);
+    } else if (source != null && board != null) {
+      threads = page != null
+          ? service.peekBoardPage(source, board, page)?.data.threads
+          : service.peekCatalog(source, board)?.data;
+    }
+    return _savedCopyThreads = (threads?.isEmpty ?? true) ? null : threads;
+  }
+
+  /// Threads of every starred board, newest first.
+  List<Thread> _mergeSavedBoards(
+    BoardThreadService service,
+    List<Favorite> boards,
+    List<ImageboardSource> sources,
+  ) {
+    final sourcesById = {for (final s in sources) s.id: s};
+    final merged = <String, Thread>{};
+    for (final favorite in boards) {
+      final source = sourcesById[favorite.sourceId];
+      if (source == null) continue;
+      final saved = service.peekCatalog(
+        source,
+        Board(
+          sourceId: favorite.sourceId,
+          boardId: favorite.boardId,
+          title: favorite.title,
+        ),
+      );
+      for (final thread in saved?.data ?? const <Thread>[]) {
+        merged.putIfAbsent(thread.scopedId, () => thread);
+      }
+    }
+    DateTime bumped(Thread t) => t.lastModified ?? t.opPost.timestamp;
+    return merged.values.toList()
+      ..sort((a, b) => bumped(b).compareTo(bumped(a)));
   }
 
   @override
@@ -283,63 +306,30 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     .whenData((p) => p?.threads ?? const [])
               : ref.watch(catalogProvider));
 
-    final service = ref.read(boardThreadServiceProvider);
-    final source = ref.watch(selectedSourceProvider);
-    List<Thread>? cachedPaint;
-    if (!threadsAsync.hasError) {
-      if (showAllStarred) {
-        final sourcesById = {
-          for (final s in ref.watch(sourcesProvider)) s.id: s,
-        };
-        final merged = <Thread>[];
-        final seen = <String>{};
-        for (final fav in starredBoards) {
-          final favSource = sourcesById[fav.sourceId];
-          if (favSource == null) continue;
-          final peeked = service.peekCatalog(
-            favSource,
-            Board(
-              sourceId: fav.sourceId,
-              boardId: fav.boardId,
-              title: fav.title,
-            ),
-          );
-          if (peeked == null) continue;
-          for (final thread in peeked.data) {
-            if (seen.add(thread.scopedId)) merged.add(thread);
-          }
-        }
-        merged.sort((a, b) {
-          final aTime = a.lastModified ?? a.opPost.timestamp;
-          final bTime = b.lastModified ?? b.opPost.timestamp;
-          return bTime.compareTo(aTime);
-        });
-        if (merged.isNotEmpty) cachedPaint = merged;
-      } else if (source != null && board != null) {
-        if (usePaged) {
-          final peeked = service.peekBoardPage(source, board, pageNum);
-          if (peeked != null && peeked.data.threads.isNotEmpty) {
-            cachedPaint = peeked.data.threads;
-          }
-        } else {
-          final peeked = service.peekCatalog(source, board);
-          if (peeked != null && peeked.data.isNotEmpty) {
-            cachedPaint = peeked.data;
-          }
-        }
-      }
-    }
-    final AsyncValue<List<Thread>> paintedThreads = paintCachedWhileLoading(
-      threadsAsync,
-      cachedPaint,
-    );
-
     final viewKey = catalogRefreshViewKey(
       showAllStarred: showAllStarred,
       boardScopedId: board?.scopedId,
       usePaged: usePaged,
       pageNum: pageNum,
     );
+    final source = ref.watch(selectedSourceProvider);
+    final sources = ref.watch(sourcesProvider);
+    // Only looked at while the live feed loads.
+    final cachedPaint = threadsAsync.isLoading && !threadsAsync.hasError
+        ? _savedCopy(
+            viewKey: viewKey,
+            boards: showAllStarred ? starredBoards : null,
+            sources: sources,
+            source: source,
+            board: board,
+            page: usePaged ? pageNum : null,
+          )
+        : null;
+    final AsyncValue<List<Thread>> paintedThreads = paintCachedWhileLoading(
+      threadsAsync,
+      cachedPaint,
+    );
+
     _resetHoldForView(viewKey);
 
     if (_providerBusy(threadsAsync) &&
@@ -398,257 +388,37 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       }
     });
 
+    void refresh() => unawaited(
+      _refreshCatalog(showAllStarred: showAllStarred, usePaged: usePaged),
+    );
+
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _filterCtrl,
-                  focusNode: _filterFocusNode,
-                  decoration: InputDecoration(
-                    hintText: showAllStarred
-                        ? 'Filter ${starredBoards.length} starred boards...'
-                        : 'Filter /${board!.boardId}/...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    suffixIcon: filter.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close, size: 18),
-                            tooltip: 'Clear filter',
-                            onPressed: () {
-                              _filterCtrl.clear();
-                              ref.read(catalogFilterProvider.notifier).state =
-                                  '';
-                            },
-                          )
-                        : null,
-                    isDense: true,
-                  ),
-                  onChanged: (v) =>
-                      ref.read(catalogFilterProvider.notifier).state = v,
-                ),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  viewMode == CatalogViewMode.masonryGrid
-                      ? Icons.view_list_rounded
-                      : Icons.dashboard_rounded,
-                  size: 22,
-                ),
-                tooltip: viewMode == CatalogViewMode.masonryGrid
-                    ? 'Switch to Timeline View'
-                    : 'Switch to Media Grid View',
-                onPressed: () {
-                  final next = viewMode == CatalogViewMode.masonryGrid
-                      ? CatalogViewMode.compactList
-                      : CatalogViewMode.masonryGrid;
-                  ref.read(catalogViewModeProvider.notifier).state = next;
-                  if (board != null) {
-                    final profiles = Map<String, String>.from(
-                      ref.read(boardLayoutProfilesProvider),
-                    );
-                    profiles[board.scopedId] =
-                        next == CatalogViewMode.compactList
-                        ? 'compact'
-                        : 'masonry';
-                    ref.read(boardLayoutProfilesProvider.notifier).state =
-                        profiles;
-                  }
-                },
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: Icon(
-                  cardStyle == CatalogCardStyle.fullHeightMedia
-                      ? Icons.view_agenda_rounded
-                      : Icons.view_day_outlined,
-                  size: 22,
-                ),
-                tooltip: cardStyle == CatalogCardStyle.fullHeightMedia
-                    ? 'Switch to Compact Card View'
-                    : 'Switch to Full-Height Card View',
-                onPressed: () {
-                  ref
-                      .read(catalogCardStyleProvider.notifier)
-                      .state = cardStyle == CatalogCardStyle.fullHeightMedia
-                      ? CatalogCardStyle.compact
-                      : CatalogCardStyle.fullHeightMedia;
-                },
-              ),
-              if (!showAllStarred)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    usePaged
-                        ? Icons.view_list_rounded
-                        : Icons.grid_view_rounded,
-                    size: 22,
-                  ),
-                  tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
-                  onPressed: () =>
-                      ref.read(usePagedBoardViewProvider.notifier).state =
-                          !usePaged,
-                ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.refresh_rounded, size: 22),
-                tooltip: 'Refresh',
-                onPressed: () => _invalidateCatalog(
-                  showAllStarred: showAllStarred,
-                  usePaged: usePaged,
-                ),
-              ),
-            ],
-          ),
+        CatalogToolbar(
+          controller: _filterCtrl,
+          focusNode: _filterFocusNode,
+          board: showAllStarred ? null : board,
+          viewMode: viewMode,
+          onRefresh: refresh,
         ),
-        if (starredBoards.isNotEmpty || hiddenThreadIds.isNotEmpty)
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  if (hiddenThreadIds.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: ActionChip(
-                        avatar: const Icon(
-                          Icons.visibility_off_outlined,
-                          size: 16,
-                        ),
-                        label: Text('${hiddenThreadIds.length} hidden • Show'),
-                        tooltip: 'Restore hidden threads',
-                        onPressed: () {
-                          ref.read(hiddenThreadIdsProvider.notifier).state =
-                              const <String>[];
-                        },
-                      ),
-                    ),
-                    if (starredBoards.isNotEmpty) const SizedBox(width: 8),
-                  ],
-                  if (starredBoards.isNotEmpty)
-                    _CatalogBoardTab(
-                      label: 'All Starred (${starredBoards.length})',
-                      selected: showAllStarred,
-                      onTap: () {
-                        ref
-                            .read(libraryServiceProvider)
-                            .openBoard(null, keepThreadAndFilter: true);
-                      },
-                    ),
-                  for (final fav in starredBoards)
-                    _CatalogBoardTab(
-                      label: '/${fav.boardId}/',
-                      selected:
-                          board?.scopedId == '${fav.sourceId}:${fav.boardId}',
-                      onTap: () {
-                        ref
-                            .read(libraryServiceProvider)
-                            .openFavoriteBoard(fav, keepThreadAndFilter: true);
-                      },
-                    ),
-                ],
-              ),
-            ),
-          )
-        else
-          const Divider(height: 1, thickness: 1),
+        const CatalogBoardTabs(),
         if (!showAllStarred && usePaged && board != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: pageNum > 1
-                      ? () => ref.read(boardPageNumberProvider.notifier).state =
-                            pageNum - 1
-                      : null,
-                  icon: const Icon(Icons.chevron_left),
-                  label: const Text('Prev'),
-                ),
-                Flexible(
-                  child: Text(
-                    'Page $pageNum / ${board.pages}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: pageNum < board.pages
-                      ? () => ref.read(boardPageNumberProvider.notifier).state =
-                            pageNum + 1
-                      : null,
-                  icon: const Icon(Icons.chevron_right),
-                  label: const Text('Next'),
-                ),
-              ],
-            ),
-          ),
+          CatalogPageBar(pageCount: board.pages),
         if (showAllStarred &&
             starredFailures.isNotEmpty &&
             !(starredResult?.allFailed ?? false))
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Material(
-              color: Theme.of(
-                context,
-              ).colorScheme.errorContainer.withValues(alpha: 0.35),
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _formatStarredFailureSummary(
-                          starredFailures,
-                          starredTotalBoards,
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _invalidateCatalog(
-                        showAllStarred: showAllStarred,
-                        usePaged: usePaged,
-                      ),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
+          CatalogFailureBar(
+            message: _formatStarredFailureSummary(
+              starredFailures,
+              starredTotalBoards,
             ),
+            onRetry: refresh,
           ),
         if (catalogCacheNotice != null)
           CacheStatusBanner.fromNotice(
             notice: catalogCacheNotice,
             resourceLabel: 'catalog',
-            onRetry: () => _invalidateCatalog(
-              showAllStarred: showAllStarred,
-              usePaged: usePaged,
-            ),
+            onRetry: refresh,
           )
         else if (cachedPaint != null &&
             !threadsAsync.hasValue &&
@@ -665,10 +435,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
               isRevalidating: true,
             ),
             resourceLabel: 'catalog',
-            onRetry: () => _invalidateCatalog(
-              showAllStarred: showAllStarred,
-              usePaged: usePaged,
-            ),
+            onRetry: refresh,
           ),
         Expanded(
           child: viewThreads.when(
@@ -681,12 +448,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 title: userError.title,
                 message: userError.message,
                 actionLabel: userError.canRetry ? 'Retry' : null,
-                onAction: userError.canRetry
-                    ? () => _invalidateCatalog(
-                        showAllStarred: showAllStarred,
-                        usePaged: usePaged,
-                      )
-                    : null,
+                onAction: userError.canRetry ? refresh : null,
               );
             },
             data: (threads) {
@@ -723,10 +485,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       starredTotalBoards,
                     ),
                     actionLabel: 'Retry',
-                    onAction: () => _invalidateCatalog(
-                      showAllStarred: showAllStarred,
-                      usePaged: usePaged,
-                    ),
+                    onAction: refresh,
                   );
                 }
                 final hasFilter = q.isNotEmpty;
@@ -743,10 +502,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       _filterCtrl.clear();
                       ref.read(catalogFilterProvider.notifier).state = '';
                     } else {
-                      _invalidateCatalog(
-                        showAllStarred: showAllStarred,
-                        usePaged: usePaged,
-                      );
+                      refresh();
                     }
                   },
                 );
@@ -793,84 +549,27 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       }
                     }
 
-                    final swipeLeft = ref.watch(catalogSwipeLeftActionProvider);
-                    final swipeRight = ref.watch(
-                      catalogSwipeRightActionProvider,
+                    Widget wrapWithSwipe(Widget child) => SwipeableThread(
+                      key: ValueKey('swipe_${thread.scopedId}_$index'),
+                      onAction: (action) {
+                        switch (action) {
+                          case 'archive':
+                            unawaited(
+                              ref
+                                  .read(archiveProgressProvider.notifier)
+                                  .archiveThread(thread),
+                            );
+                          case 'hide':
+                            onHideThread();
+                          case 'favorite':
+                            onToggleFav();
+                        }
+                      },
+                      child: child,
                     );
 
-                    Future<bool> handleSwipeAction(String action) async {
-                      switch (action) {
-                        case 'archive':
-                          unawaited(
-                            ref
-                                .read(archiveProgressProvider.notifier)
-                                .archiveThread(thread),
-                          );
-                          return false;
-                        case 'hide':
-                          onHideThread();
-                          return false;
-                        case 'favorite':
-                          onToggleFav();
-                          return false;
-                        default:
-                          return false;
-                      }
-                    }
-
-                    Widget wrapWithSwipe(Widget child) {
-                      if (swipeLeft == 'none' && swipeRight == 'none') {
-                        return child;
-                      }
-                      final dir = swipeLeft != 'none' && swipeRight != 'none'
-                          ? DismissDirection.horizontal
-                          : (swipeLeft != 'none'
-                                ? DismissDirection.endToStart
-                                : DismissDirection.startToEnd);
-                      return Dismissible(
-                        key: ValueKey('swipe_${thread.scopedId}_$index'),
-                        direction: dir,
-                        background: Container(
-                          alignment: Alignment.centerLeft,
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Text(
-                            swipeRight.toUpperCase(),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        secondaryBackground: Container(
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Text(
-                            swipeLeft.toUpperCase(),
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        confirmDismiss: (direction) => handleSwipeAction(
-                          direction == DismissDirection.endToStart
-                              ? swipeLeft
-                              : swipeRight,
-                        ),
-                        child: child,
-                      );
-                    }
-
                     if (cardStyle == CatalogCardStyle.fullHeightMedia) {
-                      final row = _TimelineThreadRow(
+                      final row = TimelineThreadRow(
                         thread: thread,
                         attachment: opAttachment,
                         selected: selected,
@@ -889,7 +588,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     if (viewMode == CatalogViewMode.masonryGrid) {
                       return _wrapCatalogPrefetch(
                         thread,
-                        _MediaWallTile(
+                        MediaWallTile(
                           thread: thread,
                           attachment: opAttachment,
                           selected: selected,
@@ -902,7 +601,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     return _wrapCatalogPrefetch(
                       thread,
                       wrapWithSwipe(
-                        _TimelineThreadRow(
+                        TimelineThreadRow(
                           thread: thread,
                           attachment: opAttachment,
                           selected: selected,
@@ -921,8 +620,6 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
                   final bottomPadding =
                       12.0 + MediaQuery.paddingOf(context).bottom;
-                  final isDark =
-                      Theme.of(context).brightness == Brightness.dark;
                   return Stack(
                     children: [
                       AppleStatusBarScroll(
@@ -1033,30 +730,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           left: 0,
                           right: 0,
                           child: Center(
-                            child: FilledButton.icon(
+                            child: RefreshPill(
                               key: const ValueKey('catalog_refresh_pill'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: isDark
-                                    ? const Color(0xFF16181C)
-                                    : const Color(0xFF0F1419),
-                                foregroundColor: Colors.white,
-                                side: BorderSide(
-                                  color: isDark
-                                      ? const Color(0xFF2F3336)
-                                      : Colors.transparent,
-                                ),
-                                elevation: 2,
-                                minimumSize: const Size(0, 38),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                              ),
-                              icon: const Icon(
-                                Icons.arrow_upward_rounded,
-                                size: 16,
-                              ),
-                              label: Text(_pendingPillLabel),
+                              icon: Icons.arrow_upward_rounded,
+                              label: _pendingPillLabel,
                               onPressed: _applyPendingCatalog,
                             ),
                           ),
@@ -1073,622 +750,10 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
   }
 }
 
-class _CatalogBoardTab extends StatelessWidget {
-  const _CatalogBoardTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? colors.onSurface : colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 6),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              height: 3,
-              width: selected ? 32 : 0,
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-List<Widget> _buildStatusBadges(BuildContext context, Thread thread) {
-  final badges = <Widget>[];
-  if (thread.isSticky) {
-    badges.add(
-      const _ThreadStatusBadge(label: 'Sticky', icon: Icons.push_pin_rounded),
-    );
-  }
-  if (thread.isLocked) {
-    badges.add(
-      const _ThreadStatusBadge(label: 'Locked', icon: Icons.lock_rounded),
-    );
-  }
-  if (thread.isArchived) {
-    badges.add(
-      const _ThreadStatusBadge(
-        label: 'Archived',
-        icon: Icons.inventory_2_outlined,
-      ),
-    );
-  }
-  return badges;
-}
-
-class _ThreadStatusBadge extends StatelessWidget {
-  const _ThreadStatusBadge({required this.label, required this.icon});
-
-  final String label;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: colors.onSurfaceVariant),
-        const SizedBox(width: 3),
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceVariant,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-String _formatRelativeBump(DateTime? dt) {
-  if (dt == null) return '';
-  final diff = DateTime.now().difference(dt);
-  if (diff.inSeconds < 60) return 'now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m';
-  if (diff.inHours < 24) return '${diff.inHours}h';
-  if (diff.inDays < 30) return '${diff.inDays}d';
-  return '${(diff.inDays / 30).floor()}mo';
-}
-
-class _ThreadMetaRow extends StatelessWidget {
-  const _ThreadMetaRow({
-    required this.thread,
-    required this.showBoardBadge,
-    this.isLocallyArchived = false,
-  });
-
-  final Thread thread;
-  final bool showBoardBadge;
-  final bool isLocallyArchived;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final metaStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: colors.onSurfaceVariant,
-      fontSize: 13,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return Wrap(
-      spacing: 16,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (showBoardBadge) Text('/${thread.boardId}/', style: metaStyle),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 15,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 4),
-            Text('${thread.replyCount}', style: metaStyle),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.image_outlined,
-              size: 15,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 4),
-            Text('${thread.imageCount}', style: metaStyle),
-          ],
-        ),
-        if (isLocallyArchived)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.inventory_2_outlined,
-                size: 14,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 4),
-              Text('Saved', style: metaStyle),
-            ],
-          ),
-        ..._buildStatusBadges(context, thread),
-      ],
-    );
-  }
-}
-
-/// X-style full-bleed hairline timeline row for a catalog OP thread.
-class _TimelineThreadRow extends StatelessWidget {
-  const _TimelineThreadRow({
-    required this.thread,
-    required this.attachment,
-    required this.selected,
-    required this.isFavorite,
-    required this.isLocallyArchived,
-    required this.showBoardBadge,
-    required this.fullHeightMedia,
-    this.highlightKeywords = const <String>[],
-    required this.onTap,
-    required this.onToggleFavorite,
-    required this.onHide,
-  });
-
-  final Thread thread;
-  final Attachment? attachment;
-  final bool selected;
-  final bool isFavorite;
-  final bool isLocallyArchived;
-  final bool showBoardBadge;
-  final bool fullHeightMedia;
-  final List<String> highlightKeywords;
-  final VoidCallback onTap;
-  final VoidCallback onToggleFavorite;
-  final VoidCallback onHide;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final mediaUrl = attachment?.mediaUrl;
-    final thumbnailUrl = attachment?.thumbnailUrl;
-    final isImage = attachment?.mediaKind == MediaKind.image;
-    final isVideo = attachment?.mediaKind == MediaKind.video;
-    final primaryUrl = fullHeightMedia && isImage
-        ? ((mediaUrl != null && mediaUrl.isNotEmpty) ? mediaUrl : thumbnailUrl)
-        : ((thumbnailUrl != null && thumbnailUrl.isNotEmpty)
-              ? thumbnailUrl
-              : (!isVideo && mediaUrl != null && mediaUrl.isNotEmpty
-                    ? mediaUrl
-                    : null));
-    final width = attachment?.width;
-    final height = attachment?.height;
-    final hasDimensions =
-        width != null && height != null && width > 0 && height > 0;
-    final bumpLabel = _formatRelativeBump(
-      thread.lastModified ?? thread.opPost.timestamp,
-    );
-
-    Widget? mediaSection;
-    if (primaryUrl != null && primaryUrl.isNotEmpty) {
-      mediaSection = LayoutBuilder(
-        builder: (context, constraints) {
-          final maxMediaHeight = fullHeightMedia ? 460.0 : 320.0;
-          final maxWidth =
-              constraints.maxWidth.isFinite && constraints.maxWidth > 0
-              ? constraints.maxWidth
-              : 320.0;
-          final aspect = hasDimensions
-              ? (width / height).clamp(0.45, 2.4)
-              : 16 / 9;
-          var frameWidth = maxWidth;
-          var frameHeight = frameWidth / aspect;
-          if (frameHeight > maxMediaHeight) {
-            frameHeight = maxMediaHeight;
-            if (fullHeightMedia) {
-              frameWidth = frameHeight * aspect;
-            }
-          }
-          if (frameHeight < 120.0) {
-            frameHeight = 120.0;
-          }
-          return Consumer(
-            builder: (context, ref, _) {
-              final blurred = ref.watch(stealthPrivacyModeProvider);
-              final animatedThumbs = ref.watch(
-                animatedCatalogThumbnailsProvider,
-              );
-              final image = (isVideo && attachment != null && animatedThumbs)
-                  ? HoverScrubVideoThumbnail(
-                      attachment: attachment!,
-                      width: frameWidth,
-                      height: frameHeight,
-                      fit: BoxFit.cover,
-                    )
-                  : OrbixaCachedImage(
-                      url: primaryUrl,
-                      fallbackUrl: !isVideo && mediaUrl != primaryUrl
-                          ? mediaUrl
-                          : (thumbnailUrl != primaryUrl ? thumbnailUrl : null),
-                      width: frameWidth,
-                      height: frameHeight,
-                      fit: BoxFit.cover,
-                      errorWidget: Container(
-                        width: frameWidth,
-                        height: frameHeight,
-                        color: colors.surfaceContainer,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.image_not_supported_outlined,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    );
-              return Align(
-                alignment: Alignment.center,
-                child: Container(
-                  width: frameWidth,
-                  height: frameHeight,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colors.outlineVariant),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      StealthImageWrapper(blurred: blurred, child: image),
-                      if (isVideo)
-                        const Positioned(
-                          left: 10,
-                          bottom: 10,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Color(0xB3000000),
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(6),
-                              ),
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.play_arrow_rounded,
-                                    size: 14,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'Video',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      );
-    }
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: Material(
-        color: selected
-            ? colors.onSurface.withValues(alpha: 0.05)
-            : Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              thread.displayTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: colors.onSurface,
-                                height: 1.25,
-                              ),
-                            ),
-                          ),
-                          if (bumpLabel.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '· $bumpLabel',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w400,
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    PopupMenuButton<String>(
-                      icon: Icon(
-                        Icons.more_horiz_rounded,
-                        size: 20,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      tooltip: 'Thread options',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 36,
-                        minHeight: 36,
-                      ),
-                      onSelected: (value) {
-                        if (value == 'favorite') {
-                          onToggleFavorite();
-                        } else if (value == 'hide') {
-                          onHide();
-                        }
-                      },
-                      itemBuilder: (_) => [
-                        PopupMenuItem<String>(
-                          value: 'favorite',
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isFavorite
-                                    ? Icons.bookmark_rounded
-                                    : Icons.bookmark_border_rounded,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                isFavorite
-                                    ? 'Remove from Favorites'
-                                    : 'Save to Favorites',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const PopupMenuItem<String>(
-                          value: 'hide',
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.visibility_off_outlined, size: 18),
-                              SizedBox(width: 8),
-                              Text('Hide thread'),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                if (thread.opPost.commentText.isNotEmpty &&
-                    thread.opPost.commentText.trim() !=
-                        thread.displayTitle.trim()) ...[
-                  const SizedBox(height: 4),
-                  LinkifiedText(
-                    thread.opPost.commentText,
-                    maxLines: fullHeightMedia ? 5 : 3,
-                    overflow: TextOverflow.ellipsis,
-                    highlightKeywords: highlightKeywords,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ],
-                if (mediaSection != null) ...[
-                  const SizedBox(height: 10),
-                  mediaSection,
-                ],
-                const SizedBox(height: 10),
-                _ThreadMetaRow(
-                  thread: thread,
-                  showBoardBadge: showBoardBadge,
-                  isLocallyArchived: isLocallyArchived,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Tight X profile-media style grid tile: no card chrome, no bookmark overlay.
-class _MediaWallTile extends StatelessWidget {
-  const _MediaWallTile({
-    required this.thread,
-    required this.attachment,
-    required this.selected,
-    this.isLocallyArchived = false,
-    required this.onTap,
-  });
-
-  final Thread thread;
-  final Attachment? attachment;
-  final bool selected;
-  final bool isLocallyArchived;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final thumbnailUrl = attachment?.thumbnailUrl;
-    final mediaUrl = attachment?.mediaUrl;
-    final isVideo = attachment?.mediaKind == MediaKind.video;
-    final primaryUrl = (thumbnailUrl != null && thumbnailUrl.isNotEmpty)
-        ? thumbnailUrl
-        : (!isVideo && mediaUrl != null && mediaUrl.isNotEmpty
-              ? mediaUrl
-              : null);
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final imageHeight = catalogCardImageHeight(
-              cardWidth: constraints.maxWidth,
-              attachment: attachment,
-            );
-            return Container(
-              height: imageHeight,
-              decoration: BoxDecoration(
-                border: selected
-                    ? Border.all(color: colors.primary, width: 2)
-                    : null,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (primaryUrl != null)
-                    Consumer(
-                      builder: (context, ref, _) {
-                        final blurred = ref.watch(stealthPrivacyModeProvider);
-                        final animatedThumbs = ref.watch(
-                          animatedCatalogThumbnailsProvider,
-                        );
-                        final thumb =
-                            (isVideo && attachment != null && animatedThumbs)
-                            ? HoverScrubVideoThumbnail(
-                                attachment: attachment!,
-                                width: double.infinity,
-                                height: imageHeight,
-                                fit: BoxFit.cover,
-                              )
-                            : OrbixaCachedImage(
-                                url: primaryUrl,
-                                fallbackUrl: !isVideo ? mediaUrl : null,
-                                width: double.infinity,
-                                height: imageHeight,
-                                fit: BoxFit.cover,
-                                errorWidget: Container(
-                                  color: colors.surfaceContainer,
-                                  alignment: Alignment.center,
-                                  child: Icon(
-                                    Icons.image_not_supported_outlined,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              );
-                        return StealthImageWrapper(
-                          blurred: blurred,
-                          child: thumb,
-                        );
-                      },
-                    )
-                  else
-                    Container(
-                      color: colors.surfaceContainer,
-                      padding: const EdgeInsets.all(8),
-                      alignment: Alignment.bottomLeft,
-                      child: Text(
-                        thread.displayTitle,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  if (isVideo)
-                    const Positioned(
-                      left: 6,
-                      bottom: 6,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Color(0xB3000000),
-                          borderRadius: BorderRadius.all(Radius.circular(4)),
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          child: Icon(
-                            Icons.play_arrow_rounded,
-                            size: 14,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (isLocallyArchived || thread.isArchived)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
+/// What the saved copy of the feed was read for.
+typedef _SavedCopyKey = ({
+  String viewKey,
+  List<Favorite>? boards,
+  List<ImageboardSource> sources,
+  ImageboardSource? source,
+});
