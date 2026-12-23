@@ -14,7 +14,6 @@ import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../app/widgets/orbixa_status_view.dart';
-import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../platform/device_performance.dart';
 import '../media/media_route.dart';
@@ -426,7 +425,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     unawaited(_refreshActiveThread());
   }
 
-  void _showNewReplies(String firstNewPostId) {
+  void _showNewReplies() {
+    final firstNewPostId = _firstNewPostId;
+    if (firstNewPostId == null) return;
     _applyPendingReplies();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_jumpToPost(firstNewPostId));
@@ -706,7 +707,17 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               isSavedCopy: _overrideThread != null,
               onRefresh: () => unawaited(_refreshActiveThread()),
               onScrollTo: _scrollTo,
+              mediaOnly: _mediaOnlyFilter,
+              onToggleMediaOnly: () =>
+                  setState(() => _mediaOnlyFilter = !_mediaOnlyFilter),
+              newReplyCount: _firstNewPostId == null ? 0 : _newRepliesCount,
+              onShowNewReplies: _showNewReplies,
             ),
+            if (_isolatedRootPostId case final rootPostId?)
+              ReplyChainBar(
+                rootPostId: rootPostId,
+                onExit: () => setState(() => _isolatedRootPostId = null),
+              ),
             if (hiddenCount > 0)
               HiddenPostsBar(
                 count: hiddenCount,
@@ -749,7 +760,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         mediaCount > 0 &&
         !seenTips.contains('thread_minimap');
     final archiveProgress = ref.watch(archiveProgressProvider);
-    final firstNewPostId = _firstNewPostId;
 
     return Stack(
       children: [
@@ -765,7 +775,13 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   controller: _scrollController,
                   child: OrbixaRefreshIndicator(
                     onRefresh: _refreshActiveThread,
-                    child: _buildList(view, posts, mediaCount, showRail),
+                    child: _buildList(
+                      view,
+                      posts,
+                      mediaCount,
+                      showRail,
+                      bottomGap: archiveProgress == null ? 12 : 76,
+                    ),
                   ),
                 ),
               ),
@@ -789,32 +805,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   [...seenTips, 'thread_minimap'],
             ),
           ),
-        if (_newRepliesCount > 0 && firstNewPostId != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 10,
-            child: Center(
-              child: RefreshPill(
-                key: const ValueKey('thread_refresh_pill'),
-                icon: Icons.arrow_downward_rounded,
-                label: '$_newRepliesCount new replies',
-                onPressed: () => _showNewReplies(firstNewPostId),
-              ),
-            ),
-          ),
-        Positioned(
-          left: 12,
-          bottom: 12 + MediaQuery.paddingOf(context).bottom,
-          child: ThreadReadingControlsBar(
-            mediaOnly: _mediaOnlyFilter,
-            isolatedRootPostId: _isolatedRootPostId,
-            onToggleMediaOnly: () =>
-                setState(() => _mediaOnlyFilter = !_mediaOnlyFilter),
-            onClearIsolatedChain: () =>
-                setState(() => _isolatedRootPostId = null),
-          ),
-        ),
         if (archiveProgress != null)
           Positioned(
             right: 14,
@@ -835,8 +825,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     ThreadView view,
     List<Post> posts,
     int mediaCount,
-    bool showRail,
-  ) {
+    bool showRail, {
+    required double bottomGap,
+  }) {
     final highlightedKeywords = ref.watch(highlightedKeywordsProvider);
     final thread = view.thread;
     final links = ref.watch(threadLinksProvider);
@@ -871,9 +862,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         0,
         0,
         showRail ? 4 : 0,
-        76 +
-            MediaQuery.paddingOf(context).bottom +
-            (_newRepliesCount > 0 ? 56.0 : 0.0),
+        bottomGap + MediaQuery.paddingOf(context).bottom,
       ),
       itemCount: posts.length,
       separatorBuilder: (_, _) => const Divider(height: 1, thickness: 1),
