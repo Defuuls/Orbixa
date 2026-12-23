@@ -30,7 +30,7 @@ class RefreshPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
       icon: Icon(icon, size: 16),
-      label: Text(label),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       onPressed: onPressed,
     );
   }

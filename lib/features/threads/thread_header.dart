@@ -106,29 +106,31 @@ class ThreadHeader extends ConsumerWidget {
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: _titleHeight),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  thread.displayTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              if (newReplyCount > 0) ...[
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: _titleHeight,
-                  child: RefreshPill(
-                    key: const ValueKey('thread_refresh_pill'),
-                    icon: Icons.arrow_downward_rounded,
-                    label: newRepliesLabel(newReplyCount),
-                    onPressed: onShowNewReplies,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    thread.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                if (newReplyCount > 0)
+                  Container(
+                    height: _titleHeight,
+                    padding: const EdgeInsets.only(left: 8),
+                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                    child: RefreshPill(
+                      key: const ValueKey('thread_refresh_pill'),
+                      icon: Icons.arrow_downward_rounded,
+                      label: newRepliesLabel(newReplyCount),
+                      onPressed: onShowNewReplies,
+                    ),
+                  ),
               ],
-            ],
+            ),
           ),
         ),
         Wrap(
@@ -286,15 +288,15 @@ class ThreadHeader extends ConsumerWidget {
         children: [
           titleRow,
           const SizedBox(height: 4),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(children: actions),
-                ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisSize: MainAxisSize.min, children: actions),
               ),
-              const SizedBox(width: 8),
               FilterChip(
                 selected: mediaOnly,
                 showCheckmark: false,
