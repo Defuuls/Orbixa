@@ -292,11 +292,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> with _RememberedPage {
 
   @override
   Widget build(BuildContext context) => _PhonePage(
-    builder: (_) => ThreadPane(
-      thread: _summary,
-      onBrowseSubscribedBoard: () =>
-          _goToPickedBoard(context, ref, AppTab.home),
-    ),
+    builder: (_) => ThreadPane(thread: _summary, showTitle: false),
   );
 }
 

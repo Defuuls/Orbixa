@@ -284,13 +284,16 @@ class _PostAuthorLine extends ConsumerWidget {
                   style: detail,
                 ),
               if (posterId.isNotEmpty) Text('ID:$posterId', style: detail),
-              PostAge(post.timestamp),
-              Text(
-                'No.${post.postId}',
-                style: detail?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              // The first post has its date and number below the text.
+              if (!post.isOp) ...[
+                PostAge(post.timestamp),
+                Text(
+                  'No.${post.postId}',
+                  style: detail?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

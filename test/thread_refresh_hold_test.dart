@@ -215,14 +215,23 @@ void main() {
           ...comments,
           for (var i = 1; i <= 12; i++) 'Arrived $i',
         ]);
-        await tester.tap(find.byTooltip('Refresh Thread'));
+        final refresh = find.byTooltip('Refresh Thread');
+        if (refresh.evaluate().isNotEmpty) {
+          await tester.tap(refresh);
+        } else {
+          await tester.tap(find.byTooltip('Thread tools'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Refresh Thread'));
+        }
         await tester.pumpAndSettle();
 
         final posts = tester.getRect(find.byType(ListView));
         expect(posts, before);
         for (final control in [
           find.byKey(const ValueKey('thread_refresh_pill')),
-          find.byType(FilterChip),
+          find.byTooltip('Media only'),
+          find.byTooltip('Bookmark').first,
+          find.byTooltip('Thread tools'),
         ]) {
           expect(control.hitTestable(), findsOneWidget);
           final rect = tester.getRect(control);

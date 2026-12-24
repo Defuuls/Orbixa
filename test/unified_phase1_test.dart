@@ -626,8 +626,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
-        expect(find.text('Live'), findsOneWidget);
-        expect(find.textContaining('Archive · 1.5 MB'), findsOneWidget);
+        expect(find.textContaining('· Live'), findsOneWidget);
+        await tester.tap(find.byTooltip('Thread tools'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Archive Thread (1.5 MB)'), findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(find.byTooltip('Refresh Thread'), findsOneWidget);
 
         // Toggle offlineOnlyProvider to true

@@ -445,10 +445,16 @@ void main() {
       expect(location(tester), '/starred');
     });
 
-    testWidgets('a chip in a thread opens that board', (tester) async {
-      await open(tester, at: '/thread/fourchan/g/100', starred: const [_g, _v]);
-      await tester.tap(find.widgetWithText(ChoiceChip, '/v/'));
-      await tester.pumpAndSettle();
+    testWidgets('a thread leaves starred boards to the drawer', (tester) async {
+      await open(
+        tester,
+        at: '/starred/thread/fourchan/g/100',
+        starred: const [_g, _v],
+      );
+      expect(find.byType(ChoiceChip), findsNothing);
+      await back(tester);
+      await openDrawer(tester);
+      await tapText(tester, 'Video Games');
       expect(location(tester), '/board/fourchan/v');
       expect(find.byType(ThreadPane), findsNothing);
     });

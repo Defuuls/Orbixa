@@ -112,11 +112,9 @@ void main() {
 
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
-    expectTappable(
-      find.text('All Starred (2)'),
-      reason: 'Starred boards in a thread',
-    );
     expectTappable(find.byTooltip('Bookmark'), reason: 'Bookmark');
+    expectTappable(find.byTooltip('Media only'), reason: 'Media only');
+    expectTappable(find.byTooltip('Thread tools'), reason: 'Thread menu');
 
     await tester.tap(find.text('Media').last);
     await tester.pumpAndSettle();

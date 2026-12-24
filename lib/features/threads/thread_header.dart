@@ -10,7 +10,7 @@ import '../../app/providers.dart';
 import '../../app/widgets/refresh_pill.dart';
 import 'thread_refresh.dart';
 
-/// Title, counts and tools above the posts of a thread.
+/// One row above the posts of a thread: its counts, a few buttons and a menu.
 class ThreadHeader extends ConsumerWidget {
   const ThreadHeader({
     super.key,
@@ -24,6 +24,7 @@ class ThreadHeader extends ConsumerWidget {
     required this.onToggleMediaOnly,
     required this.newReplyCount,
     required this.onShowNewReplies,
+    this.showTitle = true,
   });
 
   final Thread thread;
@@ -43,13 +44,23 @@ class ThreadHeader extends ConsumerWidget {
   final bool mediaOnly;
   final VoidCallback onToggleMediaOnly;
 
-  /// Replies that wait to be shown. The button for them sits beside the title,
-  /// so it covers no post and moves none when it appears.
+  /// Replies that wait to be shown. The button for them takes the place of the
+  /// summary where there is little room, so it covers no post and moves none.
   final int newReplyCount;
   final VoidCallback onShowNewReplies;
 
+  /// Whether the title shows here. A phone page has it in the bar above.
+  final bool showTitle;
+
   /// Room for the new replies button, kept when there is none.
-  static const double _titleHeight = 48;
+  static const double _height = 48;
+
+  /// From here on, "Refresh" has its own button. Below, pulling the list down
+  /// does the same, and the menu has it too.
+  static const double _wideWidth = 480;
+
+  /// Below this the buttons go under the summary.
+  static const double _narrowWidth = 240;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,6 +71,7 @@ class ThreadHeader extends ConsumerWidget {
     final archiveProgress = ref.watch(archiveProgressProvider);
     final autoRefresh = ref.watch(threadAutoRefreshProvider);
     final offlineOnly = ref.watch(offlineOnlyProvider);
+    final archivesEnabled = ref.watch(archivesEnabledProvider);
     final matchingSnap = ref
         .watch(archiveSnapshotsProvider)
         .where(
@@ -90,227 +102,250 @@ class ThreadHeader extends ConsumerWidget {
     }
 
     final metaParts = <String>[
-      '/${thread.boardId}/ #${thread.threadId}',
       '${thread.posts.length} posts',
       '${attachments.length} media',
-      if (estimatedBytes > 0) 'Archive · ${formatBytes(estimatedBytes)}',
     ];
 
     final metaStyle = Theme.of(
       context,
     ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
 
-    final titleRow = Column(
+    final summary = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: _titleHeight),
-          child: LayoutBuilder(
-            builder: (context, constraints) => Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    thread.displayTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                if (newReplyCount > 0)
-                  Container(
-                    padding: const EdgeInsets.only(left: 8),
-                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                    child: RefreshPill(
-                      key: const ValueKey('thread_refresh_pill'),
-                      icon: Icons.arrow_downward_rounded,
-                      label: newRepliesLabel(newReplyCount),
-                      onPressed: onShowNewReplies,
-                    ),
-                  ),
-              ],
-            ),
+        if (showTitle)
+          Text(
+            thread.displayTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        Text(
+          [
+            ...metaParts,
+            statePillLabel,
+            if ((isLocallyArchived || thread.isArchived) &&
+                statePillLabel != 'Archived')
+              'Archived',
+          ].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: metaStyle,
+        ),
+      ],
+    );
+    final newReplies = newReplyCount == 0
+        ? null
+        : RefreshPill(
+            key: const ValueKey('thread_refresh_pill'),
+            icon: Icons.arrow_downward_rounded,
+            label: newRepliesLabel(newReplyCount),
+            onPressed: onShowNewReplies,
+          );
+
+    void archive() => unawaited(
+      ref.read(archiveProgressProvider.notifier).archiveThread(thread),
+    );
+
+    Future<void> preserve(ArchivePreservationMode mode) async {
+      final svc = ref.read(archiveServiceProvider);
+      await svc.preserveThread(thread, mode: mode);
+      ref.read(archiveSnapshotsProvider.notifier).state = svc
+          .getLocalSnapshots();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            mode == ArchivePreservationMode.completeLocalArchive
+                ? 'Complete local archive saved'
+                : 'Thread snapshot saved locally',
           ),
         ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              metaParts.join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: metaStyle,
+      );
+    }
+
+    void downloadAll() {
+      final svc = ref.read(downloadServiceProvider);
+      final queued = svc.enqueueThreadBatch(thread);
+      ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Queued ${queued.length} attachments')),
+      );
+    }
+
+    PopupMenuItem<VoidCallback> item(
+      String label,
+      VoidCallback onSelected, {
+      bool enabled = true,
+    }) =>
+        PopupMenuItem(value: onSelected, enabled: enabled, child: Text(label));
+
+    final menu = PopupMenuButton<VoidCallback>(
+      tooltip: 'Thread tools',
+      icon: const Icon(Icons.more_horiz_rounded, size: 22),
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        item(
+          offlineOnly
+              ? 'Refresh unavailable in Offline Mode'
+              : 'Refresh Thread',
+          onRefresh,
+          enabled: !offlineOnly,
+        ),
+        item(
+          offlineOnly
+              ? 'Auto-refresh unavailable in Offline Mode'
+              : (autoRefresh ? 'Disable auto-refresh' : 'Auto-refresh (45s)'),
+          () =>
+              ref.read(threadAutoRefreshProvider.notifier).state = !autoRefresh,
+          enabled: !offlineOnly,
+        ),
+        item('Jump to Top', () => onScrollTo(0)),
+        item('Jump to Bottom', () => onScrollTo(double.infinity)),
+        const PopupMenuDivider(),
+        item(
+          estimatedBytes > 0
+              ? 'Archive Thread (${formatBytes(estimatedBytes)})'
+              : 'Archive Thread',
+          archive,
+          enabled: !(archiveProgress?.isRunning ?? false),
+        ),
+        if (archivesEnabled) ...[
+          item(
+            'Save Thread Snapshot',
+            () => unawaited(preserve(ArchivePreservationMode.threadSnapshot)),
+          ),
+          item(
+            'Save Complete Archive (+ Media)',
+            () => unawaited(
+              preserve(ArchivePreservationMode.completeLocalArchive),
             ),
-            Text(' · ', style: metaStyle),
-            Text(statePillLabel, style: metaStyle),
-            if ((isLocallyArchived || thread.isArchived) &&
-                statePillLabel != 'Archived') ...[
-              Text(' · ', style: metaStyle),
-              Text('Archived', style: metaStyle),
-            ],
-          ],
+          ),
+        ],
+        item(
+          'Download All Media',
+          downloadAll,
+          enabled: attachments.isNotEmpty,
         ),
       ],
     );
 
-    final actions = <Widget>[
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: Icon(
-          Icons.refresh_rounded,
-          size: 20,
-          color: offlineOnly
-              ? colors.onSurfaceVariant.withValues(alpha: 0.4)
-              : colors.onSurfaceVariant,
-        ),
-        tooltip: offlineOnly
-            ? 'Refresh unavailable in Offline Mode'
-            : 'Refresh Thread',
-        onPressed: offlineOnly ? null : () => onRefresh(),
+    Widget button({
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback? onPressed,
+      bool? isOn,
+    }) => IconButton(
+      visualDensity: VisualDensity.compact,
+      isSelected: isOn,
+      icon: Icon(
+        icon,
+        size: 20,
+        color: onPressed == null
+            ? colors.onSurfaceVariant.withValues(alpha: 0.4)
+            : (isOn ?? false)
+            ? colors.primary
+            : colors.onSurfaceVariant,
       ),
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: Icon(
-          isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
-          size: 20,
-          color: isBookmarked ? colors.primary : colors.onSurfaceVariant,
-        ),
-        tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
-        onPressed: () => toggleBookmark(context, ref, thread),
-      ),
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        icon: Icon(
-          isLocallyArchived
-              ? Icons.inventory_2_rounded
-              : Icons.archive_outlined,
-          size: 22,
-          color: isLocallyArchived ? colors.primary : null,
-        ),
-        tooltip: 'Archive Thread',
-        onPressed: (archiveProgress?.isRunning ?? false)
-            ? null
-            : () {
-                unawaited(
-                  ref
-                      .read(archiveProgressProvider.notifier)
-                      .archiveThread(thread),
-                );
-              },
-      ),
-      if (ref.watch(archivesEnabledProvider))
-        PopupMenuButton<ArchivePreservationMode>(
-          icon: const Icon(Icons.save_alt_rounded),
-          tooltip: 'Preserve Thread',
-          onSelected: (mode) async {
-            final svc = ref.read(archiveServiceProvider);
-            await svc.preserveThread(thread, mode: mode);
-            ref.read(archiveSnapshotsProvider.notifier).state = svc
-                .getLocalSnapshots();
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    mode == ArchivePreservationMode.completeLocalArchive
-                        ? 'Complete local archive saved'
-                        : 'Thread snapshot saved locally',
-                  ),
-                ),
-              );
-            }
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(
-              value: ArchivePreservationMode.threadSnapshot,
-              child: Text('Save Thread Snapshot'),
-            ),
-            PopupMenuItem(
-              value: ArchivePreservationMode.completeLocalArchive,
-              child: Text('Save Complete Archive (+ Media)'),
-            ),
-          ],
-        ),
-      PopupMenuButton<String>(
-        tooltip: 'Thread tools',
-        icon: const Icon(Icons.more_horiz_rounded, size: 22),
-        onSelected: (value) {
-          switch (value) {
-            case 'top':
-              onScrollTo(0);
-            case 'bottom':
-              onScrollTo(double.infinity);
-            case 'auto':
-              if (offlineOnly) return;
-              ref.read(threadAutoRefreshProvider.notifier).state = !autoRefresh;
-            case 'download':
-              if (attachments.isEmpty) return;
-              final svc = ref.read(downloadServiceProvider);
-              final queued = svc.enqueueThreadBatch(thread);
-              ref.read(downloadsListProvider.notifier).state = svc.getQueue();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Queued ${queued.length} attachments')),
-              );
-          }
-        },
-        itemBuilder: (_) => [
-          const PopupMenuItem(value: 'top', child: Text('Jump to Top')),
-          const PopupMenuItem(value: 'bottom', child: Text('Jump to Bottom')),
-          PopupMenuItem(
-            value: 'auto',
-            enabled: !offlineOnly,
-            child: Text(
-              offlineOnly
-                  ? 'Auto-refresh unavailable in Offline Mode'
-                  : (autoRefresh
-                        ? 'Disable auto-refresh'
-                        : 'Auto-refresh (45s)'),
-            ),
-          ),
-          PopupMenuItem(
-            value: 'download',
-            enabled: attachments.isNotEmpty,
-            child: const Text('Download All Media'),
-          ),
-        ],
-      ),
-    ];
+      tooltip: tooltip,
+      onPressed: onPressed,
+    );
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(color: Theme.of(context).dividerColor),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          titleRow,
-          const SizedBox(height: 4),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= _wideWidth;
+          final isNarrow = constraints.maxWidth < _narrowWidth;
+          final info = ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _height),
+            child: isWide
+                ? Row(
+                    children: [
+                      Expanded(child: summary),
+                      if (newReplies != null) ...[
+                        const SizedBox(width: 8),
+                        newReplies,
+                      ],
+                    ],
+                  )
+                : Stack(
+                    alignment: AlignmentDirectional.centerStart,
+                    children: [
+                      Visibility(
+                        visible: newReplies == null,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: summary,
+                      ),
+                      ?newReplies,
+                    ],
+                  ),
+          );
+          final buttons = Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(mainAxisSize: MainAxisSize.min, children: actions),
-              ),
-              FilterChip(
-                selected: mediaOnly,
-                showCheckmark: false,
-                avatar: Icon(
-                  Icons.perm_media_outlined,
-                  size: 16,
-                  color: mediaOnly ? colors.primary : colors.onSurfaceVariant,
+              if (isWide)
+                button(
+                  icon: Icons.refresh_rounded,
+                  tooltip: offlineOnly
+                      ? 'Refresh unavailable in Offline Mode'
+                      : 'Refresh Thread',
+                  onPressed: offlineOnly ? null : onRefresh,
                 ),
-                label: const Text('Media only'),
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) => onToggleMediaOnly(),
+              button(
+                icon: isBookmarked
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_add_outlined,
+                tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
+                isOn: isBookmarked,
+                onPressed: () => toggleBookmark(context, ref, thread),
               ),
+              button(
+                icon: mediaOnly
+                    ? Icons.perm_media_rounded
+                    : Icons.perm_media_outlined,
+                tooltip: mediaOnly ? 'Show all posts' : 'Media only',
+                isOn: mediaOnly,
+                onPressed: onToggleMediaOnly,
+              ),
+              menu,
             ],
-          ),
-        ],
+          );
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: info,
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: buttons,
+                ),
+              ],
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.only(left: 16, right: 8),
+            child: Row(
+              children: [
+                Expanded(child: info),
+                const SizedBox(width: 4),
+                buttons,
+              ],
+            ),
+          );
+        },
       ),
     );
   }

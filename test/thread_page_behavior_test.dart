@@ -136,8 +136,7 @@ void main() {
   group('header', () {
     testWidgets('sums up the thread', (tester) async {
       await open(tester, _chain);
-      expect(find.text('/g/ #100 · 4 posts · 1 media'), findsOneWidget);
-      expect(find.text('Live'), findsOneWidget);
+      expect(find.text('4 posts · 1 media · Live'), findsOneWidget);
       expect(find.text('3 Replies', findRichText: true), findsOneWidget);
     });
 
@@ -192,12 +191,12 @@ void main() {
       tester,
     ) async {
       await open(tester, _chain);
-      await tester.tap(find.text('Media only'));
+      await tester.tap(find.byTooltip('Media only'));
       await settle(tester);
       expect(body('My rack'), findsOneWidget);
       expect(body('What are you running?'), findsNothing);
 
-      await tester.tap(find.text('Media only'));
+      await tester.tap(find.byTooltip('Show all posts'));
       await settle(tester);
       expect(body('What are you running?'), findsOneWidget);
     });
@@ -228,7 +227,7 @@ void main() {
 
     testWidgets('opening another thread clears the filters', (tester) async {
       await open(tester, _chain);
-      await tester.tap(find.text('Media only'));
+      await tester.tap(find.byTooltip('Media only'));
       await settle(tester);
       expect(body('What are you running?'), findsNothing);
 

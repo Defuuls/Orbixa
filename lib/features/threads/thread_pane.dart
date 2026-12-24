@@ -21,7 +21,6 @@ import 'post_preview.dart';
 import 'post_row.dart';
 import 'pruned_thread_view.dart';
 import 'seen_media.dart';
-import 'subscribed_boards_bar.dart';
 import 'thread_header.dart';
 import 'thread_minimap_rail.dart';
 import 'thread_pills.dart';
@@ -63,16 +62,9 @@ class SelectedThreadPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final thread = ref.watch(selectedThreadSummaryProvider);
     if (thread != null) return ThreadPane(thread: thread);
-    return const Column(
-      children: [
-        SubscribedBoardsBar(),
-        Expanded(
-          child: OrbixaStatusView(
-            icon: Icons.forum_outlined,
-            message: 'Select a thread from the catalog to read.',
-          ),
-        ),
-      ],
+    return const OrbixaStatusView(
+      icon: Icons.forum_outlined,
+      message: 'Select a thread from the catalog to read.',
     );
   }
 }
@@ -82,14 +74,14 @@ class SelectedThreadPane extends ConsumerWidget {
 /// Each thread gets its own state: showing another thread in the same place
 /// starts over instead of carrying anything across.
 class ThreadPane extends ConsumerStatefulWidget {
-  ThreadPane({required this.thread, this.onBrowseSubscribedBoard})
+  ThreadPane({required this.thread, this.showTitle = true})
     : super(key: ValueKey('thread:${thread.scopedId}'));
 
   /// What is known about the thread before its posts load, at least its ids.
   final Thread thread;
 
-  /// Called after a subscribed-board chip selects a board and leaves this thread.
-  final VoidCallback? onBrowseSubscribedBoard;
+  /// Whether the title shows above the posts. A phone page has it in its bar.
+  final bool showTitle;
 
   @override
   ConsumerState<ThreadPane> createState() => _ThreadPaneState();
@@ -521,75 +513,65 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         : paintedThreadAsync;
 
     if (_overrideThread != null) {
-      return _withSubscribedBoards(_buildThread(_overrideThread!));
+      return _buildThread(_overrideThread!);
     }
 
-    return _withSubscribedBoards(
-      viewThreadAsync.when(
-        skipLoadingOnReload:
-            viewThreadAsync.retrying ||
-            (_holdUntilApply && _heldThread != null),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) {
-          final userError = describeOrbixaError(err, resource: 'thread');
-          if (userError.kind == OrbixaErrorKind.notFound) {
-            return PrunedThreadView(
-              summary: summary,
-              error: userError,
-              onOpen: _openSavedCopy,
-            );
-          }
-          return OrbixaStatusView(
-            icon: userError.kind == OrbixaErrorKind.rateLimited
-                ? Icons.hourglass_top_rounded
-                : Icons.cloud_off_rounded,
-            title: userError.title,
-            message: userError.message,
-            actionLabel: userError.canRetry ? 'Retry' : null,
-            onAction: userError.canRetry
-                ? () => ref.invalidate(threadProvider(_key))
-                : null,
+    return viewThreadAsync.when(
+      skipLoadingOnReload:
+          viewThreadAsync.retrying || (_holdUntilApply && _heldThread != null),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) {
+        final userError = describeOrbixaError(err, resource: 'thread');
+        if (userError.kind == OrbixaErrorKind.notFound) {
+          return PrunedThreadView(
+            summary: summary,
+            error: userError,
+            onOpen: _openSavedCopy,
           );
-        },
-        data: (thread) {
-          if (thread == null) {
-            return OrbixaStatusView(
-              icon: Icons.search_off_rounded,
-              message: 'Thread not found.',
-              actionLabel: 'Retry',
-              onAction: () => ref.invalidate(threadProvider(_key)),
-            );
-          }
-          final notice =
-              threadNotice ??
-              ((!threadAsync.hasValue &&
-                      !threadAsync.hasError &&
-                      cachedThread != null)
-                  ? CacheNotice(
-                      cachedAt:
-                          cachedThread.lastModified ??
-                          cachedThread.opPost.timestamp,
-                      liveError: const OrbixaUserError(
-                        kind: OrbixaErrorKind.unknown,
-                        title: 'Checking for updates',
-                        message:
-                            'Showing the last saved copy while Orbixa reloads this view.',
-                      ),
-                      isRevalidating: true,
-                    )
-                  : null);
-          return _buildThread(thread, cacheNotice: notice);
-        },
-      ),
+        }
+        return OrbixaStatusView(
+          icon: userError.kind == OrbixaErrorKind.rateLimited
+              ? Icons.hourglass_top_rounded
+              : Icons.cloud_off_rounded,
+          title: userError.title,
+          message: userError.message,
+          actionLabel: userError.canRetry ? 'Retry' : null,
+          onAction: userError.canRetry
+              ? () => ref.invalidate(threadProvider(_key))
+              : null,
+        );
+      },
+      data: (thread) {
+        if (thread == null) {
+          return OrbixaStatusView(
+            icon: Icons.search_off_rounded,
+            message: 'Thread not found.',
+            actionLabel: 'Retry',
+            onAction: () => ref.invalidate(threadProvider(_key)),
+          );
+        }
+        final notice =
+            threadNotice ??
+            ((!threadAsync.hasValue &&
+                    !threadAsync.hasError &&
+                    cachedThread != null)
+                ? CacheNotice(
+                    cachedAt:
+                        cachedThread.lastModified ??
+                        cachedThread.opPost.timestamp,
+                    liveError: const OrbixaUserError(
+                      kind: OrbixaErrorKind.unknown,
+                      title: 'Checking for updates',
+                      message:
+                          'Showing the last saved copy while Orbixa reloads this view.',
+                    ),
+                    isRevalidating: true,
+                  )
+                : null);
+        return _buildThread(thread, cacheNotice: notice);
+      },
     );
   }
-
-  Widget _withSubscribedBoards(Widget child) => Column(
-    children: [
-      SubscribedBoardsBar(onBrowse: widget.onBrowseSubscribedBoard),
-      Expanded(child: child),
-    ],
-  );
 
   /// Restores the reading position and counts posts added since the last
   /// build.
@@ -712,6 +694,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   setState(() => _mediaOnlyFilter = !_mediaOnlyFilter),
               newReplyCount: _firstNewPostId == null ? 0 : _newRepliesCount,
               onShowNewReplies: _showNewReplies,
+              showTitle: widget.showTitle,
             ),
             if (_isolatedRootPostId case final rootPostId?)
               ReplyChainBar(
