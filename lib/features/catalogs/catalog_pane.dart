@@ -12,8 +12,10 @@ import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../platform/device_performance.dart';
+import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../app/widgets/post_layout.dart';
 import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../media/orbixa_cached_image.dart';
@@ -544,7 +546,25 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     ),
                     IconButton(
                       isSelected: showTools,
-                      icon: const Icon(Icons.tune_rounded, size: 22),
+                      icon: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(Icons.tune_rounded, size: 22),
+                          if (filter.isNotEmpty)
+                            Positioned(
+                              right: -2,
+                              top: -2,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: OrbixaTheme.accentBlue,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                       tooltip: showTools
                           ? 'Close filter and layout'
                           : 'Filter and layout',
@@ -707,6 +727,19 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           ...current,
                           thread.scopedId,
                         ];
+                        showOrbixaSnackBar(
+                          context,
+                          'Thread hidden',
+                          undoLabel: 'Undo',
+                          onUndo: () {
+                            ref
+                                .read(hiddenThreadIdsProvider.notifier)
+                                .state = ref
+                                .read(hiddenThreadIdsProvider)
+                                .where((id) => id != thread.scopedId)
+                                .toList();
+                          },
+                        );
                       }
                     }
 

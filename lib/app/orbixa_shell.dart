@@ -525,6 +525,62 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
+  Widget _buildDownloadBanner(BuildContext context) {
+    final tasks = ref.watch(downloadsListProvider);
+    final active = tasks
+        .where(
+          (t) =>
+              t.status == DownloadStatus.queued ||
+              t.status == DownloadStatus.downloading,
+        )
+        .toList();
+    if (active.isEmpty) return const SizedBox.shrink();
+    final total = tasks.length;
+    final done = tasks
+        .where((t) => t.status == DownloadStatus.completed)
+        .length;
+    final current = (done + 1).clamp(1, total);
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => _openMediaSection(2),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer,
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Downloading $current of $total',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: colors.onSurface),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Shows which privacy switches are on, and opens the drawer that holds them.
   Widget _buildPhoneStatusButton() {
     final stealth = ref.watch(stealthPrivacyModeProvider);
@@ -625,11 +681,15 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ],
       );
     }
-    return Text(
-      'Post',
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.titleMedium,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => ref.read(threadHeaderTapProvider.notifier).state++,
+      child: Text(
+        'Post',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
     );
   }
 
@@ -848,6 +908,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                           Column(
                             children: [
                               _buildWhatsNewBanner(context),
+                              _buildDownloadBanner(context),
                               Expanded(
                                 child: PhonePagesScope(
                                   visible: true,
@@ -1272,6 +1333,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   child: Column(
                     children: [
                       _buildWhatsNewBanner(context),
+                      _buildDownloadBanner(context),
                       Expanded(child: sectionBody),
                     ],
                   ),

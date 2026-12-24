@@ -44,6 +44,26 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
   }
 
   Future<void> _clearCache() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear Image Cache?'),
+        content: const Text(
+          'Cached thumbnails and temporary images will be removed. Your saved downloads stay.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Clear Cache'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     await clearOrbixaMediaCache(ref);
     if (!mounted) return;
     setState(() => _cacheSizeBytes = 0);

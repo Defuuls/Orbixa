@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
@@ -41,7 +42,7 @@ class PostRowActions {
 }
 
 /// One post of a thread: author line, quotes, text, media and replies.
-class PostRow extends StatelessWidget {
+class PostRow extends ConsumerWidget {
   const PostRow({
     super.key,
     required this.post,
@@ -80,7 +81,9 @@ class PostRow extends StatelessWidget {
   final PostRowActions actions;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final compact = ref.watch(postSpacingModeProvider) == 'compact';
+    final readingScale = ref.watch(readingTextScaleProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final subject = post.subject?.trim() ?? '';
@@ -124,8 +127,12 @@ class PostRow extends StatelessWidget {
           : const BoxDecoration(),
       child: PostLayout(
         avatar: OrbixaAvatar.poster(post.posterId),
-        header: _PostAuthorLine(post: post),
+        header: _PostAuthorLine(
+          post: post,
+          onCopyLink: onShare == null ? null : () => onShare(post),
+        ),
         isWide: post.isOp,
+        compact: compact,
         actions: actionBar.isEmpty
             ? null
             : post.isOp
@@ -138,7 +145,7 @@ class PostRow extends StatelessWidget {
             : actionBar,
         children: [
           if (showSubject) ...[
-            SizedBox(height: post.isOp ? 12 : 2),
+            SizedBox(height: post.isOp ? (compact ? 8 : 12) : 2),
             Text(
               subject,
               style: theme.textTheme.titleMedium?.copyWith(
@@ -152,19 +159,38 @@ class PostRow extends StatelessWidget {
           ],
           if (post.commentText.isNotEmpty) ...[
             const SizedBox(height: 4),
-            SelectableText.rich(
-              buildCommentSpan(
-                context,
-                post.commentText,
-                view.postById,
-                actions.onPreview,
-                highlightKeywords: highlightedKeywords,
-                isOp: post.isOp,
+            if (readingScale == 1.0)
+              SelectableText.rich(
+                buildCommentSpan(
+                  context,
+                  post.commentText,
+                  view.postById,
+                  actions.onPreview,
+                  highlightKeywords: highlightedKeywords,
+                  isOp: post.isOp,
+                ),
+              )
+            else
+              MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(
+                    MediaQuery.textScalerOf(context).scale(1.0) * readingScale,
+                  ),
+                ),
+                child: SelectableText.rich(
+                  buildCommentSpan(
+                    context,
+                    post.commentText,
+                    view.postById,
+                    actions.onPreview,
+                    highlightKeywords: highlightedKeywords,
+                    isOp: post.isOp,
+                  ),
+                ),
               ),
-            ),
           ],
           if (post.attachments.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            SizedBox(height: compact ? 6 : 10),
             _media(),
           ],
           if (post.isOp) ...[
@@ -234,9 +260,10 @@ class PostRow extends StatelessWidget {
 }
 
 class _PostAuthorLine extends ConsumerWidget {
-  const _PostAuthorLine({required this.post});
+  const _PostAuthorLine({required this.post, this.onCopyLink});
 
   final Post post;
+  final VoidCallback? onCopyLink;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -318,6 +345,23 @@ class _PostAuthorLine extends ConsumerWidget {
         PostMenuButton(
           tooltip: 'Post options',
           items: [
+            if (post.commentText.trim().isNotEmpty)
+              PopupMenuItem(
+                value: () =>
+                    _copyText(context, post.commentText, 'Copied post text'),
+                child: const Text('Copy text'),
+              ),
+            PopupMenuItem(
+              value: () => _copyText(
+                context,
+                'No.${post.postId}',
+                'Copied No.${post.postId}',
+              ),
+              child: const Text('Copy post number'),
+            ),
+            if (onCopyLink != null)
+              PopupMenuItem(value: onCopyLink!, child: const Text('Copy link')),
+            const PopupMenuDivider(),
             if (posterId.isNotEmpty)
               PopupMenuItem(
                 value: () => _mute(
@@ -351,6 +395,11 @@ class _PostAuthorLine extends ConsumerWidget {
     );
   }
 
+  void _copyText(BuildContext context, String value, String feedback) {
+    Clipboard.setData(ClipboardData(text: value));
+    showOrbixaSnackBar(context, feedback);
+  }
+
   void _mute(
     BuildContext context,
     WidgetRef ref,
@@ -358,12 +407,23 @@ class _PostAuthorLine extends ConsumerWidget {
     required String message,
   }) {
     final muted = ref.read(mutedKeywordsProvider);
-    if (!muted.contains(keyword)) {
+    final added = !muted.contains(keyword);
+    if (added) {
       ref.read(mutedKeywordsProvider.notifier).state = [...muted, keyword];
     }
-    ScaffoldMessenger.of(
+    showOrbixaSnackBar(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+      message,
+      undoLabel: added ? 'Undo' : null,
+      onUndo: added
+          ? () {
+              ref.read(mutedKeywordsProvider.notifier).state = ref
+                  .read(mutedKeywordsProvider)
+                  .where((k) => k != keyword)
+                  .toList();
+            }
+          : null,
+    );
   }
 
   Future<void> _askKeyword(BuildContext context, WidgetRef ref) async {

@@ -93,32 +93,85 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
             ),
           ),
           onDismissed: (_) => removeBookmark(context, ref, saved),
-          child: ThreadTile(
-            sourceId: saved.sourceId,
-            boardId: saved.boardId,
-            title: saved.title,
-            detail: 'Saved ${formatAge(saved.createdAt)}',
-            thumbnailUrl: saved.thumbnailUrl,
-            action: IconButton(
-              tooltip: 'Remove bookmark',
-              icon: Icon(
-                Icons.bookmark_rounded,
-                size: 20,
-                color: colors.primary,
-              ),
-              onPressed: () => removeBookmark(context, ref, saved),
-            ),
-            onTap: () => _openThread(
-              sourceId: saved.sourceId,
-              boardId: saved.boardId,
-              threadId: saved.threadId!,
-              title: saved.title,
-              timestamp: saved.createdAt,
-            ),
+          child: Builder(
+            builder: (context) {
+              final unread = _unreadReplyCount(
+                sourceId: saved.sourceId,
+                boardId: saved.boardId,
+                threadId: saved.threadId!,
+              );
+              final detail = unread > 0
+                  ? 'Saved ${formatAge(saved.createdAt)} · $unread new'
+                  : 'Saved ${formatAge(saved.createdAt)}';
+              return ThreadTile(
+                sourceId: saved.sourceId,
+                boardId: saved.boardId,
+                title: saved.title,
+                detail: detail,
+                thumbnailUrl: saved.thumbnailUrl,
+                action: IconButton(
+                  tooltip: 'Remove bookmark',
+                  icon: Icon(
+                    Icons.bookmark_rounded,
+                    size: 20,
+                    color: colors.primary,
+                  ),
+                  onPressed: () => removeBookmark(context, ref, saved),
+                ),
+                onTap: () => _openThread(
+                  sourceId: saved.sourceId,
+                  boardId: saved.boardId,
+                  threadId: saved.threadId!,
+                  title: saved.title,
+                  timestamp: saved.createdAt,
+                ),
+              );
+            },
           ),
         );
       },
     );
+  }
+
+  int _unreadReplyCount({
+    required String sourceId,
+    required String boardId,
+    required String threadId,
+  }) {
+    final db = ref.read(databaseProvider);
+    final cached = db.getCachedThread(sourceId, boardId, threadId);
+    if (cached == null || cached.posts.isEmpty) return 0;
+    final scopedId = '$sourceId:$boardId:$threadId';
+    final lastRead = ref.read(libraryServiceProvider).lastReadPostId(scopedId);
+    if (lastRead == null || lastRead.isEmpty) return 0;
+    final idx = cached.posts.indexWhere((p) => p.postId == lastRead);
+    if (idx < 0 || idx >= cached.posts.length - 1) return 0;
+    return cached.posts.length - 1 - idx;
+  }
+
+  Future<void> _confirmClearHistory() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear History?'),
+        content: const Text(
+          'This removes your reading history. Bookmarks and saved downloads stay.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Clear History'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      ref.read(libraryServiceProvider).clearHistoryAndSearch();
+    }
   }
 
   Widget _buildHistory() {
@@ -130,26 +183,60 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
         message: 'Threads you read show up here.',
       );
     }
-    return _list(
-      key: const PageStorageKey('saved_history'),
-      count: threads.length,
-      row: (index) {
-        final read = threads[index];
-        return ThreadTile(
-          sourceId: read.sourceId,
-          boardId: read.boardId,
-          title: read.title,
-          detail: 'Read ${formatAge(read.visitedAt)}',
-          thumbnailUrl: read.thumbnailUrl,
-          onTap: () => _openThread(
-            sourceId: read.sourceId,
-            boardId: read.boardId,
-            threadId: read.threadId,
-            title: read.title,
-            timestamp: read.visitedAt,
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${threads.length} ${threads.length == 1 ? 'thread' : 'threads'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: TextButton(
+                  onPressed: _confirmClearHistory,
+                  child: const Text(
+                    'Clear History',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+        const Divider(height: 1, thickness: 1),
+        Expanded(
+          child: _list(
+            key: const PageStorageKey('saved_history'),
+            count: threads.length,
+            row: (index) {
+              final read = threads[index];
+              return ThreadTile(
+                sourceId: read.sourceId,
+                boardId: read.boardId,
+                title: read.title,
+                detail: 'Read ${formatAge(read.visitedAt)}',
+                thumbnailUrl: read.thumbnailUrl,
+                onTap: () => _openThread(
+                  sourceId: read.sourceId,
+                  boardId: read.boardId,
+                  threadId: read.threadId,
+                  title: read.title,
+                  timestamp: read.visitedAt,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -172,6 +259,7 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
     required String title,
     required DateTime timestamp,
   }) {
+    ref.read(threadResumedFromSavedOrHistoryProvider.notifier).state = true;
     ref
         .read(libraryServiceProvider)
         .openThread(

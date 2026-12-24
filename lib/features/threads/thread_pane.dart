@@ -14,6 +14,7 @@ import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../platform/device_performance.dart';
 import '../media/media_route.dart';
@@ -85,6 +86,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   bool _autoArchived = false;
   final Set<String> _failedThumbKeys = <String>{};
   int _thumbRetryGeneration = 0;
+  double? _preJumpOffset;
+  double? _resumeOffset;
 
   /// The saved copy to show while the live thread loads. Read once per thread.
   late final Thread? _savedCopy;
@@ -361,6 +364,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   void _showNewReplies() {
     final firstNewPostId = _firstNewPostId;
     if (firstNewPostId == null) return;
+    _preJumpOffset = _scrollController.hasClients
+        ? _scrollController.offset
+        : 0.0;
     _applyPendingReplies();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_jumpToPost(firstNewPostId));
@@ -400,6 +406,15 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     final summary = widget.thread;
     ref.listen<bool>(threadAutoRefreshProvider, (_, next) {
       _syncAutoRefreshTimer(next);
+    });
+    ref.listen<int>(threadHeaderTapProvider, (_, _) {
+      final back = _preJumpOffset;
+      if (back != null) {
+        _preJumpOffset = null;
+        _scrollTo(back);
+      } else {
+        _scrollTo(0);
+      }
     });
 
     final cachedThread = _savedCopy;
@@ -520,12 +535,25 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     if (!_positionRestored) {
       _positionRestored = true;
       final savedOffset = _positions.getOffset(thread.scopedId);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_scrollController.hasClients) return;
-        final position = _scrollController.position;
-        final target = savedOffset.clamp(0.0, position.maxScrollExtent);
-        if (target != position.pixels) _scrollController.jumpTo(target);
-      });
+      final fromSavedOrHistory = ref.read(
+        threadResumedFromSavedOrHistoryProvider,
+      );
+      if (fromSavedOrHistory && savedOffset > 120) {
+        _resumeOffset = savedOffset;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ref.read(threadResumedFromSavedOrHistoryProvider.notifier).state =
+                false;
+          }
+        });
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scrollController.hasClients) return;
+          final position = _scrollController.position;
+          final target = savedOffset.clamp(0.0, position.maxScrollExtent);
+          if (target != position.pixels) _scrollController.jumpTo(target);
+        });
+      }
     }
 
     if (_knownPostIds.isEmpty) {
@@ -635,6 +663,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   setState(() => _mediaOnlyFilter = !_mediaOnlyFilter),
               newReplyCount: _firstNewPostId == null ? 0 : _newRepliesCount,
               onShowNewReplies: _showNewReplies,
+              onRetryPictures: _retryAllFailedThumbs,
               showTitle: widget.showTitle,
             ),
             if (_isolatedRootPostId case final rootPostId?)
@@ -743,6 +772,22 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   ref.read(archiveProgressProvider.notifier).toggleCollapsed(),
               onDismiss: () =>
                   ref.read(archiveProgressProvider.notifier).dismiss(),
+            ),
+          ),
+        if (_resumeOffset case final resumeOffset?)
+          Positioned(
+            top: 10,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: RefreshPill(
+                icon: Icons.south_rounded,
+                label: 'Continue',
+                onPressed: () {
+                  setState(() => _resumeOffset = null);
+                  _scrollTo(resumeOffset);
+                },
+              ),
             ),
           ),
       ],

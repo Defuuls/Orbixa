@@ -1751,3 +1751,42 @@ final seenCoachMarksProvider =
 
 /// Incremented when tapping the phone Home header mark to scroll to top.
 final homeScrollToTopProvider = StateProvider<int>((ref) => 0);
+
+/// Incremented when tapping the thread title / Post header to scroll to top
+/// or return to the prior reading position after jumping to new replies.
+final threadHeaderTapProvider = StateProvider<int>((ref) => 0);
+
+/// Requests SearchPane to focus its search field when opened from Home.
+final searchFocusRequestProvider = StateProvider<bool>((ref) => false);
+
+/// Marks that the current thread was opened from History or Saved so ThreadPane
+/// can offer a Continue pill to resume the saved reading position.
+final threadResumedFromSavedOrHistoryProvider = StateProvider<bool>(
+  (ref) => false,
+);
+
+/// Active privacy switch key (`'stealth'`, `'zero_trace'`, `'offline'`) to
+/// highlight when opening the drawer from the header privacy icon.
+final drawerFocusSwitchProvider = StateProvider<String?>((ref) => null);
+
+/// Reading text scale factor separate from system text scale (0.85 - 1.35).
+final readingTextScaleProvider =
+    NotifierProvider<_PersistedValueNotifier<double>, double>(
+      () => _PersistedValueNotifier<double>(
+        key: 'orbixa_reading_text_scale',
+        defaultValue: 1.0,
+        read: (prefs, k) => prefs.getDouble(k),
+        write: (prefs, k, v) => prefs.setDouble(k, v),
+      ),
+    );
+
+/// Post spacing mode (`'comfortable'` or `'compact'`).
+final postSpacingModeProvider =
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: 'orbixa_post_spacing_mode',
+        defaultValue: 'comfortable',
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );

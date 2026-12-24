@@ -13,6 +13,7 @@ class PostLayout extends StatelessWidget {
     required this.children,
     this.actions,
     this.isWide = false,
+    this.compact = false,
   });
 
   /// Small line above the post, such as "Sticky".
@@ -28,15 +29,20 @@ class PostLayout extends StatelessWidget {
   /// that a thread is about.
   final bool isWide;
 
+  /// Tighter vertical padding for compact reading density.
+  final bool compact;
+
   static const double _gap = 12;
 
   @override
   Widget build(BuildContext context) {
     final note = this.note;
     final body = [...children, ?actions];
+    final topPad = compact ? 8.0 : 12.0;
+    final bottomPad = actions == null ? topPad : 2.0;
     return Padding(
       // Buttons in the action bar bring their own space below.
-      padding: EdgeInsets.fromLTRB(16, 12, 16, actions == null ? 12 : 2),
+      padding: EdgeInsets.fromLTRB(16, topPad, 16, bottomPad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -322,4 +328,27 @@ class PostMenuButton extends StatelessWidget {
       itemBuilder: (_) => items,
     ),
   );
+}
+
+/// Unified floating confirmation bar for reader actions, with optional Undo.
+void showOrbixaSnackBar(
+  BuildContext context,
+  String message, {
+  String? undoLabel,
+  VoidCallback? onUndo,
+}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        content: Text(message),
+        action: undoLabel != null && onUndo != null
+            ? SnackBarAction(label: undoLabel, onPressed: onUndo)
+            : null,
+      ),
+    );
 }
