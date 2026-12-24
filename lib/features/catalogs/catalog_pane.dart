@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
@@ -415,7 +416,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
     if (board == null && !showAllStarred) {
       return const OrbixaStatusView(
-        icon: Icons.grid_view_rounded,
+        icon: OrbixaIcons.grid,
         message: 'Select a board to browse its catalog.',
       );
     }
@@ -539,7 +540,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                   icon: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      const Icon(Icons.tune_rounded, size: 22),
+                      const Icon(OrbixaIcons.tune, size: 22),
                       if (filter.isNotEmpty)
                         Positioned(
                           right: -2,
@@ -610,7 +611,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
             error: (err, _) {
               final userError = describeOrbixaError(err, resource: 'catalog');
               return OrbixaStatusView(
-                icon: Icons.cloud_off_rounded,
+                icon: OrbixaIcons.cloudOff,
                 title: userError.title,
                 message: userError.message,
                 actionLabel: userError.canRetry ? 'Retry' : null,
@@ -647,7 +648,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 }
                 if (showAllStarred && (starredResult?.allFailed ?? false)) {
                   return OrbixaStatusView(
-                    icon: Icons.cloud_off_rounded,
+                    icon: OrbixaIcons.cloudOff,
                     title: 'Failed to load starred boards',
                     message: _formatStarredFailureSummary(
                       starredFailures,
@@ -659,9 +660,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                 }
                 final hasFilter = q.isNotEmpty;
                 return OrbixaStatusView(
-                  icon: hasFilter
-                      ? Icons.search_off_rounded
-                      : Icons.inbox_outlined,
+                  icon: hasFilter ? OrbixaIcons.searchOff : OrbixaIcons.inbox,
                   message: hasFilter
                       ? 'No threads match "$filter".'
                       : 'No matching threads.',
@@ -983,7 +982,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           child: Center(
                             child: RefreshPill(
                               key: const ValueKey('catalog_refresh_pill'),
-                              icon: Icons.arrow_upward_rounded,
+                              icon: OrbixaIcons.arrowUp,
                               label: _pendingPillLabel,
                               onPressed: _applyPendingCatalog,
                             ),

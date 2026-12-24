@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
@@ -64,7 +65,7 @@ class _PrunedThreadViewState extends ConsumerState<PrunedThreadView> {
     final actions = <Widget>[
       if (savedSnapshot != null)
         FilledButton.tonalIcon(
-          icon: const Icon(Icons.inventory_2_outlined, size: 18),
+          icon: const Icon(OrbixaIcons.archive, size: 18),
           label: const Text('Open Saved Snapshot'),
           onPressed: () {
             widget.onOpen(
@@ -75,7 +76,7 @@ class _PrunedThreadViewState extends ConsumerState<PrunedThreadView> {
         ),
       if (cachedThread != null)
         FilledButton.tonalIcon(
-          icon: const Icon(Icons.offline_pin_outlined, size: 18),
+          icon: const Icon(OrbixaIcons.offlinePin, size: 18),
           label: const Text('Open Cached Copy'),
           onPressed: () {
             widget.onOpen(
@@ -92,14 +93,14 @@ class _PrunedThreadViewState extends ConsumerState<PrunedThreadView> {
                   height: 14,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.manage_search_rounded, size: 18),
+              : const Icon(OrbixaIcons.searchList, size: 18),
           label: Text(_searching ? 'Searching Archive...' : 'Search Archive'),
           onPressed: _searching ? null : _searchArchive,
         ),
     ];
 
     return OrbixaStatusView(
-      icon: Icons.history_toggle_off_rounded,
+      icon: OrbixaIcons.historyOff,
       title: userError.title,
       message: actions.isEmpty
           ? '${userError.message} No local cache or saved snapshot is available.'

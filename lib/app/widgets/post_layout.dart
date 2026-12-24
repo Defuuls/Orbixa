@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../format.dart';
+import '../orbixa_icons.dart';
 import 'orbixa_avatar.dart';
 
 /// Where the parts of a post go, in feeds and in threads alike.
@@ -172,7 +173,7 @@ class PostActionBar extends StatelessWidget {
           final items = <Widget>[
             if (replies != null)
               _Count(
-                icon: Icons.chat_bubble_outline_rounded,
+                icon: OrbixaIcons.replies,
                 count: replies,
                 label: replies == 1 ? 'reply' : 'replies',
                 tooltip: repliesTooltip,
@@ -184,7 +185,7 @@ class PostActionBar extends StatelessWidget {
               ),
             if (media != null)
               _Count(
-                icon: Icons.image_outlined,
+                icon: OrbixaIcons.image,
                 count: media,
                 label: 'media',
                 tooltip: mediaTooltip,
@@ -195,8 +196,8 @@ class PostActionBar extends StatelessWidget {
             if (onBookmark != null)
               _button(
                 icon: isBookmarked
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
+                    ? OrbixaIcons.bookmarkFilled
+                    : OrbixaIcons.bookmark,
                 tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
                 color: isBookmarked ? colors.primary : colors.onSurfaceVariant,
                 size: buttonSize,
@@ -204,7 +205,7 @@ class PostActionBar extends StatelessWidget {
               ),
             if (onShare != null)
               _button(
-                icon: Icons.ios_share_rounded,
+                icon: OrbixaIcons.share,
                 tooltip: 'Share link',
                 color: colors.onSurfaceVariant,
                 size: buttonSize,
@@ -212,7 +213,7 @@ class PostActionBar extends StatelessWidget {
               ),
             if (onDownload != null)
               _button(
-                icon: Icons.download_rounded,
+                icon: OrbixaIcons.download,
                 tooltip: 'Download',
                 color: colors.onSurfaceVariant,
                 size: buttonSize,
@@ -350,7 +351,7 @@ class PostMenuButton extends StatelessWidget {
     height: 24,
     child: PopupMenuButton<VoidCallback>(
       icon: Icon(
-        Icons.more_horiz_rounded,
+        OrbixaIcons.more,
         size: 20,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),

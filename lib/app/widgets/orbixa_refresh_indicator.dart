@@ -243,7 +243,7 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
   }
 }
 
-/// Compact outline of the Orbixa compass used as the pull-to-refresh glyph.
+/// The Orbixa star and orbit used as the pull-to-refresh glyph.
 class OrbixaRefreshGlyph extends StatelessWidget {
   const OrbixaRefreshGlyph({
     super.key,
@@ -275,7 +275,7 @@ class OrbixaRefreshGlyph extends StatelessWidget {
       liveRegion: glowing,
       child: CustomPaint(
         size: Size.square(size),
-        painter: OrbixaCompassOutlinePainter(
+        painter: OrbixaMarkProgressPainter(
           progress: progress.clamp(0.0, 1.0),
           glowing: glowing,
           glowT: glowT.clamp(0.0, 1.0),
@@ -286,12 +286,9 @@ class OrbixaRefreshGlyph extends StatelessWidget {
   }
 }
 
-/// Compact outline cut used as the pull-to-refresh glyph.
-Path orbixaCompassOutlinePath(Size size) => orbixaCompactOutlinePath(size);
-
-/// Strokes the compass outline up to [progress], with an optional glow.
-class OrbixaCompassOutlinePainter extends CustomPainter {
-  const OrbixaCompassOutlinePainter({
+/// Strokes the brand mark up to [progress], with an optional glow.
+class OrbixaMarkProgressPainter extends CustomPainter {
+  const OrbixaMarkProgressPainter({
     required this.progress,
     required this.glowing,
     required this.glowT,
@@ -305,7 +302,7 @@ class OrbixaCompassOutlinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final outline = orbixaCompassOutlinePath(size);
+    final outline = orbixaMarkPath(size);
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.shortestSide / 2;
     final p = glowing ? 1.0 : progress.clamp(0.0, 1.0);
@@ -328,7 +325,7 @@ class OrbixaCompassOutlinePainter extends CustomPainter {
 
     final track = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.15, 7.0 * size.shortestSide / 256 * 0.55)
+      ..strokeWidth = math.max(1.15, 14.0 * size.shortestSide / 256 * 0.55)
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..color = color.withValues(alpha: 0.18);
@@ -350,7 +347,7 @@ class OrbixaCompassOutlinePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = math.max(
         glowing ? 1.85 : 1.5,
-        7.0 * size.shortestSide / 256,
+        14.0 * size.shortestSide / 256,
       )
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
@@ -382,7 +379,7 @@ class OrbixaCompassOutlinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant OrbixaCompassOutlinePainter oldDelegate) {
+  bool shouldRepaint(covariant OrbixaMarkProgressPainter oldDelegate) {
     return oldDelegate.progress != progress ||
         oldDelegate.glowing != glowing ||
         oldDelegate.glowT != glowT ||

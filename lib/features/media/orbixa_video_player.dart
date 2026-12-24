@@ -8,6 +8,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../core/errors/orbixa_error.dart';
@@ -597,7 +598,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.error_outline_rounded,
+                      OrbixaIcons.error,
                       size: 52,
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -623,7 +624,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                     const SizedBox(height: 14),
                     FilledButton.tonalIcon(
                       onPressed: _triggerManualPlay,
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(OrbixaIcons.refresh),
                       label: const Text('Retry'),
                     ),
                   ],
@@ -666,7 +667,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                           )
                         else
                           const Icon(
-                            Icons.play_circle_outline,
+                            OrbixaIcons.playCircle,
                             size: 68,
                             color: OrbixaTheme.accentBlue,
                           ),
@@ -726,7 +727,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.play_arrow_rounded,
+                        OrbixaIcons.playFilled,
                         size: 46,
                         color: OrbixaTheme.accentBlue,
                       ),
@@ -826,8 +827,8 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                 IconButton(
                                   icon: Icon(
                                     _isPlaying
-                                        ? Icons.pause_rounded
-                                        : Icons.play_arrow_rounded,
+                                        ? OrbixaIcons.pause
+                                        : OrbixaIcons.play,
                                     color: Colors.white,
                                   ),
                                   tooltip: _isPlaying ? 'Pause' : 'Play',
@@ -836,8 +837,8 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                 IconButton(
                                   icon: Icon(
                                     _isMuted
-                                        ? Icons.volume_off_rounded
-                                        : Icons.volume_up_rounded,
+                                        ? OrbixaIcons.volumeOff
+                                        : OrbixaIcons.volumeUp,
                                     color: Colors.white,
                                   ),
                                   tooltip: _isMuted ? 'Unmute' : 'Mute',
@@ -845,7 +846,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                 ),
                                 IconButton(
                                   icon: Icon(
-                                    Icons.repeat_rounded,
+                                    OrbixaIcons.repeat,
                                     color: _isLooping
                                         ? OrbixaTheme.accentBlue
                                         : Colors.white70,
@@ -856,7 +857,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                 if (widget.onDownload != null)
                                   IconButton(
                                     icon: const Icon(
-                                      Icons.download_rounded,
+                                      OrbixaIcons.download,
                                       color: Colors.white,
                                     ),
                                     tooltip: 'Download',

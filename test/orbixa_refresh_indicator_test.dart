@@ -8,6 +8,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/theme.dart';
+import 'package:orbixa/app/widgets/orbixa_logo.dart';
 import 'package:orbixa/app/widgets/orbixa_refresh_indicator.dart';
 import 'package:orbixa/features/boards/boards_pane.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
@@ -44,8 +45,8 @@ void main() {
     return tester.widget<OrbixaRefreshGlyph>(find.byType(OrbixaRefreshGlyph));
   }
 
-  test('compass outline path has drawable contours', () {
-    final path = orbixaCompassOutlinePath(const Size.square(36));
+  test('brand mark path has drawable contours', () {
+    final path = orbixaMarkPath(const Size.square(36));
     final metrics = path.computeMetrics().toList();
     expect(metrics, isNotEmpty);
     expect(
@@ -54,13 +55,13 @@ void main() {
     );
   });
 
-  testWidgets('idle pull-to-refresh hides the compass glyph', (tester) async {
+  testWidgets('idle pull-to-refresh hides the brand mark', (tester) async {
     await pumpIndicator(tester, onRefresh: () async {});
     expect(find.byType(OrbixaRefreshGlyph), findsNothing);
     expect(find.byType(RefreshIndicator), findsNothing);
   });
 
-  testWidgets('pulling fills the compass outline with the drag on iOS', (
+  testWidgets('pulling fills the brand mark with the drag on iOS', (
     tester,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
@@ -83,9 +84,7 @@ void main() {
     expect(refreshes, 0);
   });
 
-  testWidgets('pulling fills the compass outline with the drag', (
-    tester,
-  ) async {
+  testWidgets('pulling fills the brand mark with the drag', (tester) async {
     var refreshes = 0;
     await pumpIndicator(
       tester,

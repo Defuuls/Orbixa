@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/orbixa_icons.dart';
 import 'orbixa_cached_image.dart';
 import 'orbixa_local_image.dart';
 
@@ -47,7 +48,7 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
           file: file,
           fit: BoxFit.contain,
           errorWidget: const Center(
-            child: Icon(Icons.broken_image_outlined, size: 40),
+            child: Icon(OrbixaIcons.brokenImage, size: 40),
           ),
         );
       }
@@ -57,9 +58,7 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
       url: att.mediaUrl,
       fallbackUrl: att.thumbnailUrl,
       fit: BoxFit.contain,
-      errorWidget: const Center(
-        child: Icon(Icons.broken_image_outlined, size: 40),
-      ),
+      errorWidget: const Center(child: Icon(OrbixaIcons.brokenImage, size: 40)),
     );
   }
 
@@ -81,12 +80,12 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
               segments: const [
                 ButtonSegment(
                   value: true,
-                  icon: Icon(Icons.compare_rounded, size: 16),
+                  icon: Icon(OrbixaIcons.compare, size: 16),
                   label: Text('Slider'),
                 ),
                 ButtonSegment(
                   value: false,
-                  icon: Icon(Icons.view_column_rounded, size: 16),
+                  icon: Icon(OrbixaIcons.columns, size: 16),
                   label: Text('Sync Pan'),
                 ),
               ],
@@ -96,7 +95,7 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
           ),
           IconButton(
             tooltip: 'Reset Zoom',
-            icon: const Icon(Icons.zoom_out_map_rounded),
+            icon: const Icon(OrbixaIcons.zoomOut),
             onPressed: () => _syncTransform.value = Matrix4.identity(),
           ),
         ],
@@ -159,7 +158,7 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
                             ],
                           ),
                           child: Icon(
-                            Icons.drag_indicator_rounded,
+                            OrbixaIcons.dragHandle,
                             color: colors.onPrimary,
                             size: 20,
                           ),

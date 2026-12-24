@@ -6,6 +6,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/app_router.dart';
+import 'package:orbixa/app/orbixa_icons.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/widgets/linkified_text.dart';
@@ -509,7 +510,7 @@ void main() {
     );
     expect(frame.left - pane.left, greaterThan(80));
     expect(pane.right - frame.right, greaterThan(80));
-    final badge = tester.getRect(find.byIcon(Icons.play_arrow_rounded));
+    final badge = tester.getRect(find.byIcon(OrbixaIcons.playFilled));
     expect(badge.right, lessThanOrEqualTo(frame.right));
     expect(badge.left, greaterThanOrEqualTo(frame.left));
   });
@@ -592,7 +593,7 @@ void main() {
     expect(find.textContaining('No.9003'), findsWidgets);
     expect(find.text('Spoiler attachment on NSFW board.'), findsWidgets);
     expect(find.text('SPOILER / 18+'), findsNothing);
-    expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
+    expect(find.byIcon(OrbixaIcons.visibilityOff), findsNothing);
     expect(find.byType(OrbixaCachedImage), findsWidgets);
   });
 

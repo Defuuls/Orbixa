@@ -4,6 +4,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
 
@@ -50,7 +51,7 @@ class PostMediaCollage extends StatelessWidget {
               color: colors.surfaceContainer,
               alignment: Alignment.center,
               child: Icon(
-                Icons.broken_image_outlined,
+                OrbixaIcons.brokenImage,
                 color: colors.onSurfaceVariant,
               ),
             ),
@@ -223,7 +224,7 @@ class PostAttachmentTile extends StatelessWidget {
                   color: colors.surfaceContainer,
                   alignment: Alignment.center,
                   child: Icon(
-                    Icons.broken_image_outlined,
+                    OrbixaIcons.brokenImage,
                     color: colors.onSurfaceVariant,
                   ),
                 ),
@@ -314,7 +315,7 @@ class PostAttachmentTile extends StatelessWidget {
                         const SizedBox(height: 8),
                         ...otherThreadMatches.map(
                           (m) => ListTile(
-                            leading: const Icon(Icons.link_rounded),
+                            leading: const Icon(OrbixaIcons.link),
                             title: Text(m.threadTitle),
                             subtitle: Text(
                               '/${m.boardId}/ #${m.threadId} • Post #${m.postId}',
@@ -402,6 +403,6 @@ class _VideoPlayCircle extends StatelessWidget {
       shape: BoxShape.circle,
     ),
     alignment: Alignment.center,
-    child: const Icon(Icons.play_arrow_rounded, size: 28, color: Colors.white),
+    child: const Icon(OrbixaIcons.playFilled, size: 28, color: Colors.white),
   );
 }

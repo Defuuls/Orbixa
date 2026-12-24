@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import 'hover_scrub_frame_cache.dart';
 import 'orbixa_cached_image.dart';
@@ -195,7 +196,7 @@ class _HoverScrubVideoThumbnailState
                       width: widget.width,
                       height: widget.height,
                       color: Colors.black26,
-                      child: const Icon(Icons.videocam_outlined),
+                      child: const Icon(OrbixaIcons.video),
                     ),
                   ),
                 if (isScrubbing) ...[

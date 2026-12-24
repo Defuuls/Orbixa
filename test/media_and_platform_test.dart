@@ -9,6 +9,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
+import 'package:orbixa/app/orbixa_icons.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/media/media_viewer_screen.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
@@ -191,7 +192,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('blocked'), findsOneWidget);
       // Custom error widgets still get a visible retry affordance.
-      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      expect(find.byIcon(OrbixaIcons.refresh), findsOneWidget);
       expect(find.byTooltip('Tap to retry'), findsOneWidget);
     },
   );

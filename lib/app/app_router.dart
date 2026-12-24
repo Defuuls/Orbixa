@@ -6,6 +6,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../features/media/media_route.dart';
 import '../features/onboarding/onboarding_controller.dart';
 import '../features/onboarding/onboarding_screen.dart';
+import 'orbixa_icons.dart';
 import 'orbixa_shell.dart';
 import 'phone_pages.dart';
 import 'providers.dart';
@@ -13,25 +14,15 @@ import 'providers.dart';
 /// The parts of the app, in the order of the router's branches. All but
 /// [settings], which the side drawer opens, are tabs of the tab bar.
 enum AppTab {
-  home('/starred', 'Home', Icons.home_outlined, Icons.home_rounded),
-  search('/search', 'Search', Icons.search_rounded, Icons.search_rounded),
-  saved(
-    '/saved',
-    'Saved',
-    Icons.bookmark_border_rounded,
-    Icons.bookmark_rounded,
-  ),
-  media(
-    '/media',
-    'Media',
-    Icons.photo_library_outlined,
-    Icons.photo_library_rounded,
-  ),
+  home('/starred', 'Home', OrbixaIcons.home, OrbixaIcons.homeLit),
+  search('/search', 'Search', OrbixaIcons.search, OrbixaIcons.searchLit),
+  saved('/saved', 'Saved', OrbixaIcons.bookmark, OrbixaIcons.bookmarkFilled),
+  media('/media', 'Media', OrbixaIcons.gallery, OrbixaIcons.galleryLit),
   settings(
     '/settings',
     'Settings',
-    Icons.settings_outlined,
-    Icons.settings_rounded,
+    OrbixaIcons.settings,
+    OrbixaIcons.settingsLit,
   );
 
   const AppTab(this.location, this.label, this.icon, this.selectedIcon);

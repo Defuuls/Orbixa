@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/widgets/linkified_text.dart';
 import 'comment_span.dart';
 import 'post_media.dart';
@@ -92,10 +93,7 @@ void showPostPreview(
                         child: Row(
                           children: [
                             IconButton(
-                              icon: const Icon(
-                                Icons.arrow_back_rounded,
-                                size: 18,
-                              ),
+                              icon: const Icon(OrbixaIcons.arrowBack, size: 18),
                               tooltip: 'Back to previous quote',
                               visualDensity: VisualDensity.compact,
                               onPressed: () =>

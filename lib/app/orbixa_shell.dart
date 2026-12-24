@@ -21,6 +21,7 @@ import '../features/threads/thread_pane.dart';
 import '../platform/device_performance.dart';
 import 'app_router.dart';
 import 'library_service.dart';
+import 'orbixa_icons.dart';
 import 'phone_pages.dart';
 import 'providers.dart';
 import 'theme.dart';
@@ -278,7 +279,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final colors = Theme.of(context).colorScheme;
     return IconButton(
       icon: Icon(
-        stealth ? Icons.visibility_off_rounded : Icons.visibility_outlined,
+        stealth ? OrbixaIcons.visibilityOff : OrbixaIcons.visibility,
         color: stealth ? colors.primary : null,
       ),
       tooltip: stealth ? 'Stealth Privacy: On' : 'Stealth Privacy: Off',
@@ -306,9 +307,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final colors = Theme.of(context).colorScheme;
     return IconButton(
       icon: Icon(
-        ephemeral
-            ? Icons.no_encryption_gmailerrorred_rounded
-            : Icons.shield_outlined,
+        ephemeral ? OrbixaIcons.encryptionOff : OrbixaIcons.shield,
         color: ephemeral ? colors.tertiary : null,
       ),
       tooltip: ephemeral
@@ -326,8 +325,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       tooltip: 'Privacy and offline',
       icon: Icon(
         offlineOnly || stealth || ephemeral
-            ? Icons.shield_rounded
-            : Icons.more_horiz_rounded,
+            ? OrbixaIcons.shieldFilled
+            : OrbixaIcons.more,
       ),
       onSelected: (value) {
         switch (value) {
@@ -369,7 +368,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           onPressed: () {
             ref.read(offlineOnlyProvider.notifier).state = false;
           },
-          icon: Icon(Icons.cloud_off_rounded, size: 18, color: colors.primary),
+          icon: Icon(OrbixaIcons.cloudOff, size: 18, color: colors.primary),
           label: Text(
             'Offline',
             style: TextStyle(
@@ -382,7 +381,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       );
     }
     return IconButton(
-      icon: const Icon(Icons.cloud_done_outlined),
+      icon: const Icon(OrbixaIcons.cloudDone),
       tooltip: 'Offline Mode: Off',
       onPressed: () {
         ref.read(offlineOnlyProvider.notifier).state = true;
@@ -454,7 +453,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.visibility_off_outlined, size: 48),
+                        const Icon(OrbixaIcons.visibilityOff, size: 48),
                         const SizedBox(height: 12),
                         Text(
                           'Orbixa Protected',
@@ -534,11 +533,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
-            Icon(
-              Icons.auto_awesome_rounded,
-              size: 16,
-              color: colors.onSurfaceVariant,
-            ),
+            Icon(OrbixaIcons.sparkle, size: 16, color: colors.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -642,10 +637,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       ].join('\n'),
       icon: Icon(
         offlineOnly
-            ? Icons.cloud_off_rounded
+            ? OrbixaIcons.cloudOff
             : stealth
-            ? Icons.visibility_off_rounded
-            : Icons.no_encryption_gmailerrorred_rounded,
+            ? OrbixaIcons.visibilityOff
+            : OrbixaIcons.encryptionOff,
         color: Theme.of(context).colorScheme.primary,
       ),
       onPressed: () {
@@ -765,7 +760,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             ),
             const Divider(height: 1),
             ListTile(
-              leading: const Icon(Icons.settings_outlined),
+              leading: const Icon(OrbixaIcons.settings),
               title: const Text('Settings'),
               selected: _tab == AppTab.settings,
               onTap: () {
@@ -785,7 +780,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   children: [
                     SwitchListTile(
                       tileColor: focusSwitch == 'stealth' ? focusBg : null,
-                      secondary: const Icon(Icons.visibility_off_outlined),
+                      secondary: const Icon(OrbixaIcons.visibilityOff),
                       title: Semantics(
                         label: 'Stealth Privacy Mode',
                         excludeSemantics: true,
@@ -801,7 +796,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     ),
                     SwitchListTile(
                       tileColor: focusSwitch == 'ephemeral' ? focusBg : null,
-                      secondary: const Icon(Icons.shield_outlined),
+                      secondary: const Icon(OrbixaIcons.shield),
                       title: Semantics(
                         label: 'Zero-Trace Ephemeral Mode',
                         excludeSemantics: true,
@@ -816,7 +811,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     ),
                     SwitchListTile(
                       tileColor: focusSwitch == 'offline' ? focusBg : null,
-                      secondary: const Icon(Icons.cloud_off_outlined),
+                      secondary: const Icon(OrbixaIcons.cloudOff),
                       title: Semantics(
                         label: 'Offline Mode',
                         excludeSemantics: true,
@@ -831,7 +826,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     ),
                     if (hasPin)
                       ListTile(
-                        leading: const Icon(Icons.lock_outline_rounded),
+                        leading: const Icon(OrbixaIcons.lock),
                         title: const Text('Lock now'),
                         onTap: () {
                           _phoneScaffold.currentState!.closeDrawer();
@@ -939,12 +934,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             titleSpacing: 0,
             leading: hasBackArrow
                 ? IconButton(
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const Icon(OrbixaIcons.arrowBack),
                     tooltip: 'Back',
                     onPressed: _handlePhoneBack,
                   )
                 : IconButton(
-                    icon: const Icon(Icons.menu),
+                    icon: const Icon(OrbixaIcons.menu),
                     tooltip: 'Navigation menu',
                     onPressed: () => _phoneScaffold.currentState!.openDrawer(),
                   ),
@@ -952,7 +947,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             actions: [
               if (_tab == AppTab.home && _openThread == null)
                 IconButton(
-                  icon: const Icon(Icons.search_rounded),
+                  icon: const Icon(OrbixaIcons.search),
                   tooltip: 'Search',
                   onPressed: () {
                     ref.read(searchFocusRequestProvider.notifier).state = true;
@@ -1072,7 +1067,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   Row(
                     children: [
                       Icon(
-                        Icons.chat_bubble_outline_rounded,
+                        OrbixaIcons.replies,
                         size: 14,
                         color: colors.onSurfaceVariant,
                       ),
@@ -1083,7 +1078,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                       ),
                       const SizedBox(width: 12),
                       Icon(
-                        Icons.image_outlined,
+                        OrbixaIcons.image,
                         size: 14,
                         color: colors.onSurfaceVariant,
                       ),
@@ -1278,7 +1273,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             final sideToggle = _hasSidePane
                 ? IconButton(
                     icon: Icon(
-                      showSide ? Icons.menu_open : Icons.menu,
+                      showSide ? OrbixaIcons.menuOpen : OrbixaIcons.menu,
                       size: 20,
                     ),
                     tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
@@ -1297,8 +1292,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 ? IconButton(
                     icon: Icon(
                       showCatalog
-                          ? Icons.view_sidebar_rounded
-                          : Icons.view_sidebar_outlined,
+                          ? OrbixaIcons.sidebarLit
+                          : OrbixaIcons.sidebar,
                       size: 20,
                     ),
                     tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
@@ -1616,7 +1611,7 @@ class _StealthPinGateState extends ConsumerState<_StealthPinGate> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.lock_outline_rounded, size: 36),
+                  const Icon(OrbixaIcons.lock, size: 36),
                   const SizedBox(height: 12),
                   Text(
                     'Enter Privacy PIN',
@@ -1793,9 +1788,13 @@ class _OrbixaTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final color = selected
-        ? colors.onSurface
-        : colors.onSurfaceVariant.withValues(alpha: 0.78);
+    final size = compact ? 22.0 : 26.0;
+    final iconTheme = selected
+        ? OrbixaTheme.neonIcon(colors.brightness, size: size)
+        : IconThemeData(
+            color: colors.onSurfaceVariant.withValues(alpha: 0.78),
+            size: size,
+          );
     return Semantics(
       button: true,
       selected: selected,
@@ -1808,10 +1807,9 @@ class _OrbixaTab extends StatelessWidget {
           onTap();
         },
         child: Center(
-          child: Icon(
-            selected ? selectedIcon : icon,
-            size: compact ? 22 : 26,
-            color: color,
+          child: IconTheme(
+            data: iconTheme,
+            child: Icon(selected ? selectedIcon : icon),
           ),
         ),
       ),

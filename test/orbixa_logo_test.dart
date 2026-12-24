@@ -2,23 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:orbixa/app/theme.dart';
 import 'package:orbixa/app/widgets/orbixa_logo.dart';
-import 'package:orbixa/app/widgets/orbixa_refresh_indicator.dart';
 
 void main() {
-  test('full outline has the rose, ring, orbit and two planets', () {
-    final metrics = orbixaOutlinePath(const Size.square(64)).computeMetrics();
-    expect(metrics.length, 5);
+  test('the mark is a closed star and an orbit with a break in it', () {
+    final metrics = orbixaMarkPath(
+      const Size.square(64),
+    ).computeMetrics().toList();
+    expect(metrics.length, 2);
+    expect(metrics.first.isClosed, isTrue);
+    expect(metrics.last.isClosed, isFalse);
   });
 
-  test('compact outline drops the planets', () {
-    final metrics = orbixaCompactOutlinePath(
-      const Size.square(36),
-    ).computeMetrics();
-    expect(metrics.length, 3);
-    expect(
-      orbixaCompassOutlinePath(const Size.square(36)).computeMetrics().length,
-      3,
-    );
+  test('the mark fills its box without leaving it', () {
+    for (final size in const [Size.square(26), Size.square(256)]) {
+      final bounds = orbixaMarkPath(size).getBounds();
+      expect(bounds.left, greaterThanOrEqualTo(0));
+      expect(bounds.top, greaterThanOrEqualTo(0));
+      expect(bounds.right, lessThanOrEqualTo(size.width));
+      expect(bounds.bottom, lessThanOrEqualTo(size.height));
+      expect(bounds.width, greaterThan(size.width * 0.8));
+    }
   });
 
   testWidgets('the brand mark paints in the current theme colour', (

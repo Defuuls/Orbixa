@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/app_router.dart';
 import '../../app/format.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../app/widgets/orbixa_tab_strip.dart';
@@ -248,7 +249,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
         file: file,
         fit: BoxFit.cover,
         errorWidget: Icon(
-          Icons.broken_image_outlined,
+          OrbixaIcons.brokenImage,
           color: colors.onSurfaceVariant,
         ),
       );
@@ -268,7 +269,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
               file: poster,
               fit: BoxFit.cover,
               errorWidget: Icon(
-                Icons.videocam_rounded,
+                OrbixaIcons.video,
                 size: 42,
                 color: colors.onSurfaceVariant,
               ),
@@ -278,7 +279,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                     url: remoteThumb,
                     fit: BoxFit.cover,
                     errorWidget: Icon(
-                      Icons.videocam_rounded,
+                      OrbixaIcons.video,
                       size: 42,
                       color: colors.onSurfaceVariant,
                     ),
@@ -293,7 +294,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
             ColoredBox(
               color: colors.surfaceContainerHighest,
               child: Icon(
-                Icons.videocam_rounded,
+                OrbixaIcons.video,
                 size: 42,
                 color: colors.onSurfaceVariant,
               ),
@@ -309,7 +310,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
               child: const Padding(
                 padding: EdgeInsets.all(3),
                 child: Icon(
-                  Icons.play_arrow_rounded,
+                  OrbixaIcons.playFilled,
                   size: 14,
                   color: Colors.white,
                 ),
@@ -322,7 +323,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
     return ColoredBox(
       color: colors.surfaceContainerHighest,
       child: Icon(
-        isVideo ? Icons.videocam_rounded : Icons.insert_drive_file_outlined,
+        isVideo ? OrbixaIcons.video : OrbixaIcons.file,
         size: 42,
         color: colors.onSurfaceVariant,
       ),
@@ -385,7 +386,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
               IconButton(
                 tooltip: 'Clear Cache',
                 icon: Icon(
-                  Icons.cleaning_services_outlined,
+                  OrbixaIcons.clean,
                   size: 20,
                   color: colors.onSurfaceVariant,
                 ),
@@ -415,7 +416,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
           Expanded(
             child: mediaFiles.isEmpty
                 ? OrbixaStatusView(
-                    icon: Icons.photo_library_outlined,
+                    icon: OrbixaIcons.gallery,
                     title: 'No Local Media',
                     message:
                         'Download images or videos from any thread to manage them here.',
@@ -455,9 +456,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 ListTile(
-                                  leading: const Icon(
-                                    Icons.folder_copy_outlined,
-                                  ),
+                                  leading: const Icon(OrbixaIcons.folderCopy),
                                   title: const Text('Save to folder'),
                                   onTap: () {
                                     Navigator.pop(ctx);
@@ -467,8 +466,8 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                 ListTile(
                                   leading: Icon(
                                     item.exportedToGallery
-                                        ? Icons.check_circle_outline
-                                        : Icons.ios_share_rounded,
+                                        ? OrbixaIcons.checkCircle
+                                        : OrbixaIcons.share,
                                   ),
                                   title: const Text('Export to Device Gallery'),
                                   onTap: () {
@@ -477,9 +476,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                                   },
                                 ),
                                 ListTile(
-                                  leading: const Icon(
-                                    Icons.delete_outline_rounded,
-                                  ),
+                                  leading: const Icon(OrbixaIcons.delete),
                                   title: const Text('Delete'),
                                   onTap: () {
                                     Navigator.pop(ctx);

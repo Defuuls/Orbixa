@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../services/download_service.dart';
@@ -138,14 +139,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 icon: Badge.count(
                   count: downloads.length,
                   isLabelVisible: downloads.isNotEmpty,
-                  child: const Icon(Icons.downloading_rounded),
+                  child: const Icon(OrbixaIcons.downloading),
                 ),
                 text: 'Queue',
               ),
-              const Tab(
-                icon: Icon(Icons.photo_library_outlined),
-                text: 'Local Media',
-              ),
+              const Tab(icon: Icon(OrbixaIcons.gallery), text: 'Local Media'),
             ],
           ),
           Expanded(
@@ -178,7 +176,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
           ),
           child: Row(
             children: [
-              Icon(Icons.folder_open_outlined, size: 18, color: colors.primary),
+              Icon(OrbixaIcons.folderOpen, size: 18, color: colors.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -194,7 +192,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 IconButton(
                   tooltip: 'Clear device folder',
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                  icon: const Icon(OrbixaIcons.restart, size: 18),
                   onPressed: () {
                     ref
                         .read(downloadLocationProvider.notifier)
@@ -236,19 +234,19 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.play_arrow_rounded, size: 18),
+                        : const Icon(OrbixaIcons.play, size: 18),
                     label: Text(
                       _batchRunning ? 'Downloading...' : 'Resume All',
                     ),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _pauseAll(ref, downloads),
-                    icon: const Icon(Icons.pause_rounded, size: 18),
+                    icon: const Icon(OrbixaIcons.pause, size: 18),
                     label: const Text('Pause All'),
                   ),
                   TextButton.icon(
                     onPressed: () => _clearCompleted(ref, downloads),
-                    icon: const Icon(Icons.clear_all_rounded, size: 18),
+                    icon: const Icon(OrbixaIcons.clearAll, size: 18),
                     label: const Text('Clear Completed'),
                   ),
                 ],
@@ -258,7 +256,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         Expanded(
           child: downloads.isEmpty
               ? const OrbixaStatusView(
-                  icon: Icons.downloading_rounded,
+                  icon: OrbixaIcons.downloading,
                   title: 'Download Queue Empty',
                   message:
                       'Queued, active, and completed downloads will appear here.',
@@ -328,7 +326,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                               item.status == DownloadStatus.paused ||
                               item.status == DownloadStatus.failed)
                             IconButton(
-                              icon: const Icon(Icons.play_arrow_rounded),
+                              icon: const Icon(OrbixaIcons.play),
                               tooltip: 'Start / Resume',
                               onPressed: () async {
                                 final svc = ref.read(downloadServiceProvider);
@@ -339,7 +337,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                             ),
                           if (item.status == DownloadStatus.downloading)
                             IconButton(
-                              icon: const Icon(Icons.pause_rounded),
+                              icon: const Icon(OrbixaIcons.pause),
                               tooltip: 'Pause',
                               onPressed: () {
                                 final svc = ref.read(downloadServiceProvider);
@@ -352,7 +350,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                               item.status == DownloadStatus.downloading ||
                               item.status == DownloadStatus.paused)
                             IconButton(
-                              icon: const Icon(Icons.close_rounded),
+                              icon: const Icon(OrbixaIcons.close),
                               tooltip: 'Cancel',
                               onPressed: () {
                                 final svc = ref.read(downloadServiceProvider);

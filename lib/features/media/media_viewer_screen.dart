@@ -9,6 +9,7 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
@@ -411,15 +412,13 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       if (many)
         (
           'grid',
-          _showGridOverview
-              ? Icons.view_carousel_rounded
-              : Icons.grid_view_rounded,
+          _showGridOverview ? OrbixaIcons.carousel : OrbixaIcons.grid,
           _showGridOverview ? 'Lightbox View' : 'Grid Overview',
           () => setState(() => _showGridOverview = !_showGridOverview),
         ),
       (
         'pin',
-        isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+        isPinned ? OrbixaIcons.pinFilled : OrbixaIcons.pin,
         isPinned ? 'Unpin Reference Media' : 'Pin Reference Media',
         () {
           ref.read(pinnedMediaProvider.notifier).state = isPinned
@@ -430,7 +429,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       if (_attachments.length >= 2)
         (
           'compare',
-          Icons.compare_rounded,
+          OrbixaIcons.compare,
           'Compare Diff',
           () {
             final nextIdx = (_currentIndex + 1) % _attachments.length;
@@ -446,19 +445,19 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         ),
       (
         'info',
-        Icons.info_outline,
+        OrbixaIcons.info,
         'Media Metadata',
         () => _showMetadata(context, current),
       ),
       (
         'save-folder',
-        Icons.folder_copy_outlined,
+        OrbixaIcons.folderCopy,
         'Save to Folder',
         () => _saveCurrentToFolder(current),
       ),
       (
         'export',
-        Icons.photo_library_outlined,
+        OrbixaIcons.gallery,
         'Export to Gallery',
         () => _exportCurrentToGallery(current),
       ),
@@ -467,7 +466,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     return _FloatingCircleButton(
       child: PopupMenuButton<String>(
         tooltip: 'More media actions',
-        icon: const Icon(Icons.more_horiz_rounded, color: Colors.white),
+        icon: const Icon(OrbixaIcons.more, color: Colors.white),
         onSelected: (id) {
           for (final action in actions) {
             if (action.$1 == id) action.$4?.call();
@@ -527,7 +526,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         backgroundColor: Colors.black,
         appBar: AppBar(title: const Text('Media Viewer')),
         body: const OrbixaStatusView(
-          icon: Icons.perm_media_outlined,
+          icon: OrbixaIcons.media,
           title: 'No Media',
           message: 'There are no attachments to display.',
         ),
@@ -787,7 +786,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 _FloatingCircleButton(
                                   child: IconButton(
                                     icon: const Icon(
-                                      Icons.arrow_back,
+                                      OrbixaIcons.arrowBack,
                                       color: Colors.white,
                                     ),
                                     tooltip: 'Back',
@@ -811,7 +810,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                           child: Center(
                             child: ActionChip(
                               avatar: const Icon(
-                                Icons.signal_cellular_alt_rounded,
+                                OrbixaIcons.signal,
                                 size: 16,
                                 color: Colors.white,
                               ),
@@ -954,7 +953,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                               constraints: iconConstraints,
                                               icon: Icon(
                                                 isBookmarked
-                                                    ? Icons.bookmark_rounded
+                                                    ? OrbixaIcons.bookmarkFilled
                                                     : Icons
                                                           .bookmark_border_rounded,
                                                 color: isBookmarked
@@ -973,7 +972,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                               IconButton(
                                                 constraints: iconConstraints,
                                                 icon: const Icon(
-                                                  Icons.ios_share_rounded,
+                                                  OrbixaIcons.share,
                                                   color: Colors.white,
                                                   size: 20,
                                                 ),
@@ -988,7 +987,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           IconButton(
                                             constraints: iconConstraints,
                                             icon: const Icon(
-                                              Icons.download_rounded,
+                                              OrbixaIcons.download,
                                               color: Colors.white,
                                               size: 20,
                                             ),
@@ -1066,7 +1065,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
-                                  Icons.play_arrow_rounded,
+                                  OrbixaIcons.playFilled,
                                   size: 16,
                                   color: Colors.white,
                                 ),
@@ -1092,20 +1091,14 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       return OrbixaLocalImage(
         file: File.fromUri(uri),
         fit: BoxFit.cover,
-        errorWidget: const Icon(
-          Icons.broken_image_outlined,
-          color: Colors.white54,
-        ),
+        errorWidget: const Icon(OrbixaIcons.brokenImage, color: Colors.white54),
       );
     }
     return OrbixaCachedImage(
       url: thumbUrl,
       fallbackUrl: att.mediaKind == MediaKind.video ? null : att.mediaUrl,
       fit: BoxFit.cover,
-      errorWidget: const Icon(
-        Icons.broken_image_outlined,
-        color: Colors.white54,
-      ),
+      errorWidget: const Icon(OrbixaIcons.brokenImage, color: Colors.white54),
     );
   }
 
@@ -1204,7 +1197,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
               subtitle: const Text('64-bit perceptual media hash'),
             ),
             ListTile(
-              leading: const Icon(Icons.copy_rounded),
+              leading: const Icon(OrbixaIcons.copy),
               title: const Text('Copy dHash'),
               onTap: () {
                 Navigator.of(ctx).pop();
@@ -1212,7 +1205,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.filter_alt_outlined),
+              leading: const Icon(OrbixaIcons.filter),
               title: const Text('Add filter rule'),
               subtitle: const Text('Dim matching media via Filter Manager'),
               onTap: () {
@@ -1403,12 +1396,12 @@ class _DHashActionsRowState extends State<_DHashActionsRow> {
       children: [
         SelectableText(_hash!, style: const TextStyle(fontFamily: 'monospace')),
         ActionChip(
-          avatar: const Icon(Icons.copy_rounded, size: 16),
+          avatar: const Icon(OrbixaIcons.copy, size: 16),
           label: const Text('Copy dHash'),
           onPressed: () => widget.onCopy(_hash!),
         ),
         ActionChip(
-          avatar: const Icon(Icons.filter_alt_outlined, size: 16),
+          avatar: const Icon(OrbixaIcons.filter, size: 16),
           label: const Text('Add filter rule'),
           onPressed: () => widget.onAddFilter(_hash!),
         ),

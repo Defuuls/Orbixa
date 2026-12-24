@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../orbixa_icons.dart';
 import '../providers.dart';
 
 /// Compact operational banner informing users when cached/archived data is
@@ -7,7 +8,7 @@ class CacheStatusBanner extends StatelessWidget {
   const CacheStatusBanner({
     super.key,
     required this.message,
-    this.icon = Icons.offline_pin_outlined,
+    this.icon = OrbixaIcons.offlinePin,
     this.actionLabel,
     this.onAction,
   });
@@ -26,9 +27,7 @@ class CacheStatusBanner extends StatelessWidget {
         : notice.liveError.title;
     return CacheStatusBanner(
       key: key,
-      icon: notice.isRevalidating
-          ? Icons.sync_rounded
-          : Icons.cloud_off_rounded,
+      icon: notice.isRevalidating ? OrbixaIcons.sync : OrbixaIcons.cloudOff,
       message: 'Showing cached $resourceLabel as of $hh:$mm — $staleReason.',
       actionLabel: onRetry != null ? 'Retry' : null,
       onAction: onRetry,

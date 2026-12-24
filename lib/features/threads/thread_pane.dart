@@ -8,6 +8,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
@@ -39,7 +40,7 @@ class SelectedThreadPane extends ConsumerWidget {
     final thread = ref.watch(selectedThreadSummaryProvider);
     if (thread != null) return ThreadPane(thread: thread);
     return const OrbixaStatusView(
-      icon: Icons.forum_outlined,
+      icon: OrbixaIcons.forum,
       message: 'Select a thread from the catalog to read.',
     );
   }
@@ -496,8 +497,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         }
         return OrbixaStatusView(
           icon: userError.kind == OrbixaErrorKind.rateLimited
-              ? Icons.hourglass_top_rounded
-              : Icons.cloud_off_rounded,
+              ? OrbixaIcons.hourglass
+              : OrbixaIcons.cloudOff,
           title: userError.title,
           message: userError.message,
           actionLabel: userError.canRetry ? 'Retry' : null,
@@ -509,7 +510,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       data: (thread) {
         if (thread == null) {
           return OrbixaStatusView(
-            icon: Icons.search_off_rounded,
+            icon: OrbixaIcons.searchOff,
             message: 'Thread not found.',
             actionLabel: 'Retry',
             onAction: () => ref.invalidate(threadProvider(_key)),
@@ -666,7 +667,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           children: [
             if (_overrideBannerLabel != null)
               CacheStatusBanner(
-                icon: Icons.history_toggle_off_rounded,
+                icon: OrbixaIcons.historyOff,
                 message: _overrideBannerLabel!,
                 actionLabel: 'Check Live',
                 onAction: _checkLive,
@@ -712,7 +713,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               ),
             if (_failedThumbKeys.isNotEmpty)
               CacheStatusBanner(
-                icon: Icons.broken_image_outlined,
+                icon: OrbixaIcons.brokenImage,
                 message:
                     '${_failedThumbKeys.length} ${_failedThumbKeys.length == 1 ? 'thumb' : 'thumbs'} failed',
                 actionLabel: 'Retry all',
@@ -721,7 +722,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             Expanded(
               child: posts.isEmpty && hiddenCount > 0
                   ? OrbixaStatusView(
-                      icon: Icons.visibility_off_outlined,
+                      icon: OrbixaIcons.visibilityOff,
                       message:
                           'All posts in this thread are hidden by your active filters.',
                       actionLabel: 'Show Hidden Posts',
@@ -827,7 +828,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             right: 0,
             child: Center(
               child: RefreshPill(
-                icon: Icons.south_rounded,
+                icon: OrbixaIcons.arrowDown,
                 label: 'Continue',
                 onPressed: () {
                   setState(() => _resumeOffset = null);

@@ -6,6 +6,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:path/path.dart' as p;
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../services/contact_sheet_exporter.dart';
@@ -174,6 +175,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
           child: Row(
             children: [
               DropdownButton<String>(
+                icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                 value: boards.contains(_boardFilter) ? _boardFilter : '',
                 underline: const SizedBox.shrink(),
                 isDense: true,
@@ -226,7 +228,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
               ),
               const SizedBox(width: 8),
               FilterChip(
-                avatar: const Icon(Icons.checklist_rounded, size: 16),
+                avatar: const Icon(OrbixaIcons.checklist, size: 16),
                 label: Text(_selectMode ? 'Done' : 'Select'),
                 selected: _selectMode,
                 onSelected: (v) => setState(() {
@@ -241,7 +243,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                 const SizedBox(width: 4),
                 IconButton(
                   tooltip: 'Reset Filters',
-                  icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+                  icon: const Icon(OrbixaIcons.filterOff, size: 20),
                   onPressed: () => setState(() {
                     _boardFilter = '';
                     _kindFilter = '';
@@ -319,7 +321,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                           }
                         }
                       : null,
-                  icon: const Icon(Icons.compare_rounded, size: 16),
+                  icon: const Icon(OrbixaIcons.compare, size: 16),
                   label: const Text('Compare Diff (2)'),
                 ),
                 FilledButton.tonalIcon(
@@ -330,7 +332,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                               .toList(),
                         )
                       : null,
-                  icon: const Icon(Icons.grid_on_rounded, size: 16),
+                  icon: const Icon(OrbixaIcons.gridDense, size: 16),
                   label: const Text('Contact Sheet PNG'),
                 ),
               ],
@@ -339,7 +341,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
         Expanded(
           child: filtered.isEmpty
               ? OrbixaStatusView(
-                  icon: Icons.grid_view_rounded,
+                  icon: OrbixaIcons.grid,
                   title: hasActiveFilters
                       ? 'No archived media matches these filters'
                       : 'Masonry Wall is empty',
@@ -447,9 +449,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                                 fit: BoxFit.cover,
                                               )
                                             : const Center(
-                                                child: Icon(
-                                                  Icons.videocam_rounded,
-                                                ),
+                                                child: Icon(OrbixaIcons.video),
                                               ))
                                       : (file.existsSync()
                                             ? OrbixaLocalImage(
@@ -457,14 +457,12 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                                 fit: BoxFit.cover,
                                                 errorWidget: const Center(
                                                   child: Icon(
-                                                    Icons.broken_image_outlined,
+                                                    OrbixaIcons.brokenImage,
                                                   ),
                                                 ),
                                               )
                                             : const Center(
-                                                child: Icon(
-                                                  Icons.image_outlined,
-                                                ),
+                                                child: Icon(OrbixaIcons.image),
                                               ));
 
                                   final isSelected = _selectedIds.contains(
@@ -526,7 +524,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                                         : Colors.black54,
                                                     child: Icon(
                                                       isSelected
-                                                          ? Icons.check_rounded
+                                                          ? OrbixaIcons.check
                                                           : Icons
                                                                 .circle_outlined,
                                                       size: 14,

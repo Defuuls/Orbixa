@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:orbixa/app/orbixa_icons.dart';
 import 'package:orbixa/features/media/library_video_poster.dart';
 import 'package:orbixa/features/media/orbixa_local_image.dart';
 import 'package:orbixa/platform/device_performance.dart';
@@ -34,7 +35,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('missing'), findsOneWidget);
-      expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      expect(find.byIcon(OrbixaIcons.refresh), findsOneWidget);
       expect(find.byTooltip('Tap to retry'), findsOneWidget);
     },
   );
@@ -61,10 +62,10 @@ void main() {
     await tester.pump();
     expect(find.text('gone'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.refresh_rounded));
+    await tester.tap(find.byIcon(OrbixaIcons.refresh));
     await tester.pump();
     expect(find.text('gone'), findsOneWidget);
-    expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+    expect(find.byIcon(OrbixaIcons.refresh), findsOneWidget);
   });
 
   test('DevicePerformance still caps local decode edges', () {

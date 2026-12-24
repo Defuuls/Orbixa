@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 
 class ArchiveProgressPill extends StatelessWidget {
@@ -47,9 +48,7 @@ class ArchiveProgressPill extends StatelessWidget {
               )
             else
               Icon(
-                hasError
-                    ? Icons.error_outline_rounded
-                    : Icons.check_circle_outline_rounded,
+                hasError ? OrbixaIcons.error : OrbixaIcons.checkCircle,
                 size: 16,
                 color: hasError ? colors.error : colors.primary,
               ),
@@ -85,8 +84,8 @@ class ArchiveProgressPill extends StatelessWidget {
             IconButton(
               icon: Icon(
                 state.isCollapsed
-                    ? Icons.expand_less_rounded
-                    : Icons.expand_more_rounded,
+                    ? OrbixaIcons.chevronUp
+                    : OrbixaIcons.chevronDown,
                 size: 18,
               ),
               tooltip: state.isCollapsed
@@ -96,7 +95,7 @@ class ArchiveProgressPill extends StatelessWidget {
             ),
             if (!state.isRunning)
               IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
+                icon: const Icon(OrbixaIcons.close, size: 18),
                 tooltip: 'Dismiss archive status',
                 onPressed: onDismiss,
               ),
@@ -120,7 +119,7 @@ class ReplyChainBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _ThreadNoticeBar(
-    icon: Icons.account_tree_outlined,
+    icon: OrbixaIcons.accountTree,
     message: 'Chain #$rootPostId',
     actionLabel: 'Show all',
     onAction: onExit,
@@ -154,9 +153,7 @@ class HiddenPostsBar extends StatelessWidget {
       message = '$count muted $posts hidden';
     }
     return _ThreadNoticeBar(
-      icon: isShowing
-          ? Icons.visibility_outlined
-          : Icons.visibility_off_outlined,
+      icon: isShowing ? OrbixaIcons.visibility : OrbixaIcons.visibilityOff,
       message: message,
       actionLabel: isShowing ? 'Hide' : 'Show',
       onAction: onToggle,
@@ -227,11 +224,7 @@ class MediaRailTip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.tips_and_updates_outlined,
-              size: 14,
-              color: colors.onSurfaceVariant,
-            ),
+            Icon(OrbixaIcons.tips, size: 14, color: colors.onSurfaceVariant),
             const SizedBox(width: 6),
             Text(
               (Theme.of(context).platform == TargetPlatform.iOS ||

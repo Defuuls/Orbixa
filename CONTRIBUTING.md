@@ -34,6 +34,17 @@ GitHub also fails when the tests run fewer lines than `tool/check_coverage.dart`
 flutter test --coverage && dart run tool/check_coverage.dart
 ```
 
+### Icons
+
+The app uses its own icon font and no stock icons, and a test checks that. To add or change an icon, edit the drawings in `tool/icons/glyphs.py`, then rebuild the font and `lib/app/orbixa_icons.dart`:
+
+```bash
+pip install -r tool/icons/requirements.txt
+python3 tool/icons/build_font.py
+```
+
+`tool/icons/build_launcher.py` draws the launcher icon and writes every size of it.
+
 ## Adding a New Imageboard Adapter
 
 1. Create your adapter under `lib/plugins/built_in/` (or a declarative config in `lib/plugins/configuration/`) implementing `ImageboardAdapter` from `packages/imageboard_plugin_api`.

@@ -4,6 +4,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
@@ -56,7 +57,7 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
     ];
     if (threads.isEmpty) {
       return const OrbixaStatusView(
-        icon: Icons.bookmark_border_rounded,
+        icon: OrbixaIcons.bookmark,
         title: 'No bookmarks yet',
         message: 'Bookmark a thread to find it here again.',
       );
@@ -78,7 +79,7 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.bookmark_remove_outlined,
+                  OrbixaIcons.bookmarkRemove,
                   color: colors.onErrorContainer,
                 ),
                 const SizedBox(width: 6),
@@ -112,7 +113,7 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
                 action: IconButton(
                   tooltip: 'Remove bookmark',
                   icon: Icon(
-                    Icons.bookmark_rounded,
+                    OrbixaIcons.bookmarkFilled,
                     size: 20,
                     color: colors.primary,
                   ),
@@ -178,7 +179,7 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
     final threads = ref.watch(historyProvider);
     if (threads.isEmpty) {
       return const OrbixaStatusView(
-        icon: Icons.history_rounded,
+        icon: OrbixaIcons.history,
         title: 'No history yet',
         message: 'Threads you read show up here.',
       );
