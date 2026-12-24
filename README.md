@@ -19,7 +19,7 @@
 
 ## Supported Platforms & Distribution
 
-Current source version: **22.0 — Rosewood Ember**.
+Current source version: **23.0 — Emerald Canopy**.
 
 - **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS`.
 - **iOS** — Install from TestFlight. Releases do not include an IPA.

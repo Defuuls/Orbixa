@@ -106,12 +106,12 @@ void main() {
     );
   });
 
-  test('pubspec, the in-app default, and CHANGELOG agree on 22.0', () {
-    const shade = '22.0';
+  test('pubspec, the in-app default, and CHANGELOG agree on 23.0', () {
+    const shade = '23.0';
     final release = resolveReleaseShade(shade);
     final expected = '${release.buildName}+${release.buildNumber}';
-    expect(expected, '22.0.0+2200');
-    expect(release.name, 'Rosewood Ember');
+    expect(expected, '23.0.0+2300');
+    expect(release.name, 'Emerald Canopy');
     expect(kDefaultAppVersion, expected);
 
     final pubspec = File('pubspec.yaml').readAsStringSync();
@@ -127,7 +127,7 @@ void main() {
       File('CHANGELOG.md').readAsStringSync(),
       shade,
     );
-    expect(notes, contains('Reader UI overhaul'));
-    expect(notes, contains('Quality of life'));
+    expect(notes, contains('New launcher icon'));
+    expect(notes, contains('Livelier pull-to-refresh'));
   });
 }
