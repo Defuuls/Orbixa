@@ -719,6 +719,20 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                 actionLabel: 'Retry all',
                 onAction: _retryAllFailedThumbs,
               ),
+            if (_resumeOffset case final resumeOffset?)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Center(
+                  child: RefreshPill(
+                    icon: OrbixaIcons.arrowDown,
+                    label: 'Continue',
+                    onPressed: () {
+                      setState(() => _resumeOffset = null);
+                      _scrollTo(resumeOffset);
+                    },
+                  ),
+                ),
+              ),
             Expanded(
               child: posts.isEmpty && hiddenCount > 0
                   ? OrbixaStatusView(
@@ -745,14 +759,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         mediaCount > 0 &&
         !seenTips.contains('thread_minimap');
     final archiveProgress = ref.watch(archiveProgressProvider);
-
-    final hasContinue = _resumeOffset != null;
-    final bottomGap = switch ((archiveProgress != null, hasContinue)) {
-      (true, true) => 124.0,
-      (true, false) => 76.0,
-      (false, true) => 68.0,
-      (false, false) => 12.0,
-    };
 
     return Stack(
       children: [
@@ -781,7 +787,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         posts,
                         mediaCount,
                         showRail,
-                        bottomGap: bottomGap,
+                        bottomGap: archiveProgress == null ? 12 : 76,
                       ),
                     ),
                   ),
@@ -817,24 +823,6 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   ref.read(archiveProgressProvider.notifier).toggleCollapsed(),
               onDismiss: () =>
                   ref.read(archiveProgressProvider.notifier).dismiss(),
-            ),
-          ),
-        if (_resumeOffset case final resumeOffset?)
-          Positioned(
-            bottom:
-                (archiveProgress != null ? 68 : 14) +
-                MediaQuery.paddingOf(context).bottom,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: RefreshPill(
-                icon: OrbixaIcons.arrowDown,
-                label: 'Continue',
-                onPressed: () {
-                  setState(() => _resumeOffset = null);
-                  _scrollTo(resumeOffset);
-                },
-              ),
             ),
           ),
       ],

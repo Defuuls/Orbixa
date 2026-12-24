@@ -518,17 +518,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             dbPath: ref.watch(databaseFilePathProvider),
             downloadsDir: ref.watch(downloadsDirectoryProvider),
             cacheDir: ref.watch(cacheDirectoryProvider),
+            retentionDays: ref.watch(cacheRetentionDaysProvider),
             refreshTick: _storageRefreshTick,
             isPruning: _isPruningMedia,
             onPruneUnstarred: () async {
+              final rawDays = ref.read(cacheRetentionDaysProvider);
+              final pruneDays = rawDays > 0 ? rawDays : 30;
               final estimate = db.estimatePruneUnstarredMedia(
-                olderThan: const Duration(days: 30),
+                olderThan: Duration(days: pruneDays),
               );
               if (estimate.count == 0) {
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('No unstarred media older than 30 days.'),
+                  SnackBar(
+                    behavior: SnackBarBehavior.floating,
+                    content: Text(
+                      'No unstarred media older than $pruneDays days.',
+                    ),
                   ),
                 );
                 return;
@@ -559,7 +565,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               setState(() => _isPruningMedia = true);
               try {
                 final removedPaths = db.pruneUnstarredMediaFiles(
-                  olderThan: const Duration(days: 30),
+                  olderThan: Duration(days: pruneDays),
                 );
                 var deletedFiles = 0;
                 for (final path in removedPaths) {
@@ -2294,6 +2300,7 @@ class _StorageDashboardCard extends StatefulWidget {
     required this.dbPath,
     required this.downloadsDir,
     required this.cacheDir,
+    required this.retentionDays,
     required this.refreshTick,
     required this.isPruning,
     required this.onPruneUnstarred,
@@ -2302,6 +2309,7 @@ class _StorageDashboardCard extends StatefulWidget {
   final String dbPath;
   final String downloadsDir;
   final String cacheDir;
+  final int retentionDays;
   final int refreshTick;
   final bool isPruning;
   final Future<void> Function() onPruneUnstarred;
@@ -2412,7 +2420,9 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Cleanup rule: prune unstarred media older than 30 days.',
+                        widget.retentionDays == 0
+                            ? 'Cleanup rule: manual only (auto-prune off).'
+                            : 'Cleanup rule: prune unstarred media older than ${widget.retentionDays} days.',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),

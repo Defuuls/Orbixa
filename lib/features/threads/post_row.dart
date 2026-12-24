@@ -356,32 +356,38 @@ class _PostAuthorLine extends ConsumerWidget {
               if (hasId && constraints.maxWidth >= 220) {
                 return Row(
                   children: [
-                    Flexible(flex: 2, child: authorOnly),
-                    if (tripcode.isNotEmpty) ...[
-                      const SizedBox(width: 3),
-                      Flexible(
-                        child: Text(
-                          tripcode,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: compactMeta,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(width: 3),
-                    Flexible(
-                      flex: 2,
-                      child: Text(
-                        'ID:$posterId',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: compactMeta,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(child: authorOnly),
+                          if (tripcode.isNotEmpty) ...[
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                tripcode,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: compactMeta,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(width: 3),
+                          Flexible(
+                            flex: 3,
+                            child: Text(
+                              'ID:$posterId',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: compactMeta,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 3),
-                    Flexible(child: ageWidget),
-                    const SizedBox(width: 3),
-                    Flexible(flex: 2, child: postNumberWidget),
+                    const SizedBox(width: 4),
+                    ageWidget,
+                    const SizedBox(width: 4),
+                    postNumberWidget,
                   ],
                 );
               }
