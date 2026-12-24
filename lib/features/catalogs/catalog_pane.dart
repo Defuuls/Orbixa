@@ -840,7 +840,33 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
                   final bottomPadding =
                       12.0 + MediaQuery.paddingOf(context).bottom;
-                  return Stack(
+                  final starredBoards = ref.watch(starredBoardsProvider);
+                  void switchStarredBoard(int delta) {
+                    if (starredBoards.isEmpty) return;
+                    final currentIdx = board == null
+                        ? -1
+                        : starredBoards.indexWhere(
+                            (f) =>
+                                '${f.sourceId}:${f.boardId}' == board.scopedId,
+                          );
+                    final nextIdx = currentIdx + delta;
+                    if (nextIdx < -1 || nextIdx >= starredBoards.length) return;
+                    if (nextIdx == -1) {
+                      ref
+                          .read(libraryServiceProvider)
+                          .openBoard(null, keepThreadAndFilter: true);
+                    } else {
+                      ref
+                          .read(libraryServiceProvider)
+                          .openFavoriteBoard(
+                            starredBoards[nextIdx],
+                            keepThreadAndFilter: true,
+                          );
+                    }
+                    widget.onBoardSelected?.call();
+                  }
+
+                  final feedStack = Stack(
                     children: [
                       AppleStatusBarScroll(
                         controller: _scrollController,
@@ -973,6 +999,23 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           ),
                         ),
                     ],
+                  );
+                  if (!widget.showBoardTabs ||
+                      starredBoards.isEmpty ||
+                      MediaQuery.sizeOf(context).width >= 600) {
+                    return feedStack;
+                  }
+                  return GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragEnd: (details) {
+                      final v = details.primaryVelocity ?? 0;
+                      if (v < -350) {
+                        switchStarredBoard(1);
+                      } else if (v > 350) {
+                        switchStarredBoard(-1);
+                      }
+                    },
+                    child: feedStack,
                   );
                 },
               );
