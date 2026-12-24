@@ -772,8 +772,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
                     final isFullHeight =
                         cardStyle == CatalogCardStyle.fullHeightMedia;
-                    if (!isFullHeight &&
-                        viewMode == CatalogViewMode.masonryGrid) {
+                    if (viewMode == CatalogViewMode.masonryGrid) {
                       return _wrapCatalogPrefetch(
                         thread,
                         MediaWallTile(
@@ -882,9 +881,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                             showAllStarred: showAllStarred,
                             usePaged: usePaged,
                           ),
-                          child:
-                              cardStyle != CatalogCardStyle.fullHeightMedia &&
-                                  viewMode == CatalogViewMode.masonryGrid
+                          child: viewMode == CatalogViewMode.masonryGrid
                               ? CustomScrollView(
                                   key: storageKey,
                                   controller: _scrollController,

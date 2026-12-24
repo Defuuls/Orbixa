@@ -333,6 +333,7 @@ class TimelineThreadRow extends ConsumerWidget {
             compact: compact,
             actions: PostActionBar(
               replies: thread.replyCount,
+              onReplies: onTap,
               media: thread.imageCount,
               mediaTooltip: 'Open thread',
               onMedia: onTap,

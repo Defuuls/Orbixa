@@ -436,14 +436,14 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           _showGridOverview ? 'Lightbox View' : 'Grid Overview',
           () => setState(() => _showGridOverview = !_showGridOverview),
         ),
-      if (many)
+      if (many && !_showGridOverview)
         (
           'previous',
           Icons.keyboard_arrow_up_rounded,
           'Previous Media',
           _currentIndex > 0 ? () => _stepMedia(-1) : null,
         ),
-      if (many)
+      if (many && !_showGridOverview)
         (
           'next',
           Icons.keyboard_arrow_down_rounded,
@@ -897,7 +897,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 children: [
                                   if (_attachments.length > 1) ...[
                                     SizedBox(
-                                      height: 46,
+                                      height: 34,
                                       child: ListView.separated(
                                         scrollDirection: Axis.horizontal,
                                         itemCount: _attachments.length,
@@ -915,17 +915,18 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             child: GestureDetector(
                                               onTap: () => _jumpToMedia(index),
                                               child: Container(
-                                                width: 44,
-                                                height: 44,
+                                                width: 32,
+                                                height: 32,
                                                 decoration: BoxDecoration(
                                                   borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  border: Border.all(
-                                                    color: selected
-                                                        ? OrbixaTheme.accentBlue
-                                                        : Colors.white24,
-                                                    width: selected ? 2 : 1,
-                                                  ),
+                                                      BorderRadius.circular(6),
+                                                  border: selected
+                                                      ? Border.all(
+                                                          color: OrbixaTheme
+                                                              .accentBlue,
+                                                          width: 2,
+                                                        )
+                                                      : null,
                                                 ),
                                                 clipBehavior: Clip.antiAlias,
                                                 child: _buildThumbImage(att),
@@ -935,7 +936,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                         },
                                       ),
                                     ),
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 6),
                                   ],
                                   Builder(
                                     builder: (context) {
@@ -967,8 +968,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                                 .watch(threadLinksProvider)
                                                 .of(activeThread);
                                       const iconConstraints = BoxConstraints(
-                                        minWidth: 36,
-                                        minHeight: 36,
+                                        minWidth: 44,
+                                        minHeight: 44,
                                       );
                                       return Row(
                                         children: [
@@ -978,9 +979,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
+                                                color: Colors.white70,
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w500,
                                                 fontFeatures: [
                                                   FontFeature.tabularFigures(),
                                                 ],
@@ -990,7 +991,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           if (activeThread != null) ...[
                                             IconButton(
                                               constraints: iconConstraints,
-                                              padding: const EdgeInsets.all(6),
                                               icon: Icon(
                                                 isBookmarked
                                                     ? Icons.bookmark_rounded
@@ -1011,9 +1011,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             if (shareLink != null)
                                               IconButton(
                                                 constraints: iconConstraints,
-                                                padding: const EdgeInsets.all(
-                                                  6,
-                                                ),
                                                 icon: const Icon(
                                                   Icons.ios_share_rounded,
                                                   color: Colors.white,
@@ -1029,19 +1026,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           ],
                                           IconButton(
                                             constraints: iconConstraints,
-                                            padding: const EdgeInsets.all(6),
-                                            icon: const Icon(
-                                              Icons.save_alt_rounded,
-                                              color: Colors.white,
-                                              size: 20,
-                                            ),
-                                            tooltip: 'Save to Folder',
-                                            onPressed: () =>
-                                                _saveCurrentToFolder(current),
-                                          ),
-                                          IconButton(
-                                            constraints: iconConstraints,
-                                            padding: const EdgeInsets.all(6),
                                             icon: const Icon(
                                               Icons.download_rounded,
                                               color: Colors.white,
