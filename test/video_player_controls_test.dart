@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:orbixa/app/orbixa_icons.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/media/orbixa_video_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -186,7 +187,7 @@ void main() {
     expect(players, isEmpty);
     expect(find.textContaining('Tap to play'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.play_circle_outline));
+    await tester.tap(find.byIcon(OrbixaIcons.playCircle));
     await settle(tester);
     expect(players.single.calls, contains('open play=true'));
     expect(find.byTooltip('Pause'), findsOneWidget);

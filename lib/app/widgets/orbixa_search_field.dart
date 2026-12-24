@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../orbixa_icons.dart';
+
 /// A search field with a button that clears it.
 class OrbixaSearchField extends StatelessWidget {
   const OrbixaSearchField({
@@ -28,11 +30,11 @@ class OrbixaSearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: hintText,
-        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        prefixIcon: const Icon(OrbixaIcons.search, size: 20),
         suffixIcon: value.text.isEmpty
             ? null
             : IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
+                icon: const Icon(OrbixaIcons.close, size: 18),
                 tooltip: 'Clear search',
                 onPressed: () {
                   controller.clear();

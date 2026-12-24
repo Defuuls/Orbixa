@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 
@@ -226,9 +227,7 @@ class _SourceOptionTile extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                isSelected
-                    ? Icons.check_box_rounded
-                    : Icons.check_box_outline_blank_rounded,
+                isSelected ? OrbixaIcons.checkboxOn : OrbixaIcons.checkboxOff,
                 color: isSelected
                     ? Theme.of(context).colorScheme.primary
                     : Theme.of(context).colorScheme.onSurfaceVariant,
@@ -446,6 +445,7 @@ class _PrivacySafetyPageState extends ConsumerState<_PrivacySafetyPage> {
               children: highlighted
                   .map(
                     (kw) => InputChip(
+                      deleteIcon: const Icon(OrbixaIcons.close),
                       label: Text(kw),
                       onDeleted: () {
                         ref
@@ -634,7 +634,7 @@ class _BottomNavigationBar extends StatelessWidget {
                           context,
                         ).colorScheme.onSurfaceVariant,
                       ),
-                      icon: const Icon(Icons.arrow_back, size: 18),
+                      icon: const Icon(OrbixaIcons.arrowBack, size: 18),
                       label: Text('Back'),
                     )
                   : const SizedBox.shrink(),

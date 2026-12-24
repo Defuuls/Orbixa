@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../core/networking/app_http_client.dart';
 import '../../platform/device_performance.dart';
@@ -610,7 +611,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
           width: widget.width,
           height: widget.height,
           color: colors.surfaceContainerHighest,
-          child: const Icon(Icons.broken_image_outlined),
+          child: const Icon(OrbixaIcons.brokenImage),
         );
 
     return OrbixaImageRetryAffordance(

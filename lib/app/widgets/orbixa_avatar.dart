@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../orbixa_icons.dart';
+
 /// The round picture beside a post. Imageboards have no accounts, so it stands
 /// for what a post does have: its board, or its poster ID.
 class OrbixaAvatar extends StatelessWidget {
@@ -40,7 +42,7 @@ class OrbixaAvatar extends StatelessWidget {
       ),
       child: label == null
           ? Icon(
-              Icons.person_rounded,
+              OrbixaIcons.person,
               size: 24,
               color: seed == null ? colors.onSurfaceVariant : Colors.white,
             )

@@ -59,6 +59,9 @@ flutter:
     - assets/icons/orbixa-outline-compact-white.svg
     - assets/fonts/OFL.txt
   fonts:
+    - family: OrbixaIcons
+      fonts:
+        - asset: assets/fonts/OrbixaIcons.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.otf

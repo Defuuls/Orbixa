@@ -9,6 +9,7 @@ import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../platform/platform_bridge.dart';
 import 'adblocker.dart';
@@ -239,14 +240,16 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                                 itemBuilder: (_, i) {
                                   final url = bookmarks[i];
                                   return ListTile(
-                                    leading: const Icon(Icons.bookmark_rounded),
+                                    leading: const Icon(
+                                      OrbixaIcons.bookmarkFilled,
+                                    ),
                                     title: Text(
                                       url,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     trailing: IconButton(
-                                      icon: const Icon(Icons.delete_outline),
+                                      icon: const Icon(OrbixaIcons.delete),
                                       tooltip: 'Remove bookmark',
                                       onPressed: () {
                                         sheetRef
@@ -270,7 +273,7 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                                 itemBuilder: (_, i) {
                                   final entry = history[i];
                                   return ListTile(
-                                    leading: const Icon(Icons.history_rounded),
+                                    leading: const Icon(OrbixaIcons.history),
                                     title: Text(
                                       entry.title,
                                       maxLines: 1,
@@ -318,7 +321,7 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const Icon(OrbixaIcons.arrowBack),
             tooltip: _canGoBack ? 'Back' : 'Close Browser',
             onPressed: _handleBackNavigation,
           ),
@@ -342,8 +345,8 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                 ),
                 prefixIcon: Icon(
                   _currentUrl.startsWith('https://')
-                      ? Icons.lock_outline_rounded
-                      : Icons.public_rounded,
+                      ? OrbixaIcons.lock
+                      : OrbixaIcons.globe,
                   size: 16,
                 ),
               ),
@@ -359,7 +362,9 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                 isLabelVisible: adblockEnabled && _blockedCount > 0,
                 label: Text('$_blockedCount'),
                 child: Icon(
-                  adblockEnabled ? Icons.shield_rounded : Icons.shield_outlined,
+                  adblockEnabled
+                      ? OrbixaIcons.shieldFilled
+                      : OrbixaIcons.shield,
                   color: adblockEnabled ? colors.primary : null,
                 ),
               ),
@@ -369,8 +374,8 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
               tooltip: isBookmarked ? 'Remove Bookmark' : 'Bookmark Page',
               icon: Icon(
                 isBookmarked
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_border_rounded,
+                    ? OrbixaIcons.bookmarkFilled
+                    : OrbixaIcons.bookmark,
                 color: isBookmarked ? colors.primary : null,
               ),
               onPressed: () {
@@ -525,8 +530,8 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
                       children: [
                         Icon(
                           adblockEnabled
-                              ? Icons.shield_rounded
-                              : Icons.public_rounded,
+                              ? OrbixaIcons.shieldFilled
+                              : OrbixaIcons.globe,
                           size: 48,
                           color: colors.primary,
                         ),

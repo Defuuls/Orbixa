@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'orbixa_icons.dart';
+
 /// Dark is true black. Light is crisp white. Accent is X blue.
 enum OrbixaThemeMode {
   system('Device', 'Follows your device', ThemeMode.system),
@@ -76,6 +78,13 @@ class OrbixaThemeColors extends ThemeExtension<OrbixaThemeColors> {
 class OrbixaTheme {
   static const Color accentBlue = Color(0xFF1D9BF0);
   static const Color accentBlueDeep = Color(0xFF1A8CD8);
+
+  /// The pink and violet of the neon launcher icon, for the brand mark and the
+  /// selected tab. The deep cuts are for the light theme, to read on white.
+  static const Color neonPink = Color(0xFFFF4FA8);
+  static const Color neonPinkDeep = Color(0xFFC4006E);
+  static const Color neonViolet = Color(0xFFA66BFF);
+  static const Color neonVioletDeep = Color(0xFF6D28D9);
   static const Color amoled = Color(0xFF000000);
   static const Color darkModule = Color(0xFF16181C);
   static const Color darkSearchFill = Color(0xFF202327);
@@ -89,6 +98,18 @@ class OrbixaTheme {
   static const Color lightHairline = Color(0xFFEFF3F4);
   static const Color lightText = Color(0xFF0F1419);
   static const Color lightMuted = Color(0xFF536471);
+
+  /// How the selected tab's icon looks. Only the dark theme glows, because light
+  /// around the icon shows as a smudge on white.
+  static IconThemeData neonIcon(Brightness brightness, {double size = 24}) =>
+      switch (brightness) {
+        Brightness.dark => IconThemeData(
+          color: neonPink,
+          size: size,
+          shadows: const [Shadow(color: neonPink, blurRadius: 10)],
+        ),
+        Brightness.light => IconThemeData(color: neonPinkDeep, size: size),
+      };
 
   /// The bundled font, so text looks the same on every device.
   static const String fontFamily = 'Inter';
@@ -403,6 +424,10 @@ class OrbixaTheme {
           ),
         ),
       ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const Icon(OrbixaIcons.arrowBack),
+        closeButtonIconBuilder: (_) => const Icon(OrbixaIcons.close),
+      ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: const Size(48, 48),
@@ -491,7 +516,7 @@ class OrbixaTheme {
         useIndicator: true,
         indicatorColor: scheme.onSurface.withValues(alpha: 0.08),
         indicatorShape: const StadiumBorder(),
-        selectedIconTheme: IconThemeData(color: scheme.onSurface, size: 24),
+        selectedIconTheme: neonIcon(brightness),
         unselectedIconTheme: IconThemeData(
           color: scheme.onSurfaceVariant,
           size: 24,

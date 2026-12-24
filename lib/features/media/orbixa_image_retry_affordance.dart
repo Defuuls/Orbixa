@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/orbixa_icons.dart';
+
 /// Discoverable retry chrome shared by remote and local image failure UIs.
 ///
 /// Always shows a refresh badge plus “Tap to retry” tooltip / long-press, even
@@ -58,7 +60,7 @@ class OrbixaImageRetryAffordance extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.refresh_rounded,
+                              OrbixaIcons.refresh,
                               size: 13,
                               color: colors.onSurface,
                             ),

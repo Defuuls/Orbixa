@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 
 import 'orbixa_logo.dart';
 
-/// Pull-to-refresh control that draws the compact Orbixa outline mark.
+/// Pull-to-refresh control that draws the Orbixa star and orbit.
 ///
-/// While the reader pulls, the outline fills with the drag. While [onRefresh]
-/// is in flight, the completed outline glows. The glyph hides when refresh
-/// ends or the pull is released before the trigger distance.
+/// While the reader pulls, the star turns into place and both tubes fill with
+/// the drag. While [onRefresh] is in flight, the orbit runs around the pulsing
+/// star, or the mark stays lit and still when the device asks for less motion.
+/// The glyph hides when refresh ends or the pull is released before the trigger
+/// distance.
 class OrbixaRefreshIndicator extends StatefulWidget {
   const OrbixaRefreshIndicator({
     super.key,
@@ -41,7 +43,7 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     with SingleTickerProviderStateMixin {
   static const double _dragSizeFactorLimit = 1.5;
 
-  late final AnimationController _glowController;
+  late final AnimationController _controller;
   _OrbixaRefreshMode? _mode;
   double? _dragOffset;
   double _viewportDimension = 0.0;
@@ -50,15 +52,15 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
   @override
   void initState() {
     super.initState();
-    _glowController = AnimationController(
+    _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 1400),
     );
   }
 
   @override
   void dispose() {
-    _glowController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -168,12 +170,7 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     setState(() {
       _mode = _OrbixaRefreshMode.refresh;
     });
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (!reduceMotion) {
-      _glowController.repeat(reverse: true);
-    } else {
-      _glowController.value = 1.0;
-    }
+    if (!MediaQuery.disableAnimationsOf(context)) _controller.repeat();
     final pending = widget.onRefresh();
     _pendingRefresh = pending;
     try {
@@ -181,7 +178,7 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     } finally {
       if (identical(_pendingRefresh, pending) && mounted) {
         _pendingRefresh = null;
-        _glowController
+        _controller
           ..stop()
           ..value = 0.0;
         setState(() {
@@ -224,12 +221,17 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
                   child: Opacity(
                     opacity: glowing ? 1.0 : progress.clamp(0.35, 1.0),
                     child: AnimatedBuilder(
-                      animation: _glowController,
+                      animation: _controller,
                       builder: (context, _) {
+                        final turn = _controller.value;
                         return OrbixaRefreshGlyph(
                           progress: progress,
                           glowing: glowing,
-                          glowT: glowing ? _glowController.value : 0.0,
+                          // One pulse for each time around.
+                          glowT: _controller.isAnimating
+                              ? (1 - math.cos(turn * 2 * math.pi)) / 2
+                              : 1.0,
+                          orbitTurn: turn,
                         );
                       },
                     ),
@@ -243,17 +245,18 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
   }
 }
 
-/// Compact outline of the Orbixa compass used as the pull-to-refresh glyph.
+/// The Orbixa star and orbit used as the pull-to-refresh glyph.
 class OrbixaRefreshGlyph extends StatelessWidget {
   const OrbixaRefreshGlyph({
     super.key,
     required this.progress,
     required this.glowing,
     this.glowT = 0.0,
-    this.size = 36,
+    this.orbitTurn = 0.0,
+    this.size = 40,
   });
 
-  /// How much of the outline is drawn, from 0 to 1.
+  /// How much of the mark is drawn, from 0 to 1.
   final double progress;
 
   /// True while a refresh is in flight.
@@ -262,130 +265,112 @@ class OrbixaRefreshGlyph extends StatelessWidget {
   /// Glow pulse in 0..1. Ignored when [glowing] is false.
   final double glowT;
 
+  /// How far the orbit has run around the star. Ignored when [glowing] is
+  /// false.
+  final double orbitTurn;
+
   final double size;
 
   static const Key glyphKey = ValueKey<String>('orbixa_refresh_glyph');
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Semantics(
       key: glyphKey,
       label: glowing ? 'Refreshing' : 'Pull to refresh',
       liveRegion: glowing,
       child: CustomPaint(
         size: Size.square(size),
-        painter: OrbixaCompassOutlinePainter(
-          progress: progress.clamp(0.0, 1.0),
-          glowing: glowing,
-          glowT: glowT.clamp(0.0, 1.0),
-          color: colors.onSurface,
+        painter: OrbixaRefreshPainter(
+          progress: glowing ? 1.0 : progress.clamp(0.0, 1.0),
+          glowT: glowing ? glowT.clamp(0.0, 1.0) : 0.0,
+          orbitTurn: glowing ? orbitTurn : 0.0,
+          colors: orbixaMarkColors(Theme.of(context).brightness),
         ),
       ),
     );
   }
 }
 
-/// Compact outline cut used as the pull-to-refresh glyph.
-Path orbixaCompassOutlinePath(Size size) => orbixaCompactOutlinePath(size);
-
-/// Strokes the compass outline up to [progress], with an optional glow.
-class OrbixaCompassOutlinePainter extends CustomPainter {
-  const OrbixaCompassOutlinePainter({
+/// Draws the brand mark up to [progress] while the reader pulls: the star turns
+/// into place as both tubes fill. During a refresh the orbit runs around the
+/// star, and the star swells and brightens with [glowT].
+class OrbixaRefreshPainter extends CustomPainter {
+  const OrbixaRefreshPainter({
     required this.progress,
-    required this.glowing,
     required this.glowT,
-    required this.color,
+    required this.orbitTurn,
+    required this.colors,
   });
 
   final double progress;
-  final bool glowing;
   final double glowT;
-  final Color color;
+  final double orbitTurn;
+  final OrbixaMarkColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final outline = orbixaCompassOutlinePath(size);
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.shortestSide / 2;
-    final p = glowing ? 1.0 : progress.clamp(0.0, 1.0);
+    final center = size.center(Offset.zero);
+    final left = 1 - Curves.easeOut.transform(progress);
+    // A quarter turn ends on the same star, so it always lands upright.
+    final star = _about(
+      center,
+      orbixaStarPath(size),
+      turn: -left * math.pi / 2,
+      scale: 1 - 0.35 * left + 0.08 * glowT,
+    );
+    final orbit = orbixaOrbitPath(size, turn: orbitTurn);
 
-    // X-style split-and-snap: contours separate along alternating vectors while
-    // pulling and snap tightly shut as progress reaches 1.0.
-    final splitFactor = glowing ? 0.0 : Curves.easeOut.transform(1.0 - p);
-    final splitDistance = splitFactor * radius * 0.34;
-    final snapScale = glowing
-        ? 1.0 + math.sin(glowT * math.pi) * 0.06
-        : 0.88 + 0.12 * Curves.easeOutBack.transform(p).clamp(0.0, 1.08);
-
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.scale(snapScale);
-    if (!glowing && splitFactor > 0) {
-      canvas.rotate(-splitFactor * 0.24);
+    if (progress < 1) {
+      paintOrbixaMark(
+        canvas,
+        size,
+        star: star,
+        orbit: orbit,
+        colors: colors,
+        opacity: 0.2,
+      );
     }
-    canvas.translate(-center.dx, -center.dy);
-
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.15, 7.0 * size.shortestSide / 256 * 0.55)
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = color.withValues(alpha: 0.18);
-    canvas.drawPath(outline, track);
-
-    if (glowing) {
-      final glow = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0 + glowT * 1.2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = color.withValues(alpha: 0.24 + glowT * 0.36)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4.0 + glowT * 3.5);
-      canvas.drawPath(outline, glow);
-    }
-
-    final drawn = _splitProgressPath(outline, p, splitDistance);
-    final stroke = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(
-        glowing ? 1.85 : 1.5,
-        7.0 * size.shortestSide / 256,
-      )
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = color.withValues(alpha: glowing ? 1.0 : 0.55 + p * 0.45);
-    canvas.drawPath(drawn, stroke);
-    canvas.restore();
+    paintOrbixaMark(
+      canvas,
+      size,
+      star: _start(star, progress),
+      orbit: _start(orbit, progress),
+      colors: colors,
+      // White has no room for a glow, so there the swell carries the pulse.
+      glow: colors.glows ? 0.35 * progress + 0.55 * glowT : 0,
+    );
   }
 
-  Path _splitProgressPath(Path source, double amount, double splitDistance) {
-    if (amount <= 0.0) return Path();
-    if (amount >= 1.0 && splitDistance == 0.0) return source;
-    final dest = Path();
-    var idx = 0;
-    for (final metric in source.computeMetrics()) {
-      final segment = amount >= 1.0
-          ? metric.extractPath(0, metric.length)
-          : metric.extractPath(0, metric.length * amount);
-      if (splitDistance > 0.0) {
-        final angle = (idx * math.pi / 3) - math.pi / 4;
-        final dx = math.cos(angle) * splitDistance;
-        final dy = math.sin(angle) * splitDistance;
-        dest.addPath(segment, Offset(dx, dy));
-      } else {
-        dest.addPath(segment, Offset.zero);
-      }
-      idx += 1;
+  Path _about(
+    Offset center,
+    Path path, {
+    required double turn,
+    required double scale,
+  }) {
+    final matrix = Matrix4.identity()
+      ..translateByDouble(center.dx, center.dy, 0, 1)
+      ..rotateZ(turn)
+      ..scaleByDouble(scale, scale, 1, 1)
+      ..translateByDouble(-center.dx, -center.dy, 0, 1);
+    return path.transform(matrix.storage);
+  }
+
+  /// The first [amount] of [path], from 0 to 1.
+  Path _start(Path path, double amount) {
+    if (amount >= 1) return path;
+    final drawn = Path();
+    for (final metric in path.computeMetrics()) {
+      drawn.addPath(metric.extractPath(0, metric.length * amount), Offset.zero);
     }
-    return dest;
+    return drawn;
   }
 
   @override
-  bool shouldRepaint(covariant OrbixaCompassOutlinePainter oldDelegate) {
+  bool shouldRepaint(covariant OrbixaRefreshPainter oldDelegate) {
     return oldDelegate.progress != progress ||
-        oldDelegate.glowing != glowing ||
         oldDelegate.glowT != glowT ||
-        oldDelegate.color != color;
+        oldDelegate.orbitTurn != orbitTurn ||
+        oldDelegate.colors != colors;
   }
 }

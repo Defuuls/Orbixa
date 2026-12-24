@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_avatar.dart';
@@ -16,28 +17,22 @@ List<Widget> _statusBadges(Thread thread, {required bool isLocallyArchived}) {
   final badges = <Widget>[];
   if (thread.isSticky) {
     badges.add(
-      const _ThreadStatusBadge(label: 'Sticky', icon: Icons.push_pin_rounded),
+      const _ThreadStatusBadge(label: 'Sticky', icon: OrbixaIcons.pinFilled),
     );
   }
   if (thread.isLocked) {
     badges.add(
-      const _ThreadStatusBadge(label: 'Locked', icon: Icons.lock_rounded),
+      const _ThreadStatusBadge(label: 'Locked', icon: OrbixaIcons.lockFilled),
     );
   }
   if (thread.isArchived) {
     badges.add(
-      const _ThreadStatusBadge(
-        label: 'Archived',
-        icon: Icons.inventory_2_outlined,
-      ),
+      const _ThreadStatusBadge(label: 'Archived', icon: OrbixaIcons.archive),
     );
   }
   if (isLocallyArchived) {
     badges.add(
-      const _ThreadStatusBadge(
-        label: 'Saved',
-        icon: Icons.download_done_rounded,
-      ),
+      const _ThreadStatusBadge(label: 'Saved', icon: OrbixaIcons.downloadDone),
     );
   }
   return badges;
@@ -188,7 +183,7 @@ class TimelineThreadRow extends ConsumerWidget {
                           color: colors.surfaceContainer,
                           alignment: Alignment.center,
                           child: Icon(
-                            Icons.image_not_supported_outlined,
+                            OrbixaIcons.imageUnavailable,
                             color: colors.onSurfaceVariant,
                           ),
                         ),
@@ -217,7 +212,7 @@ class TimelineThreadRow extends ConsumerWidget {
                               ),
                               alignment: Alignment.center,
                               child: const Icon(
-                                Icons.play_arrow_rounded,
+                                OrbixaIcons.playFilled,
                                 size: 28,
                                 color: Colors.white,
                               ),
@@ -534,7 +529,7 @@ class MediaWallTile extends StatelessWidget {
                                   color: colors.surfaceContainer,
                                   alignment: Alignment.center,
                                   child: Icon(
-                                    Icons.image_not_supported_outlined,
+                                    OrbixaIcons.imageUnavailable,
                                     color: colors.onSurfaceVariant,
                                   ),
                                 ),
@@ -572,7 +567,7 @@ class MediaWallTile extends StatelessWidget {
                             vertical: 2,
                           ),
                           child: Icon(
-                            Icons.play_arrow_rounded,
+                            OrbixaIcons.playFilled,
                             size: 14,
                             color: Colors.white,
                           ),

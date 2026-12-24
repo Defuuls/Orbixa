@@ -9,6 +9,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/orbixa_logo.dart';
@@ -65,12 +66,12 @@ extension on SettingsDestination {
   };
 
   IconData get icon => switch (this) {
-    SettingsDestination.privacy => Icons.shield_outlined,
-    SettingsDestination.network => Icons.dns_outlined,
-    SettingsDestination.sources => Icons.extension_outlined,
-    SettingsDestination.playback => Icons.play_circle_outline,
-    SettingsDestination.about => Icons.info_outline,
-    SettingsDestination.archives => Icons.inventory_2_outlined,
+    SettingsDestination.privacy => OrbixaIcons.shield,
+    SettingsDestination.network => OrbixaIcons.dns,
+    SettingsDestination.sources => OrbixaIcons.extension,
+    SettingsDestination.playback => OrbixaIcons.playCircle,
+    SettingsDestination.about => OrbixaIcons.info,
+    SettingsDestination.archives => OrbixaIcons.archive,
   };
 }
 
@@ -181,11 +182,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               decoration: InputDecoration(
                 hintText:
                     'Search settings (proxy, playback, keybindings, fallback...)',
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const Icon(OrbixaIcons.search),
                 suffixIcon: _settingsFilter.isNotEmpty
                     ? IconButton(
                         tooltip: 'Clear settings search',
-                        icon: const Icon(Icons.clear_rounded),
+                        icon: const Icon(OrbixaIcons.close),
                         onPressed: () {
                           _settingsSearchCtrl.clear();
                           setState(() => _settingsFilter = '');
@@ -216,7 +217,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       leading: Icon(entry.$2.icon),
                       title: Text(entry.$2.title),
                       subtitle: Text(entry.$2.subtitle),
-                      trailing: const Icon(Icons.chevron_right_rounded),
+                      trailing: const Icon(OrbixaIcons.chevronRight),
                       onTap: () => _openDestination(entry.$2),
                     ),
                   ],
@@ -246,7 +247,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.inventory_2_outlined),
+                  secondary: const Icon(OrbixaIcons.archive),
                   title: const Text('Enable Archive Feature'),
                   subtitle: const Text(
                     'Show Archives tab, offline thread snapshots, and external archive lookup.',
@@ -258,7 +259,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  secondary: const Icon(Icons.shield_outlined),
+                  secondary: const Icon(OrbixaIcons.shield),
                   title: const Text('Internal Browser Adblocker'),
                   subtitle: Text(
                     'Blocks ads and trackers in the in-app browser with ${UsBlocklistCatalog.summary}.',
@@ -271,7 +272,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.public_rounded),
+                  leading: const Icon(OrbixaIcons.globe),
                   title: const Text('Open Internal Browser'),
                   subtitle: Text(
                     ref.watch(browserLastUrlProvider) ??
@@ -289,12 +290,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.auto_delete_outlined),
+                  leading: const Icon(OrbixaIcons.autoDelete),
                   title: const Text('Cache & Search Retention'),
                   subtitle: Text(
                     '${db.indexedPostCount} cached posts • Bookmarked threads & snapshots are kept',
                   ),
                   trailing: DropdownButton<int>(
+                    icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                     value: _knownValue(
                       ref.watch(cacheRetentionDaysProvider),
                       const [7, 30, 90, 0],
@@ -330,7 +332,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.delete_sweep_outlined),
+                  leading: const Icon(OrbixaIcons.deleteSweep),
                   title: const Text('Clear History & Search Index'),
                   trailing: _isClearingHistory
                       ? const SizedBox(
@@ -345,7 +347,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.folder_open_outlined),
+                  leading: const Icon(OrbixaIcons.folderOpen),
                   title: const Text('Device folder'),
                   subtitle: Text(
                     downloadLocation != null
@@ -358,7 +360,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       if (downloadLocation != null)
                         IconButton(
                           tooltip: 'Clear device folder',
-                          icon: const Icon(Icons.restart_alt_rounded),
+                          icon: const Icon(OrbixaIcons.restart),
                           onPressed: () async {
                             await ref
                                 .read(downloadLocationProvider.notifier)
@@ -394,7 +396,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.cleaning_services_outlined),
+                  leading: const Icon(OrbixaIcons.clean),
                   title: const Text('Clear Disk Media Cache'),
                   trailing: _isClearingCache
                       ? const SizedBox(
@@ -441,9 +443,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       return ChoiceChip(
                         selected: isSelected,
                         avatar: Icon(switch (mode) {
-                          OrbixaThemeMode.system => Icons.brightness_auto,
-                          OrbixaThemeMode.dark => Icons.dark_mode_outlined,
-                          OrbixaThemeMode.light => Icons.light_mode_outlined,
+                          OrbixaThemeMode.system => OrbixaIcons.themeAuto,
+                          OrbixaThemeMode.dark => OrbixaIcons.darkMode,
+                          OrbixaThemeMode.light => OrbixaIcons.lightMode,
                         }, size: 16),
                         label: Text('${mode.label} • ${mode.subtitle}'),
                         onSelected: (_) {
@@ -488,6 +490,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const SizedBox(height: 8),
                   SegmentedButton<String>(
+                    selectedIcon: const Icon(OrbixaIcons.check),
                     segments: const [
                       ButtonSegment(
                         value: 'comfortable',
@@ -601,7 +604,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.auto_awesome_outlined),
+                  secondary: const Icon(OrbixaIcons.sparkle),
                   title: const Text('Auto-Archive Watched Threads'),
                   subtitle: const Text(
                     'Automatically preserve bookmarked threads near bump limit.',
@@ -613,7 +616,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  secondary: const Icon(Icons.videocam_off_outlined),
+                  secondary: const Icon(OrbixaIcons.videoOff),
                   title: const Text('Skip Heavy Videos (> 5 MB)'),
                   subtitle: const Text(
                     'Archive high-res images only and skip heavy WebM/MP4 files.',
@@ -626,7 +629,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.drive_file_rename_outline),
+                  leading: const Icon(OrbixaIcons.rename),
                   title: const Text('Archive Filename Template'),
                   subtitle: Text(
                     ref.watch(archiveFilenameTemplateProvider),
@@ -640,12 +643,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.data_usage_outlined),
+                  leading: const Icon(OrbixaIcons.dataUsage),
                   title: const Text('Smart Storage Quota (LRU)'),
                   subtitle: const Text(
                     'Protects starred threads; prunes oldest unstarred media.',
                   ),
                   trailing: DropdownButton<int>(
+                    icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                     value: _knownValue(
                       ref.watch(storageQuotaMbProvider),
                       const [1024, 2048, 5120, 10240, 0],
@@ -667,7 +671,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.cleaning_services_rounded),
+                  leading: const Icon(OrbixaIcons.clean),
                   title: const Text('Run LRU Quota Cleanup'),
                   trailing: TextButton(
                     onPressed: () => _runLruQuotaCleanup(db),
@@ -676,7 +680,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.import_export_rounded),
+                  leading: const Icon(OrbixaIcons.importExport),
                   title: const Text('Portable Vault Backup'),
                   subtitle: Text(
                     PlatformBridge.prefersSaveDialogForTextExport
@@ -792,7 +796,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.lock_outline_rounded),
+                  leading: const Icon(OrbixaIcons.lock),
                   title: Text(
                     ref.watch(stealthPinHashProvider) != null
                         ? 'Privacy PIN Enabled'
@@ -835,7 +839,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           },
                           child: const Text('Clear PIN'),
                         )
-                      : const Icon(Icons.chevron_right_rounded),
+                      : const Icon(OrbixaIcons.chevronRight),
                   onTap: () async {
                     final ctrl = TextEditingController();
                     final confirmCtrl = TextEditingController();
@@ -925,12 +929,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.filter_alt_outlined),
+                  leading: const Icon(OrbixaIcons.filter),
                   title: const Text('Regex & Hash Filter Manager'),
                   subtitle: Text(
                     '${ref.watch(filterRulesProvider).length} rule(s) configured',
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(OrbixaIcons.chevronRight),
                   onTap: () {
                     Navigator.of(context, rootNavigator: true).push(
                       MaterialPageRoute<void>(
@@ -1006,14 +1010,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.archive_outlined),
+                  leading: const Icon(OrbixaIcons.archive),
                   title: const Text('Dead-Thread Archive Fallback Chain'),
                   subtitle: Text(
                     ref.watch(archiveFallbackChainProvider).join(' → '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: const Icon(Icons.edit_outlined),
+                  trailing: const Icon(OrbixaIcons.edit),
                   onTap: () async {
                     final ctrl = TextEditingController(
                       text: ref.read(archiveFallbackChainProvider).join(', '),
@@ -1065,7 +1069,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
-                  secondary: const Icon(Icons.dns_outlined),
+                  secondary: const Icon(OrbixaIcons.dns),
                   title: const Text('Encrypted DNS (DoH)'),
                   subtitle: Text(
                     ref.watch(encryptedDnsEnabledProvider)
@@ -1079,9 +1083,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 if (ref.watch(encryptedDnsEnabledProvider)) ...[
                   const Divider(height: 1),
                   ListTile(
-                    leading: const Icon(Icons.cloud_outlined),
+                    leading: const Icon(OrbixaIcons.cloud),
                     title: const Text('DoH Provider'),
                     trailing: DropdownButton<String>(
+                      icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                       value: _knownValue(
                         ref.watch(encryptedDnsProviderIdProvider),
                         const ['cloudflare', 'quad9', 'google'],
@@ -1111,7 +1116,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
-                    secondary: const Icon(Icons.restore_outlined),
+                    secondary: const Icon(OrbixaIcons.restore),
                     title: const Text('Fall Back to System DNS'),
                     subtitle: const Text(
                       'If DoH fails, use the OS resolver so boards still load',
@@ -1124,9 +1129,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.speed_rounded),
+                  leading: const Icon(OrbixaIcons.speed),
                   title: const Text('Max Simultaneous Downloads'),
                   trailing: DropdownButton<int>(
+                    icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                     value: _knownValue(
                       ref.watch(maxConcurrentDownloadsProvider),
                       const [1, 2, 3, 4, 5, 6],
@@ -1189,9 +1195,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                   ListTile(
-                    leading: const Icon(Icons.settings_ethernet_rounded),
+                    leading: const Icon(OrbixaIcons.ethernet),
                     title: const Text('Configure Proxy Host & Port'),
-                    trailing: const Icon(Icons.edit_outlined),
+                    trailing: const Icon(OrbixaIcons.edit),
                     onTap: () async {
                       final hostCtrl = TextEditingController(
                         text: ref.read(proxyHostProvider),
@@ -1216,6 +1222,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   DropdownButtonFormField<String>(
+                                    icon: const Icon(
+                                      OrbixaIcons.chevronDown,
+                                      size: 18,
+                                    ),
                                     value: type,
                                     decoration: const InputDecoration(
                                       labelText: 'Proxy Type',
@@ -1395,7 +1405,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.keyboard_outlined),
+                  leading: const Icon(OrbixaIcons.keyboard),
                   title: const Text('Custom Desktop Keybindings'),
                   subtitle: Text(
                     ref
@@ -1406,7 +1416,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: const Icon(Icons.edit_outlined),
+                  trailing: const Icon(OrbixaIcons.edit),
                   onTap: () async {
                     final current = ref.read(customKeybindingsProvider);
                     final ctrls = {
@@ -1500,9 +1510,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.swipe_left_outlined),
+                  leading: const Icon(OrbixaIcons.swipeLeft),
                   title: const Text('Swipe Left on Catalog Card'),
                   trailing: DropdownButton<String>(
+                    icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                     value: _knownValue(
                       ref.watch(catalogSwipeLeftActionProvider),
                       const ['archive', 'hide', 'favorite', 'none'],
@@ -1532,9 +1543,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.swipe_right_outlined),
+                  leading: const Icon(OrbixaIcons.swipeRight),
                   title: const Text('Swipe Right on Catalog Card'),
                   trailing: DropdownButton<String>(
+                    icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                     value: _knownValue(
                       ref.watch(catalogSwipeRightActionProvider),
                       const ['hide', 'archive', 'favorite', 'none'],
@@ -1602,6 +1614,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: muted
                     .map(
                       (kw) => InputChip(
+                        deleteIcon: const Icon(OrbixaIcons.close),
                         label: Text(kw),
                         onDeleted: () {
                           ref.read(mutedKeywordsProvider.notifier).state = muted
@@ -1647,6 +1660,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: highlighted
                     .map(
                       (kw) => InputChip(
+                        deleteIcon: const Icon(OrbixaIcons.close),
                         label: Text(kw),
                         onDeleted: () {
                           ref
@@ -1675,7 +1689,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           height: 24,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.add_link_rounded),
+                      : const Icon(OrbixaIcons.addLink),
                   title: const Text('Add Manual HTTPS Source'),
                   subtitle: const Text(
                     'Verify and register a custom imageboard base URL',
@@ -1700,7 +1714,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           height: 24,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.sync_rounded),
+                      : const Icon(OrbixaIcons.sync),
                   title: const Text('Sync from imageboards.net'),
                   subtitle: Text(
                     '${sources.length} registered source${sources.length == 1 ? '' : 's'}',
@@ -1824,7 +1838,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Column(
               children: [
                 ListTile(
-                  leading: const Icon(Icons.info_outline),
+                  leading: const Icon(OrbixaIcons.info),
                   title: Text('Orbixa ${ref.watch(appVersionProvider)}'),
                   subtitle: const Text(
                     'Dark is true black. Light is white with cool gray, on iOS and Android. Android installs from the signed GitHub Release APK and its SHA-256 file. iOS installs from TestFlight.',
@@ -1832,7 +1846,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.auto_awesome_outlined),
+                  leading: const Icon(OrbixaIcons.sparkle),
                   title: const Text("What's New"),
                   subtitle: const Text(
                     'Release notes from CHANGELOG for this version',
@@ -1841,7 +1855,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.rocket_launch_outlined),
+                  leading: const Icon(OrbixaIcons.rocket),
                   title: const Text('Replay Welcome & Onboarding'),
                   subtitle: const Text(
                     'Walk through the first-run setup again',
@@ -1886,7 +1900,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
             child: OrbixaStatusView(
-              icon: Icons.search_off_rounded,
+              icon: OrbixaIcons.searchOff,
               title: 'No matching settings',
               message: 'No settings match "$_settingsFilter".',
               actionLabel: 'Clear search',
@@ -2425,10 +2439,7 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
                               height: 14,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(
-                              Icons.cleaning_services_outlined,
-                              size: 16,
-                            ),
+                          : const Icon(OrbixaIcons.clean, size: 16),
                       label: const Text('Prune 30d+'),
                     ),
                   ],

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 
 /// Blurs [child] in Stealth Privacy Mode until it is hovered or revealed.
@@ -52,7 +53,7 @@ class _StealthImageWrapperState extends ConsumerState<StealthImageWrapper> {
                       backgroundColor: Colors.black.withValues(alpha: 0.55),
                       foregroundColor: Colors.white,
                     ),
-                    icon: const Icon(Icons.visibility_off_outlined, size: 18),
+                    icon: const Icon(OrbixaIcons.visibilityOff, size: 18),
                     onPressed: () => setState(() => _revealed = true),
                   ),
                 ),

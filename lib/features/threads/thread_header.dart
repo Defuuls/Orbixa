@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/refresh_pill.dart';
@@ -146,7 +147,7 @@ class ThreadHeader extends ConsumerWidget {
         ? null
         : RefreshPill(
             key: const ValueKey('thread_refresh_pill'),
-            icon: Icons.arrow_downward_rounded,
+            icon: OrbixaIcons.arrowDown,
             label: newRepliesLabel(newReplyCount),
             onPressed: onShowNewReplies,
           );
@@ -190,7 +191,7 @@ class ThreadHeader extends ConsumerWidget {
 
     final menu = PopupMenuButton<VoidCallback>(
       tooltip: 'Thread tools',
-      icon: const Icon(Icons.more_horiz_rounded, size: 22),
+      icon: const Icon(OrbixaIcons.more, size: 22),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
         CheckedPopupMenuItem<VoidCallback>(
@@ -318,9 +319,7 @@ class ThreadHeader extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               button(
-                icon: mediaOnly
-                    ? Icons.perm_media_rounded
-                    : Icons.perm_media_outlined,
+                icon: mediaOnly ? OrbixaIcons.mediaLit : OrbixaIcons.media,
                 tooltip: mediaOnly ? 'Show all posts' : 'Media only',
                 isOn: mediaOnly,
                 onPressed: onToggleMediaOnly,

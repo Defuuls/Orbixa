@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../onboarding/onboarding_controller.dart';
@@ -138,7 +139,7 @@ class MediaRouteScreen extends ConsumerWidget {
     if (attachments.isEmpty) {
       return const Scaffold(
         body: OrbixaStatusView(
-          icon: Icons.broken_image_outlined,
+          icon: OrbixaIcons.brokenImage,
           title: 'Media unavailable',
           message:
               'This attachment is not in the cached thread. Open the thread once so Orbixa can restore the viewer.',

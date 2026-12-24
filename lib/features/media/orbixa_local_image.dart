@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../platform/device_performance.dart';
 import 'orbixa_image_retry_affordance.dart';
 import 'stealth_image_wrapper.dart';
@@ -161,7 +162,7 @@ class _OrbixaLocalImageState extends State<OrbixaLocalImage> {
           width: widget.width,
           height: widget.height,
           color: colors.surfaceContainerHighest,
-          child: const Icon(Icons.broken_image_outlined),
+          child: const Icon(OrbixaIcons.brokenImage),
         );
     return OrbixaImageRetryAffordance(
       onRetry: _retry,

@@ -6,6 +6,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 
 import '../../app/format.dart';
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_search_field.dart';
 import '../../app/widgets/orbixa_status_view.dart';
@@ -171,7 +172,7 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
         : const <Never>[];
     if (boards.isEmpty && _hits.isEmpty) {
       return OrbixaStatusView(
-        icon: Icons.search_off_rounded,
+        icon: OrbixaIcons.searchOff,
         title: 'Nothing found for "$_query"',
         message: 'Search covers threads you have opened or archived.',
       );

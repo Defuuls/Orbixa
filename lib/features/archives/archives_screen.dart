@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/format.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/linkified_text.dart';
 import '../../app/widgets/orbixa_status_view.dart';
@@ -102,7 +103,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.travel_explore_rounded),
+                      : const Icon(OrbixaIcons.globeSearch),
                   label: Text(
                     _isLookingUp ? 'Looking up...' : 'External Archive Lookup',
                   ),
@@ -111,7 +112,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                       : () => _showExternalLookupDialog(context),
                 ),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.file_upload_outlined),
+                  icon: const Icon(OrbixaIcons.upload),
                   label: const Text('Import JSON'),
                   onPressed: () => _showImportDialog(context),
                 ),
@@ -127,11 +128,11 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
               controller: _searchCtrl,
               decoration: InputDecoration(
                 isDense: true,
-                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIcon: const Icon(OrbixaIcons.search, size: 20),
                 hintText: 'Filter snapshots by title, board, or ID...',
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
+                        icon: const Icon(OrbixaIcons.close, size: 18),
                         tooltip: 'Clear filter',
                         onPressed: () {
                           _searchCtrl.clear();
@@ -147,14 +148,14 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
         Expanded(
           child: snapshots.isEmpty
               ? const OrbixaStatusView(
-                  icon: Icons.inventory_2_outlined,
+                  icon: OrbixaIcons.archive,
                   title: 'No Archive Snapshots',
                   message:
                       'Open any thread and tap the Archive icon to preserve it offline.',
                 )
               : filtered.isEmpty
               ? const OrbixaStatusView(
-                  icon: Icons.search_off_rounded,
+                  icon: OrbixaIcons.searchOff,
                   title: 'No Matching Snapshots',
                   message: 'Try adjusting your filter query.',
                 )
@@ -173,7 +174,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                       selectedTileColor: Theme.of(
                         context,
                       ).colorScheme.onSurface.withValues(alpha: 0.06),
-                      leading: const Icon(Icons.inventory_2_outlined),
+                      leading: const Icon(OrbixaIcons.archive),
                       title: Text(
                         snap.title.isNotEmpty
                             ? snap.title
@@ -191,7 +192,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.copy_all_outlined),
+                            icon: const Icon(OrbixaIcons.copyAll),
                             tooltip: 'Export JSON Snapshot',
                             onPressed: () {
                               final json = ref
@@ -208,7 +209,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                             },
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded),
+                            icon: const Icon(OrbixaIcons.delete),
                             tooltip: 'Delete Snapshot',
                             onPressed: () => _deleteSnapshot(snap),
                           ),
@@ -232,7 +233,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
   Widget _buildSnapshotPostsList(BuildContext context, ArchiveSnapshot snap) {
     if (snap.posts.isEmpty) {
       return const OrbixaStatusView(
-        icon: Icons.article_outlined,
+        icon: OrbixaIcons.article,
         title: 'Empty Snapshot',
         message: 'This snapshot contains no captured posts.',
       );
@@ -480,7 +481,7 @@ class _ArchivesScreenState extends ConsumerState<ArchivesScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    icon: const Icon(Icons.content_paste_rounded, size: 18),
+                    icon: const Icon(OrbixaIcons.paste, size: 18),
                     label: const Text('Paste from Clipboard'),
                     onPressed: () async {
                       final data = await Clipboard.getData(

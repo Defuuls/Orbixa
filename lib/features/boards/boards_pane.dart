@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../platform/device_performance.dart';
 import '../../app/widgets/cache_status_banner.dart';
@@ -95,12 +96,13 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               );
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
+                  icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                   key: ValueKey(selectedIsListed ? selectedId : null),
                   initialValue: selectedIsListed ? selectedId : null,
                   isExpanded: true,
                   decoration: const InputDecoration(
                     hintText: 'Source',
-                    prefixIcon: Icon(Icons.public_rounded, size: 18),
+                    prefixIcon: Icon(OrbixaIcons.globe, size: 18),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -139,7 +141,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.sync_rounded, size: 20),
+                    : const Icon(OrbixaIcons.sync, size: 20),
                 tooltip: 'Sync from imageboards.net',
                 onPressed: _syncing ? null : _syncSources,
               );
@@ -154,7 +156,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.add_link_rounded, size: 20),
+                    : const Icon(OrbixaIcons.addLink, size: 20),
                 tooltip: 'Register Manual Source',
                 onPressed: _registering ? null : _showAddSourceDialog,
               );
@@ -235,7 +237,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 final userError = describeOrbixaError(err, resource: 'boards');
                 return _boardsRefreshFill(
                   OrbixaStatusView(
-                    icon: Icons.cloud_off_rounded,
+                    icon: OrbixaIcons.cloudOff,
                     title: userError.title,
                     message: userError.message,
                     actionLabel: userError.canRetry ? 'Retry' : null,
@@ -249,7 +251,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 if (boards.isEmpty) {
                   return _boardsRefreshFill(
                     OrbixaStatusView(
-                      icon: Icons.forum_outlined,
+                      icon: OrbixaIcons.forum,
                       message: 'No boards available.',
                       actionLabel: 'Retry',
                       onAction: () => ref.invalidate(boardsProvider),
@@ -266,7 +268,7 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 if (matching.isEmpty) {
                   return _boardsRefreshFill(
                     OrbixaStatusView(
-                      icon: Icons.search_off_rounded,
+                      icon: OrbixaIcons.searchOff,
                       message: 'No boards match "${widget.filter.trim()}".',
                       actionLabel: 'Clear Filter',
                       onAction: widget.onClearFilter,
@@ -417,7 +419,7 @@ class BoardTile extends StatelessWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             icon: Icon(
-              isStarred ? Icons.star_rounded : Icons.star_outline_rounded,
+              isStarred ? OrbixaIcons.starFilled : OrbixaIcons.star,
               size: 20,
               color: isStarred ? colors.onSurface : colors.onSurfaceVariant,
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 
@@ -111,6 +112,7 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     DropdownButton<String>(
+                      icon: const Icon(OrbixaIcons.chevronDown, size: 18),
                       value: _kind,
                       items: const [
                         DropdownMenuItem(
@@ -155,7 +157,7 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                     ),
                     FilledButton.icon(
                       onPressed: _addRule,
-                      icon: const Icon(Icons.add_rounded, size: 18),
+                      icon: const Icon(OrbixaIcons.add, size: 18),
                       label: const Text('Add Rule'),
                     ),
                   ],
@@ -167,7 +169,7 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
           Expanded(
             child: rules.isEmpty
                 ? const OrbixaStatusView(
-                    icon: Icons.filter_alt_outlined,
+                    icon: OrbixaIcons.filter,
                     title: 'No filter rules yet',
                     message:
                         'Add a keyword, regex, filename, or perceptual hash rule above.',
@@ -208,8 +210,8 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                                   : 'Switch to Dim instead of hide',
                               icon: Icon(
                                 rule.dimOnly
-                                    ? Icons.opacity_rounded
-                                    : Icons.visibility_off_outlined,
+                                    ? OrbixaIcons.opacity
+                                    : OrbixaIcons.visibilityOff,
                               ),
                               onPressed: () => ref
                                   .read(filterRulesProvider.notifier)
@@ -217,7 +219,7 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                             ),
                             IconButton(
                               tooltip: 'Delete rule',
-                              icon: const Icon(Icons.delete_outline_rounded),
+                              icon: const Icon(OrbixaIcons.delete),
                               onPressed: () => _confirmDeleteRule(rule),
                             ),
                           ],

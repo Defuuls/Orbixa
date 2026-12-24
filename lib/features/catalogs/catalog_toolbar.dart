@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_search_field.dart';
 import '../../app/widgets/orbixa_tab_strip.dart';
@@ -54,8 +55,8 @@ class CatalogToolbar extends ConsumerWidget {
             visualDensity: VisualDensity.compact,
             icon: Icon(
               viewMode == CatalogViewMode.masonryGrid
-                  ? Icons.view_list_rounded
-                  : Icons.dashboard_rounded,
+                  ? OrbixaIcons.list
+                  : OrbixaIcons.dashboard,
               size: 22,
             ),
             tooltip: viewMode == CatalogViewMode.masonryGrid
@@ -79,7 +80,7 @@ class CatalogToolbar extends ConsumerWidget {
           ),
           PopupMenuButton<VoidCallback>(
             tooltip: 'Catalog tools',
-            icon: const Icon(Icons.more_horiz_rounded, size: 22),
+            icon: const Icon(OrbixaIcons.more, size: 22),
             onSelected: (action) => action(),
             itemBuilder: (_) => [
               PopupMenuItem(
@@ -121,7 +122,7 @@ class CatalogToolbar extends ConsumerWidget {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.refresh_rounded, size: 22),
+            icon: const Icon(OrbixaIcons.refresh, size: 22),
             tooltip: 'Refresh',
             onPressed: onRefresh,
           ),
@@ -171,7 +172,7 @@ class CatalogBoardTabs extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: ActionChip(
-                avatar: const Icon(Icons.visibility_off_outlined, size: 16),
+                avatar: const Icon(OrbixaIcons.visibilityOff, size: 16),
                 label: Text('${hiddenThreadIds.length} hidden • Show'),
                 tooltip: 'Restore hidden threads',
                 onPressed: () {
@@ -251,7 +252,7 @@ class CatalogPageBar extends ConsumerWidget {
             onPressed: pageNum > 1
                 ? () => ref.read(page.notifier).state = pageNum - 1
                 : null,
-            icon: const Icon(Icons.chevron_left),
+            icon: const Icon(OrbixaIcons.chevronLeft),
             label: const Text('Prev'),
           ),
           Flexible(
@@ -266,7 +267,7 @@ class CatalogPageBar extends ConsumerWidget {
             onPressed: pageNum < pageCount
                 ? () => ref.read(page.notifier).state = pageNum + 1
                 : null,
-            icon: const Icon(Icons.chevron_right),
+            icon: const Icon(OrbixaIcons.chevronRight),
             label: const Text('Next'),
           ),
         ],
@@ -300,7 +301,7 @@ class CatalogFailureBar extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                Icons.warning_amber_rounded,
+                OrbixaIcons.warning,
                 size: 18,
                 color: Theme.of(context).colorScheme.error,
               ),

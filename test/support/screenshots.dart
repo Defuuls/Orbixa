@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:imageboard_media/imageboard_media.dart';
+import 'package:orbixa/app/orbixa_icons.dart';
 import 'package:orbixa/app/theme.dart';
 
 /// Loads the app's font, and the Material icons from the pinned Flutter SDK, so
@@ -21,6 +22,9 @@ Future<void> loadScreenshotFonts() async {
     inter.addFont(font('assets/fonts/Inter-$weight.otf'));
   }
   await inter.load();
+  await (FontLoader(
+    OrbixaIcons.fontFamily,
+  )..addFont(rootBundle.load('assets/fonts/OrbixaIcons.ttf'))).load();
   await (FontLoader('MaterialIcons')..addFont(
         font(
           '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',

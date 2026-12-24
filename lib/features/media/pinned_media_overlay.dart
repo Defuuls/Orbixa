@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import 'media_viewer_screen.dart';
 import 'orbixa_cached_image.dart';
@@ -73,7 +74,7 @@ class _PinnedMediaPipWindowState extends ConsumerState<PinnedMediaPipWindow> {
                       children: [
                         IconButton(
                           icon: const Icon(
-                            Icons.open_in_full_rounded,
+                            OrbixaIcons.expand,
                             size: 16,
                             color: Colors.white,
                           ),
@@ -95,7 +96,7 @@ class _PinnedMediaPipWindowState extends ConsumerState<PinnedMediaPipWindow> {
                         ),
                         IconButton(
                           icon: const Icon(
-                            Icons.close_rounded,
+                            OrbixaIcons.close,
                             size: 16,
                             color: Colors.white,
                           ),
@@ -172,7 +173,7 @@ class PinnedMediaSidePane extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
             child: Row(
               children: [
-                Icon(Icons.push_pin_rounded, size: 16, color: colors.primary),
+                Icon(OrbixaIcons.pinFilled, size: 16, color: colors.primary),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -183,7 +184,7 @@ class PinnedMediaSidePane extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.open_in_full_rounded, size: 18),
+                  icon: const Icon(OrbixaIcons.expand, size: 18),
                   tooltip: 'Open in Lightbox',
                   onPressed: () {
                     Navigator.of(context).push(
@@ -195,7 +196,7 @@ class PinnedMediaSidePane extends ConsumerWidget {
                   },
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 18),
+                  icon: const Icon(OrbixaIcons.close, size: 18),
                   tooltip: 'Unpin reference media',
                   onPressed: () {
                     ref.read(pinnedMediaProvider.notifier).state = null;
@@ -262,7 +263,7 @@ class _PinnedMediaContent extends StatelessWidget {
         file: File.fromUri(uri),
         fit: BoxFit.contain,
         errorWidget: const Center(
-          child: Icon(Icons.broken_image_outlined, color: Colors.white54),
+          child: Icon(OrbixaIcons.brokenImage, color: Colors.white54),
         ),
       );
     }
@@ -272,7 +273,7 @@ class _PinnedMediaContent extends StatelessWidget {
       fallbackUrl: attachment.thumbnailUrl,
       fit: BoxFit.contain,
       errorWidget: const Center(
-        child: Icon(Icons.broken_image_outlined, color: Colors.white54),
+        child: Icon(OrbixaIcons.brokenImage, color: Colors.white54),
       ),
     );
   }
