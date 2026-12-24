@@ -249,46 +249,54 @@ class _PostAuthorLine extends ConsumerWidget {
     final posterId = post.posterId ?? '';
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
-            runSpacing: 2,
+          child: Row(
             children: [
-              Text(
-                post.author,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
-                ),
-              ),
-              if (post.isOp)
-                Text(
-                  'OP',
-                  style: TextStyle(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
+              Flexible(
+                flex: 3,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: post.author,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      if (post.isOp)
+                        TextSpan(
+                          text: ' OP',
+                          style: TextStyle(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                      if (tripcode.isNotEmpty)
+                        TextSpan(text: ' $tripcode', style: detail),
+                      if (posterId.isNotEmpty)
+                        TextSpan(text: ' ID:$posterId', style: detail),
+                    ],
                   ),
-                ),
-              if (tripcode.isNotEmpty)
-                Text(
-                  tripcode,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: detail,
                 ),
-              if (posterId.isNotEmpty) Text('ID:$posterId', style: detail),
-              PostAge(post.timestamp),
-              Text(
-                'No.${post.postId}',
-                style: detail?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              const SizedBox(width: 4),
+              Flexible(child: PostAge(post.timestamp)),
+              const SizedBox(width: 4),
+              Flexible(
+                flex: 2,
+                child: Text(
+                  'No.${post.postId}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: detail?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ],
