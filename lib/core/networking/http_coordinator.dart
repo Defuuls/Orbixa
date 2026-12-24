@@ -8,7 +8,7 @@ import 'package:dio/dio.dart';
 import 'encrypted_dns.dart';
 
 /// Shared User-Agent header sent by Orbixa HTTP and download clients.
-const String kOrbixaUserAgent = 'Orbixa/21.1 (Read-Only Imageboard Browser)';
+const String kOrbixaUserAgent = 'Orbixa/22.0 (Read-Only Imageboard Browser)';
 
 /// Cached HTTP GET response retained for `If-Modified-Since` / `ETag`
 /// conditional revalidation (`304 Not Modified`).
