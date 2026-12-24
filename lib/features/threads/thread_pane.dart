@@ -626,12 +626,21 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         },
         shortcutFor(keys, 'archiveThread', LogicalKeyboardKey.keyA): () =>
             _archive(thread),
+        shortcutFor(keys, 'bookmarkThread', LogicalKeyboardKey.keyB): () =>
+            toggleBookmark(context, ref, thread),
         const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_isolatedRootPostId == null && !_mediaOnlyFilter) return;
-          setState(() {
-            _isolatedRootPostId = null;
-            _mediaOnlyFilter = false;
-          });
+          if (_isolatedRootPostId != null || _mediaOnlyFilter) {
+            setState(() {
+              _isolatedRootPostId = null;
+              _mediaOnlyFilter = false;
+            });
+            return;
+          }
+          if (Navigator.canPop(context)) {
+            Navigator.pop(context);
+          } else {
+            ref.read(selectedThreadSummaryProvider.notifier).state = null;
+          }
         },
       },
       child: Focus(
