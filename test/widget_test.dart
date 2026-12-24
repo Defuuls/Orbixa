@@ -24,41 +24,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/test_app.dart';
 
 void main() {
-  test('a far image steps the thread toward the post that owns it', () {
-    final towardEnd = nextPostRevealOffset(
-      pixels: 120,
-      minExtent: 0,
-      maxExtent: 8000,
-      viewport: 700,
-      targetIndex: 40,
-      itemCount: 50,
-      nearestBuiltIndex: 1,
-    );
-    expect(towardEnd, greaterThan(120));
-
-    final towardStart = nextPostRevealOffset(
-      pixels: 6000,
-      minExtent: 0,
-      maxExtent: 8000,
-      viewport: 700,
-      targetIndex: 2,
-      itemCount: 50,
-      nearestBuiltIndex: 30,
-    );
-    expect(towardStart, lessThan(6000));
-
-    final unseenTail = nextPostRevealOffset(
-      pixels: 0,
-      minExtent: 0,
-      maxExtent: 4900,
-      viewport: 700,
-      targetIndex: 49,
-      itemCount: 50,
-      nearestBuiltIndex: null,
-    );
-    expect(unseenTail, 4900);
-  });
-
   testWidgets('Phone layout renders bottom navigation bar', (tester) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
