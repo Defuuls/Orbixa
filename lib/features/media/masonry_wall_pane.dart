@@ -234,6 +234,22 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                   if (!v) _selectedIds.clear();
                 }),
               ),
+              if (_boardFilter.isNotEmpty ||
+                  _kindFilter.isNotEmpty ||
+                  _orientationFilter.isNotEmpty ||
+                  _collection != SmartMediaCollection.all) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'Reset Filters',
+                  icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+                  onPressed: () => setState(() {
+                    _boardFilter = '';
+                    _kindFilter = '';
+                    _orientationFilter = '';
+                    _collection = SmartMediaCollection.all;
+                  }),
+                ),
+              ],
             ],
           ),
         ),
@@ -459,6 +475,10 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(10),
                                       child: InkWell(
+                                        onLongPress: () => setState(() {
+                                          _selectMode = true;
+                                          _selectedIds.add(entry.id);
+                                        }),
                                         onTap: () {
                                           if (_selectMode) {
                                             setState(() {

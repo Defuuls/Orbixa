@@ -618,11 +618,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   ).textTheme.bodySmall?.copyWith(color: colors.onSurface),
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: colors.onSurfaceVariant,
-              ),
             ],
           ),
         ),
@@ -867,11 +862,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               for (final fav in starredBoards)
                 ListTile(
                   dense: true,
-                  leading: Icon(
-                    Icons.star_rounded,
-                    size: 18,
-                    color: colors.primary,
-                  ),
                   title: Text(
                     fav.title.isEmpty ? '/${fav.boardId}/' : fav.title,
                     maxLines: 1,
@@ -1145,11 +1135,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                                       : null,
                                 ),
                               ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: colors.onSurfaceVariant,
                             ),
                           ],
                         ),

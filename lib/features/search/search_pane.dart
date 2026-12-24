@@ -125,6 +125,15 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
             focusNode: _focusNode,
             hintText: 'Search boards and saved posts',
             onChanged: _onTyped,
+            onSubmitted: (text) {
+              _typing?.cancel();
+              final trimmed = text.trim();
+              if (trimmed.isEmpty) return;
+              setState(() {
+                _query = trimmed;
+                _search();
+              });
+            },
           ),
         ),
         if (_query.isNotEmpty) ...[

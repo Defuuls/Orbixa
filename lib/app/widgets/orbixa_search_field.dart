@@ -7,6 +7,7 @@ class OrbixaSearchField extends StatelessWidget {
     required this.controller,
     required this.hintText,
     required this.onChanged,
+    this.onSubmitted,
     this.focusNode,
   });
 
@@ -16,6 +17,7 @@ class OrbixaSearchField extends StatelessWidget {
 
   /// Called when the text changes, also when the button clears it.
   final ValueChanged<String> onChanged;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -40,6 +42,7 @@ class OrbixaSearchField extends StatelessWidget {
         isDense: true,
       ),
       onChanged: onChanged,
+      onSubmitted: onSubmitted,
     ),
   );
 }

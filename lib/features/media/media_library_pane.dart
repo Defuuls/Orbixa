@@ -382,28 +382,19 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                   ),
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Media tools',
+              IconButton(
+                tooltip: 'Clear Cache',
                 icon: Icon(
-                  Icons.more_horiz_rounded,
+                  Icons.cleaning_services_outlined,
                   size: 20,
                   color: colors.onSurfaceVariant,
                 ),
-                padding: EdgeInsets.zero,
                 style: IconButton.styleFrom(
                   minimumSize: const Size(34, 34),
                   padding: EdgeInsets.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                onSelected: (value) {
-                  if (value == 'clear_cache') _clearCache();
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'clear_cache',
-                    child: Text('Clear Cache'),
-                  ),
-                ],
+                onPressed: _clearCache,
               ),
             ],
           ),

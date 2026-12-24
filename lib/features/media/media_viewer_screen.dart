@@ -403,25 +403,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     );
   }
 
-  void _stepMedia(int direction) {
-    if (!_pageController.hasClients) return;
-    if (direction < 0) {
-      unawaited(
-        _pageController.previousPage(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    } else {
-      unawaited(
-        _pageController.nextPage(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-        ),
-      );
-    }
-  }
-
   Widget _buildOverflowMenu(BuildContext context, Attachment current) {
     final pinned = ref.watch(pinnedMediaProvider);
     final isPinned = pinned?.scopedId == current.scopedId;
@@ -435,20 +416,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
               : Icons.grid_view_rounded,
           _showGridOverview ? 'Lightbox View' : 'Grid Overview',
           () => setState(() => _showGridOverview = !_showGridOverview),
-        ),
-      if (many && !_showGridOverview)
-        (
-          'previous',
-          Icons.keyboard_arrow_up_rounded,
-          'Previous Media',
-          _currentIndex > 0 ? () => _stepMedia(-1) : null,
-        ),
-      if (many && !_showGridOverview)
-        (
-          'next',
-          Icons.keyboard_arrow_down_rounded,
-          'Next Media',
-          _currentIndex < _attachments.length - 1 ? () => _stepMedia(1) : null,
         ),
       (
         'pin',
@@ -491,15 +458,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       ),
       (
         'export',
-        Icons.ios_share_rounded,
+        Icons.photo_library_outlined,
         'Export to Gallery',
         () => _exportCurrentToGallery(current),
-      ),
-      (
-        'download',
-        Icons.download_rounded,
-        'Download',
-        () => _downloadCurrent(current),
       ),
     ];
 
