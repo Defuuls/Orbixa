@@ -7,11 +7,16 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
+## [22.0] — Rosewood Ember (#8C3B4A) - 2026-12-24
+
 ### Changed
+- **Reader UI overhaul**: Pure black (`#000000`) dark theme and pure white (`#FFFFFF`) light theme with `#1D9BF0` accent, 15 px body typography, full-width hairline dividers, and borderless 16 px rounded media.
+- **Phone navigation & tab bar**: Floating translucent tab bar that collapses to Home and Search on scroll, X-style top bar with side drawer and scroll-to-top tap, and scrollable `All` + starred board tabs.
+- **Catalog and thread**: Feed rows lead with a bold board name and compact age (`4m`, `3h`), multi-image collages with `+N` badges, inline `>>` quote links with tap/hover previews, reply-chain vertical connectors, full poster IDs colored by ID, and a spaced read-only action row (replies, media, bookmark, share).
 - **Outline compass**: The phone header, the wide rail, Settings, and pull-to-refresh use the monochrome outline mark. The compact cut is the refresh glyph. The filled bitmap stays the app icon.
-- **Phone tabs**: The bottom bar is icon-only, with the tab names kept for screen readers.
-- **Catalog and thread**: Feed rows lead with a bold board name. Catalog tools sit in quieter chrome. Thread posts keep a reply connector, a read-only action row with download, and filename and size in the post menu. Boards pull to refresh. The media viewer is image-first: filename, index, download, and the scrubber live in overflow.
+- **Media viewer & library**: Image-first black lightbox with swipe-down dismiss, thumbnail strip, bottom action bar, and quiet Grid/Wall Media library with long-press actions.
 - **Wide shell**: The brand mark sits on the rail. Each column has its own header instead of a shared tool strip. Boards, catalog, and thread still sit side by side.
+- **Quality of life**: Resume-last-post `Continue` pill, unread reply indicators, swipe-to-switch starred boards, search result hierarchy, History thumbnails, swipe-to-remove bookmarks with undo, reading text-size and spacing controls, and active download banner.
 
 ## [21.1] — Sapphire Nocturne (`#1C2E5E`) - 2026-12-24
 

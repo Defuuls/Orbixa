@@ -73,8 +73,12 @@ void main() {
     expect(notes.body, isNot(contains('Unreleased\n\n')));
   });
 
-  test('bundled CHANGELOG.md has the notes for 21.1, 21.0 and 20.5', () {
+  test('bundled CHANGELOG.md has the notes for 22.0, 21.1, 21.0 and 20.5', () {
     final content = File('CHANGELOG.md').readAsStringSync();
+    final v220 = resolveWhatsNewNotes(content, '22.0.0+2200');
+    expect(v220.body, contains('Reader UI overhaul'));
+    expect(v220.body, contains('Quality of life'));
+
     final v210 = extractChangelogSection(content, '21.0');
     expect(v210, contains("What's New notes"));
     expect(v210, contains('Slim first-run browser page'));
