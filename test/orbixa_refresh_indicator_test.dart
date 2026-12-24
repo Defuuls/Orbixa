@@ -268,4 +268,27 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('pulling down displaces the list below the glyph and collapses', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    await pumpIndicator(tester, onRefresh: () => hold.future);
+
+    final initialRowTop = tester.getTopLeft(find.text('row 0')).dy;
+    expect(initialRowTop, 0.0);
+
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final glyphRect = tester.getRect(find.byType(OrbixaRefreshGlyph));
+    final refreshingRowTop = tester.getTopLeft(find.text('row 0')).dy;
+    expect(refreshingRowTop, greaterThanOrEqualTo(glyphRect.bottom));
+
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('row 0')).dy, initialRowTop);
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
+  });
 }

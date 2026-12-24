@@ -2,16 +2,17 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'orbixa_logo.dart';
 
 /// Pull-to-refresh control that draws the Orbixa star and orbit.
 ///
-/// While the reader pulls, the star turns into place and both tubes fill with
-/// the drag. While [onRefresh] is in flight, the orbit runs around the pulsing
-/// star, or the mark stays lit and still when the device asks for less motion.
-/// The glyph hides when refresh ends or the pull is released before the trigger
-/// distance.
+/// Pulling down opens a clean header gap above the list while the star turns
+/// into place and both tubes fill with the drag. While [onRefresh] is in
+/// flight, the gap holds open as the orbit runs around the pulsing star (or
+/// stays lit and still when reduced motion is enabled), then smoothly collapses
+/// when refresh ends.
 class OrbixaRefreshIndicator extends StatefulWidget {
   const OrbixaRefreshIndicator({
     super.key,
@@ -31,21 +32,26 @@ class OrbixaRefreshIndicator extends StatefulWidget {
   final ScrollNotificationPredicate notificationPredicate;
 
   /// Distance as a fraction of the viewport that arms refresh.
-  static const double dragTriggerFraction = 0.25;
+  static const double dragTriggerFraction = 0.16;
 
   @override
   State<OrbixaRefreshIndicator> createState() => _OrbixaRefreshIndicatorState();
 }
 
-enum _OrbixaRefreshMode { drag, armed, refresh }
+enum _OrbixaRefreshMode { drag, armed, refresh, collapsing }
 
 class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const double _dragSizeFactorLimit = 1.5;
+  static const double _refreshHoldHeight = 58.0;
+  static const double _maxPullDisplacement = 88.0;
 
   late final AnimationController _controller;
+  late final AnimationController _collapseController;
   _OrbixaRefreshMode? _mode;
   double? _dragOffset;
+  double _collapseFrom = 0.0;
+  double _collapseProgressFrom = 0.0;
   double _viewportDimension = 0.0;
   Future<void>? _pendingRefresh;
 
@@ -56,12 +62,31 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     );
+    _collapseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addStatusListener(_handleCollapseStatus);
   }
 
   @override
   void dispose() {
+    _collapseController.removeStatusListener(_handleCollapseStatus);
+    _collapseController.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _handleCollapseStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed &&
+        _mode == _OrbixaRefreshMode.collapsing &&
+        mounted) {
+      setState(() {
+        _mode = null;
+        _dragOffset = null;
+        _collapseFrom = 0.0;
+        _collapseProgressFrom = 0.0;
+      });
+    }
   }
 
   bool _isVertical(ScrollNotification notification) {
@@ -70,7 +95,10 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
   }
 
   bool _shouldStart(ScrollNotification notification) {
-    if (_mode != null || notification is! ScrollStartNotification) {
+    if (_mode != null && _mode != _OrbixaRefreshMode.collapsing) {
+      return false;
+    }
+    if (notification is! ScrollStartNotification) {
       return false;
     }
     if (notification.dragDetails == null) {
@@ -89,6 +117,7 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     }
 
     if (_shouldStart(notification)) {
+      _collapseController.stop();
       setState(() {
         _mode = _OrbixaRefreshMode.drag;
         _dragOffset = 0.0;
@@ -134,6 +163,7 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
         case _OrbixaRefreshMode.drag:
           _dismiss();
         case _OrbixaRefreshMode.refresh:
+        case _OrbixaRefreshMode.collapsing:
         case null:
           break;
       }
@@ -149,6 +179,10 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     final nextMode = next >= trigger
         ? _OrbixaRefreshMode.armed
         : _OrbixaRefreshMode.drag;
+    if (nextMode == _OrbixaRefreshMode.armed &&
+        _mode == _OrbixaRefreshMode.drag) {
+      unawaited(HapticFeedback.selectionClick());
+    }
     if (next != _dragOffset || nextMode != _mode) {
       setState(() {
         _dragOffset = next;
@@ -158,15 +192,28 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
   }
 
   void _dismiss() {
-    if (_mode == null && _dragOffset == null) return;
+    if (_mode == null || _mode == _OrbixaRefreshMode.collapsing) return;
+    final currentDisplacement = _currentDisplacement();
+    final currentProgress = _pullProgress();
+    if (currentDisplacement <= 1.0 || MediaQuery.disableAnimationsOf(context)) {
+      setState(() {
+        _mode = null;
+        _dragOffset = null;
+      });
+      return;
+    }
     setState(() {
-      _mode = null;
+      _collapseFrom = currentDisplacement;
+      _collapseProgressFrom = currentProgress;
+      _mode = _OrbixaRefreshMode.collapsing;
       _dragOffset = null;
     });
+    _collapseController.forward(from: 0.0);
   }
 
   Future<void> _startRefresh() async {
     if (_mode == _OrbixaRefreshMode.refresh) return;
+    _collapseController.stop();
     setState(() {
       _mode = _OrbixaRefreshMode.refresh;
     });
@@ -181,16 +228,30 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
         _controller
           ..stop()
           ..value = 0.0;
-        setState(() {
-          _mode = null;
-          _dragOffset = null;
-        });
+        if (MediaQuery.disableAnimationsOf(context)) {
+          setState(() {
+            _mode = null;
+            _dragOffset = null;
+          });
+        } else {
+          setState(() {
+            _collapseFrom = _refreshHoldHeight;
+            _collapseProgressFrom = 1.0;
+            _mode = _OrbixaRefreshMode.collapsing;
+            _dragOffset = null;
+          });
+          _collapseController.forward(from: 0.0);
+        }
       }
     }
   }
 
   double _pullProgress() {
     if (_mode == _OrbixaRefreshMode.refresh) return 1.0;
+    if (_mode == _OrbixaRefreshMode.collapsing) {
+      final t = Curves.easeOutCubic.transform(_collapseController.value);
+      return _collapseProgressFrom * (1.0 - t);
+    }
     final viewport = _viewportDimension > 0
         ? _viewportDimension
         : MediaQuery.sizeOf(context).height;
@@ -199,47 +260,92 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     return ((_dragOffset ?? 0.0) / trigger).clamp(0.0, 1.0);
   }
 
+  double _currentDisplacement() {
+    switch (_mode) {
+      case _OrbixaRefreshMode.refresh:
+        return _refreshHoldHeight;
+      case _OrbixaRefreshMode.collapsing:
+        final t = Curves.easeOutCubic.transform(_collapseController.value);
+        return _collapseFrom * (1.0 - t);
+      case _OrbixaRefreshMode.drag:
+      case _OrbixaRefreshMode.armed:
+        final viewport = _viewportDimension > 0
+            ? _viewportDimension
+            : MediaQuery.sizeOf(context).height;
+        final trigger = viewport * OrbixaRefreshIndicator.dragTriggerFraction;
+        final offset = _dragOffset ?? 0.0;
+        if (trigger <= 0 || offset <= 0) return 0.0;
+        if (offset <= trigger) {
+          return (offset / trigger) * _refreshHoldHeight;
+        }
+        final extra = (offset - trigger) * 0.25;
+        return (_refreshHoldHeight + extra).clamp(
+          _refreshHoldHeight,
+          _maxPullDisplacement,
+        );
+      case null:
+        return 0.0;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final progress = _pullProgress();
-    final glowing = _mode == _OrbixaRefreshMode.refresh;
-    final visible = _mode != null && (progress > 0.02 || glowing);
-
     return NotificationListener<ScrollNotification>(
       onNotification: _handleScrollNotification,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.child,
-          if (visible)
-            Positioned(
-              top: 10 + 18 * progress,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: Center(
-                  child: Opacity(
-                    opacity: glowing ? 1.0 : progress.clamp(0.35, 1.0),
-                    child: AnimatedBuilder(
-                      animation: _controller,
-                      builder: (context, _) {
-                        final turn = _controller.value;
-                        return OrbixaRefreshGlyph(
-                          progress: progress,
-                          glowing: glowing,
-                          // One pulse for each time around.
-                          glowT: _controller.isAnimating
-                              ? (1 - math.cos(turn * 2 * math.pi)) / 2
-                              : 1.0,
-                          orbitTurn: turn,
-                        );
-                      },
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_controller, _collapseController]),
+        builder: (context, child) {
+          final progress = _pullProgress();
+          final displacement = _currentDisplacement();
+          final glowing = _mode == _OrbixaRefreshMode.refresh;
+          final visible =
+              _mode != null &&
+              _mode != _OrbixaRefreshMode.collapsing &&
+              (progress > 0.02 || glowing);
+          final collapsingVisible =
+              _mode == _OrbixaRefreshMode.collapsing && displacement > 2.0;
+
+          return ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Transform.translate(
+                  offset: Offset(0, displacement),
+                  child: child,
+                ),
+                if (visible || collapsingVisible)
+                  Positioned(
+                    top: ((displacement - 40) / 2).clamp(4.0, 24.0),
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Opacity(
+                          opacity: glowing
+                              ? 1.0
+                              : (progress * 1.15).clamp(0.0, 1.0),
+                          child: OrbixaRefreshGlyph(
+                            progress: progress,
+                            glowing: glowing,
+                            // One pulse for each time around.
+                            glowT: _controller.isAnimating
+                                ? (1 -
+                                          math.cos(
+                                            _controller.value * 2 * math.pi,
+                                          )) /
+                                      2
+                                : 1.0,
+                            orbitTurn: _controller.value,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
+              ],
             ),
-        ],
+          );
+        },
+        child: widget.child,
       ),
     );
   }
