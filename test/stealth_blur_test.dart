@@ -138,6 +138,16 @@ void main() {
     await close(tester);
   }, variant: layouts);
 
+  testWidgets('covers the pictures of bookmarks', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Saved').hitTestable().first);
+    await settleScreen(tester);
+    expect(find.text('Bookmarks'), findsOneWidget);
+    expect(find.byType(RawImage), findsWidgets);
+    expect(_clearPictures(), isEmpty);
+    await close(tester);
+  }, variant: layouts);
+
   testWidgets('leaves pictures clear while the mode is off', (tester) async {
     await open(tester, settings: const {});
     await openThread(tester);

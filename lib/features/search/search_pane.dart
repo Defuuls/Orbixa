@@ -10,6 +10,7 @@ import '../../app/providers.dart';
 import '../../app/widgets/orbixa_search_field.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../app/widgets/orbixa_tab_strip.dart';
+import '../../app/widgets/thread_tile.dart';
 import '../boards/boards_pane.dart';
 
 enum _Results { top, latest, boards }
@@ -171,9 +172,18 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
             },
           );
         }
-        return _HitTile(
-          hit: _hits[index - boards.length],
-          onTap: (hit) {
+        final hit = _hits[index - boards.length];
+        final postedAt = hit.postedAt;
+        return ThreadTile(
+          sourceId: hit.sourceId,
+          boardId: hit.boardId,
+          title: hit.subject.isEmpty ? '#${hit.threadId}' : hit.subject,
+          snippet: _emphasizeMatches(hit.snippet),
+          detail: [
+            '/${hit.boardId}/',
+            if (postedAt != null) formatAge(postedAt),
+          ].join(' · '),
+          onTap: () {
             library.openThread(
               sourceId: hit.sourceId,
               boardId: hit.boardId,
@@ -206,33 +216,4 @@ TextSpan _emphasizeMatches(String snippet) {
       ],
     ],
   );
-}
-
-class _HitTile extends StatelessWidget {
-  const _HitTile({required this.hit, required this.onTap});
-
-  final SearchHit hit;
-  final ValueChanged<SearchHit> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final postedAt = hit.postedAt;
-    return ListTile(
-      title: Text(
-        [
-          '/${hit.boardId}/',
-          hit.subject.isNotEmpty ? hit.subject : '#${hit.threadId}',
-        ].join(' '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text.rich(
-        _emphasizeMatches(hit.snippet),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: postedAt == null ? null : Text(formatAge(postedAt)),
-      onTap: () => onTap(hit),
-    );
-  }
 }

@@ -91,11 +91,11 @@ void main() {
     await open(tester);
     await type(tester, 'camera');
     double top(String text) => tester.getTopLeft(hit(text)).dy;
-    expect(top('/p/ Camera general'), lessThan(top('/p/ #3')));
+    expect(top('Camera general'), lessThan(top('#3')));
     await tester.tap(find.text('Latest'));
     await tester.pumpAndSettle();
-    expect(top('/p/ #3'), lessThan(top('/p/ Camera general')));
-    expect(top('/p/ Camera general'), lessThan(top('/p/ #1')));
+    expect(top('#3'), lessThan(top('Camera general')));
+    expect(top('Camera general'), lessThan(top('#1')));
   });
 
   testWidgets('a result opens its thread', (tester) async {
