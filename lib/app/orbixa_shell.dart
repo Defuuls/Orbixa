@@ -1257,7 +1257,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         : 0.0;
     final centerSingleColumn = visiblePaneCount == 1 && panelAreaWidth > 680;
     final showsFeed = _tab == AppTab.home || _tab == AppTab.search;
-    // Room for X's large menu labels. Under an icon the theme's small ones fit.
+    // Room for large menu labels. Under an icon the theme's small ones fit.
     final menuLabel = isExtendedRail
         ? Theme.of(
             context,

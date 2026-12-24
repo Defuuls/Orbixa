@@ -455,7 +455,7 @@ class _ClampedPostText extends StatelessWidget {
   }
 }
 
-/// Tight X profile-media style grid tile: no card chrome, no bookmark overlay.
+/// Tight media-wall grid tile: no card chrome, no bookmark overlay.
 class MediaWallTile extends StatelessWidget {
   const MediaWallTile({
     super.key,

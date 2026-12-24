@@ -237,7 +237,7 @@ class PostRow extends ConsumerWidget {
     );
   }
 
-  /// One large picture, or an X collage for two or more.
+  /// One large picture, or a multi-image collage for two or more.
   Widget _media() {
     Key keyFor(Attachment attachment) =>
         ValueKey('thumb-$thumbnailGeneration-${attachmentKey(attachment)}');
