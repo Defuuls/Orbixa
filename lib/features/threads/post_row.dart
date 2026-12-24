@@ -285,20 +285,23 @@ class _PostAuthorLine extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              const SizedBox(width: 4),
-              Flexible(child: PostAge(post.timestamp)),
-              const SizedBox(width: 4),
-              Flexible(
-                flex: 2,
-                child: Text(
-                  'No.${post.postId}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: detail?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              // The first post has its date and number below the text.
+              if (!post.isOp) ...[
+                const SizedBox(width: 4),
+                Flexible(child: PostAge(post.timestamp)),
+                const SizedBox(width: 4),
+                Flexible(
+                  flex: 2,
+                  child: Text(
+                    'No.${post.postId}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: detail?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

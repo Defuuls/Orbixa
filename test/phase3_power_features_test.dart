@@ -124,14 +124,14 @@ void main() {
         expect(reply, findsWidgets);
 
         // Tap Media only filter
-        await tester.tap(find.text('Media only'));
+        await tester.tap(find.byTooltip('Media only'));
         await tester.pump();
         expect(find.text('OP post text only.'), findsNothing);
         expect(find.text('Post with media.'), findsOneWidget);
         expect(find.text('Reply to 301.'), findsNothing);
 
         // Toggle Media only off
-        await tester.tap(find.text('Media only'));
+        await tester.tap(find.byTooltip('Show all posts'));
         await tester.pump();
         expect(find.text('OP post text only.'), findsOneWidget);
 
@@ -226,7 +226,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
 
         // Focus ThreadPane and press j twice, then Space to open MediaViewerScreen
-        await tester.tap(find.text('No.400'));
+        await tester.tap(find.textContaining('No.400'));
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
         await tester.pump();

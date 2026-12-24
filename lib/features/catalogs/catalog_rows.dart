@@ -8,7 +8,6 @@ import '../../app/widgets/orbixa_avatar.dart';
 import '../../app/widgets/post_layout.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
-import '../media/stealth_image_wrapper.dart';
 import 'catalog_layout.dart';
 
 /// "Sticky", "Locked", "Archived" and "Saved" above a thread, as they apply.
@@ -147,7 +146,6 @@ class TimelineThreadRow extends StatelessWidget {
           }
           return Consumer(
             builder: (context, ref, _) {
-              final blurred = ref.watch(stealthPrivacyModeProvider);
               final animatedThumbs = ref.watch(
                 animatedCatalogThumbnailsProvider,
               );
@@ -190,7 +188,7 @@ class TimelineThreadRow extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      StealthImageWrapper(blurred: blurred, child: image),
+                      image,
                       if (isVideo)
                         const Positioned(
                           left: 10,
@@ -384,7 +382,6 @@ class MediaWallTile extends StatelessWidget {
                   if (primaryUrl != null)
                     Consumer(
                       builder: (context, ref, _) {
-                        final blurred = ref.watch(stealthPrivacyModeProvider);
                         final animatedThumbs = ref.watch(
                           animatedCatalogThumbnailsProvider,
                         );
@@ -411,10 +408,7 @@ class MediaWallTile extends StatelessWidget {
                                   ),
                                 ),
                               );
-                        return StealthImageWrapper(
-                          blurred: blurred,
-                          child: thumb,
-                        );
+                        return thumb;
                       },
                     )
                   else

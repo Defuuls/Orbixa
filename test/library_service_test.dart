@@ -84,7 +84,7 @@ void main() {
       expect(shown().single.id, 'fourchan:g:100');
       expect(shown().single.kind, FavoriteKind.thread);
       expect(shown().single.title, 'Home servers');
-      expect(shown().single.subtitle, '/g/ • 12 replies');
+      expect(shown().single.subtitle, '/g/');
       expect(db.getFavorites(), hasLength(1));
 
       expect(library.toggleThread(_thread()), isFalse);
@@ -119,7 +119,7 @@ void main() {
       library.toggleThread(
         _thread(replyCount: 0, replies: [_reply(101), _reply(102)]),
       );
-      expect(shown().single.subtitle, '/g/ • 2 replies');
+      expect(shown().single.subtitle, '/g/');
     });
 
     test('a starred board shows up in the starred boards', () {

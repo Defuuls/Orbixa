@@ -24,41 +24,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/test_app.dart';
 
 void main() {
-  test('a far image steps the thread toward the post that owns it', () {
-    final towardEnd = nextPostRevealOffset(
-      pixels: 120,
-      minExtent: 0,
-      maxExtent: 8000,
-      viewport: 700,
-      targetIndex: 40,
-      itemCount: 50,
-      nearestBuiltIndex: 1,
-    );
-    expect(towardEnd, greaterThan(120));
-
-    final towardStart = nextPostRevealOffset(
-      pixels: 6000,
-      minExtent: 0,
-      maxExtent: 8000,
-      viewport: 700,
-      targetIndex: 2,
-      itemCount: 50,
-      nearestBuiltIndex: 30,
-    );
-    expect(towardStart, lessThan(6000));
-
-    final unseenTail = nextPostRevealOffset(
-      pixels: 0,
-      minExtent: 0,
-      maxExtent: 4900,
-      viewport: 700,
-      targetIndex: 49,
-      itemCount: 50,
-      nearestBuiltIndex: null,
-    );
-    expect(unseenTail, 4900);
-  });
-
   testWidgets('Phone layout renders bottom navigation bar', (tester) async {
     final db = OrbixaDatabase.openInMemory();
     addTearDown(db.close);
@@ -320,7 +285,7 @@ void main() {
       await tester.tap(find.text('Orbixa Fav Test'));
       await tester.pumpAndSettle();
       expect(tester.widget<OrbixaTabBar>(navBar).selected, AppTab.saved);
-      expect(find.text('No.9001'), findsOneWidget);
+      expect(find.textContaining('No.9001'), findsOneWidget);
     },
   );
 
@@ -597,7 +562,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.textContaining('#9003'), findsWidgets);
+    expect(find.textContaining('No.9003'), findsWidgets);
     expect(find.text('Spoiler attachment on NSFW board.'), findsWidgets);
     expect(find.text('SPOILER / 18+'), findsNothing);
     expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
@@ -705,7 +670,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // Even with no board tapped, CatalogPane shows all starred boards.
-    // ThreadPane also shows All Starred chips when subscribed boards exist.
     final catalogAllStarred = find.descendant(
       of: find.byType(CatalogPane),
       matching: find.text('All Starred (2)'),
@@ -1228,7 +1192,7 @@ void main() {
 
       await tester.tap(find.text('Small Phone Thread'));
       await tester.pumpAndSettle();
-      expect(find.text('No.9301'), findsOneWidget);
+      expect(find.textContaining('No.9301'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -1392,7 +1356,12 @@ void main() {
       expect(find.text('Archives'), findsNothing);
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Preserve Thread'), findsNothing);
+      await tester.tap(find.byTooltip('Thread tools'));
+      await tester.pumpAndSettle();
+      expect(find.text('Jump to Top'), findsOneWidget);
+      expect(find.text('Save Thread Snapshot'), findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
 
       // Turn on in Settings.
       await tester.tap(
@@ -1419,7 +1388,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Archives'), findsOneWidget);
 
-      // Return to Home and verify ThreadPane toolbar now shows Preserve Thread.
+      // Return to Home. The thread's menu now offers to preserve it.
       await tester.tap(
         find.descendant(
           of: find.byType(NavigationRail),
@@ -1427,7 +1396,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Preserve Thread'), findsOneWidget);
+      await tester.tap(find.byTooltip('Thread tools'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save Thread Snapshot'), findsOneWidget);
+      expect(find.text('Save Complete Archive (+ Media)'), findsOneWidget);
     },
   );
 
@@ -1487,13 +1459,13 @@ void main() {
 
     await tester.tap(find.text('Swipe Back Thread'));
     await tester.pumpAndSettle();
-    expect(find.text('No.9601'), findsOneWidget);
+    expect(find.textContaining('No.9601'), findsOneWidget);
 
     // Swipe right goes back from Thread to Catalog.
     await tester.fling(find.byType(OrbixaShell), const Offset(250, 0), 900);
     await tester.pumpAndSettle();
     expect(find.text('Swipe Back Thread'), findsOneWidget);
-    expect(find.text('No.9601'), findsNothing);
+    expect(find.textContaining('No.9601'), findsNothing);
 
     // Swipe right again goes back from Catalog to Boards.
     await tester.fling(find.byType(OrbixaShell), const Offset(250, 0), 900);
@@ -1685,7 +1657,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.text('No.9800'), findsOneWidget);
+      expect(find.textContaining('No.9800'), findsOneWidget);
       await tester.tap(find.byType(OrbixaCachedImage).first);
       await tester.pump();
       await tester.runAsync(
@@ -2013,103 +1985,6 @@ void main() {
       expect(find.text('Showing 2 muted posts'), findsOneWidget);
     },
   );
-
-  testWidgets('Thread view can open every subscribed board', (tester) async {
-    final db = OrbixaDatabase.openInMemory();
-    addTearDown(db.close);
-    final thread = Thread(
-      sourceId: 'fourchan',
-      boardId: 'g',
-      threadId: '42',
-      subject: 'Current thread',
-      opPost: Post(
-        sourceId: 'fourchan',
-        boardId: 'g',
-        threadId: '42',
-        postId: '42',
-        timestamp: DateTime(2026, 12, 20),
-        subject: 'Current thread',
-        commentText: 'Reading now.',
-        isOp: true,
-      ),
-      posts: [
-        Post(
-          sourceId: 'fourchan',
-          boardId: 'g',
-          threadId: '42',
-          postId: '42',
-          timestamp: DateTime(2026, 12, 20),
-          subject: 'Current thread',
-          commentText: 'Reading now.',
-          isOp: true,
-        ),
-      ],
-    );
-    var leftThread = false;
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          threadProvider.overrideWith((_, _) async => thread),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: ThreadPane(
-              thread: thread,
-              onBrowseSubscribedBoard: () => leftThread = true,
-            ),
-          ),
-        ),
-      ),
-    );
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(ThreadPane)),
-    );
-    container.read(favoritesListProvider.notifier).state = [
-      Favorite(
-        id: 'board:fourchan:g',
-        kind: FavoriteKind.board,
-        sourceId: 'fourchan',
-        boardId: 'g',
-        title: '/g/ — Technology',
-        createdAt: DateTime(2026, 12, 20),
-      ),
-      Favorite(
-        id: 'board:fourchan:v',
-        kind: FavoriteKind.board,
-        sourceId: 'fourchan',
-        boardId: 'v',
-        title: '/v/ — Video Games',
-        createdAt: DateTime(2026, 12, 20),
-      ),
-    ];
-    container.read(selectedBoardProvider.notifier).state = const Board(
-      sourceId: 'fourchan',
-      boardId: 'g',
-      title: 'Technology',
-    );
-    container.read(selectedThreadSummaryProvider.notifier).state = thread;
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-
-    expect(find.text('All Starred (2)'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, '/g/'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, '/v/'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(ChoiceChip, '/v/'));
-    await tester.pump();
-
-    expect(leftThread, isTrue);
-    expect(container.read(selectedBoardProvider)?.boardId, 'v');
-    expect(container.read(selectedThreadSummaryProvider), isNull);
-
-    await tester.tap(find.widgetWithText(ChoiceChip, 'All Starred (2)'));
-    await tester.pump();
-
-    expect(container.read(selectedBoardProvider), isNull);
-    expect(container.read(selectedThreadSummaryProvider), isNull);
-  });
 }
 
 class _PartialFailBoardThreadService extends BoardThreadService {

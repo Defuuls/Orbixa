@@ -234,6 +234,7 @@ class _FeedPageState extends ConsumerState<FeedPage> with _RememberedPage {
         child: widget.tab == AppTab.home
             ? HomeFeed(
                 board: board,
+                foldTools: true,
                 onBoardSelected: () =>
                     _goToPickedBoard(context, ref, AppTab.home),
                 onThreadSelected: openThread,
@@ -292,11 +293,7 @@ class _ThreadPageState extends ConsumerState<ThreadPage> with _RememberedPage {
 
   @override
   Widget build(BuildContext context) => _PhonePage(
-    builder: (_) => ThreadPane(
-      thread: _summary,
-      onBrowseSubscribedBoard: () =>
-          _goToPickedBoard(context, ref, AppTab.home),
-    ),
+    builder: (_) => ThreadPane(thread: _summary, showTitle: false),
   );
 }
 

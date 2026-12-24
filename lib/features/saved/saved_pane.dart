@@ -4,9 +4,11 @@ import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
 import '../../app/library_service.dart';
+import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../app/widgets/orbixa_tab_strip.dart';
+import '../../app/widgets/thread_tile.dart';
 
 enum _SavedPart { bookmarks, history }
 
@@ -64,15 +66,20 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
       count: threads.length,
       row: (index) {
         final saved = threads[index];
-        return ListTile(
-          leading: const Icon(Icons.bookmark_rounded),
-          title: _oneLine(saved.title),
-          subtitle: _oneLine(saved.subtitle),
-          trailing: IconButton(
+        return ThreadTile(
+          sourceId: saved.sourceId,
+          boardId: saved.boardId,
+          title: saved.title,
+          detail: 'Saved ${formatAge(saved.createdAt)}',
+          thumbnailUrl: saved.thumbnailUrl,
+          action: IconButton(
             tooltip: 'Remove bookmark',
-            icon: const Icon(Icons.delete_outline),
-            onPressed: () =>
-                ref.read(libraryServiceProvider).removeFavorite(saved.id),
+            icon: Icon(
+              Icons.bookmark_rounded,
+              size: 20,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            onPressed: () => removeBookmark(context, ref, saved),
           ),
           onTap: () => _openThread(
             sourceId: saved.sourceId,
@@ -100,12 +107,11 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
       count: threads.length,
       row: (index) {
         final read = threads[index];
-        return ListTile(
-          leading: const Icon(Icons.history_rounded),
-          title: _oneLine(read.title),
-          subtitle: _oneLine(
-            '/${read.boardId}/ • ${formatAge(read.visitedAt)}',
-          ),
+        return ThreadTile(
+          sourceId: read.sourceId,
+          boardId: read.boardId,
+          title: read.title,
+          detail: 'Read ${formatAge(read.visitedAt)}',
           onTap: () => _openThread(
             sourceId: read.sourceId,
             boardId: read.boardId,
@@ -117,9 +123,6 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
       },
     );
   }
-
-  Widget _oneLine(String text) =>
-      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
 
   Widget _list({
     required Key key,

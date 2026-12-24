@@ -86,6 +86,13 @@ void main() {
       find.byTooltip('Navigation menu'),
       reason: 'Navigation menu',
     );
+    expectTappable(
+      find.byTooltip('Filter and layout'),
+      reason: 'Filter and layout',
+    );
+    // The tabs scroll beside the button on a narrow phone.
+    await tester.ensureVisible(find.text('/p/').first);
+    await tester.pumpAndSettle();
     expectTappable(find.text('/p/'), reason: 'Starred board tab');
 
     await tester.tap(find.text('Search'));
@@ -112,11 +119,9 @@ void main() {
 
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
-    expectTappable(
-      find.text('All Starred (2)'),
-      reason: 'Starred boards in a thread',
-    );
     expectTappable(find.byTooltip('Bookmark'), reason: 'Bookmark');
+    expectTappable(find.byTooltip('Media only'), reason: 'Media only');
+    expectTappable(find.byTooltip('Thread tools'), reason: 'Thread menu');
 
     await tester.tap(find.text('Media').last);
     await tester.pumpAndSettle();

@@ -354,7 +354,7 @@ void main() {
     final reads = await counter.during(() async {
       await tester.drag(find.byType(ListView), const Offset(0, -2500));
       await settle();
-      await tester.tap(find.text('Media only'));
+      await tester.tap(find.byTooltip('Media only'));
       await settle();
       container.read(dimDuplicatesInThreadProvider.notifier).state = true;
       container.read(highlightedKeywordsProvider.notifier).state = ['body'];

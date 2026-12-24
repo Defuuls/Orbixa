@@ -171,11 +171,13 @@ void main() {
         expect(find.text('Archived'), findsNothing);
         expect(find.text('Saved'), findsNothing);
 
-        await tester.tap(find.byTooltip('Archive Thread'));
+        await tester.tap(find.byTooltip('Thread tools'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Archive Thread'));
         await tester.pumpAndSettle();
 
         expect(find.text('Thread archived'), findsOneWidget);
-        expect(find.text('Archived'), findsOneWidget);
+        expect(find.textContaining('· Archived'), findsOneWidget);
         expect(find.text('Saved'), findsOneWidget);
 
         // Collapse and expand progress pill

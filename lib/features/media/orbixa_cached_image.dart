@@ -12,6 +12,7 @@ import '../../app/providers.dart';
 import '../../core/networking/app_http_client.dart';
 import '../../platform/device_performance.dart';
 import 'orbixa_image_retry_affordance.dart';
+import 'stealth_image_wrapper.dart';
 
 const int _orbixaCachedImageMaxBytes = 50 * 1024 * 1024;
 
@@ -36,6 +37,7 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
     this.fit = BoxFit.cover,
     this.errorWidget,
     this.onFailedChanged,
+    this.blurInStealth = true,
   });
 
   /// Warms [url] into [cache] when it is missing. Catalog prefetch uses this
@@ -98,6 +100,10 @@ class OrbixaCachedImage extends ConsumerStatefulWidget {
   /// Reports settled load outcome: `true` when showing the failed/retry UI,
   /// `false` when a decoded image is available or a retry was requested.
   final ValueChanged<bool>? onFailedChanged;
+
+  /// Whether Stealth Privacy Mode blurs the picture. Turn it off only where the
+  /// reader opened this picture on purpose, such as the full-screen viewer.
+  final bool blurInStealth;
 
   @override
   ConsumerState<OrbixaCachedImage> createState() => _OrbixaCachedImageState();
@@ -528,7 +534,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       final paintingPlaceholder =
           _cachedFile == null || !_cachedFile!.existsSync();
       final dpr = MediaQuery.devicePixelRatioOf(context);
-      return LayoutBuilder(
+      final image = LayoutBuilder(
         builder: (context, constraints) {
           final layoutWidth =
               (widget.width != null &&
@@ -558,6 +564,8 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
           );
         },
       );
+      if (!widget.blurInStealth) return image;
+      return StealthImageWrapper(key: ValueKey(widget.url), child: image);
     }
 
     return SizedBox(

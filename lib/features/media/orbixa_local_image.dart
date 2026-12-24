@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../platform/device_performance.dart';
 import 'orbixa_image_retry_affordance.dart';
+import 'stealth_image_wrapper.dart';
 
 /// Local [Image.file] with the same decode budget + retry clarity as
 /// [OrbixaCachedImage] (resize → unscaled retry, then visible retry affordance).
@@ -15,6 +16,7 @@ class OrbixaLocalImage extends StatefulWidget {
     this.height,
     this.fit = BoxFit.cover,
     this.errorWidget,
+    this.blurInStealth = true,
   });
 
   final File file;
@@ -22,6 +24,10 @@ class OrbixaLocalImage extends StatefulWidget {
   final double? height;
   final BoxFit fit;
   final Widget? errorWidget;
+
+  /// Whether Stealth Privacy Mode blurs the picture. Turn it off only where the
+  /// reader opened this picture on purpose, such as the full-screen viewer.
+  final bool blurInStealth;
 
   @override
   State<OrbixaLocalImage> createState() => _OrbixaLocalImageState();
@@ -99,7 +105,7 @@ class _OrbixaLocalImageState extends State<OrbixaLocalImage> {
           }
         }
 
-        return Image.file(
+        final image = Image.file(
           widget.file,
           key: ValueKey('${widget.file.path}:$_disableResize:$_epoch'),
           width: layoutWidth,
@@ -137,6 +143,11 @@ class _OrbixaLocalImageState extends State<OrbixaLocalImage> {
             });
             return _fallback(context);
           },
+        );
+        if (!widget.blurInStealth) return image;
+        return StealthImageWrapper(
+          key: ValueKey(widget.file.path),
+          child: image,
         );
       },
     );

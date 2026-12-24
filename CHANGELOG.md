@@ -5,6 +5,22 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [21.1] — Sapphire Nocturne (`#1C2E5E`) - 2026-12-24
+
+Point release. The shade stays Sapphire Nocturne.
+
+### Added
+- **Undo for bookmarks**: Removing a bookmark offers **Undo** for a few seconds, and puts it back in its old place.
+
+### Changed
+- **Top of a thread**: One slim row has the post and media counts, the bookmark, **Media only** and the new replies button. Refresh, archive, download and the jumps to the top and bottom are in its **…** menu, and pulling down also refreshes. The title and the date of the first post no longer repeat. Your starred boards are in the side drawer and on Home, no longer above each thread.
+- **Saved and Search**: Bookmarks, history and search results share one compact row with the board and the title. Bookmarks also show their picture. The reply count of a bookmark is gone, because it was the count from the day you saved it.
+- **Home on phones**: The board tabs come first. The filter, layout and refresh buttons are behind one button beside them, and stay open while a filter is on.
+
+### Fixed
+- **Stealth Privacy Mode**: Every thumbnail is blurred now, also in threads, bookmarks, the media library and archives. Before, only feeds and the media wall were. Pictures you open full screen stay clear.
+- **Blank screen after "new replies"**: The button now goes straight to the first new reply. Before, a long thread could flash an empty screen on the way, or stop before it got there. Jumps to a quoted post are fixed the same way.
+
 ## [21.0] — Sapphire Nocturne (`#1C2E5E`) - 2026-12-23
 
 A redesign: new Home, Search, Saved and Media tabs, a new post row with avatars, a faster Home, and a new desktop layout. Settings are now in the side drawer.

@@ -18,42 +18,16 @@ import '../../core/errors/orbixa_error.dart';
 import '../../platform/device_performance.dart';
 import '../media/media_route.dart';
 import 'post_preview.dart';
+import 'post_reveal.dart';
 import 'post_row.dart';
 import 'pruned_thread_view.dart';
 import 'seen_media.dart';
-import 'subscribed_boards_bar.dart';
 import 'thread_header.dart';
 import 'thread_minimap_rail.dart';
 import 'thread_pills.dart';
 import 'thread_refresh.dart';
 import 'thread_shortcuts.dart';
 import 'thread_view.dart';
-
-/// Next offset to try while revealing post [targetIndex].
-///
-/// A custom list only builds the posts near the current offset, so a single
-/// fraction of the scroll range misses posts of uneven height. Each step walks
-/// about one viewport toward the nearest built post until the target exists.
-double nextPostRevealOffset({
-  required double pixels,
-  required double minExtent,
-  required double maxExtent,
-  required double viewport,
-  required int targetIndex,
-  required int itemCount,
-  required int? nearestBuiltIndex,
-}) {
-  final span = (maxExtent - minExtent).clamp(0.0, double.infinity);
-  if (nearestBuiltIndex == null) {
-    final denom = itemCount > 1 ? itemCount - 1 : 1;
-    final fraction = (targetIndex / denom).clamp(0.0, 1.0);
-    return minExtent + span * fraction;
-  }
-  if (nearestBuiltIndex == targetIndex) return pixels;
-  final step = viewport > 1 ? viewport * 0.8 : 48.0;
-  final direction = targetIndex > nearestBuiltIndex ? 1.0 : -1.0;
-  return (pixels + direction * step).clamp(minExtent, maxExtent);
-}
 
 /// Shows the thread that was opened last, or a hint when there is none.
 class SelectedThreadPane extends ConsumerWidget {
@@ -63,16 +37,9 @@ class SelectedThreadPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final thread = ref.watch(selectedThreadSummaryProvider);
     if (thread != null) return ThreadPane(thread: thread);
-    return const Column(
-      children: [
-        SubscribedBoardsBar(),
-        Expanded(
-          child: OrbixaStatusView(
-            icon: Icons.forum_outlined,
-            message: 'Select a thread from the catalog to read.',
-          ),
-        ),
-      ],
+    return const OrbixaStatusView(
+      icon: Icons.forum_outlined,
+      message: 'Select a thread from the catalog to read.',
     );
   }
 }
@@ -82,14 +49,14 @@ class SelectedThreadPane extends ConsumerWidget {
 /// Each thread gets its own state: showing another thread in the same place
 /// starts over instead of carrying anything across.
 class ThreadPane extends ConsumerStatefulWidget {
-  ThreadPane({required this.thread, this.onBrowseSubscribedBoard})
+  ThreadPane({required this.thread, this.showTitle = true})
     : super(key: ValueKey('thread:${thread.scopedId}'));
 
   /// What is known about the thread before its posts load, at least its ids.
   final Thread thread;
 
-  /// Called after a subscribed-board chip selects a board and leaves this thread.
-  final VoidCallback? onBrowseSubscribedBoard;
+  /// Whether the title shows above the posts. A phone page has it in its bar.
+  final bool showTitle;
 
   @override
   ConsumerState<ThreadPane> createState() => _ThreadPaneState();
@@ -253,6 +220,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     _autoRefreshTimer?.cancel();
     _autoRefreshTimer = null;
     _scrollController.dispose();
+    _freeze.dispose();
     super.dispose();
   }
 
@@ -262,9 +230,13 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
 
   int _jumpEpoch = 0;
 
+  /// Keeps the posts on screen as they were while a jump looks for its post.
+  final SnapshotController _freeze = SnapshotController();
+
   /// Scrolls to a listed post. Does nothing when the post isn't listed.
   Future<void> _jumpToPost(String postId) async {
     final epoch = ++_jumpEpoch;
+    _freeze.allowSnapshotting = false;
     final posts = _visiblePosts;
     final targetIndex = posts.indexWhere((p) => p.postId == postId);
     if (targetIndex < 0) return;
@@ -289,55 +261,16 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       return;
     }
 
-    if (!_scrollController.hasClients || posts.isEmpty) return;
-    final attempts = posts.length.clamp(4, 24);
-    for (var attempt = 0; attempt < attempts; attempt++) {
-      if (!mounted || epoch != _jumpEpoch || !_scrollController.hasClients) {
-        return;
-      }
-      final currentContext = key.currentContext;
-      if (currentContext != null && currentContext.mounted) {
-        try {
-          await Scrollable.ensureVisible(
-            currentContext,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: 0.12,
-          );
-        } catch (_) {
-          return;
-        }
-        if (mounted && epoch == _jumpEpoch) {
-          _saveScrollOffset();
-        }
-        return;
-      }
-
-      final position = _scrollController.position;
-      int? nearestBuilt;
-      var nearestDistance = 1 << 30;
-      for (var i = 0; i < posts.length; i++) {
-        final built = _keyForPost(posts[i]).currentContext;
-        if (built == null) continue;
-        final distance = (i - targetIndex).abs();
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearestBuilt = i;
-        }
-      }
-      final next = nextPostRevealOffset(
-        pixels: position.pixels,
-        minExtent: position.minScrollExtent,
-        maxExtent: position.maxScrollExtent,
-        viewport: position.viewportDimension,
-        targetIndex: targetIndex,
-        itemCount: posts.length,
-        nearestBuiltIndex: attempt == 0 ? null : nearestBuilt,
-      );
-      if ((next - position.pixels).abs() < 1) return;
-      position.jumpTo(next);
-      await WidgetsBinding.instance.endOfFrame;
-    }
+    if (!_scrollController.hasClients) return;
+    final found = await revealRow(
+      controller: _scrollController,
+      freeze: _freeze,
+      rowCount: posts.length,
+      target: targetIndex,
+      contextOf: (index) => _postKeys[posts[index].scopedId]?.currentContext,
+      isCancelled: () => !mounted || epoch != _jumpEpoch,
+    );
+    if (found) _saveScrollOffset();
   }
 
   /// Opens the viewer on [attachment], or on the first one without it.
@@ -521,75 +454,65 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         : paintedThreadAsync;
 
     if (_overrideThread != null) {
-      return _withSubscribedBoards(_buildThread(_overrideThread!));
+      return _buildThread(_overrideThread!);
     }
 
-    return _withSubscribedBoards(
-      viewThreadAsync.when(
-        skipLoadingOnReload:
-            viewThreadAsync.retrying ||
-            (_holdUntilApply && _heldThread != null),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) {
-          final userError = describeOrbixaError(err, resource: 'thread');
-          if (userError.kind == OrbixaErrorKind.notFound) {
-            return PrunedThreadView(
-              summary: summary,
-              error: userError,
-              onOpen: _openSavedCopy,
-            );
-          }
-          return OrbixaStatusView(
-            icon: userError.kind == OrbixaErrorKind.rateLimited
-                ? Icons.hourglass_top_rounded
-                : Icons.cloud_off_rounded,
-            title: userError.title,
-            message: userError.message,
-            actionLabel: userError.canRetry ? 'Retry' : null,
-            onAction: userError.canRetry
-                ? () => ref.invalidate(threadProvider(_key))
-                : null,
+    return viewThreadAsync.when(
+      skipLoadingOnReload:
+          viewThreadAsync.retrying || (_holdUntilApply && _heldThread != null),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) {
+        final userError = describeOrbixaError(err, resource: 'thread');
+        if (userError.kind == OrbixaErrorKind.notFound) {
+          return PrunedThreadView(
+            summary: summary,
+            error: userError,
+            onOpen: _openSavedCopy,
           );
-        },
-        data: (thread) {
-          if (thread == null) {
-            return OrbixaStatusView(
-              icon: Icons.search_off_rounded,
-              message: 'Thread not found.',
-              actionLabel: 'Retry',
-              onAction: () => ref.invalidate(threadProvider(_key)),
-            );
-          }
-          final notice =
-              threadNotice ??
-              ((!threadAsync.hasValue &&
-                      !threadAsync.hasError &&
-                      cachedThread != null)
-                  ? CacheNotice(
-                      cachedAt:
-                          cachedThread.lastModified ??
-                          cachedThread.opPost.timestamp,
-                      liveError: const OrbixaUserError(
-                        kind: OrbixaErrorKind.unknown,
-                        title: 'Checking for updates',
-                        message:
-                            'Showing the last saved copy while Orbixa reloads this view.',
-                      ),
-                      isRevalidating: true,
-                    )
-                  : null);
-          return _buildThread(thread, cacheNotice: notice);
-        },
-      ),
+        }
+        return OrbixaStatusView(
+          icon: userError.kind == OrbixaErrorKind.rateLimited
+              ? Icons.hourglass_top_rounded
+              : Icons.cloud_off_rounded,
+          title: userError.title,
+          message: userError.message,
+          actionLabel: userError.canRetry ? 'Retry' : null,
+          onAction: userError.canRetry
+              ? () => ref.invalidate(threadProvider(_key))
+              : null,
+        );
+      },
+      data: (thread) {
+        if (thread == null) {
+          return OrbixaStatusView(
+            icon: Icons.search_off_rounded,
+            message: 'Thread not found.',
+            actionLabel: 'Retry',
+            onAction: () => ref.invalidate(threadProvider(_key)),
+          );
+        }
+        final notice =
+            threadNotice ??
+            ((!threadAsync.hasValue &&
+                    !threadAsync.hasError &&
+                    cachedThread != null)
+                ? CacheNotice(
+                    cachedAt:
+                        cachedThread.lastModified ??
+                        cachedThread.opPost.timestamp,
+                    liveError: const OrbixaUserError(
+                      kind: OrbixaErrorKind.unknown,
+                      title: 'Checking for updates',
+                      message:
+                          'Showing the last saved copy while Orbixa reloads this view.',
+                    ),
+                    isRevalidating: true,
+                  )
+                : null);
+        return _buildThread(thread, cacheNotice: notice);
+      },
     );
   }
-
-  Widget _withSubscribedBoards(Widget child) => Column(
-    children: [
-      SubscribedBoardsBar(onBrowse: widget.onBrowseSubscribedBoard),
-      Expanded(child: child),
-    ],
-  );
 
   /// Restores the reading position and counts posts added since the last
   /// build.
@@ -712,6 +635,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                   setState(() => _mediaOnlyFilter = !_mediaOnlyFilter),
               newReplyCount: _firstNewPostId == null ? 0 : _newRepliesCount,
               onShowNewReplies: _showNewReplies,
+              showTitle: widget.showTitle,
             ),
             if (_isolatedRootPostId case final rootPostId?)
               ReplyChainBar(
@@ -773,14 +697,18 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                 },
                 child: AppleStatusBarScroll(
                   controller: _scrollController,
-                  child: OrbixaRefreshIndicator(
-                    onRefresh: _refreshActiveThread,
-                    child: _buildList(
-                      view,
-                      posts,
-                      mediaCount,
-                      showRail,
-                      bottomGap: archiveProgress == null ? 12 : 76,
+                  child: SnapshotWidget(
+                    controller: _freeze,
+                    mode: SnapshotMode.permissive,
+                    child: OrbixaRefreshIndicator(
+                      onRefresh: _refreshActiveThread,
+                      child: _buildList(
+                        view,
+                        posts,
+                        mediaCount,
+                        showRail,
+                        bottomGap: archiveProgress == null ? 12 : 76,
+                      ),
                     ),
                   ),
                 ),

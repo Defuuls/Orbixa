@@ -134,7 +134,8 @@ Future<void> pumpOrbixaApp(
         boardId: thread.boardId,
         threadId: thread.threadId,
         title: thread.displayTitle,
-        subtitle: '/${thread.boardId}/ • ${thread.replyCount} replies',
+        subtitle: '/${thread.boardId}/',
+        thumbnailUrl: thread.opPost.attachments.firstOrNull?.thumbnailUrl,
         createdAt: DateTime(2026, 12, 23),
       ),
     );

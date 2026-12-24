@@ -258,6 +258,7 @@ class _PinnedMediaContent extends StatelessWidget {
     final uri = Uri.tryParse(attachment.mediaUrl);
     if (uri != null && uri.scheme == 'file') {
       return OrbixaLocalImage(
+        blurInStealth: false,
         file: File.fromUri(uri),
         fit: BoxFit.contain,
         errorWidget: const Center(
@@ -266,6 +267,7 @@ class _PinnedMediaContent extends StatelessWidget {
       );
     }
     return OrbixaCachedImage(
+      blurInStealth: false,
       url: attachment.mediaUrl,
       fallbackUrl: attachment.thumbnailUrl,
       fit: BoxFit.contain,

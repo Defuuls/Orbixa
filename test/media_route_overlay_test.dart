@@ -129,7 +129,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(ThreadPane), findsOneWidget);
-    expect(find.text('No.${thread.threadId}'), findsWidgets);
+    expect(find.textContaining('No.${thread.threadId}'), findsWidgets);
   }
 
   Finder threadThumbs() {
@@ -300,7 +300,7 @@ void main() {
     expect(find.byType(MediaViewerScreen), findsNothing);
     expect(find.byType(ThreadPane), findsOneWidget);
     expect(find.byType(ThreadPane), findsOneWidget);
-    expect(find.text('No.${thread.threadId}'), findsWidgets);
+    expect(find.textContaining('No.${thread.threadId}'), findsWidgets);
 
     await tester.tap(threadThumbs().first);
     await tester.pump();

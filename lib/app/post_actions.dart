@@ -51,8 +51,31 @@ Future<void> sharePostLink(
 
 /// Bookmarks [thread] or removes its bookmark, and says which.
 void toggleBookmark(BuildContext context, WidgetRef ref, Thread thread) {
-  final saved = ref.read(libraryServiceProvider).toggleThread(thread);
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(saved ? 'Bookmarked' : 'Bookmark removed')),
-  );
+  final saved = ref
+      .read(favoritesListProvider)
+      .where((f) => f.id == thread.scopedId)
+      .firstOrNull;
+  if (saved != null) return removeBookmark(context, ref, saved);
+  ref.read(libraryServiceProvider).toggleThread(thread);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(const SnackBar(content: Text('Bookmarked')));
+}
+
+/// Removes [bookmark], and offers to put it back for a few seconds.
+void removeBookmark(BuildContext context, WidgetRef ref, Favorite bookmark) {
+  // The row that asked is gone by the time of an undo.
+  final library = ref.read(libraryServiceProvider)..removeFavorite(bookmark.id);
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: const Text('Bookmark removed'),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => library.restoreFavorite(bookmark),
+        ),
+      ),
+    );
 }

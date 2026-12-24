@@ -43,6 +43,7 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
       final file = File(path);
       if (file.existsSync()) {
         return OrbixaLocalImage(
+          blurInStealth: false,
           file: file,
           fit: BoxFit.contain,
           errorWidget: const Center(
@@ -52,6 +53,7 @@ class _MediaDiffViewerScreenState extends State<MediaDiffViewerScreen> {
       }
     }
     return OrbixaCachedImage(
+      blurInStealth: false,
       url: att.mediaUrl,
       fallbackUrl: att.thumbnailUrl,
       fit: BoxFit.contain,

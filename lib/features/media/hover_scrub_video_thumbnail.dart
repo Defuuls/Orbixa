@@ -7,6 +7,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/providers.dart';
 import 'hover_scrub_frame_cache.dart';
 import 'orbixa_cached_image.dart';
+import 'stealth_image_wrapper.dart';
 
 /// Video thumbnail that scrubs real keyframe stills on hover (wide layouts).
 ///
@@ -136,7 +137,7 @@ class _HoverScrubVideoThumbnailState
         .peek(widget.attachment.mediaUrl);
     final strip = (peeked != null && peeked.hasFrames) ? peeked : _strip;
 
-    return LayoutBuilder(
+    final preview = LayoutBuilder(
       builder: (context, constraints) {
         final effectiveWidth = widget.width ?? constraints.maxWidth;
         final isScrubbing = _scrubProgress != null;
@@ -190,6 +191,8 @@ class _HoverScrubVideoThumbnailState
                     height: widget.height,
                     fit: widget.fit,
                     onFailedChanged: widget.onFailedChanged,
+                    // The whole preview is blurred below, frames included.
+                    blurInStealth: false,
                     errorWidget: Container(
                       width: widget.width,
                       height: widget.height,
@@ -242,6 +245,10 @@ class _HoverScrubVideoThumbnailState
           ),
         );
       },
+    );
+    return StealthImageWrapper(
+      key: ValueKey(widget.attachment.mediaUrl),
+      child: preview,
     );
   }
 }

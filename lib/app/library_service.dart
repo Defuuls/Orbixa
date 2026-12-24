@@ -25,9 +25,6 @@ class LibraryService {
 
   /// Saves or removes [thread]. Returns whether it is saved afterwards.
   bool toggleThread(Thread thread) {
-    final replies = thread.replyCount > 0
-        ? thread.replyCount
-        : (thread.posts.length > 1 ? thread.posts.length - 1 : 0);
     return _toggle(
       Favorite(
         id: thread.scopedId,
@@ -36,7 +33,7 @@ class LibraryService {
         boardId: thread.boardId,
         threadId: thread.threadId,
         title: thread.displayTitle,
-        subtitle: '/${thread.boardId}/ • $replies replies',
+        subtitle: '/${thread.boardId}/',
         thumbnailUrl: thread.opPost.attachments.firstOrNull?.thumbnailUrl,
         createdAt: DateTime.now(),
       ),
@@ -60,6 +57,12 @@ class LibraryService {
 
   void removeFavorite(String id) {
     _db.removeFavorite(id);
+    reloadFavorites();
+  }
+
+  /// Puts back a favorite that was removed, in its old place.
+  void restoreFavorite(Favorite favorite) {
+    _db.upsertFavorite(favorite);
     reloadFavorites();
   }
 
