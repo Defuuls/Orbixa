@@ -14,7 +14,6 @@ import 'library_video_poster.dart';
 import 'media_diff_viewer_screen.dart';
 import 'media_route.dart';
 import 'orbixa_local_image.dart';
-import 'stealth_image_wrapper.dart';
 
 String? _wallThumbnailUrl(WallMediaEntry entry) {
   if (entry.mediaKind != 'video') return null;
@@ -141,7 +140,6 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
   @override
   Widget build(BuildContext context) {
     final db = ref.watch(databaseProvider);
-    final stealth = ref.watch(stealthPrivacyModeProvider);
     final allMedia = db.getWallMedia();
     final boards =
         allMedia
@@ -488,10 +486,7 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                                                 color: Theme.of(context)
                                                     .colorScheme
                                                     .surfaceContainerHighest,
-                                                child: StealthImageWrapper(
-                                                  blurred: stealth,
-                                                  child: thumb,
-                                                ),
+                                                child: thumb,
                                               ),
                                               if (_selectMode)
                                                 Positioned(

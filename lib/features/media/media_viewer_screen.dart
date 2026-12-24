@@ -748,6 +748,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           child: Center(
                                             child: isLocalFile
                                                 ? OrbixaLocalImage(
+                                                    blurInStealth: false,
                                                     file: File.fromUri(uri),
                                                     fit: BoxFit.contain,
                                                     errorWidget: const Icon(
@@ -758,6 +759,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                                     ),
                                                   )
                                                 : OrbixaCachedImage(
+                                                    blurInStealth: false,
                                                     url: _viewerImageUrl(att),
                                                     fallbackUrl:
                                                         att.thumbnailUrl,

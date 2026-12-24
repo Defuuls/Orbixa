@@ -583,6 +583,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         children: [
           if (thumb != null && thumb.isNotEmpty)
             OrbixaCachedImage(
+              blurInStealth: false,
               url: thumb,
               fit: BoxFit.contain,
               errorWidget: const SizedBox.shrink(),
@@ -643,6 +644,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
             children: [
               if (thumb != null && thumb.isNotEmpty)
                 OrbixaCachedImage(
+                  blurInStealth: false,
                   url: thumb,
                   fit: BoxFit.contain,
                   errorWidget: const SizedBox.shrink(),
