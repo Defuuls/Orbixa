@@ -692,7 +692,10 @@ final browserBookmarksProvider =
       () => _PersistedStringListNotifier(_prefBrowserBookmarksKey),
     );
 
-final usePagedBoardViewProvider = StateProvider<bool>((ref) => false);
+final usePagedBoardViewProvider = _persistedBoolProvider(
+  'orbixa_use_paged_board_view',
+  false,
+);
 
 /// The open page of a board that is read page by page.
 final boardPageNumberProvider = StateProvider.family<int, BoardKey>(
@@ -743,7 +746,10 @@ final hiddenThreadIdsProvider =
 
 /// When true, ThreadPane revalidates the open thread every 45s and holds newly
 /// fetched replies until the reader taps the existing "N new replies" pill.
-final threadAutoRefreshProvider = StateProvider<bool>((ref) => false);
+final threadAutoRefreshProvider = _persistedBoolProvider(
+  'orbixa_thread_auto_refresh',
+  false,
+);
 
 final tabletLeftPanelWidthProvider = _persistedDoubleProvider(
   'orbixa_tablet_left_width',

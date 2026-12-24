@@ -557,6 +557,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   void _toggleLoop() {
     final next = !_isLooping;
     setState(() => _isLooping = next);
+    ref.read(videoAutoLoopProvider.notifier).state = next;
     unawaited(
       _player?.setPlaylistMode(next ? PlaylistMode.loop : PlaylistMode.single),
     );

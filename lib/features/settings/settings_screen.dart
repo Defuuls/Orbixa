@@ -12,6 +12,7 @@ import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/orbixa_logo.dart';
+import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../platform/platform_bridge.dart';
 import '../../services/vault_service.dart';
@@ -312,8 +313,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           days;
                       if (days > 0) {
                         db.pruneOldCachedData(retention: Duration(days: days));
-                        setState(() {});
+                        setState(() => _storageRefreshTick++);
                       }
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text(
+                            days == 0
+                                ? 'Cache retention set to Never'
+                                : 'Cache retention set to $days days',
+                          ),
+                        ),
+                      );
                     },
                   ),
                 ),
@@ -714,6 +725,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onChanged: (v) =>
                       ref.read(offlineOnlyProvider.notifier).state = v,
                 ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('Zero-Trace Ephemeral Mode'),
                   subtitle: const Text(
@@ -721,13 +733,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   value: ref.watch(ephemeralModeProvider),
                   onChanged: (v) async {
-                    ref.read(ephemeralModeProvider.notifier).state = v;
-                    if (!v) {
-                      library.clearHistoryAndSearch();
-                      await clearOrbixaMediaCache(ref);
+                    if (v) {
+                      ref.read(ephemeralModeProvider.notifier).state = true;
+                      return;
+                    }
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('End Ephemeral Session?'),
+                        content: const Text(
+                          'Turning off Zero-Trace Ephemeral Mode clears temporary browsing history, search index, and disk media cache.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('End & Clear'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    ref.read(ephemeralModeProvider.notifier).state = false;
+                    library.clearHistoryAndSearch();
+                    await clearOrbixaMediaCache(ref);
+                    if (mounted) {
+                      setState(() => _storageRefreshTick++);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text(
+                            'Ephemeral session ended · Temporary cache cleared',
+                          ),
+                        ),
+                      );
                     }
                   },
                 ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('Auto-Dim Duplicate Thread Images'),
                   subtitle: const Text(
@@ -738,6 +784,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ref.read(dimDuplicatesInThreadProvider.notifier).state =
                           v,
                 ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.lock_outline_rounded),
                   title: Text(
@@ -748,41 +795,111 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: const Text('Require a PIN before revealing Orbixa'),
                   trailing: ref.watch(stealthPinHashProvider) != null
                       ? TextButton(
-                          onPressed: () {
+                          onPressed: () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Clear Privacy PIN?'),
+                                content: const Text(
+                                  'Orbixa will no longer require a PIN on launch.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(true),
+                                    child: const Text('Clear PIN'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !context.mounted) return;
                             ref.read(stealthPinHashProvider.notifier).state =
                                 null;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                content: Text('Privacy PIN cleared'),
+                              ),
+                            );
                           },
                           child: const Text('Clear PIN'),
                         )
                       : const Icon(Icons.chevron_right_rounded),
                   onTap: () async {
                     final ctrl = TextEditingController();
+                    final confirmCtrl = TextEditingController();
+                    String? errorText;
                     final pin = await showDialog<String>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Set Privacy PIN'),
-                        content: TextField(
-                          controller: ctrl,
-                          obscureText: true,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Enter PIN',
+                      builder: (ctx) => _DialogControllerScope(
+                        controllers: [ctrl, confirmCtrl],
+                        builder: (ctx) => StatefulBuilder(
+                          builder: (ctx, setDialogState) => AlertDialog(
+                            title: Text(
+                              ref.read(stealthPinHashProvider) != null
+                                  ? 'Change Privacy PIN'
+                                  : 'Set Privacy PIN',
+                            ),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                TextField(
+                                  controller: ctrl,
+                                  obscureText: true,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Enter PIN (min 4 digits)',
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                TextField(
+                                  controller: confirmCtrl,
+                                  obscureText: true,
+                                  keyboardType: TextInputType.number,
+                                  decoration: InputDecoration(
+                                    labelText: 'Confirm PIN',
+                                    errorText: errorText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () {
+                                  final first = ctrl.text.trim();
+                                  final second = confirmCtrl.text.trim();
+                                  if (first.length < 4) {
+                                    setDialogState(() {
+                                      errorText =
+                                          'PIN must be at least 4 characters';
+                                    });
+                                    return;
+                                  }
+                                  if (first != second) {
+                                    setDialogState(() {
+                                      errorText = 'PINs do not match';
+                                    });
+                                    return;
+                                  }
+                                  Navigator.of(ctx).pop(first);
+                                },
+                                child: const Text('Save PIN'),
+                              ),
+                            ],
                           ),
                         ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            onPressed: () =>
-                                Navigator.of(ctx).pop(ctrl.text.trim()),
-                            child: const Text('Save PIN'),
-                          ),
-                        ],
                       ),
                     );
-                    if (pin != null && pin.isNotEmpty) {
+                    if (pin != null && pin.isNotEmpty && context.mounted) {
                       final digest = sha256
                           .convert(utf8.encode(pin))
                           .toString();
@@ -791,9 +908,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               .read(stealthLockAuthenticatedProvider.notifier)
                               .state =
                           true;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text('Privacy PIN saved'),
+                        ),
+                      );
                     }
                   },
                 ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.filter_alt_outlined),
                   title: const Text('Regex & Hash Filter Manager'),
@@ -827,7 +951,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 !ref.watch(encryptedDnsEnabledProvider) ||
                 ref.watch(encryptedDnsProviderIdProvider) != 'cloudflare' ||
                 !ref.watch(encryptedDnsFallbackProvider),
-            onReset: () {
+            onReset: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Reset Network Settings?'),
+                  content: const Text(
+                    'Restores default fallback archives, proxy, and encrypted DNS settings.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Reset'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true || !context.mounted) return;
               ref.read(archiveFallbackChainProvider.notifier).state = const [
                 'https://desuarchive.org',
                 'https://archive.4plebs.org',
@@ -844,6 +988,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ref.read(encryptedDnsProviderIdProvider.notifier).state =
                   'cloudflare';
               ref.read(encryptedDnsFallbackProvider.notifier).state = true;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text('Network settings reset to defaults'),
+                ),
+              );
             },
           ),
           Card(
@@ -864,35 +1014,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     );
                     final updated = await showDialog<String>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Archive Fallback Chain'),
-                        content: TextField(
-                          controller: ctrl,
-                          maxLines: 2,
-                          decoration: const InputDecoration(
-                            labelText: 'Comma-separated base URLs',
+                      builder: (ctx) => _DialogControllerScope(
+                        controllers: [ctrl],
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Archive Fallback Chain'),
+                          content: TextField(
+                            controller: ctrl,
+                            maxLines: 2,
+                            decoration: const InputDecoration(
+                              labelText: 'Comma-separated base URLs',
+                            ),
                           ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: const Text('Cancel'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+                              child: const Text('Save'),
+                            ),
+                          ],
                         ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(ctrl.text),
-                            child: const Text('Save'),
-                          ),
-                        ],
                       ),
                     );
-                    if (updated != null) {
-                      ref
-                          .read(archiveFallbackChainProvider.notifier)
-                          .state = updated
+                    if (updated != null && context.mounted) {
+                      final chain = updated
                           .split(',')
                           .map((s) => s.trim())
                           .where((s) => s.isNotEmpty)
                           .toList();
+                      ref.read(archiveFallbackChainProvider.notifier).state =
+                          chain;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text(
+                            'Saved ${chain.length} archive fallback URL(s)',
+                          ),
+                        ),
+                      );
                     }
                   },
                 ),
@@ -1009,13 +1170,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ref.read(proxyEnabledProvider.notifier).state = v,
                 ),
                 if (ref.watch(proxyEnabledProvider)) ...[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
                         'API and downloads use this proxy instead of DNS-pinned sockets. DoH still goes direct to resolver IPs; WebView and video resolve outside Dart DoH after preflight.',
-                        style: TextStyle(fontSize: 12),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
@@ -1035,72 +1198,100 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         const ['http', 'socks5'],
                         'http',
                       );
+                      String? errorText;
                       final saved = await showDialog<bool>(
                         context: context,
-                        builder: (ctx) => StatefulBuilder(
-                          builder: (ctx, setDialogState) => AlertDialog(
-                            title: const Text('Proxy Configuration'),
-                            content: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                DropdownButtonFormField<String>(
-                                  value: type,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Proxy Type',
+                        builder: (ctx) => _DialogControllerScope(
+                          controllers: [hostCtrl, portCtrl],
+                          builder: (ctx) => StatefulBuilder(
+                            builder: (ctx, setDialogState) => AlertDialog(
+                              title: const Text('Proxy Configuration'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  DropdownButtonFormField<String>(
+                                    value: type,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Proxy Type',
+                                    ),
+                                    items: const [
+                                      DropdownMenuItem(
+                                        value: 'http',
+                                        child: Text('HTTP'),
+                                      ),
+                                      DropdownMenuItem(
+                                        value: 'socks5',
+                                        child: Text('SOCKS5'),
+                                      ),
+                                    ],
+                                    onChanged: (v) {
+                                      if (v != null) {
+                                        setDialogState(() => type = v);
+                                      }
+                                    },
                                   ),
-                                  items: const [
-                                    DropdownMenuItem(
-                                      value: 'http',
-                                      child: Text('HTTP'),
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    controller: hostCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Host (e.g. 127.0.0.1)',
                                     ),
-                                    DropdownMenuItem(
-                                      value: 'socks5',
-                                      child: Text('SOCKS5'),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  TextField(
+                                    controller: portCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: InputDecoration(
+                                      labelText: 'Port (1–65535)',
+                                      errorText: errorText,
                                     ),
-                                  ],
-                                  onChanged: (v) {
-                                    if (v != null) {
-                                      setDialogState(() => type = v);
+                                  ),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(ctx).pop(false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () {
+                                    final parsedPort = int.tryParse(
+                                      portCtrl.text.trim(),
+                                    );
+                                    if (parsedPort == null ||
+                                        parsedPort < 1 ||
+                                        parsedPort > 65535) {
+                                      setDialogState(() {
+                                        errorText =
+                                            'Enter a valid port (1–65535)';
+                                      });
+                                      return;
                                     }
+                                    Navigator.of(ctx).pop(true);
                                   },
-                                ),
-                                const SizedBox(height: 8),
-                                TextField(
-                                  controller: hostCtrl,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Host (e.g. 127.0.0.1)',
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                TextField(
-                                  controller: portCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Port (e.g. 8080)',
-                                  ),
+                                  child: const Text('Save'),
                                 ),
                               ],
                             ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.of(ctx).pop(false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.of(ctx).pop(true),
-                                child: const Text('Save'),
-                              ),
-                            ],
                           ),
                         ),
                       );
-                      if (saved == true) {
+                      if (saved == true && context.mounted) {
+                        final host = hostCtrl.text.trim();
+                        final port = int.parse(portCtrl.text.trim());
                         ref.read(proxyTypeProvider.notifier).state = type;
-                        ref.read(proxyHostProvider.notifier).state = hostCtrl
-                            .text
-                            .trim();
-                        ref.read(proxyPortProvider.notifier).state =
-                            int.tryParse(portCtrl.text.trim()) ?? 8080;
+                        ref.read(proxyHostProvider.notifier).state = host;
+                        ref.read(proxyPortProvider.notifier).state = port;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            content: Text(
+                              host.isEmpty
+                                  ? 'Saved proxy type (${type.toUpperCase()})'
+                                  : 'Saved ${type.toUpperCase()} proxy $host:$port',
+                            ),
+                          ),
+                        );
                       }
                     },
                   ),
@@ -1122,7 +1313,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 !ref.watch(animatedCatalogThumbnailsProvider) ||
                 ref.watch(catalogSwipeLeftActionProvider) != 'archive' ||
                 ref.watch(catalogSwipeRightActionProvider) != 'hide',
-            onReset: () {
+            onReset: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Reset Playback Settings?'),
+                  content: const Text(
+                    'Restores default video playback, keybindings, and swipe gestures.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('Reset'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true || !context.mounted) return;
               ref.read(videoAutoLoopProvider.notifier).state = true;
               ref.read(sploogeModeProvider.notifier).state = false;
               ref.read(videoHardwareDecodeProvider.notifier).state = true;
@@ -1132,6 +1343,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ref.read(catalogSwipeLeftActionProvider.notifier).state =
                   'archive';
               ref.read(catalogSwipeRightActionProvider.notifier).state = 'hide';
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text('Playback settings reset to defaults'),
+                ),
+              );
             },
           ),
           Card(
@@ -1143,6 +1360,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onChanged: (v) =>
                       ref.read(videoAutoLoopProvider.notifier).state = v,
                 ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('Splooge Mode'),
                   subtitle: const Text(
@@ -1152,12 +1370,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onChanged: (v) =>
                       ref.read(sploogeModeProvider.notifier).state = v,
                 ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('Hardware Video Decoding'),
                   value: ref.watch(videoHardwareDecodeProvider),
                   onChanged: (v) =>
                       ref.read(videoHardwareDecodeProvider.notifier).state = v,
                 ),
+                const Divider(height: 1),
                 SwitchListTile(
                   title: const Text('Animated Catalog Thumbnails'),
                   value: ref.watch(animatedCatalogThumbnailsProvider),
@@ -1175,7 +1395,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ref
                         .watch(customKeybindingsProvider)
                         .entries
-                        .map((e) => '${e.key}: ${e.value}')
+                        .map((e) => '${_keybindingLabel(e.key)}: ${e.value}')
                         .join(' • '),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -1187,46 +1407,89 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       for (final e in current.entries)
                         e.key: TextEditingController(text: e.value),
                     };
+                    String? errorText;
                     final saved = await showDialog<bool>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('Remap Keyboard Shortcuts'),
-                        content: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: ctrls.entries.map((entry) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: TextField(
-                                  controller: entry.value,
-                                  decoration: InputDecoration(
-                                    labelText: entry.key,
-                                    isDense: true,
-                                  ),
-                                ),
-                              );
-                            }).toList(),
+                      builder: (ctx) => _DialogControllerScope(
+                        controllers: ctrls.values.toList(),
+                        builder: (ctx) => StatefulBuilder(
+                          builder: (ctx, setDialogState) => AlertDialog(
+                            title: const Text('Remap Keyboard Shortcuts'),
+                            content: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (errorText != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: Text(
+                                        errorText!,
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            ctx,
+                                          ).colorScheme.error,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                  for (final entry in ctrls.entries)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 8),
+                                      child: TextField(
+                                        controller: entry.value,
+                                        decoration: InputDecoration(
+                                          labelText: entry.key,
+                                          isDense: true,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(ctx).pop(false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () {
+                                  final values = ctrls.entries
+                                      .map(
+                                        (e) => e.value.text.trim().isEmpty
+                                            ? (kDefaultKeybindings[e.key] ??
+                                                  'j')
+                                            : e.value.text.trim().toLowerCase(),
+                                      )
+                                      .toList();
+                                  if (values.toSet().length != values.length) {
+                                    setDialogState(() {
+                                      errorText =
+                                          'Each shortcut must use a unique key.';
+                                    });
+                                    return;
+                                  }
+                                  Navigator.of(ctx).pop(true);
+                                },
+                                child: const Text('Save'),
+                              ),
+                            ],
                           ),
                         ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(false),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton(
-                            onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('Save'),
-                          ),
-                        ],
                       ),
                     );
-                    if (saved == true) {
+                    if (saved == true && context.mounted) {
                       ref.read(customKeybindingsProvider.notifier).state = {
                         for (final e in ctrls.entries)
                           e.key: e.value.text.trim().isEmpty
                               ? (kDefaultKeybindings[e.key] ?? 'j')
                               : e.value.text.trim().toLowerCase(),
                       };
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text('Keyboard shortcuts saved'),
+                        ),
+                      );
                     }
                   },
                 ),
@@ -1579,7 +1842,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: const Text(
                     'Walk through the first-run setup again',
                   ),
-                  onTap: () {
+                  onTap: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Replay Welcome & Onboarding?'),
+                        content: const Text(
+                          'Returns to the first-run setup walkthrough. Your bookmarks and settings stay intact.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('Replay'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
+                    if (widget.destination != null &&
+                        Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    }
                     ref
                         .read(onboardingCompletedProvider.notifier)
                         .resetOnboarding();
@@ -1589,6 +1876,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         ],
+        if (_isHub &&
+            _settingsFilter.isNotEmpty &&
+            !_hasAnySearchMatch(archivesEnabled: archivesEnabled))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+            child: OrbixaStatusView(
+              icon: Icons.search_off_rounded,
+              title: 'No matching settings',
+              message: 'No settings match "$_settingsFilter".',
+              actionLabel: 'Clear search',
+              onAction: () {
+                _settingsSearchCtrl.clear();
+                setState(() => _settingsFilter = '');
+              },
+            ),
+          ),
       ],
     );
 
@@ -1648,6 +1951,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (_settingsFilter.isEmpty) return true;
     return keywords.contains(_settingsFilter);
   }
+
+  bool _hasAnySearchMatch({required bool archivesEnabled}) {
+    const sections = [
+      'privacy safety archive adblock easylist easyprivacy browser cache history download retention folder',
+      'appearance theme dark light oled white reading text size scale spacing compact comfortable',
+      'storage database media cache cleanup dashboard',
+      'discretion privacy stealth offline ephemeral zero-trace duplicate dhash pin lock filter regex hash',
+      'network proxy dns doh encrypted fallback archives downloads bandwidth wifi cellular',
+      'playback decoding loop hardware splooge keybindings shortcuts swipe gestures',
+      'muted keywords content filtering blocklist',
+      'highlighted keywords watchlist alerts',
+      'sources plugins sites adapters imageboards custom https',
+      'about version release testflight android onboarding welcome replay what\'s new changelog notes',
+    ];
+    if (sections.any(_showSection)) return true;
+    if (archivesEnabled &&
+        _showSection(
+          'archives vault backup quota lru limit size template naming import export share save',
+        )) {
+      return true;
+    }
+    return false;
+  }
+
+  String _keybindingLabel(String key) => switch (key) {
+    'nextPost' => 'Next Post',
+    'prevPost' => 'Previous Post',
+    'previewMedia' => 'Open Media',
+    'pinMedia' => 'Pin Media',
+    'archiveThread' => 'Archive Thread',
+    'bookmarkThread' => 'Bookmark Thread',
+    'search' => 'Search',
+    _ => key,
+  };
 
   void _addMutedKeyword(List<String> muted) {
     final kw = _muteCtrl.text.trim();
@@ -1860,8 +2197,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ref.read(browserScrollPositionsProvider.notifier).clear();
       ref.read(browserLastUrlProvider.notifier).state = null;
       if (mounted) {
+        setState(() => _storageRefreshTick++);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
+            behavior: SnackBarBehavior.floating,
             content: Text('Cleared browsing history and FTS5 index'),
           ),
         );
@@ -1872,6 +2211,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final userError = describeOrbixaError(e, resource: 'history');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            behavior: SnackBarBehavior.floating,
             content: Text('Failed to clear history: ${userError.message}'),
           ),
         );
@@ -1909,8 +2249,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     try {
       await clearOrbixaMediaCache(ref);
       if (mounted) {
+        setState(() => _storageRefreshTick++);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Cleared disk media cache')),
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text('Cleared disk media cache'),
+          ),
         );
       }
     } catch (e, st) {
@@ -2034,18 +2378,21 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
                       child: _StorageMetricTile(
                         label: 'Media & Cache',
                         value: formatBytes(mediaBytes),
-                        color: colors.secondary,
+                        color: colors.tertiary,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: totalBytes > 0 ? dbRatio.clamp(0.02, 0.98) : 0.0,
-                    minHeight: 8,
-                    backgroundColor: colors.surfaceContainerHighest,
+                Semantics(
+                  label: 'SQLite database vs media cache storage ratio',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: totalBytes > 0 ? dbRatio.clamp(0.02, 0.98) : 0.0,
+                      minHeight: 8,
+                      backgroundColor: colors.surfaceContainerHighest,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -2209,4 +2556,30 @@ class _SectionHeaderWithReset extends StatelessWidget {
       ],
     );
   }
+}
+
+class _DialogControllerScope extends StatefulWidget {
+  const _DialogControllerScope({
+    required this.controllers,
+    required this.builder,
+  });
+
+  final List<TextEditingController> controllers;
+  final WidgetBuilder builder;
+
+  @override
+  State<_DialogControllerScope> createState() => _DialogControllerScopeState();
+}
+
+class _DialogControllerScopeState extends State<_DialogControllerScope> {
+  @override
+  void dispose() {
+    for (final controller in widget.controllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
 }
