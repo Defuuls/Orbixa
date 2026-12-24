@@ -37,6 +37,7 @@ class SearchPane extends ConsumerStatefulWidget {
 
 class _SearchPaneState extends ConsumerState<SearchPane> {
   final TextEditingController _field = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   Timer? _typing;
   _Results _open = _Results.top;
 
@@ -45,9 +46,22 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
   List<SearchHit> _hits = const [];
 
   @override
+  void initState() {
+    super.initState();
+    if (ref.read(searchFocusRequestProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(searchFocusRequestProvider.notifier).state = false;
+        _focusNode.requestFocus();
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _typing?.cancel();
     _field.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -94,6 +108,13 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(searchFocusRequestProvider, (_, next) {
+      if (!next) return;
+      ref.read(searchFocusRequestProvider.notifier).state = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -101,6 +122,7 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
           child: OrbixaSearchField(
             controller: _field,
+            focusNode: _focusNode,
             hintText: 'Search boards and saved posts',
             onChanged: _onTyped,
           ),

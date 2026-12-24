@@ -851,6 +851,8 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           thumbnailGeneration: _thumbRetryGeneration,
           isFocused: index == _focusedPostIndex,
           isChainRoot: post.postId == _isolatedRootPostId,
+          showChainLine:
+              _isolatedRootPostId != null && index < posts.length - 1,
           isBookmarked: isBookmarked,
           showOpSubject: widget.showTitle,
           actions: actions,

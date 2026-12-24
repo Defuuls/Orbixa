@@ -152,6 +152,25 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
   }
 
   Future<void> _deleteItem(MediaFile item) async {
+    final filename = item.localPath.split('/').last;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete File?'),
+        content: Text('$filename will be removed from your saved library.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
     final file = File(item.localPath);
     if (await file.exists()) {
       try {
@@ -167,9 +186,9 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
         .where((m) => m.id != item.id)
         .toList();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Deleted ${item.localPath.split('/').last}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Deleted $filename')));
     }
   }
 
@@ -422,10 +441,10 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                     ),
                     gridDelegate:
                         const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 200,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 0.85,
+                          maxCrossAxisExtent: 160,
+                          mainAxisSpacing: 2,
+                          crossAxisSpacing: 2,
+                          childAspectRatio: 1,
                         ),
                     itemCount: mediaFiles.length,
                     itemBuilder: (context, index) {
@@ -437,107 +456,85 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                       final canPreview = (isImage || isVideo) && exists;
                       final isExporting = _exportingIds.contains(item.id);
 
-                      return Container(
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainer,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: colors.outlineVariant),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: canPreview
-                                    ? () => _openMediaViewer(
-                                        context,
-                                        mediaFiles,
-                                        index,
-                                      )
-                                    : null,
-                                child: _libraryThumb(
-                                  item: item,
-                                  file: file,
-                                  isImage: isImage,
-                                  isVideo: isVideo,
-                                  exists: exists,
-                                  colors: colors,
+                      void showMenu() {
+                        showModalBottomSheet<void>(
+                          context: context,
+                          builder: (ctx) => SafeArea(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ListTile(
+                                  leading: const Icon(
+                                    Icons.folder_copy_outlined,
+                                  ),
+                                  title: const Text('Save to folder'),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _saveItemToFolder(item);
+                                  },
                                 ),
-                              ),
+                                ListTile(
+                                  leading: Icon(
+                                    item.exportedToGallery
+                                        ? Icons.check_circle_outline
+                                        : Icons.ios_share_rounded,
+                                  ),
+                                  title: const Text('Export to Device Gallery'),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _exportItem(item);
+                                  },
+                                ),
+                                ListTile(
+                                  leading: const Icon(
+                                    Icons.delete_outline_rounded,
+                                  ),
+                                  title: const Text('Delete'),
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _deleteItem(item);
+                                  },
+                                ),
+                              ],
                             ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 4, 4, 4),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      item.localPath.split('/').last,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelSmall,
+                          ),
+                        );
+                      }
+
+                      return Semantics(
+                        button: true,
+                        label: item.localPath.split('/').last,
+                        child: InkWell(
+                          onTap: canPreview
+                              ? () =>
+                                    _openMediaViewer(context, mediaFiles, index)
+                              : showMenu,
+                          onLongPress: showMenu,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _libraryThumb(
+                                item: item,
+                                file: file,
+                                isImage: isImage,
+                                isVideo: isVideo,
+                                exists: exists,
+                                colors: colors,
+                              ),
+                              if (isExporting)
+                                const Positioned(
+                                  right: 6,
+                                  bottom: 6,
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
                                     ),
                                   ),
-                                  if (isExporting)
-                                    const SizedBox(
-                                      width: 44,
-                                      height: 44,
-                                      child: Center(
-                                        child: SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  else ...[
-                                    IconButton(
-                                      icon: const Icon(
-                                        Icons.folder_copy_outlined,
-                                        size: 18,
-                                      ),
-                                      tooltip: 'Save to folder',
-                                      constraints: const BoxConstraints(
-                                        minWidth: 44,
-                                        minHeight: 44,
-                                      ),
-                                      onPressed: () => _saveItemToFolder(item),
-                                    ),
-                                    IconButton(
-                                      icon: Icon(
-                                        item.exportedToGallery
-                                            ? Icons.check_circle_outline
-                                            : Icons.ios_share_rounded,
-                                        size: 18,
-                                      ),
-                                      tooltip: 'Export to Device Gallery',
-                                      constraints: const BoxConstraints(
-                                        minWidth: 44,
-                                        minHeight: 44,
-                                      ),
-                                      onPressed: () => _exportItem(item),
-                                    ),
-                                  ],
-                                  IconButton(
-                                    icon: const Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 18,
-                                    ),
-                                    tooltip: 'Delete',
-                                    constraints: const BoxConstraints(
-                                      minWidth: 44,
-                                      minHeight: 44,
-                                    ),
-                                    onPressed: () => _deleteItem(item),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                                ),
+                            ],
+                          ),
                         ),
                       );
                     },

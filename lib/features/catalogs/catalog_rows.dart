@@ -8,6 +8,7 @@ import '../../app/widgets/orbixa_avatar.dart';
 import '../../app/widgets/post_layout.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
+import '../threads/post_media.dart';
 import 'catalog_layout.dart';
 
 /// "Sticky", "Locked", "Archived" and "Saved" above a thread, as they apply.
@@ -81,6 +82,7 @@ class TimelineThreadRow extends ConsumerWidget {
     required this.fullHeightMedia,
     this.highlightKeywords = const <String>[],
     required this.onTap,
+    this.onOpenMedia,
     required this.onToggleBookmark,
     required this.onShare,
     required this.onHide,
@@ -94,6 +96,7 @@ class TimelineThreadRow extends ConsumerWidget {
   final bool fullHeightMedia;
   final List<String> highlightKeywords;
   final VoidCallback onTap;
+  final VoidCallback? onOpenMedia;
   final VoidCallback onToggleBookmark;
 
   /// Null when the thread has no known web address.
@@ -124,120 +127,133 @@ class TimelineThreadRow extends ConsumerWidget {
     final badges = _statusBadges(thread, isLocallyArchived: isLocallyArchived);
 
     Widget? mediaSection;
-    if (primaryUrl != null && primaryUrl.isNotEmpty) {
-      mediaSection = LayoutBuilder(
-        builder: (context, constraints) {
-          final maxMediaHeight = fullHeightMedia ? 460.0 : 320.0;
-          final maxWidth =
-              constraints.maxWidth.isFinite && constraints.maxWidth > 0
-              ? constraints.maxWidth
-              : 320.0;
-          final aspect = hasDimensions
-              ? (width / height).clamp(0.45, 2.4)
-              : 16 / 9;
-          var frameWidth = maxWidth;
-          var frameHeight = frameWidth / aspect;
-          if (frameHeight > maxMediaHeight) {
-            frameHeight = maxMediaHeight;
-            if (fullHeightMedia) {
-              frameWidth = frameHeight * aspect;
+    if (thread.opPost.attachments.length >= 2) {
+      mediaSection = PostMediaCollage(
+        attachments: thread.opPost.attachments,
+        isDuplicateFor: (_) => false,
+        keyFor: (a) => ValueKey('feed-${a.attachmentId}'),
+        onFailedChanged: (_, _) {},
+        onTapAttachment: (_) => (onOpenMedia ?? onTap)(),
+      );
+    } else if (primaryUrl != null && primaryUrl.isNotEmpty) {
+      mediaSection = GestureDetector(
+        onTap: onOpenMedia ?? onTap,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final maxMediaHeight = fullHeightMedia ? 460.0 : 320.0;
+            final maxWidth =
+                constraints.maxWidth.isFinite && constraints.maxWidth > 0
+                ? constraints.maxWidth
+                : 320.0;
+            final aspect = hasDimensions
+                ? (width / height).clamp(0.45, 2.4)
+                : 16 / 9;
+            var frameWidth = maxWidth;
+            var frameHeight = frameWidth / aspect;
+            if (frameHeight > maxMediaHeight) {
+              frameHeight = maxMediaHeight;
+              if (fullHeightMedia) {
+                frameWidth = frameHeight * aspect;
+              }
             }
-          }
-          if (frameHeight < 120.0) {
-            frameHeight = 120.0;
-          }
-          return Consumer(
-            builder: (context, ref, _) {
-              final animatedThumbs = ref.watch(
-                animatedCatalogThumbnailsProvider,
-              );
-              final image = (isVideo && attachment != null && animatedThumbs)
-                  ? HoverScrubVideoThumbnail(
-                      attachment: attachment!,
-                      width: frameWidth,
-                      height: frameHeight,
-                      fit: BoxFit.cover,
-                    )
-                  : OrbixaCachedImage(
-                      url: primaryUrl,
-                      fallbackUrl: !isVideo && mediaUrl != primaryUrl
-                          ? mediaUrl
-                          : (thumbnailUrl != primaryUrl ? thumbnailUrl : null),
-                      width: frameWidth,
-                      height: frameHeight,
-                      fit: BoxFit.cover,
-                      errorWidget: Container(
+            if (frameHeight < 120.0) {
+              frameHeight = 120.0;
+            }
+            return Consumer(
+              builder: (context, ref, _) {
+                final animatedThumbs = ref.watch(
+                  animatedCatalogThumbnailsProvider,
+                );
+                final image = (isVideo && attachment != null && animatedThumbs)
+                    ? HoverScrubVideoThumbnail(
+                        attachment: attachment!,
                         width: frameWidth,
                         height: frameHeight,
-                        color: colors.surfaceContainer,
-                        alignment: Alignment.center,
-                        child: Icon(
-                          Icons.image_not_supported_outlined,
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    );
-              return Align(
-                alignment: Alignment.center,
-                child: Container(
-                  width: frameWidth,
-                  height: frameHeight,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      image,
-                      if (isVideo)
-                        Center(
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.68),
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 28,
-                              color: Colors.white,
-                            ),
+                        fit: BoxFit.cover,
+                      )
+                    : OrbixaCachedImage(
+                        url: primaryUrl,
+                        fallbackUrl: !isVideo && mediaUrl != primaryUrl
+                            ? mediaUrl
+                            : (thumbnailUrl != primaryUrl
+                                  ? thumbnailUrl
+                                  : null),
+                        width: frameWidth,
+                        height: frameHeight,
+                        fit: BoxFit.cover,
+                        errorWidget: Container(
+                          width: frameWidth,
+                          height: frameHeight,
+                          color: colors.surfaceContainer,
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.image_not_supported_outlined,
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
-                      if (thread.imageCount > 1)
-                        Positioned(
-                          right: 8,
-                          bottom: 8,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.72),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '+${thread.imageCount - 1}',
-                              style: const TextStyle(
+                      );
+                return Align(
+                  alignment: Alignment.center,
+                  child: Container(
+                    width: frameWidth,
+                    height: frameHeight,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        image,
+                        if (isVideo)
+                          Center(
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.68),
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                size: 28,
                                 color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ),
-                        ),
-                    ],
+                        if (thread.imageCount > 1)
+                          Positioned(
+                            right: 8,
+                            bottom: 8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '+${thread.imageCount - 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       );
     }
 
