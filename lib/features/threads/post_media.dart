@@ -273,8 +273,15 @@ class PostAttachmentTile extends StatelessWidget {
                   constraints.maxWidth.isFinite && constraints.maxWidth > 0
                   ? constraints.maxWidth
                   : 320.0;
-              final height = (maxWidth / aspectRatio).clamp(140.0, 420.0);
-              return buildFrame(maxWidth, height);
+              final rawHeight = maxWidth / aspectRatio;
+              final height = rawHeight.clamp(140.0, 420.0);
+              final width = (rawHeight > 420.0 && aspectRatio < 1.0)
+                  ? (height * aspectRatio).clamp(120.0, maxWidth)
+                  : maxWidth;
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: buildFrame(width, height),
+              );
             },
           )
         : buildFrame(size, (size / aspectRatio).clamp(72.0, size * 1.4));

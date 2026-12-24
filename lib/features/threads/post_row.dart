@@ -356,27 +356,42 @@ class _PostAuthorLine extends ConsumerWidget {
               if (hasId && constraints.maxWidth >= 220) {
                 return Row(
                   children: [
-                    Flexible(child: authorOnly),
+                    Flexible(flex: 2, child: authorOnly),
                     if (tripcode.isNotEmpty) ...[
                       const SizedBox(width: 3),
-                      Text(tripcode, style: compactMeta),
+                      Flexible(
+                        child: Text(
+                          tripcode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: compactMeta,
+                        ),
+                      ),
                     ],
                     const SizedBox(width: 3),
-                    Text('ID:$posterId', style: compactMeta),
+                    Flexible(
+                      flex: 2,
+                      child: Text(
+                        'ID:$posterId',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: compactMeta,
+                      ),
+                    ),
                     const SizedBox(width: 3),
-                    ageWidget,
+                    Flexible(child: ageWidget),
                     const SizedBox(width: 3),
-                    postNumberWidget,
+                    Flexible(flex: 2, child: postNumberWidget),
                   ],
                 );
               }
               return Row(
                 children: [
-                  Flexible(child: identitySpan),
+                  Flexible(flex: 2, child: identitySpan),
                   SizedBox(width: hasId ? 2 : 4),
-                  ageWidget,
+                  Flexible(child: ageWidget),
                   SizedBox(width: hasId ? 2 : 4),
-                  postNumberWidget,
+                  Flexible(flex: 2, child: postNumberWidget),
                 ],
               );
             },

@@ -23,7 +23,9 @@ class RefreshPill extends StatelessWidget {
             : const Color(0xFF0F1419),
         foregroundColor: Colors.white,
         side: BorderSide(
-          color: isDark ? const Color(0xFF2F3336) : Colors.transparent,
+          color: isDark
+              ? Theme.of(context).colorScheme.outlineVariant
+              : Colors.transparent,
         ),
         elevation: 2,
         minimumSize: const Size(0, 38),

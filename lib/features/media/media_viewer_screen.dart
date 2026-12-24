@@ -541,7 +541,12 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     final activeThread = ref.watch(selectedThreadSummaryProvider);
     if (widget.attachments.length == 1 &&
         activeThread != null &&
-        activeThread.imageCount > 1) {
+        activeThread.imageCount > 1 &&
+        widget.attachments.first.threadId != 'library' &&
+        widget.attachments.first.boardId != 'local' &&
+        widget.attachments.first.sourceId == activeThread.sourceId &&
+        widget.attachments.first.boardId == activeThread.boardId &&
+        widget.attachments.first.threadId == activeThread.threadId) {
       final loaded = ref
           .watch(threadProvider(threadKeyOf(activeThread)))
           .asData
@@ -550,6 +555,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         final full = loaded.posts.expand((p) => p.attachments).toList();
         if (full.length > _attachments.length) {
           _attachments = full;
+          if (_currentIndex >= _attachments.length) {
+            _currentIndex = _attachments.length - 1;
+          }
         }
       }
     }
@@ -617,12 +625,14 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       },
       child: Focus(
         autofocus: true,
-        child: Builder(
-          builder: (context) {
-            final dismissProgress = (_dismissDragDy.abs() / 240.0).clamp(
-              0.0,
-              1.0,
-            );
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: _dismissDragDy),
+          duration: _isDraggingDismiss
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedDy, _) {
+            final dismissProgress = (animatedDy.abs() / 240.0).clamp(0.0, 1.0);
             final backdropAlpha = (1.0 - dismissProgress * 0.65).clamp(
               0.35,
               1.0,
@@ -630,10 +640,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
             final dismissScale = 1.0 - dismissProgress * 0.14;
             return Scaffold(
               backgroundColor: Colors.transparent,
-              body: AnimatedContainer(
-                duration: _isDraggingDismiss
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
+              body: ColoredBox(
                 color: Colors.black.withValues(alpha: backdropAlpha),
                 child: Stack(
                   fit: StackFit.expand,
@@ -696,7 +703,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                   _dismissDragDy = 0;
                                 }),
                           child: Transform.translate(
-                            offset: Offset(0, _dismissDragDy),
+                            offset: Offset(0, animatedDy),
                             child: Transform.scale(
                               scale: dismissScale,
                               child: PageView.builder(
@@ -932,9 +939,19 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                   ],
                                   Builder(
                                     builder: (context) {
-                                      final activeThread = ref.watch(
+                                      final rawActive = ref.watch(
                                         selectedThreadSummaryProvider,
                                       );
+                                      final activeThread =
+                                          rawActive != null &&
+                                              current.sourceId ==
+                                                  rawActive.sourceId &&
+                                              current.boardId ==
+                                                  rawActive.boardId &&
+                                              current.threadId ==
+                                                  rawActive.threadId
+                                          ? rawActive
+                                          : null;
                                       final isBookmarked =
                                           activeThread != null &&
                                           ref
@@ -949,6 +966,10 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           : ref
                                                 .watch(threadLinksProvider)
                                                 .of(activeThread);
+                                      const iconConstraints = BoxConstraints(
+                                        minWidth: 36,
+                                        minHeight: 36,
+                                      );
                                       return Row(
                                         children: [
                                           Expanded(
@@ -968,6 +989,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           ),
                                           if (activeThread != null) ...[
                                             IconButton(
+                                              constraints: iconConstraints,
+                                              padding: const EdgeInsets.all(6),
                                               icon: Icon(
                                                 isBookmarked
                                                     ? Icons.bookmark_rounded
@@ -987,6 +1010,10 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             ),
                                             if (shareLink != null)
                                               IconButton(
+                                                constraints: iconConstraints,
+                                                padding: const EdgeInsets.all(
+                                                  6,
+                                                ),
                                                 icon: const Icon(
                                                   Icons.ios_share_rounded,
                                                   color: Colors.white,
@@ -1001,6 +1028,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                               ),
                                           ],
                                           IconButton(
+                                            constraints: iconConstraints,
+                                            padding: const EdgeInsets.all(6),
                                             icon: const Icon(
                                               Icons.save_alt_rounded,
                                               color: Colors.white,
@@ -1011,6 +1040,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                                 _saveCurrentToFolder(current),
                                           ),
                                           IconButton(
+                                            constraints: iconConstraints,
+                                            padding: const EdgeInsets.all(6),
                                             icon: const Icon(
                                               Icons.download_rounded,
                                               color: Colors.white,

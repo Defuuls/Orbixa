@@ -7,6 +7,8 @@ import 'package:imageboard_models/imageboard_models.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/linkified_text.dart';
 
+final RegExp _quoteRegex = RegExp(r'>>(\d+)');
+
 /// Draws a comment with green quoted lines, links and tappable `>>123` quotes.
 TextSpan buildCommentSpan(
   BuildContext context,
@@ -26,7 +28,6 @@ TextSpan buildCommentSpan(
     color: OrbixaThemeColors.of(context).greentext,
     height: 1.35,
   );
-  final quoteRegex = RegExp(r'>>(\d+)');
 
   final lines = text.split('\n');
   final spans = <InlineSpan>[];
@@ -38,7 +39,7 @@ TextSpan buildCommentSpan(
     final lineStyle = isGreentext ? greentextStyle : null;
 
     var cursor = 0;
-    for (final match in quoteRegex.allMatches(line)) {
+    for (final match in _quoteRegex.allMatches(line)) {
       if (match.start > cursor) {
         spans.addAll(
           buildLinkifiedSpans(

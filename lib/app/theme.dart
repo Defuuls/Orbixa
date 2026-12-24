@@ -585,10 +585,19 @@ class OrbixaChrome extends StatelessWidget {
     final box = DecoratedBox(
       decoration: BoxDecoration(
         color: frosted
-            ? colors.surface.withValues(alpha: isLight ? 0.92 : 0.94)
+            ? colors.surface.withValues(alpha: isLight ? 0.96 : 0.94)
             : colors.surface,
         borderRadius: radius,
         border: border ?? Border(top: BorderSide(color: colors.outlineVariant)),
+        boxShadow: isLight && radius != null
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : null,
       ),
       child: child ?? const SizedBox.expand(),
     );
