@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icons/orbixa_compass_icon.png" alt="Orbixa" width="120" />
+  <img src="assets/icons/orbixa-hero.svg" alt="Orbixa" width="128" />
 </p>
 
 <h1 align="center">Orbixa</h1>
@@ -19,7 +19,7 @@
 
 ## Supported Platforms & Distribution
 
-Current source version: **21.1 — Sapphire Nocturne**.
+Current source version: **22.0 — Rosewood Ember**.
 
 - **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS`.
 - **iOS** — Install from TestFlight. Releases do not include an IPA.

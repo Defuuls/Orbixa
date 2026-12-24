@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">Orbixa</title>
+  <desc id="hero-desc">Neon pink four-point star and violet orbit mark on a deep black badge.</desc>
+  <defs>
+    <radialGradient id="badge-bg" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#1A1024"/>
+      <stop offset="55%" stop-color="#0A090F"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </radialGradient>
+    <radialGradient id="ambient-pink" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF4FA8" stop-opacity="0.34"/>
+      <stop offset="60%" stop-color="#A66BFF" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="badge-border" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF4FA8" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#2F3336" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#A66BFF" stop-opacity="0.45"/>
+    </linearGradient>
+    <filter id="glow-violet" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glow-pink" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="6" y="6" width="244" height="244" rx="56" fill="url(#badge-bg)" stroke="url(#badge-border)" stroke-width="2"/>
+  <circle cx="128" cy="128" r="108" fill="url(#ambient-pink)"/>
+
+  <g transform="translate(128 128) scale(0.76) translate(-128 -128)">
+    <!-- Violet orbit tube -->
+    <g filter="url(#glow-violet)">
+      <path d="M50.03,139.84L45.63,144.69L41.64,149.46L38.07,154.12L34.94,158.65L32.26,163.04L30.06,167.25L28.33,171.27L27.08,175.08L26.33,178.66L26.08,181.99L26.32,185.06L27.06,187.85L28.29,190.35L30.01,192.55L32.21,194.43L34.87,195.98L37.99,197.20L41.55,198.09L45.53,198.63L49.92,198.83L54.68,198.68L59.81,198.18L65.26,197.35L71.03,196.17L77.07,194.67L83.36,192.83L89.87,190.68L96.56,188.23L103.41,185.48L110.38,182.45L117.43,179.15L124.53,175.61L131.66,171.83L138.76,167.83L145.81,163.65L152.78,159.29L159.62,154.77L166.31,150.13L172.81,145.38L179.10,140.54L185.13,135.64L190.88,130.70L196.33,125.75L201.45,120.82L206.20,115.91L210.58,111.07L214.55,106.31L218.10,101.65L221.20,97.12L223.86,92.75L226.04,88.54L227.75,84.53L228.97,80.73L229.69,77.17L229.92,73.85L229.66,70.79L228.89,68.01L227.63,65.53L225.89,63.35L223.67,61.49L220.98,59.95L217.84,58.75L214.26,57.88L210.26,57.35L205.85,57.17L201.07,57.34L195.93,57.85L190.45,58.70L184.68,59.89L178.62,61.42L172.32,63.27L165.80,65.43L159.10,67.90L152.25,70.67"
+            stroke="#A66BFF" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M50.03,139.84L45.63,144.69L41.64,149.46L38.07,154.12L34.94,158.65L32.26,163.04L30.06,167.25L28.33,171.27L27.08,175.08L26.33,178.66L26.08,181.99L26.32,185.06L27.06,187.85L28.29,190.35L30.01,192.55L32.21,194.43L34.87,195.98L37.99,197.20L41.55,198.09L45.53,198.63L49.92,198.83L54.68,198.68L59.81,198.18L65.26,197.35L71.03,196.17L77.07,194.67L83.36,192.83L89.87,190.68L96.56,188.23L103.41,185.48L110.38,182.45L117.43,179.15L124.53,175.61L131.66,171.83L138.76,167.83L145.81,163.65L152.78,159.29L159.62,154.77L166.31,150.13L172.81,145.38L179.10,140.54L185.13,135.64L190.88,130.70L196.33,125.75L201.45,120.82L206.20,115.91L210.58,111.07L214.55,106.31L218.10,101.65L221.20,97.12L223.86,92.75L226.04,88.54L227.75,84.53L228.97,80.73L229.69,77.17L229.92,73.85L229.66,70.79L228.89,68.01L227.63,65.53L225.89,63.35L223.67,61.49L220.98,59.95L217.84,58.75L214.26,57.88L210.26,57.35L205.85,57.17L201.07,57.34L195.93,57.85L190.45,58.70L184.68,59.89L178.62,61.42L172.32,63.27L165.80,65.43L159.10,67.90L152.25,70.67"
+            stroke="#E9D5FF" stroke-opacity="0.75" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Pink star tube -->
+    <g filter="url(#glow-pink)">
+      <path d="M128,16.28Q135.26,120.74 239.72,128Q135.26,135.26 128,239.72Q120.74,135.26 16.28,128Q120.74,120.74 128,16.28Z"
+            stroke="#FF4FA8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M128,16.28Q135.26,120.74 239.72,128Q135.26,135.26 128,239.72Q120.74,135.26 16.28,128Q120.74,120.74 128,16.28Z"
+            stroke="#FFE4F2" stroke-opacity="0.85" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
