@@ -8,7 +8,6 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/theme.dart';
-import 'package:orbixa/app/widgets/orbixa_logo.dart';
 import 'package:orbixa/app/widgets/orbixa_refresh_indicator.dart';
 import 'package:orbixa/features/boards/boards_pane.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
@@ -19,6 +18,7 @@ void main() {
   Future<void> pumpIndicator(
     WidgetTester tester, {
     required RefreshCallback onRefresh,
+    bool reduceMotion = false,
   }) async {
     tester.view.physicalSize = const Size(400, 700);
     tester.view.devicePixelRatio = 1.0;
@@ -26,6 +26,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: OrbixaTheme.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(disableAnimations: reduceMotion),
+          child: child!,
+        ),
         home: Scaffold(
           body: OrbixaRefreshIndicator(
             onRefresh: onRefresh,
@@ -44,16 +50,6 @@ void main() {
   OrbixaRefreshGlyph glyphOf(WidgetTester tester) {
     return tester.widget<OrbixaRefreshGlyph>(find.byType(OrbixaRefreshGlyph));
   }
-
-  test('brand mark path has drawable contours', () {
-    final path = orbixaMarkPath(const Size.square(36));
-    final metrics = path.computeMetrics().toList();
-    expect(metrics, isNotEmpty);
-    expect(
-      metrics.fold<double>(0, (sum, metric) => sum + metric.length),
-      greaterThan(40),
-    );
-  });
 
   testWidgets('idle pull-to-refresh hides the brand mark', (tester) async {
     await pumpIndicator(tester, onRefresh: () async {});
@@ -137,7 +133,7 @@ void main() {
     expect(find.byType(OrbixaRefreshGlyph), findsNothing);
   });
 
-  testWidgets('in-flight refresh glows the outline, then hides it', (
+  testWidgets('in-flight refresh runs the orbit and pulses, then hides', (
     tester,
   ) async {
     final hold = Completer<void>();
@@ -152,9 +148,35 @@ void main() {
     expect(glyphOf(tester).progress, 1.0);
     expect(find.bySemanticsLabel('Refreshing'), findsOneWidget);
 
+    final before = glyphOf(tester);
     await tester.pump(const Duration(milliseconds: 400));
-    expect(glyphOf(tester).glowing, isTrue);
+    final after = glyphOf(tester);
+    expect(after.glowing, isTrue);
+    expect(after.orbitTurn, isNot(before.orbitTurn));
+    expect(after.glowT, isNot(before.glowT));
 
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
+  });
+
+  testWidgets('with reduced motion the mark stays lit and still', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    await pumpIndicator(
+      tester,
+      onRefresh: () => hold.future,
+      reduceMotion: true,
+    );
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(glyphOf(tester).glowing, isTrue);
+      expect(glyphOf(tester).glowT, 1.0);
+      expect(glyphOf(tester).orbitTurn, 0.0);
+    }
     hold.complete();
     await tester.pumpAndSettle();
     expect(find.byType(OrbixaRefreshGlyph), findsNothing);

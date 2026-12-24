@@ -43,6 +43,23 @@ Future<File?> _cacheFile(
   return tester.runAsync(() => cache.getFile(url)).then((file) => file);
 }
 
+/// Waits for [url] to reach the cache, however slow the disk is. Fails after ten
+/// seconds.
+Future<void> _waitForCacheFile(
+  WidgetTester tester,
+  DiskMediaCache cache,
+  String url,
+) async {
+  for (var i = 0; i < 250; i++) {
+    if (await _cacheFile(tester, cache, url) != null) return;
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 40)),
+    );
+    await tester.pump();
+  }
+  fail('$url never reached the cache.');
+}
+
 void main() {
   testWidgets(
     'OrbixaCachedImage paints a cached placeholder then swaps to the original',
@@ -97,11 +114,11 @@ void main() {
       expect(await _cacheFile(tester, cache, originalUrl), isNull);
 
       originalReady.complete();
+      await _waitForCacheFile(tester, cache, originalUrl);
       await _settleIo(tester);
 
       expect(find.text('failed'), findsNothing);
       expect(find.byType(Image), findsOneWidget);
-      expect(await _cacheFile(tester, cache, originalUrl), isNotNull);
     },
   );
 

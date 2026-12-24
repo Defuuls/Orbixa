@@ -2,34 +2,47 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// The monochrome star and orbit used as Orbixa's brand mark.
-class OrbixaLogo extends StatelessWidget {
-  const OrbixaLogo({
-    super.key,
-    this.size = 26,
-    this.compact = false,
-    this.color,
-    this.semanticLabel = 'Orbixa',
-  });
+import '../theme.dart';
 
-  /// Compact cut: the same mark with a heavier stroke, for small sizes.
-  final bool compact;
+/// The two tubes of the brand mark.
+typedef OrbixaMarkColors = ({Color star, Color orbit, bool glows});
+
+/// The launcher icon's pink and violet, cut for [brightness]. Only the dark
+/// theme glows, like the selected tab.
+OrbixaMarkColors orbixaMarkColors(Brightness brightness) =>
+    switch (brightness) {
+      Brightness.dark => (
+        star: OrbixaTheme.neonPink,
+        orbit: OrbixaTheme.neonViolet,
+        glows: true,
+      ),
+      Brightness.light => (
+        star: OrbixaTheme.neonPinkDeep,
+        orbit: OrbixaTheme.neonVioletDeep,
+        glows: false,
+      ),
+    };
+
+/// The star and orbit used as Orbixa's brand mark.
+class OrbixaLogo extends StatelessWidget {
+  const OrbixaLogo({super.key, this.size = 26, this.semanticLabel = 'Orbixa'});
+
   final double size;
-  final Color? color;
   final String semanticLabel;
 
   static const Key markKey = ValueKey<String>('orbixa_outline_logo');
 
   @override
   Widget build(BuildContext context) {
-    final paint = color ?? Theme.of(context).colorScheme.onSurface;
     return Semantics(
       key: markKey,
       label: semanticLabel,
       image: true,
       child: CustomPaint(
         size: Size.square(size),
-        painter: OrbixaLogoPainter(compact: compact, color: paint),
+        painter: OrbixaLogoPainter(
+          colors: orbixaMarkColors(Theme.of(context).brightness),
+        ),
       ),
     );
   }
@@ -37,33 +50,66 @@ class OrbixaLogo extends StatelessWidget {
 
 /// Strokes the brand mark, scaled from the 256px source mark.
 class OrbixaLogoPainter extends CustomPainter {
-  const OrbixaLogoPainter({required this.compact, required this.color});
+  const OrbixaLogoPainter({required this.colors});
 
-  final bool compact;
-  final Color color;
+  final OrbixaMarkColors colors;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final path = orbixaMarkPath(size);
-    final stroke = compact ? 18.0 : 14.0;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.0, stroke * size.shortestSide / 256)
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..color = color;
-    canvas.drawPath(path, paint);
+    paintOrbixaMark(
+      canvas,
+      size,
+      star: orbixaStarPath(size),
+      orbit: orbixaOrbitPath(size),
+      colors: colors,
+      glow: colors.glows ? 0.35 : 0,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant OrbixaLogoPainter oldDelegate) {
-    return oldDelegate.compact != compact || oldDelegate.color != color;
+  bool shouldRepaint(covariant OrbixaLogoPainter oldDelegate) =>
+      oldDelegate.colors != colors;
+}
+
+/// Strokes [star] over [orbit], as in the launcher icon.
+///
+/// [glow] is how much light the tubes give off, from 0 to 1.
+void paintOrbixaMark(
+  Canvas canvas,
+  Size size, {
+  required Path star,
+  required Path orbit,
+  required OrbixaMarkColors colors,
+  double glow = 0,
+  double opacity = 1,
+}) {
+  final width = math.max(1.4, 14 * size.shortestSide / 256);
+  for (final (path, color) in [(orbit, colors.orbit), (star, colors.star)]) {
+    final tube = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    if (glow > 0) {
+      canvas.drawPath(
+        path,
+        tube
+          ..color = color.withValues(alpha: glow * opacity)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 1.6),
+      );
+    }
+    canvas.drawPath(
+      path,
+      tube
+        ..color = color.withValues(alpha: opacity)
+        ..maskFilter = null,
+    );
   }
 }
 
-/// The brand mark: a four-point star with an orbit that breaks above it, the
-/// same drawing as the neon launcher icon. Two contours, the star first.
-Path orbixaMarkPath(Size size) {
+/// The four-point star of the brand mark, the same drawing as the launcher
+/// icon.
+Path orbixaStarPath(Size size) {
   final scale = size.shortestSide / 256;
   final center = size.center(Offset.zero);
   const reach = 112.0;
@@ -81,8 +127,14 @@ Path orbixaMarkPath(Size size) {
   side(waist, waist, 0, reach);
   side(-waist, waist, -reach, 0);
   side(-waist, -waist, 0, -reach);
-  path.close();
+  return path..close();
+}
 
+/// The tilted orbit of the brand mark. Its break sits above the star, and
+/// [turn] moves the break along the orbit: 1 is once around.
+Path orbixaOrbitPath(Size size, {double turn = 0}) {
+  final scale = size.shortestSide / 256;
+  final center = size.center(Offset.zero);
   const degrees = math.pi / 180;
   final orbit = Path()
     ..addArc(
@@ -91,11 +143,11 @@ Path orbixaMarkPath(Size size) {
         width: 236 * scale,
         height: 80 * scale,
       ),
-      -68 * degrees,
+      -68 * degrees + turn * 2 * math.pi,
       300 * degrees,
     );
   final tilt = Matrix4.identity()
     ..translateByDouble(center.dx, center.dy, 0, 1)
     ..rotateZ(-32 * degrees);
-  return path..addPath(orbit.transform(tilt.storage), Offset.zero);
+  return orbit.transform(tilt.storage);
 }

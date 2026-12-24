@@ -79,10 +79,12 @@ class OrbixaTheme {
   static const Color accentBlue = Color(0xFF1D9BF0);
   static const Color accentBlueDeep = Color(0xFF1A8CD8);
 
-  /// The pink of the neon launcher icon, for the selected tab. The light cut is
-  /// deeper so that it still reads on white.
+  /// The pink and violet of the neon launcher icon, for the brand mark and the
+  /// selected tab. The deep cuts are for the light theme, to read on white.
   static const Color neonPink = Color(0xFFFF4FA8);
   static const Color neonPinkDeep = Color(0xFFC4006E);
+  static const Color neonViolet = Color(0xFFA66BFF);
+  static const Color neonVioletDeep = Color(0xFF6D28D9);
   static const Color amoled = Color(0xFF000000);
   static const Color darkModule = Color(0xFF16181C);
   static const Color darkSearchFill = Color(0xFF202327);

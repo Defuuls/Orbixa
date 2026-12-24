@@ -10,7 +10,8 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 ### Changed
 - **New launcher icon**: A pink neon star with a violet orbit, on iPhone, iPad, Android and Linux. On Android 13 and later it also follows your wallpaper colors when themed icons are on.
 - **New icons in the app**: Every icon is redrawn as one bent neon tube, with the breaks left in. The selected tab is pink, and glows in the dark theme.
-- **New brand mark**: The header, the side rail, Settings and pull-to-refresh show the star and orbit in place of the compass.
+- **New brand mark**: The header, the side rail and Settings show the star and orbit in pink and violet, in place of the compass.
+- **Livelier pull-to-refresh**: The star turns into place as you pull, then the orbit runs around it while the page refreshes. It stays still when your device is set to reduce motion.
 
 ## [22.0] — Rosewood Ember (#8C3B4A) - 2026-12-24
 
