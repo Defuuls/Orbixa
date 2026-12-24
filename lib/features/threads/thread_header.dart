@@ -100,6 +100,29 @@ class ThreadHeader extends ConsumerWidget {
       context,
     ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
 
+    final hasPhoneAppBar =
+        (Scaffold.maybeOf(context)?.hasAppBar ?? false) &&
+        MediaQuery.sizeOf(context).width < 600;
+    final showTitle = !hasPhoneAppBar;
+    final metaLine = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          metaParts.join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: metaStyle,
+        ),
+        Text(' · ', style: metaStyle),
+        Text(statePillLabel, style: metaStyle),
+        if ((isLocallyArchived || thread.isArchived) &&
+            statePillLabel != 'Archived') ...[
+          Text(' · ', style: metaStyle),
+          Text('Archived', style: metaStyle),
+        ],
+      ],
+    );
+
     final titleRow = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -110,12 +133,14 @@ class ThreadHeader extends ConsumerWidget {
             builder: (context, constraints) => Row(
               children: [
                 Expanded(
-                  child: Text(
-                    thread.displayTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  child: showTitle
+                      ? Text(
+                          thread.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        )
+                      : metaLine,
                 ),
                 if (newReplyCount > 0)
                   Container(
@@ -132,30 +157,16 @@ class ThreadHeader extends ConsumerWidget {
             ),
           ),
         ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              metaParts.join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: metaStyle,
-            ),
-            Text(' · ', style: metaStyle),
-            Text(statePillLabel, style: metaStyle),
-            if ((isLocallyArchived || thread.isArchived) &&
-                statePillLabel != 'Archived') ...[
-              Text(' · ', style: metaStyle),
-              Text('Archived', style: metaStyle),
-            ],
-          ],
-        ),
+        if (showTitle) metaLine,
       ],
     );
 
+    const buttonConstraints = BoxConstraints.tightFor(width: 34, height: 34);
     final actions = <Widget>[
       IconButton(
         visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: buttonConstraints,
         icon: Icon(
           Icons.refresh_rounded,
           size: 20,
@@ -170,6 +181,8 @@ class ThreadHeader extends ConsumerWidget {
       ),
       IconButton(
         visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: buttonConstraints,
         icon: Icon(
           isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_add_outlined,
           size: 20,
@@ -180,12 +193,14 @@ class ThreadHeader extends ConsumerWidget {
       ),
       IconButton(
         visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: buttonConstraints,
         icon: Icon(
           isLocallyArchived
               ? Icons.inventory_2_rounded
               : Icons.archive_outlined,
-          size: 22,
-          color: isLocallyArchived ? colors.primary : null,
+          size: 20,
+          color: isLocallyArchived ? colors.primary : colors.onSurfaceVariant,
         ),
         tooltip: 'Archive Thread',
         onPressed: (archiveProgress?.isRunning ?? false)
@@ -200,7 +215,17 @@ class ThreadHeader extends ConsumerWidget {
       ),
       if (ref.watch(archivesEnabledProvider))
         PopupMenuButton<ArchivePreservationMode>(
-          icon: const Icon(Icons.save_alt_rounded),
+          icon: Icon(
+            Icons.save_alt_rounded,
+            size: 20,
+            color: colors.onSurfaceVariant,
+          ),
+          padding: EdgeInsets.zero,
+          style: IconButton.styleFrom(
+            minimumSize: const Size(34, 34),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
           tooltip: 'Preserve Thread',
           onSelected: (mode) async {
             final svc = ref.read(archiveServiceProvider);
@@ -232,7 +257,17 @@ class ThreadHeader extends ConsumerWidget {
         ),
       PopupMenuButton<String>(
         tooltip: 'Thread tools',
-        icon: const Icon(Icons.more_horiz_rounded, size: 22),
+        icon: Icon(
+          Icons.more_horiz_rounded,
+          size: 20,
+          color: colors.onSurfaceVariant,
+        ),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          minimumSize: const Size(34, 34),
+          padding: EdgeInsets.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         onSelected: (value) {
           switch (value) {
             case 'top':
@@ -286,7 +321,7 @@ class ThreadHeader extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           titleRow,
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -305,7 +340,10 @@ class ThreadHeader extends ConsumerWidget {
                   color: mediaOnly ? colors.primary : colors.onSurfaceVariant,
                 ),
                 label: const Text('Media only'),
+                labelStyle: Theme.of(context).textTheme.labelMedium,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 onSelected: (_) => onToggleMediaOnly(),
               ),
             ],

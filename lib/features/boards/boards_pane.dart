@@ -77,11 +77,15 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final selectedId = selectedSource?.id;
               final selectedIsListed = sources.any((s) => s.id == selectedId);
+              const buttonConstraints = BoxConstraints.tightFor(
+                width: 34,
+                height: 34,
+              );
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
                   key: ValueKey(selectedIsListed ? selectedId : null),
@@ -89,7 +93,12 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   isExpanded: true,
                   decoration: const InputDecoration(
                     hintText: 'Source',
-                    prefixIcon: Icon(Icons.public_rounded, size: 20),
+                    prefixIcon: Icon(Icons.public_rounded, size: 18),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(vertical: 8),
                     isDense: true,
                   ),
                   items: sources
@@ -115,31 +124,35 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
 
               final syncButton = IconButton(
                 visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: buttonConstraints,
                 icon: _syncing
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.sync_rounded, size: 22),
+                    : const Icon(Icons.sync_rounded, size: 20),
                 tooltip: 'Sync from imageboards.net',
                 onPressed: _syncing ? null : _syncSources,
               );
 
               final addButton = IconButton(
                 visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: buttonConstraints,
                 icon: _registering
                     ? const SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.add_link_rounded, size: 22),
+                    : const Icon(Icons.add_link_rounded, size: 20),
                 tooltip: 'Register Manual Source',
                 onPressed: _registering ? null : _showAddSourceDialog,
               );
 
-              if (constraints.maxWidth < 340) {
+              if (constraints.maxWidth < 260) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -147,19 +160,19 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                       children: [
                         dropdown,
                         if (selectedSource != null) ...[
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 2),
                           _SourceHealthIndicator(
                             healthState: selectedSource.healthState,
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         syncButton,
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         addButton,
                       ],
                     ),
@@ -171,14 +184,14 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 children: [
                   dropdown,
                   if (selectedSource != null) ...[
-                    const SizedBox(width: 4),
+                    const SizedBox(width: 2),
                     _SourceHealthIndicator(
                       healthState: selectedSource.healthState,
                     ),
                   ],
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 2),
                   syncButton,
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 2),
                   addButton,
                 ],
               );

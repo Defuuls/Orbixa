@@ -92,7 +92,6 @@ class PostMediaCollage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final count = attachments.length;
     final height = count == 2 ? 220.0 : (count == 3 ? 240.0 : 260.0);
 
@@ -149,10 +148,7 @@ class PostMediaCollage extends StatelessWidget {
 
     return Container(
       height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: grid,
     );
@@ -240,7 +236,6 @@ class PostAttachmentTile extends StatelessWidget {
               height: height,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: colors.outlineVariant),
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(

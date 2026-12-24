@@ -1370,29 +1370,20 @@ class _WideContextModule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: Text(
-              title,
-              style: textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          child: Text(
+            title,
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
-          Padding(padding: padding, child: child),
-        ],
-      ),
+        ),
+        Padding(padding: padding, child: child),
+        const Divider(height: 1),
+      ],
     );
   }
 }
@@ -1464,7 +1455,7 @@ class OrbixaTabBar extends StatelessWidget {
       child: child,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 8),
+      padding: EdgeInsets.fromLTRB(8, 0, 8, bottom + 6),
       child: SizedBox(
         height: 52,
         child: AnimatedSwitcher(
@@ -1515,7 +1506,9 @@ class _OrbixaTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final color = selected ? colors.onSurface : colors.onSurfaceVariant;
+    final color = selected
+        ? colors.onSurface
+        : colors.onSurfaceVariant.withValues(alpha: 0.78);
     return Semantics(
       button: true,
       selected: selected,

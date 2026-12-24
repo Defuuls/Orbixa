@@ -65,7 +65,7 @@ final _chain = _thread([
 ]);
 
 final _long = _thread([
-  _post(100, 'What are you running?'),
+  _post(100, 'What are you running?', replyTo: [160]),
   for (var i = 101; i < 160; i++) _post(i, 'Reply body $i'),
   _post(160, '>>100\nLast word', replyTo: [100]),
 ]);

@@ -184,7 +184,6 @@ class TimelineThreadRow extends StatelessWidget {
                   height: frameHeight,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colors.outlineVariant),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(

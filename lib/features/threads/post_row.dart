@@ -97,6 +97,16 @@ class PostRow extends StatelessWidget {
       onShare: onShare == null ? null : () => onShare(post),
     );
 
+    final hasAppBar =
+        (Scaffold.maybeOf(context)?.hasAppBar ?? false) &&
+        MediaQuery.sizeOf(context).width < 600;
+    final trimmedComment = post.commentText.trim();
+    final showSubject =
+        subject.isNotEmpty &&
+        (!post.isOp ||
+            !hasAppBar ||
+            (trimmedComment.isNotEmpty && !trimmedComment.startsWith(subject)));
+
     final row = DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: isFocused
@@ -120,7 +130,7 @@ class PostRow extends StatelessWidget {
               )
             : actionBar,
         children: [
-          if (subject.isNotEmpty) ...[
+          if (showSubject) ...[
             SizedBox(height: post.isOp ? 12 : 2),
             Text(
               subject,
@@ -149,10 +159,6 @@ class PostRow extends StatelessWidget {
           if (post.attachments.isNotEmpty) ...[
             const SizedBox(height: 10),
             _media(),
-          ],
-          if (replies.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _quotePills(replies),
           ],
           if (post.isOp) ...[
             const SizedBox(height: 12),
@@ -248,58 +254,70 @@ class _PostAuthorLine extends ConsumerWidget {
     final tripcode = post.tripcode ?? '';
     final posterId = post.posterId ?? '';
 
+    final identitySpan = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: post.author,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
+            ),
+          ),
+          if (post.isOp)
+            TextSpan(
+              text: ' OP',
+              style: TextStyle(
+                color: colors.primary,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+          if (tripcode.isNotEmpty) TextSpan(text: ' $tripcode', style: detail),
+          if (posterId.isNotEmpty)
+            TextSpan(text: ' ID:$posterId', style: detail),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final ageWidget = PostAge(post.timestamp);
+    final postNumberWidget = Text(
+      'No.${post.postId}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: detail?.copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+
     return Row(
       children: [
         Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                flex: 3,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: post.author,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      if (post.isOp)
-                        TextSpan(
-                          text: ' OP',
-                          style: TextStyle(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      if (tripcode.isNotEmpty)
-                        TextSpan(text: ' $tripcode', style: detail),
-                      if (posterId.isNotEmpty)
-                        TextSpan(text: ' ID:$posterId', style: detail),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Flexible(child: PostAge(post.timestamp)),
-              const SizedBox(width: 4),
-              Flexible(
-                flex: 2,
-                child: Text(
-                  'No.${post.postId}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: detail?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 150) {
+                return Row(
+                  children: [
+                    Flexible(flex: 3, child: identitySpan),
+                    const SizedBox(width: 4),
+                    Flexible(child: ageWidget),
+                    const SizedBox(width: 4),
+                    Flexible(flex: 2, child: postNumberWidget),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Flexible(child: identitySpan),
+                  const SizedBox(width: 4),
+                  ageWidget,
+                  const SizedBox(width: 4),
+                  postNumberWidget,
+                ],
+              );
+            },
           ),
         ),
         PostMenuButton(

@@ -162,8 +162,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           'Orbixa',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        const Text(
-                          'Universal Read-Only Imageboard Browser & Media Archiver',
+                        Text(
+                          'Read-only imageboard reader',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ),

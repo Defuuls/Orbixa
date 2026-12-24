@@ -34,100 +34,154 @@ class CatalogToolbar extends ConsumerWidget {
     final filter = ref.watch(filterProvider);
     final usePaged = ref.watch(usePagedBoardViewProvider);
     final cardStyle = ref.watch(catalogCardStyleProvider);
+    const buttonConstraints = BoxConstraints.tightFor(width: 34, height: 34);
+    void toggleViewMode() {
+      final next = viewMode == CatalogViewMode.masonryGrid
+          ? CatalogViewMode.compactList
+          : CatalogViewMode.masonryGrid;
+      ref.read(catalogViewModeProvider.notifier).state = next;
+      if (board != null) {
+        final profiles = Map<String, String>.from(
+          ref.read(boardLayoutProfilesProvider),
+        );
+        profiles[board.scopedId] = next == CatalogViewMode.compactList
+            ? 'compact'
+            : 'masonry';
+        ref.read(boardLayoutProfilesProvider.notifier).state = profiles;
+      }
+    }
+
+    void toggleCardStyle() {
+      ref
+          .read(catalogCardStyleProvider.notifier)
+          .state = cardStyle == CatalogCardStyle.fullHeightMedia
+          ? CatalogCardStyle.compact
+          : CatalogCardStyle.fullHeightMedia;
+    }
+
+    void togglePaged() =>
+        ref.read(usePagedBoardViewProvider.notifier).state = !usePaged;
+
+    final viewTooltip = viewMode == CatalogViewMode.masonryGrid
+        ? 'Switch to Timeline View'
+        : 'Switch to Media Grid View';
+    final styleTooltip = cardStyle == CatalogCardStyle.fullHeightMedia
+        ? 'Switch to Compact Card View'
+        : 'Switch to Full-Height Card View';
+    final pagedTooltip = usePaged ? 'Switch to Catalog' : 'Switch to Pages';
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              decoration: InputDecoration(
-                hintText: board == null
-                    ? 'Filter ${ref.watch(starredBoardsProvider).length} starred boards...'
-                    : 'Filter /${board.boardId}/...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: filter.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        tooltip: 'Clear filter',
-                        onPressed: () {
-                          controller.clear();
-                          ref.read(filterProvider.notifier).state = '';
-                        },
-                      )
-                    : null,
-                isDense: true,
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                decoration: InputDecoration(
+                  hintText: board == null
+                      ? 'Filter ${ref.watch(starredBoardsProvider).length} starred boards...'
+                      : 'Filter /${board.boardId}/...',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  suffixIcon: filter.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          tooltip: 'Clear filter',
+                          onPressed: () {
+                            controller.clear();
+                            ref.read(filterProvider.notifier).state = '';
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                ),
+                onChanged: (v) => ref.read(filterProvider.notifier).state = v,
               ),
-              onChanged: (v) => ref.read(filterProvider.notifier).state = v,
             ),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              viewMode == CatalogViewMode.masonryGrid
-                  ? Icons.view_list_rounded
-                  : Icons.dashboard_rounded,
-              size: 22,
-            ),
-            tooltip: viewMode == CatalogViewMode.masonryGrid
-                ? 'Switch to Timeline View'
-                : 'Switch to Media Grid View',
-            onPressed: () {
-              final next = viewMode == CatalogViewMode.masonryGrid
-                  ? CatalogViewMode.compactList
-                  : CatalogViewMode.masonryGrid;
-              ref.read(catalogViewModeProvider.notifier).state = next;
-              if (board != null) {
-                final profiles = Map<String, String>.from(
-                  ref.read(boardLayoutProfilesProvider),
-                );
-                profiles[board.scopedId] = next == CatalogViewMode.compactList
-                    ? 'compact'
-                    : 'masonry';
-                ref.read(boardLayoutProfilesProvider.notifier).state = profiles;
-              }
-            },
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              cardStyle == CatalogCardStyle.fullHeightMedia
-                  ? Icons.view_agenda_rounded
-                  : Icons.view_day_outlined,
-              size: 22,
-            ),
-            tooltip: cardStyle == CatalogCardStyle.fullHeightMedia
-                ? 'Switch to Compact Card View'
-                : 'Switch to Full-Height Card View',
-            onPressed: () {
-              ref
-                  .read(catalogCardStyleProvider.notifier)
-                  .state = cardStyle == CatalogCardStyle.fullHeightMedia
-                  ? CatalogCardStyle.compact
-                  : CatalogCardStyle.fullHeightMedia;
-            },
-          ),
-          if (board != null)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                usePaged ? Icons.view_list_rounded : Icons.grid_view_rounded,
-                size: 22,
+            const SizedBox(width: 4),
+            if (constraints.maxWidth < 260)
+              PopupMenuButton<String>(
+                tooltip: 'Feed options',
+                icon: const Icon(Icons.more_horiz_rounded, size: 20),
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(34, 34),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onSelected: (value) {
+                  switch (value) {
+                    case 'view':
+                      toggleViewMode();
+                    case 'style':
+                      toggleCardStyle();
+                    case 'paged':
+                      togglePaged();
+                    case 'refresh':
+                      onRefresh();
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'view', child: Text(viewTooltip)),
+                  PopupMenuItem(value: 'style', child: Text(styleTooltip)),
+                  if (board != null)
+                    PopupMenuItem(value: 'paged', child: Text(pagedTooltip)),
+                  const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+                ],
+              )
+            else ...[
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: buttonConstraints,
+                icon: Icon(
+                  viewMode == CatalogViewMode.masonryGrid
+                      ? Icons.view_list_rounded
+                      : Icons.dashboard_rounded,
+                  size: 20,
+                ),
+                tooltip: viewTooltip,
+                onPressed: toggleViewMode,
               ),
-              tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
-              onPressed: () =>
-                  ref.read(usePagedBoardViewProvider.notifier).state =
-                      !usePaged,
-            ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.refresh_rounded, size: 22),
-            tooltip: 'Refresh',
-            onPressed: onRefresh,
-          ),
-        ],
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: buttonConstraints,
+                icon: Icon(
+                  cardStyle == CatalogCardStyle.fullHeightMedia
+                      ? Icons.view_agenda_rounded
+                      : Icons.view_day_outlined,
+                  size: 20,
+                ),
+                tooltip: styleTooltip,
+                onPressed: toggleCardStyle,
+              ),
+              if (board != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: buttonConstraints,
+                  icon: Icon(
+                    usePaged
+                        ? Icons.view_list_rounded
+                        : Icons.grid_view_rounded,
+                    size: 20,
+                  ),
+                  tooltip: pagedTooltip,
+                  onPressed: togglePaged,
+                ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: buttonConstraints,
+                icon: const Icon(Icons.refresh_rounded, size: 20),
+                tooltip: 'Refresh',
+                onPressed: onRefresh,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

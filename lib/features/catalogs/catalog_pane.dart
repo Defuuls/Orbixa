@@ -486,17 +486,17 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        CatalogBoardTabs(
+          board: board,
+          showBoards: widget.showBoardTabs,
+          onSelected: widget.onBoardSelected,
+        ),
         CatalogToolbar(
           controller: _filterCtrl,
           focusNode: _filterFocusNode,
           board: showAllStarred ? null : board,
           viewMode: viewMode,
           onRefresh: refresh,
-        ),
-        CatalogBoardTabs(
-          board: board,
-          showBoards: widget.showBoardTabs,
-          onSelected: widget.onBoardSelected,
         ),
         if (!showAllStarred && usePaged && board != null)
           CatalogPageBar(board: boardKeyOf(board), pageCount: board.pages),

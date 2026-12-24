@@ -79,7 +79,7 @@ class OrbixaTheme {
   static const Color amoled = Color(0xFF000000);
   static const Color darkModule = Color(0xFF16181C);
   static const Color darkSearchFill = Color(0xFF202327);
-  static const Color darkHairline = Color(0xFF2F3336);
+  static const Color darkHairline = Color(0xFF3B4045);
   static const Color darkText = Color(0xFFE7E9EA);
   static const Color darkMuted = Color(0xFF71767B);
 
@@ -581,9 +581,10 @@ class OrbixaChrome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isLight = colors.brightness == Brightness.light;
     final box = DecoratedBox(
       decoration: BoxDecoration(
-        color: frosted
+        color: frosted && !isLight
             ? colors.surface.withValues(alpha: 0.94)
             : colors.surface,
         borderRadius: radius,
