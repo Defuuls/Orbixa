@@ -785,7 +785,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           ),
         if (_resumeOffset case final resumeOffset?)
           Positioned(
-            top: 10,
+            bottom: 14 + MediaQuery.paddingOf(context).bottom,
             left: 0,
             right: 0,
             child: Center(

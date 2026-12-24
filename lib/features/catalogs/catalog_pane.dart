@@ -744,24 +744,31 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       }
                     }
 
-                    Widget wrapWithSwipe(Widget child) => SwipeableThread(
-                      key: ValueKey('swipe_${thread.scopedId}_$index'),
-                      onAction: (action) {
-                        switch (action) {
-                          case 'archive':
-                            unawaited(
-                              ref
-                                  .read(archiveProgressProvider.notifier)
-                                  .archiveThread(thread),
-                            );
-                          case 'hide':
-                            onHideThread();
-                          case 'favorite':
-                            onToggleFav();
-                        }
-                      },
-                      child: child,
-                    );
+                    final disableRowSwipeForBoardTabs =
+                        widget.showBoardTabs &&
+                        ref.watch(starredBoardsProvider).isNotEmpty &&
+                        MediaQuery.sizeOf(context).width < 600;
+                    Widget wrapWithSwipe(Widget child) =>
+                        disableRowSwipeForBoardTabs
+                        ? child
+                        : SwipeableThread(
+                            key: ValueKey('swipe_${thread.scopedId}_$index'),
+                            onAction: (action) {
+                              switch (action) {
+                                case 'archive':
+                                  unawaited(
+                                    ref
+                                        .read(archiveProgressProvider.notifier)
+                                        .archiveThread(thread),
+                                  );
+                                case 'hide':
+                                  onHideThread();
+                                case 'favorite':
+                                  onToggleFav();
+                              }
+                            },
+                            child: child,
+                          );
 
                     final isFullHeight =
                         cardStyle == CatalogCardStyle.fullHeightMedia;
