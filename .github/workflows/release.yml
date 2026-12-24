@@ -391,11 +391,21 @@ jobs:
       - name: Upload to TestFlight
         if: env.EXPORT_METHOD == 'app-store-connect' && env.ASC_KEY_PATH != '' && (github.event_name != 'workflow_dispatch' || github.event.inputs.testflight == 'true')
         run: |
-          xcrun altool --upload-app \
-            --type ios \
-            --file "$IPA_FILENAME" \
-            --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID"
+          for attempt in 1 2 3; do
+            if xcrun altool --upload-app \
+              --type ios \
+              --file "$IPA_FILENAME" \
+              --apiKey "$ASC_KEY_ID" \
+              --apiIssuer "$ASC_ISSUER_ID"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::TestFlight upload attempt $attempt failed; retrying in 15s..."
+              sleep 15
+            fi
+          done
+          echo "::error::TestFlight upload failed after 3 attempts."
+          exit 1
 
       - name: Publish TestFlight What to Test Notes
         if: env.EXPORT_METHOD == 'app-store-connect' && env.ASC_KEY_PATH != '' && (github.event_name != 'workflow_dispatch' || github.event.inputs.testflight == 'true')
