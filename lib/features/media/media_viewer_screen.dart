@@ -9,7 +9,9 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
+import '../../app/post_actions.dart';
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/networking/app_http_client.dart';
 import '../../platform/platform_bridge.dart';
@@ -845,6 +847,172 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 color: Colors.white.withValues(alpha: 0.2),
                               ),
                               onPressed: () => _loadFullForCurrent(current),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_showChrome && !_showGridOverview)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [
+                                Color(0xCC000000),
+                                Color(0x88000000),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                          child: SafeArea(
+                            top: false,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (widget.attachments.length > 1) ...[
+                                    SizedBox(
+                                      height: 46,
+                                      child: ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: widget.attachments.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(width: 6),
+                                        itemBuilder: (context, index) {
+                                          final att = widget.attachments[index];
+                                          final selected =
+                                              index == _currentIndex;
+                                          return Semantics(
+                                            button: true,
+                                            selected: selected,
+                                            label:
+                                                'Attachment ${index + 1} of ${widget.attachments.length}',
+                                            child: GestureDetector(
+                                              onTap: () => _jumpToMedia(index),
+                                              child: Container(
+                                                width: 44,
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                    color: selected
+                                                        ? OrbixaTheme.accentBlue
+                                                        : Colors.white24,
+                                                    width: selected ? 2 : 1,
+                                                  ),
+                                                ),
+                                                clipBehavior: Clip.antiAlias,
+                                                child: _buildThumbImage(att),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                  ],
+                                  Builder(
+                                    builder: (context) {
+                                      final activeThread = ref.watch(
+                                        selectedThreadSummaryProvider,
+                                      );
+                                      final isBookmarked =
+                                          activeThread != null &&
+                                          ref
+                                              .watch(favoritesListProvider)
+                                              .any(
+                                                (f) =>
+                                                    f.id ==
+                                                    activeThread.scopedId,
+                                              );
+                                      final shareLink = activeThread == null
+                                          ? null
+                                          : ref
+                                                .watch(threadLinksProvider)
+                                                .of(activeThread);
+                                      return Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                fontFeatures: [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          if (activeThread != null) ...[
+                                            IconButton(
+                                              icon: Icon(
+                                                isBookmarked
+                                                    ? Icons.bookmark_rounded
+                                                    : Icons
+                                                          .bookmark_border_rounded,
+                                                color: isBookmarked
+                                                    ? OrbixaTheme.accentBlue
+                                                    : Colors.white,
+                                                size: 20,
+                                              ),
+                                              tooltip: 'Bookmark',
+                                              onPressed: () => toggleBookmark(
+                                                context,
+                                                ref,
+                                                activeThread,
+                                              ),
+                                            ),
+                                            if (shareLink != null)
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.ios_share_rounded,
+                                                  color: Colors.white,
+                                                  size: 20,
+                                                ),
+                                                tooltip: 'Share link',
+                                                onPressed: () => sharePostLink(
+                                                  context,
+                                                  ref,
+                                                  shareLink,
+                                                ),
+                                              ),
+                                          ],
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.save_alt_rounded,
+                                              color: Colors.white,
+                                              size: 20,
+                                            ),
+                                            tooltip: 'Save to Folder',
+                                            onPressed: () =>
+                                                _saveCurrentToFolder(current),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.download_rounded,
+                                              color: Colors.white,
+                                              size: 20,
+                                            ),
+                                            tooltip: 'Download',
+                                            onPressed: () =>
+                                                _downloadCurrent(current),
+                                          ),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

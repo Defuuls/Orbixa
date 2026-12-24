@@ -519,7 +519,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
     expect(find.byTooltip('More media actions'), findsOneWidget);
-    expect(find.textContaining('1/80'), findsNothing);
+    expect(find.textContaining('1/80'), findsOneWidget);
 
     final page = find.byType(PageView);
     for (var i = 0; i < 6; i++) {

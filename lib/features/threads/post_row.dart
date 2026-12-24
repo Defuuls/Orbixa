@@ -285,13 +285,15 @@ class _PostAuthorLine extends ConsumerWidget {
     final tripcode = post.tripcode ?? '';
     final posterId = post.posterId ?? '';
 
+    final hasId = !post.isOp && posterId.isNotEmpty;
+    final compactMeta = hasId ? detail?.copyWith(fontSize: 12) : detail;
     final identitySpan = Text.rich(
       TextSpan(
         children: [
           TextSpan(
             text: post.author,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: hasId ? 13.5 : 15,
               fontWeight: FontWeight.w700,
               color: colors.onSurface,
             ),
@@ -305,9 +307,10 @@ class _PostAuthorLine extends ConsumerWidget {
                 fontSize: 12,
               ),
             ),
-          if (tripcode.isNotEmpty) TextSpan(text: ' $tripcode', style: detail),
+          if (tripcode.isNotEmpty)
+            TextSpan(text: ' $tripcode', style: compactMeta),
           if (posterId.isNotEmpty)
-            TextSpan(text: ' ID:$posterId', style: detail),
+            TextSpan(text: ' ID:$posterId', style: compactMeta),
         ],
       ),
       maxLines: 1,
@@ -318,7 +321,7 @@ class _PostAuthorLine extends ConsumerWidget {
       'No.${post.postId}',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: detail?.copyWith(
+      style: compactMeta?.copyWith(
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
@@ -343,9 +346,9 @@ class _PostAuthorLine extends ConsumerWidget {
               return Row(
                 children: [
                   Flexible(child: identitySpan),
-                  const SizedBox(width: 4),
+                  SizedBox(width: hasId ? 3 : 4),
                   ageWidget,
-                  const SizedBox(width: 4),
+                  SizedBox(width: hasId ? 3 : 4),
                   postNumberWidget,
                 ],
               );
