@@ -66,7 +66,7 @@ class _QuotePillState extends State<QuotePill> {
     final origin = renderBox.localToGlobal(Offset.zero);
     final size = renderBox.size;
     final screen = MediaQuery.sizeOf(context);
-    const maxWidth = 360.0;
+    final maxWidth = (screen.width - 24.0).clamp(120.0, 360.0);
     final left = (origin.dx).clamp(
       12.0,
       (screen.width - maxWidth - 12.0).clamp(12.0, screen.width),
@@ -94,10 +94,7 @@ class _QuotePillState extends State<QuotePill> {
                 side: BorderSide(color: colors.outline),
               ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: maxWidth,
-                  maxHeight: 240,
-                ),
+                constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 240),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: SingleChildScrollView(

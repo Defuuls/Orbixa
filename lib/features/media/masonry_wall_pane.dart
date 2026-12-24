@@ -393,7 +393,12 @@ class _MasonryWallPaneState extends ConsumerState<MasonryWallPane> {
                         .toList();
 
                     return SingleChildScrollView(
-                      padding: const EdgeInsets.all(10),
+                      padding: EdgeInsets.fromLTRB(
+                        10,
+                        10,
+                        10,
+                        10 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: List.generate(columns, (colIndex) {

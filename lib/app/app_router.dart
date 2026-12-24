@@ -93,8 +93,26 @@ String locationOf({
 GoRouter createOrbixaRouter({String initialLocation = '/'}) {
   GoRoute threadRoute() => GoRoute(
     path: 'thread/:threadSourceId/:threadBoardId/:threadId',
-    pageBuilder: (context, state) => NoTransitionPage(
+    pageBuilder: (context, state) => CustomTransitionPage<void>(
       key: state.pageKey,
+      transitionDuration: const Duration(milliseconds: 180),
+      reverseTransitionDuration: const Duration(milliseconds: 150),
+      transitionsBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.04, 0),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
       child: ThreadPage((
         sourceId: state.pathParameters['threadSourceId']!,
         boardId: state.pathParameters['threadBoardId']!,
@@ -179,11 +197,20 @@ GoRouter createOrbixaRouter({String initialLocation = '/'}) {
       ),
       GoRoute(
         path: '/thread/:sourceId/:boardId/:threadId/media/:attachmentId',
-        builder: (context, state) => MediaRouteScreen(
-          sourceId: state.pathParameters['sourceId'] ?? '',
-          boardId: state.pathParameters['boardId'] ?? '',
-          threadId: state.pathParameters['threadId'] ?? '',
-          attachmentId: state.pathParameters['attachmentId'] ?? '',
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          opaque: false,
+          barrierColor: Colors.transparent,
+          transitionDuration: const Duration(milliseconds: 180),
+          reverseTransitionDuration: const Duration(milliseconds: 150),
+          transitionsBuilder: (context, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+          child: MediaRouteScreen(
+            sourceId: state.pathParameters['sourceId'] ?? '',
+            boardId: state.pathParameters['boardId'] ?? '',
+            threadId: state.pathParameters['threadId'] ?? '',
+            attachmentId: state.pathParameters['attachmentId'] ?? '',
+          ),
         ),
       ),
     ],

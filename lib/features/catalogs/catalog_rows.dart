@@ -152,7 +152,7 @@ class TimelineThreadRow extends ConsumerWidget {
             var frameHeight = frameWidth / aspect;
             if (frameHeight > maxMediaHeight) {
               frameHeight = maxMediaHeight;
-              if (fullHeightMedia) {
+              if (fullHeightMedia || aspect < 1.0) {
                 frameWidth = frameHeight * aspect;
               }
             }
@@ -164,6 +164,7 @@ class TimelineThreadRow extends ConsumerWidget {
                 final animatedThumbs = ref.watch(
                   animatedCatalogThumbnailsProvider,
                 );
+                final stealthOn = ref.watch(stealthPrivacyModeProvider);
                 final image = (isVideo && attachment != null && animatedThumbs)
                     ? HoverScrubVideoThumbnail(
                         attachment: attachment!,
@@ -205,7 +206,7 @@ class TimelineThreadRow extends ConsumerWidget {
                       fit: StackFit.expand,
                       children: [
                         image,
-                        if (isVideo)
+                        if (isVideo && !stealthOn)
                           Center(
                             child: Container(
                               width: 44,
@@ -364,22 +365,30 @@ class TimelineThreadRow extends ConsumerWidget {
         Expanded(
           child: Row(
             children: [
-              Text(
-                '/${thread.boardId}/',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15,
+              Flexible(
+                child: Text(
+                  '/${thread.boardId}/',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
               Flexible(child: PostAge(lastPostAt)),
               if (unreadReplies > 0) ...[
                 const SizedBox(width: 6),
-                Text(
-                  '· $unreadReplies new',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colors.primary,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    '· $unreadReplies new',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

@@ -416,7 +416,9 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       file,
       // A new state when the decode size changes, so a failed resized
       // attempt cannot reuse its error and skip the unscaled retry.
-      key: ValueKey('${file.path}:$_disableResize:$_resolveEpoch'),
+      // Omit file.path so gaplessPlayback holds the placeholder frame until
+      // the full cached file finishes decoding.
+      key: ValueKey('$_disableResize:$_resolveEpoch'),
       width: layoutWidth,
       height: layoutHeight,
       cacheWidth: cacheWidth,
@@ -534,36 +536,55 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       final paintingPlaceholder =
           _cachedFile == null || !_cachedFile!.existsSync();
       final dpr = MediaQuery.devicePixelRatioOf(context);
-      final image = LayoutBuilder(
-        builder: (context, constraints) {
-          final layoutWidth =
-              (widget.width != null &&
-                  widget.width!.isFinite &&
-                  widget.width! > 0)
-              ? widget.width
-              : null;
-          final layoutHeight =
-              (widget.height != null &&
-                  widget.height!.isFinite &&
-                  widget.height! > 0)
-              ? widget.height
-              : null;
-          final decode = _decodeSize(
-            dpr: dpr,
-            layoutWidth: layoutWidth,
-            layoutHeight: layoutHeight,
-            constraints: constraints,
-          );
-          return _decodedImage(
-            file: paintFile,
-            layoutWidth: layoutWidth,
-            layoutHeight: layoutHeight,
-            cacheWidth: decode.cacheWidth,
-            cacheHeight: decode.cacheHeight,
-            paintingPlaceholder: paintingPlaceholder,
-          );
-        },
-      );
+      final layoutWidth =
+          (widget.width != null && widget.width!.isFinite && widget.width! > 0)
+          ? widget.width
+          : null;
+      final layoutHeight =
+          (widget.height != null &&
+              widget.height!.isFinite &&
+              widget.height! > 0)
+          ? widget.height
+          : null;
+      final Widget image;
+      if (layoutWidth != null && layoutHeight != null) {
+        final decode = _decodeSize(
+          dpr: dpr,
+          layoutWidth: layoutWidth,
+          layoutHeight: layoutHeight,
+          constraints: BoxConstraints.tightFor(
+            width: layoutWidth,
+            height: layoutHeight,
+          ),
+        );
+        image = _decodedImage(
+          file: paintFile,
+          layoutWidth: layoutWidth,
+          layoutHeight: layoutHeight,
+          cacheWidth: decode.cacheWidth,
+          cacheHeight: decode.cacheHeight,
+          paintingPlaceholder: paintingPlaceholder,
+        );
+      } else {
+        image = LayoutBuilder(
+          builder: (context, constraints) {
+            final decode = _decodeSize(
+              dpr: dpr,
+              layoutWidth: layoutWidth,
+              layoutHeight: layoutHeight,
+              constraints: constraints,
+            );
+            return _decodedImage(
+              file: paintFile,
+              layoutWidth: layoutWidth,
+              layoutHeight: layoutHeight,
+              cacheWidth: decode.cacheWidth,
+              cacheHeight: decode.cacheHeight,
+              paintingPlaceholder: paintingPlaceholder,
+            );
+          },
+        );
+      }
       if (!widget.blurInStealth) return image;
       return StealthImageWrapper(key: ValueKey(widget.url), child: image);
     }

@@ -39,8 +39,8 @@ class OrbixaImageRetryAffordance extends StatelessWidget {
                 children: [
                   SizedBox(width: width, height: height, child: child),
                   Positioned(
-                    right: 4,
-                    bottom: 4,
+                    left: 8,
+                    bottom: 8,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: colors.surface.withValues(alpha: 0.9),
@@ -49,21 +49,26 @@ class OrbixaImageRetryAffordance extends StatelessWidget {
                           color: colors.outline.withValues(alpha: 0.35),
                         ),
                       ),
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
                           horizontal: 6,
                           vertical: 3,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.refresh_rounded, size: 13),
-                            SizedBox(width: 3),
+                            Icon(
+                              Icons.refresh_rounded,
+                              size: 13,
+                              color: colors.onSurface,
+                            ),
+                            const SizedBox(width: 3),
                             Text(
                               'Retry',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
+                                color: colors.onSurface,
                               ),
                             ),
                           ],

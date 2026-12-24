@@ -450,9 +450,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         _heldThread != null) {
       final diff = diffThreadRefresh(_heldThread!, liveThread);
       if (diff.shouldHold) {
+        if (_newRepliesCount == 0) {
+          _firstNewPostId = diff.newPosts.first.postId;
+        }
         _pendingLiveThread = liveThread;
         _newRepliesCount = diff.newReplyCount;
-        _firstNewPostId ??= diff.newPosts.first.postId;
       } else {
         _holdUntilApply = false;
         _pendingLiveThread = null;
@@ -538,14 +540,16 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       final fromSavedOrHistory = ref.read(
         threadResumedFromSavedOrHistoryProvider,
       );
-      if (fromSavedOrHistory && savedOffset > 120) {
-        _resumeOffset = savedOffset;
+      if (fromSavedOrHistory) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             ref.read(threadResumedFromSavedOrHistoryProvider.notifier).state =
                 false;
           }
         });
+      }
+      if (fromSavedOrHistory && savedOffset > 120) {
+        _resumeOffset = savedOffset;
       } else {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_scrollController.hasClients) return;
@@ -630,10 +634,16 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             toggleBookmark(context, ref, thread),
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (_isolatedRootPostId != null || _mediaOnlyFilter) {
+            final exitRoot = _isolatedRootPostId;
             setState(() {
               _isolatedRootPostId = null;
               _mediaOnlyFilter = false;
             });
+            if (exitRoot != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _jumpToPost(exitRoot);
+              });
+            }
             return;
           }
           if (Navigator.canPop(context)) {
@@ -678,7 +688,12 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             if (_isolatedRootPostId case final rootPostId?)
               ReplyChainBar(
                 rootPostId: rootPostId,
-                onExit: () => setState(() => _isolatedRootPostId = null),
+                onExit: () {
+                  setState(() => _isolatedRootPostId = null);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _jumpToPost(rootPostId);
+                  });
+                },
               ),
             if (hiddenCount > 0)
               HiddenPostsBar(
@@ -723,6 +738,14 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         !seenTips.contains('thread_minimap');
     final archiveProgress = ref.watch(archiveProgressProvider);
 
+    final hasContinue = _resumeOffset != null;
+    final bottomGap = switch ((archiveProgress != null, hasContinue)) {
+      (true, true) => 124.0,
+      (true, false) => 76.0,
+      (false, true) => 68.0,
+      (false, false) => 12.0,
+    };
+
     return Stack(
       children: [
         Row(
@@ -731,6 +754,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               child: NotificationListener<ScrollEndNotification>(
                 onNotification: (_) {
                   _saveScrollOffset();
+                  if (_resumeOffset != null &&
+                      _scrollController.hasClients &&
+                      _scrollController.offset >= _resumeOffset! - 80) {
+                    setState(() => _resumeOffset = null);
+                  }
                   return false;
                 },
                 child: AppleStatusBarScroll(
@@ -745,7 +773,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                         posts,
                         mediaCount,
                         showRail,
-                        bottomGap: archiveProgress == null ? 12 : 76,
+                        bottomGap: bottomGap,
                       ),
                     ),
                   ),
@@ -773,7 +801,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           ),
         if (archiveProgress != null)
           Positioned(
-            right: 14,
+            right: showRail ? 32 : 14,
             bottom: 14 + MediaQuery.paddingOf(context).bottom,
             child: ArchiveProgressPill(
               state: archiveProgress,
@@ -846,6 +874,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         ref.read(downloadsListProvider.notifier).state = svc.getQueue();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            behavior: SnackBarBehavior.floating,
             content: Text(
               queued == 1
                   ? 'Queued ${post.attachments.single.fullFilename}'

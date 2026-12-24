@@ -304,7 +304,13 @@ class ThreadHeader extends ConsumerWidget {
                         maintainState: true,
                         child: summary,
                       ),
-                      ?newReplies,
+                      if (newReplies != null)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth,
+                          ),
+                          child: newReplies,
+                        ),
                     ],
                   ),
           );
@@ -328,7 +334,7 @@ class ThreadHeader extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.only(left: 16, right: 8),
                   child: info,
                 ),
                 SingleChildScrollView(

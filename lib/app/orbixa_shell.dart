@@ -63,7 +63,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   String? _trackedBoardId;
   String? _trackedThreadId;
   double _phoneSwipeBackDeltaX = 0;
-  bool _phoneBarVisible = true;
+  final ValueNotifier<bool> _phoneBarVisible = ValueNotifier<bool>(true);
   ScrollDirection _phoneScrollDirection = ScrollDirection.idle;
 
   /// What was open when the wide layout appeared, or null on a phone. The
@@ -136,13 +136,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   @override
   void didUpdateWidget(OrbixaShell oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.state.uri != oldWidget.state.uri) _phoneBarVisible = true;
+    if (widget.state.uri != oldWidget.state.uri) {
+      _phoneBarVisible.value = true;
+    }
     final before = AppTab.values[oldWidget.navigationShell.currentIndex];
     if (before != AppTab.settings) _tabBeforeSettings = before;
   }
 
   @override
   void dispose() {
+    _phoneBarVisible.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -163,8 +166,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   /// Opens a tab where it was left. Pressing the open tab again goes back to its
   /// start.
   void _openTab(AppTab tab) {
+    _phoneBarVisible.value = true;
     setState(() {
-      _phoneBarVisible = true;
       // Side by side, picking Search or Saved asks for its list.
       _portraitSideCollapsed = false;
     });
@@ -715,14 +718,18 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ],
       );
     }
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => ref.read(threadHeaderTapProvider.notifier).state++,
-      child: Text(
-        'Post',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleMedium,
+    return Semantics(
+      button: true,
+      label: 'Scroll to top',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => ref.read(threadHeaderTapProvider.notifier).state++,
+        child: Text(
+          'Post',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ),
     );
   }
@@ -846,11 +853,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       _ when atTop => true,
       ScrollDirection.reverse => false,
       ScrollDirection.forward => true,
-      ScrollDirection.idle => _phoneBarVisible,
+      ScrollDirection.idle => _phoneBarVisible.value,
     };
-    if (visible == _phoneBarVisible) return false;
+    if (visible == _phoneBarVisible.value) return false;
     void show() {
-      if (mounted) setState(() => _phoneBarVisible = visible);
+      if (mounted) _phoneBarVisible.value = visible;
     }
 
     // A list that gets shorter moves the page while it is being laid out.
@@ -975,10 +982,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           ),
           bottomNavigationBar: _tab == AppTab.settings
               ? null
-              : OrbixaTabBar(
-                  selected: _tab,
-                  visible: _phoneBarVisible,
-                  onSelected: _openTab,
+              : ValueListenableBuilder<bool>(
+                  valueListenable: _phoneBarVisible,
+                  builder: (context, visible, _) => OrbixaTabBar(
+                    selected: _tab,
+                    visible: visible,
+                    onSelected: _openTab,
+                  ),
                 ),
         ),
       ),
@@ -1275,8 +1285,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               AppTab.media => _withColumnHeader(
                 title: 'Media',
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildMediaTabs(),
+                    const Divider(height: 1),
                     Expanded(
                       child: MediaSections(section: _effectiveMediaSubTab),
                     ),
@@ -1612,7 +1624,7 @@ class _WideContextModule extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
           child: Text(
             title,
             style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
@@ -1685,10 +1697,12 @@ class OrbixaTabBar extends StatelessWidget {
       );
     }
 
-    Widget floating(Widget child) => OrbixaChrome(
-      radius: BorderRadius.circular(28),
-      border: Border.all(color: colors.outlineVariant),
-      child: child,
+    Widget floating(Widget child) => RepaintBoundary(
+      child: OrbixaChrome(
+        radius: BorderRadius.circular(28),
+        border: Border.all(color: colors.outlineVariant),
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(6, 0, 6, bottom + 6),

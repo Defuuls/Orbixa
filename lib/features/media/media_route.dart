@@ -68,12 +68,18 @@ Future<void> openOrbixaMedia(
     return;
   }
   await Navigator.of(context).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => MediaViewerScreen(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 180),
+      reverseTransitionDuration: const Duration(milliseconds: 150),
+      pageBuilder: (_, _, _) => MediaViewerScreen(
         attachments: attachments,
         initialIndex: launch.initialIndex,
         onAttachmentChanged: onAttachmentChanged,
       ),
+      transitionsBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
     ),
   );
 }
