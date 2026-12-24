@@ -41,6 +41,40 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
         .read(filterRulesProvider.notifier)
         .addRule(pattern: pattern, kind: _kind, dimOnly: _dimOnly);
     _patternController.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('Added $_kind rule "$pattern"'),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteRule(dynamic rule) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Filter Rule?'),
+        content: Text('Remove "${rule.pattern}" (${rule.kind.toUpperCase()})?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    ref.read(filterRulesProvider.notifier).removeRule(rule.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('Removed rule "${rule.pattern}"'),
+      ),
+    );
   }
 
   @override
@@ -52,70 +86,81 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
       appBar: AppBar(title: const Text('Regex & Hash Filter Manager')),
       body: Column(
         children: [
-          Card(
-            margin: const EdgeInsets.all(12),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: _patternController,
-                    decoration: InputDecoration(
-                      labelText: switch (_kind) {
-                        'regex' => 'Regex pattern (e.g. \\bspoiler\\b)',
-                        'filename' => 'Original filename substring',
-                        'phash' => '16-char hex dHash (e.g. 8f3c1e...)',
-                        _ => 'Keyword or phrase',
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _patternController,
+                  decoration: InputDecoration(
+                    labelText: switch (_kind) {
+                      'regex' => 'Regex pattern (e.g. \\bspoiler\\b)',
+                      'filename' => 'Original filename substring',
+                      'phash' => '16-char hex dHash (e.g. 8f3c1e...)',
+                      _ => 'Keyword or phrase',
+                    },
+                    isDense: true,
+                  ),
+                  onSubmitted: (_) => _addRule(),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    DropdownButton<String>(
+                      value: _kind,
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'keyword',
+                          child: Text('Keyword'),
+                        ),
+                        DropdownMenuItem(value: 'regex', child: Text('Regex')),
+                        DropdownMenuItem(
+                          value: 'filename',
+                          child: Text('Filename'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'phash',
+                          child: Text('Media Hash (dHash)'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _kind = v);
                       },
-                      isDense: true,
                     ),
-                    onSubmitted: (_) => _addRule(),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      DropdownButton<String>(
-                        value: _kind,
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'keyword',
-                            child: Text('Keyword'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'regex',
-                            child: Text('Regex'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'filename',
-                            child: Text('Filename'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'phash',
-                            child: Text('Media Hash (dHash)'),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setState(() => _kind = v);
-                        },
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => setState(() => _dimOnly = !_dimOnly),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: _dimOnly,
+                              visualDensity: VisualDensity.compact,
+                              onChanged: (v) =>
+                                  setState(() => _dimOnly = v ?? true),
+                            ),
+                            const Text('Dim instead of hide'),
+                          ],
+                        ),
                       ),
-                      FilterChip(
-                        label: const Text('Dim instead of hide'),
-                        selected: _dimOnly,
-                        onSelected: (v) => setState(() => _dimOnly = v),
-                      ),
-                      FilledButton.icon(
-                        onPressed: _addRule,
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add Rule'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                    FilledButton.icon(
+                      onPressed: _addRule,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add Rule'),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           const Divider(height: 1),
@@ -128,7 +173,9 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                         'Add a keyword, regex, filename, or perceptual hash rule above.',
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 24),
+                    padding: EdgeInsets.only(
+                      bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                    ),
                     itemCount: rules.length,
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (context, index) {
@@ -171,9 +218,7 @@ class _FilterRulesScreenState extends ConsumerState<FilterRulesScreen> {
                             IconButton(
                               tooltip: 'Delete rule',
                               icon: const Icon(Icons.delete_outline_rounded),
-                              onPressed: () => ref
-                                  .read(filterRulesProvider.notifier)
-                                  .removeRule(rule.id),
+                              onPressed: () => _confirmDeleteRule(rule),
                             ),
                           ],
                         ),

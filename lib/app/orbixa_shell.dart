@@ -650,7 +650,14 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             : Icons.no_encryption_gmailerrorred_rounded,
         color: Theme.of(context).colorScheme.primary,
       ),
-      onPressed: () => _phoneScaffold.currentState!.openDrawer(),
+      onPressed: () {
+        ref.read(drawerFocusSwitchProvider.notifier).state = offlineOnly
+            ? 'offline'
+            : stealth
+            ? 'stealth'
+            : 'ephemeral';
+        _phoneScaffold.currentState!.openDrawer();
+      },
     );
   }
 
@@ -769,37 +776,78 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               },
             ),
             const Divider(height: 1),
-            SwitchListTile(
-              secondary: const Icon(Icons.visibility_off_outlined),
-              title: Semantics(
-                label: 'Stealth Privacy Mode',
-                excludeSemantics: true,
-                child: const Text('Stealth'),
-              ),
-              value: ref.watch(stealthPrivacyModeProvider),
-              onChanged: (on) =>
-                  ref.read(stealthPrivacyModeProvider.notifier).state = on,
-            ),
-            SwitchListTile(
-              secondary: const Icon(Icons.shield_outlined),
-              title: Semantics(
-                label: 'Zero-Trace Ephemeral Mode',
-                excludeSemantics: true,
-                child: const Text('Zero-Trace'),
-              ),
-              value: ref.watch(ephemeralModeProvider),
-              onChanged: _setEphemeral,
-            ),
-            SwitchListTile(
-              secondary: const Icon(Icons.cloud_off_outlined),
-              title: Semantics(
-                label: 'Offline Mode',
-                excludeSemantics: true,
-                child: const Text('Offline'),
-              ),
-              value: ref.watch(offlineOnlyProvider),
-              onChanged: (on) =>
-                  ref.read(offlineOnlyProvider.notifier).state = on,
+            Builder(
+              builder: (context) {
+                final focusSwitch = ref.watch(drawerFocusSwitchProvider);
+                final focusBg = colors.primary.withValues(alpha: 0.08);
+                final hasPin =
+                    ref.watch(stealthPinHashProvider)?.isNotEmpty ?? false;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SwitchListTile(
+                      tileColor: focusSwitch == 'stealth' ? focusBg : null,
+                      secondary: const Icon(Icons.visibility_off_outlined),
+                      title: Semantics(
+                        label: 'Stealth Privacy Mode',
+                        excludeSemantics: true,
+                        child: const Text('Stealth'),
+                      ),
+                      value: ref.watch(stealthPrivacyModeProvider),
+                      onChanged: (on) {
+                        ref.read(drawerFocusSwitchProvider.notifier).state =
+                            null;
+                        ref.read(stealthPrivacyModeProvider.notifier).state =
+                            on;
+                      },
+                    ),
+                    SwitchListTile(
+                      tileColor: focusSwitch == 'ephemeral' ? focusBg : null,
+                      secondary: const Icon(Icons.shield_outlined),
+                      title: Semantics(
+                        label: 'Zero-Trace Ephemeral Mode',
+                        excludeSemantics: true,
+                        child: const Text('Zero-Trace'),
+                      ),
+                      value: ref.watch(ephemeralModeProvider),
+                      onChanged: (on) {
+                        ref.read(drawerFocusSwitchProvider.notifier).state =
+                            null;
+                        _setEphemeral(on);
+                      },
+                    ),
+                    SwitchListTile(
+                      tileColor: focusSwitch == 'offline' ? focusBg : null,
+                      secondary: const Icon(Icons.cloud_off_outlined),
+                      title: Semantics(
+                        label: 'Offline Mode',
+                        excludeSemantics: true,
+                        child: const Text('Offline'),
+                      ),
+                      value: ref.watch(offlineOnlyProvider),
+                      onChanged: (on) {
+                        ref.read(drawerFocusSwitchProvider.notifier).state =
+                            null;
+                        ref.read(offlineOnlyProvider.notifier).state = on;
+                      },
+                    ),
+                    if (hasPin)
+                      ListTile(
+                        leading: const Icon(Icons.lock_outline_rounded),
+                        title: const Text('Lock now'),
+                        onTap: () {
+                          _phoneScaffold.currentState!.closeDrawer();
+                          ref
+                                  .read(
+                                    stealthLockAuthenticatedProvider.notifier,
+                                  )
+                                  .state =
+                              false;
+                        },
+                      ),
+                  ],
+                );
+              },
             ),
             if (starredBoards.isNotEmpty) ...[
               const Divider(height: 1),

@@ -257,7 +257,11 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                   );
                 }
 
-                final matching = matchingBoards(boards, widget.filter);
+                final showNsfw = ref.watch(showNsfwBoardsProvider);
+                final availableBoards = showNsfw
+                    ? boards
+                    : boards.where((b) => !b.isNsfw).toList();
+                final matching = matchingBoards(availableBoards, widget.filter);
 
                 if (matching.isEmpty) {
                   return _boardsRefreshFill(

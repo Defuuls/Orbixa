@@ -112,14 +112,18 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
         .read(boardThreadServiceProvider)
         .peekThread(summary.sourceId, summary.boardId, summary.threadId)
         ?.data;
-    _syncAutoRefreshTimer(ref.read(threadAutoRefreshProvider));
+    _syncAutoRefreshTimer(
+      ref.read(threadAutoRefreshProvider) && !ref.read(offlineOnlyProvider),
+    );
   }
 
   void _syncAutoRefreshTimer(bool enabled) {
-    if (enabled) {
+    if (enabled && !ref.read(offlineOnlyProvider)) {
       _autoRefreshTimer ??= Timer.periodic(const Duration(seconds: 45), (_) {
-        // Not while another tab or the media viewer covers the thread.
-        if (mounted && TickerMode.valuesOf(context).enabled) {
+        // Not while another tab, offline mode, or the media viewer covers the thread.
+        if (mounted &&
+            !ref.read(offlineOnlyProvider) &&
+            TickerMode.valuesOf(context).enabled) {
           unawaited(_refreshActiveThread());
         }
       });
@@ -405,7 +409,10 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     final threadAsync = ref.watch(threadProvider(_key));
     final summary = widget.thread;
     ref.listen<bool>(threadAutoRefreshProvider, (_, next) {
-      _syncAutoRefreshTimer(next);
+      _syncAutoRefreshTimer(next && !ref.read(offlineOnlyProvider));
+    });
+    ref.listen<bool>(offlineOnlyProvider, (_, offline) {
+      _syncAutoRefreshTimer(!offline && ref.read(threadAutoRefreshProvider));
     });
     ref.listen<int>(threadHeaderTapProvider, (_, _) {
       final back = _preJumpOffset;

@@ -418,7 +418,7 @@ class _OrbixaCachedImageState extends ConsumerState<OrbixaCachedImage> {
       // attempt cannot reuse its error and skip the unscaled retry.
       // Omit file.path so gaplessPlayback holds the placeholder frame until
       // the full cached file finishes decoding.
-      key: ValueKey('$_disableResize:$_resolveEpoch'),
+      key: ValueKey('${file.path}:$_disableResize:$_resolveEpoch'),
       width: layoutWidth,
       height: layoutHeight,
       cacheWidth: cacheWidth,
