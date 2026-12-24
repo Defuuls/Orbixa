@@ -106,11 +106,11 @@ void main() {
     );
   });
 
-  test('pubspec, the in-app default, and CHANGELOG agree on 21.0', () {
-    const shade = '21.0';
+  test('pubspec, the in-app default, and CHANGELOG agree on 21.1', () {
+    const shade = '21.1';
     final release = resolveReleaseShade(shade);
     final expected = '${release.buildName}+${release.buildNumber}';
-    expect(expected, '21.0.0+2100');
+    expect(expected, '21.1.0+2101');
     expect(release.name, 'Sapphire Nocturne');
     expect(kDefaultAppVersion, expected);
 
@@ -127,7 +127,7 @@ void main() {
       File('CHANGELOG.md').readAsStringSync(),
       shade,
     );
-    expect(notes, contains('Home, Search, Saved and Media tabs'));
-    expect(notes, contains('New post row'));
+    expect(notes, contains('Stealth Privacy Mode'));
+    expect(notes, contains('Undo for bookmarks'));
   });
 }

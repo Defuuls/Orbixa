@@ -19,13 +19,13 @@
 
 ## Supported Platforms & Distribution
 
-Current source version: **21.0 — Sapphire Nocturne**.
+Current source version: **21.1 — Sapphire Nocturne**.
 
 - **Android** — Install the signed APK from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases). Each release includes `SHA256SUMS`.
 - **iOS** — Install from TestFlight. Releases do not include an IPA.
 - **Debian and Ubuntu** — Install the `.deb` from [GitHub Releases](https://github.com/Defuuls/Orbixa/releases) with `sudo apt install ./orbixa-<version>-<shade>.deb`. It is the same app, with a large desktop window, image decoding up to 5120 px, and saving a file into a folder you choose. Building from source still needs Flutter 3.50.3, GTK 3, and `libmpv-dev`.
 
-Tag a release as `21.0` (no `v` prefix) only after `pubspec.yaml` is `21.0.0+2100` and `CHANGELOG.md` has a `## [21.0]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
+Tag a release as `21.1` (no `v` prefix) only after `pubspec.yaml` is `21.1.0+2101` and `CHANGELOG.md` has a `## [21.1]` section. See [Contributing](CONTRIBUTING.md#cutting-a-release).
 
 ## Documentation & Wiki
 

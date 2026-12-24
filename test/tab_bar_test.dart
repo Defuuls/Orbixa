@@ -93,6 +93,8 @@ void main() {
 
   testWidgets('a list that gets shorter brings every tab back', (tester) async {
     await _open(tester, floating.current);
+    await tester.tap(find.byTooltip('Filter and layout'));
+    await tester.pumpAndSettle();
     await _scroll(tester, -400);
     await tester.enterText(find.byType(TextField).first, 'Thread 30');
     await tester.pumpAndSettle();
