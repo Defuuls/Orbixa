@@ -556,6 +556,58 @@ void main() {
     });
   });
 
+  group('the tools of Home', () {
+    final filter = find.descendant(
+      of: find.byType(CatalogPane),
+      matching: find.byType(TextField),
+    );
+
+    testWidgets('wait behind a button beside the tabs', (tester) async {
+      await open(tester, starred: const [_g, _v]);
+      expect(filter, findsNothing);
+      expect(find.byTooltip('Refresh'), findsNothing);
+      await tester.tap(find.byTooltip('Filter and layout'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(filter).dy,
+        greaterThan(tester.getBottomLeft(find.text('All Starred (2)')).dy),
+      );
+      expect(find.byTooltip('Refresh'), findsOneWidget);
+      await tester.tap(find.byTooltip('Close filter and layout'));
+      await tester.pumpAndSettle();
+      expect(filter, findsNothing);
+    });
+
+    testWidgets('stay while a filter is on, and closing them ends it', (
+      tester,
+    ) async {
+      await open(tester, starred: const [_g, _v]);
+      container.read(catalogFilterProvider(null).notifier).state = '7100';
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(filter).controller!.text, '7100');
+      expect(find.text('Thread 100'), findsNothing);
+
+      await tester.tap(find.byTooltip('Close filter and layout'));
+      await tester.pumpAndSettle();
+      expect(filter, findsNothing);
+      expect(container.read(catalogFilterProvider(null)), '');
+      expect(find.text('Thread 100'), findsOneWidget);
+    });
+
+    testWidgets('open for the filter shortcut', (tester) async {
+      await open(tester, starred: const [_g, _v]);
+      container.read(catalogFilterFocusRequestProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(filter).focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('always show in a feed without tabs', (tester) async {
+      await open(tester, at: '/search/board/fourchan/g', starred: const [_v]);
+      expect(filter, findsOneWidget);
+      expect(find.byTooltip('Filter and layout'), findsNothing);
+    });
+  });
+
   group('Home without starred boards', () {
     testWidgets('lets a reader pick boards, then shows their feed', (
       tester,

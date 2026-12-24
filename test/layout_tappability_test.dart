@@ -86,6 +86,13 @@ void main() {
       find.byTooltip('Navigation menu'),
       reason: 'Navigation menu',
     );
+    expectTappable(
+      find.byTooltip('Filter and layout'),
+      reason: 'Filter and layout',
+    );
+    // The tabs scroll beside the button on a narrow phone.
+    await tester.ensureVisible(find.text('/p/').first);
+    await tester.pumpAndSettle();
     expectTappable(find.text('/p/'), reason: 'Starred board tab');
 
     await tester.tap(find.text('Search'));

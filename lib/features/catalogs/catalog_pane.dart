@@ -42,6 +42,7 @@ class CatalogPane extends ConsumerStatefulWidget {
     super.key,
     required this.board,
     this.showBoardTabs = true,
+    this.foldTools = false,
     this.onBoardSelected,
     this.onThreadSelected,
   });
@@ -51,6 +52,10 @@ class CatalogPane extends ConsumerStatefulWidget {
 
   /// Whether the starred boards can be picked above the feed.
   final bool showBoardTabs;
+
+  /// Whether the filter and layout buttons wait behind a button beside the
+  /// board tabs. Without tabs they always show.
+  final bool foldTools;
 
   /// Called after one of the board tabs picked another board.
   final VoidCallback? onBoardSelected;
@@ -64,6 +69,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
   final TextEditingController _filterCtrl = TextEditingController();
   final FocusNode _filterFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
+
+  /// Whether folded tools were opened.
+  bool _toolsOpen = false;
 
   String? _catalogViewKey;
   _SavedCopyKey? _savedCopyKey;
@@ -92,6 +100,14 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       // The feeds of the other tabs are open too, but not on the screen.
       if (!mounted || !TickerMode.valuesOf(context).enabled) return;
       ref.read(catalogFilterFocusRequestProvider.notifier).state = false;
+      if (widget.foldTools && !_toolsOpen) {
+        // The field is there after the next build.
+        setState(() => _toolsOpen = true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _filterFocusNode.requestFocus();
+        });
+        return;
+      }
       _filterFocusNode.requestFocus();
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -483,21 +499,44 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
       _refreshCatalog(showAllStarred: showAllStarred, usePaged: usePaged),
     );
 
+    final foldTools =
+        widget.foldTools &&
+        widget.showBoardTabs &&
+        ref.watch(starredBoardsProvider).isNotEmpty;
+    // A filter never works out of sight.
+    final showTools = !foldTools || _toolsOpen || filter.isNotEmpty;
+    final toolbar = CatalogToolbar(
+      controller: _filterCtrl,
+      focusNode: _filterFocusNode,
+      board: showAllStarred ? null : board,
+      viewMode: viewMode,
+      onRefresh: refresh,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CatalogToolbar(
-          controller: _filterCtrl,
-          focusNode: _filterFocusNode,
-          board: showAllStarred ? null : board,
-          viewMode: viewMode,
-          onRefresh: refresh,
-        ),
+        if (!foldTools) toolbar,
         CatalogBoardTabs(
           board: board,
           showBoards: widget.showBoardTabs,
           onSelected: widget.onBoardSelected,
+          trailing: foldTools
+              ? IconButton(
+                  isSelected: showTools,
+                  icon: const Icon(Icons.tune_rounded, size: 22),
+                  tooltip: showTools
+                      ? 'Close filter and layout'
+                      : 'Filter and layout',
+                  onPressed: () {
+                    setState(() => _toolsOpen = !showTools);
+                    if (showTools) {
+                      ref.read(filterProvider.notifier).state = '';
+                    }
+                  },
+                )
+              : null,
         ),
+        if (foldTools && showTools) toolbar,
         if (!showAllStarred && usePaged && board != null)
           CatalogPageBar(board: boardKeyOf(board), pageCount: board.pages),
         if (showAllStarred &&

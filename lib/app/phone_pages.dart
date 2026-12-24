@@ -234,6 +234,7 @@ class _FeedPageState extends ConsumerState<FeedPage> with _RememberedPage {
         child: widget.tab == AppTab.home
             ? HomeFeed(
                 board: board,
+                foldTools: true,
                 onBoardSelected: () =>
                     _goToPickedBoard(context, ref, AppTab.home),
                 onThreadSelected: openThread,
