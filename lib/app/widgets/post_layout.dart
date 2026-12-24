@@ -317,9 +317,10 @@ class _Count extends StatelessWidget {
 
 /// `· 3h` after a name. Hold or point at it for the full date.
 class PostAge extends StatelessWidget {
-  const PostAge(this.time, {super.key});
+  const PostAge(this.time, {super.key, this.style});
 
   final DateTime time;
+  final TextStyle? style;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -328,7 +329,7 @@ class PostAge extends StatelessWidget {
       '· ${formatShortAge(time)}',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+      style: (style ?? Theme.of(context).textTheme.bodySmall)?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     ),

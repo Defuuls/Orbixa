@@ -55,6 +55,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
 
   late final PageController _pageController;
   late final TransformationController _transformationController;
+  late List<Attachment> _attachments = widget.attachments;
   late int _currentIndex;
   bool _showChrome = true;
   bool _showGridOverview = false;
@@ -72,9 +73,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.attachments.isEmpty
+    _currentIndex = _attachments.isEmpty
         ? 0
-        : widget.initialIndex.clamp(0, widget.attachments.length - 1);
+        : widget.initialIndex.clamp(0, _attachments.length - 1);
     _pageController = PageController(initialPage: _currentIndex);
     _transformationController = TransformationController();
     _transformationController.addListener(_onTransformChanged);
@@ -91,9 +92,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.attachments.isNotEmpty) {
+    if (_attachments.isNotEmpty) {
       _preloadAdjacent(_currentIndex);
-      unawaited(_extractAmbientColors(widget.attachments[_currentIndex]));
+      unawaited(_extractAmbientColors(_attachments[_currentIndex]));
     }
   }
 
@@ -176,8 +177,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   void _preloadAdjacent(int index) {
     for (final offset in [-1, 1]) {
       final target = index + offset;
-      if (target >= 0 && target < widget.attachments.length) {
-        final att = widget.attachments[target];
+      if (target >= 0 && target < _attachments.length) {
+        final att = _attachments[target];
         if (att.mediaKind == MediaKind.video) {
           OrbixaVideoPlayer.prewarm(att.mediaUrl);
         } else if (att.mediaKind == MediaKind.image) {
@@ -229,7 +230,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   }
 
   void _advanceToNextVideo() {
-    final next = nextVideoIndex(widget.attachments, _currentIndex);
+    final next = nextVideoIndex(_attachments, _currentIndex);
     if (next == null || !_pageController.hasClients) return;
     unawaited(
       _pageController.animateToPage(
@@ -241,7 +242,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   }
 
   void _jumpToMedia(int index) {
-    final target = index.clamp(0, widget.attachments.length - 1);
+    final target = index.clamp(0, _attachments.length - 1);
     _transformationController.value = Matrix4.identity();
     setState(() {
       _currentIndex = target;
@@ -252,7 +253,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       _pageController.jumpToPage(target);
     }
     _preloadAdjacent(target);
-    widget.onAttachmentChanged?.call(widget.attachments[target]);
+    widget.onAttachmentChanged?.call(_attachments[target]);
   }
 
   /// True when Thumbnails-Only on Cellular is serving the board thumb instead
@@ -424,7 +425,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   Widget _buildOverflowMenu(BuildContext context, Attachment current) {
     final pinned = ref.watch(pinnedMediaProvider);
     final isPinned = pinned?.scopedId == current.scopedId;
-    final many = widget.attachments.length > 1;
+    final many = _attachments.length > 1;
     final actions = <(String, IconData, String, VoidCallback?)>[
       if (many)
         (
@@ -447,9 +448,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           'next',
           Icons.keyboard_arrow_down_rounded,
           'Next Media',
-          _currentIndex < widget.attachments.length - 1
-              ? () => _stepMedia(1)
-              : null,
+          _currentIndex < _attachments.length - 1 ? () => _stepMedia(1) : null,
         ),
       (
         'pin',
@@ -461,18 +460,18 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
               : current;
         },
       ),
-      if (widget.attachments.length >= 2)
+      if (_attachments.length >= 2)
         (
           'compare',
           Icons.compare_rounded,
           'Compare Diff',
           () {
-            final nextIdx = (_currentIndex + 1) % widget.attachments.length;
+            final nextIdx = (_currentIndex + 1) % _attachments.length;
             Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => MediaDiffViewerScreen(
                   left: current,
-                  right: widget.attachments[nextIdx],
+                  right: _attachments[nextIdx],
                 ),
               ),
             );
@@ -539,7 +538,22 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.attachments.isEmpty) {
+    final activeThread = ref.watch(selectedThreadSummaryProvider);
+    if (widget.attachments.length == 1 &&
+        activeThread != null &&
+        activeThread.imageCount > 1) {
+      final loaded = ref
+          .watch(threadProvider(threadKeyOf(activeThread)))
+          .asData
+          ?.value;
+      if (loaded != null) {
+        final full = loaded.posts.expand((p) => p.attachments).toList();
+        if (full.length > _attachments.length) {
+          _attachments = full;
+        }
+      }
+    }
+    if (_attachments.isEmpty) {
       return Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(title: const Text('Media Viewer')),
@@ -551,7 +565,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       );
     }
 
-    final current = widget.attachments[_currentIndex];
+    final current = _attachments[_currentIndex];
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -576,7 +590,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           }
         },
         const SingleActivator(LogicalKeyboardKey.arrowDown): () {
-          if (_currentIndex < widget.attachments.length - 1 &&
+          if (_currentIndex < _attachments.length - 1 &&
               _pageController.hasClients) {
             unawaited(
               _pageController.nextPage(
@@ -587,7 +601,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
           }
         },
         const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-          if (_currentIndex < widget.attachments.length - 1 &&
+          if (_currentIndex < _attachments.length - 1 &&
               _pageController.hasClients) {
             unawaited(
               _pageController.nextPage(
@@ -638,7 +652,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                             unawaited(Navigator.of(context).maybePop());
                             return true;
                           }
-                          if (_currentIndex == widget.attachments.length - 1 &&
+                          if (_currentIndex == _attachments.length - 1 &&
                               !_isZoomed &&
                               notification.overscroll > 48) {
                             _showMetadata(context, current);
@@ -691,7 +705,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 physics: _isZoomed
                                     ? const NeverScrollableScrollPhysics()
                                     : const PageScrollPhysics(),
-                                itemCount: widget.attachments.length,
+                                itemCount: _attachments.length,
                                 onPageChanged: (idx) {
                                   _transformationController.value =
                                       Matrix4.identity();
@@ -700,15 +714,14 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                     _isZoomed = false;
                                   });
                                   _preloadAdjacent(idx);
-                                  if (idx >= 0 &&
-                                      idx < widget.attachments.length) {
-                                    final att = widget.attachments[idx];
+                                  if (idx >= 0 && idx < _attachments.length) {
+                                    final att = _attachments[idx];
                                     unawaited(_extractAmbientColors(att));
                                     widget.onAttachmentChanged?.call(att);
                                   }
                                 },
                                 itemBuilder: (context, index) {
-                                  final att = widget.attachments[index];
+                                  final att = _attachments[index];
                                   if (att.mediaKind == MediaKind.video) {
                                     final splooge = ref.watch(
                                       sploogeModeProvider,
@@ -875,23 +888,23 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (widget.attachments.length > 1) ...[
+                                  if (_attachments.length > 1) ...[
                                     SizedBox(
                                       height: 46,
                                       child: ListView.separated(
                                         scrollDirection: Axis.horizontal,
-                                        itemCount: widget.attachments.length,
+                                        itemCount: _attachments.length,
                                         separatorBuilder: (_, _) =>
                                             const SizedBox(width: 6),
                                         itemBuilder: (context, index) {
-                                          final att = widget.attachments[index];
+                                          final att = _attachments[index];
                                           final selected =
                                               index == _currentIndex;
                                           return Semantics(
                                             button: true,
                                             selected: selected,
                                             label:
-                                                'Attachment ${index + 1} of ${widget.attachments.length}',
+                                                'Attachment ${index + 1} of ${_attachments.length}',
                                             child: GestureDetector(
                                               onTap: () => _jumpToMedia(index),
                                               child: Container(
@@ -940,7 +953,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                         children: [
                                           Expanded(
                                             child: Text(
-                                              '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
+                                              '${current.fullFilename} (${_currentIndex + 1}/${_attachments.length})',
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
@@ -1040,9 +1053,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
             ),
-            itemCount: widget.attachments.length,
+            itemCount: _attachments.length,
             itemBuilder: (context, index) {
-              final att = widget.attachments[index];
+              final att = _attachments[index];
               final isSelected = index == _currentIndex;
               return Semantics(
                 button: true,
