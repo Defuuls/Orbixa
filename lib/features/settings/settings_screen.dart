@@ -1674,7 +1674,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: const Text(
                     'Verify and register a custom imageboard base URL',
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _isRegisteringSource
                       ? null
                       : () => showRegisterManualSourceDialog(
@@ -1700,7 +1699,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: Text(
                     '${sources.length} registered source${sources.length == 1 ? '' : 's'}',
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: _isSyncingSources
                       ? null
                       : () async {

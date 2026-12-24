@@ -2,10 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
-import '../../app/app_router.dart';
 import '../../app/library_service.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
@@ -536,47 +534,36 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
           showBoards: widget.showBoardTabs,
           onSelected: widget.onBoardSelected,
           trailing: foldTools
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.playlist_add_rounded, size: 22),
-                      tooltip: 'Starred boards',
-                      onPressed: () =>
-                          GoRouter.maybeOf(context)?.go(AppTab.search.location),
-                    ),
-                    IconButton(
-                      isSelected: showTools,
-                      icon: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          const Icon(Icons.tune_rounded, size: 22),
-                          if (filter.isNotEmpty)
-                            Positioned(
-                              right: -2,
-                              top: -2,
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: OrbixaTheme.accentBlue,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
+              ? IconButton(
+                  isSelected: showTools,
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      const Icon(Icons.tune_rounded, size: 22),
+                      if (filter.isNotEmpty)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: OrbixaTheme.accentBlue,
+                              shape: BoxShape.circle,
                             ),
-                        ],
-                      ),
-                      tooltip: showTools
-                          ? 'Close filter and layout'
-                          : 'Filter and layout',
-                      onPressed: () {
-                        setState(() => _toolsOpen = !showTools);
-                        if (showTools) {
-                          ref.read(filterProvider.notifier).state = '';
-                        }
-                      },
-                    ),
-                  ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  tooltip: showTools
+                      ? 'Close filter and layout'
+                      : 'Filter and layout',
+                  onPressed: () {
+                    setState(() => _toolsOpen = !showTools);
+                    if (showTools) {
+                      ref.read(filterProvider.notifier).state = '';
+                    }
+                  },
                 )
               : null,
         ),
