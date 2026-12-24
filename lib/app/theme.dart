@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'orbixa_icons.dart';
 
-/// Dark is true black. Light is crisp white. Accent is X blue.
+/// Dark is true black. Light is crisp white. Accent is sky blue.
 enum OrbixaThemeMode {
   system('Device', 'Follows your device', ThemeMode.system),
   dark('Dark', 'Black', ThemeMode.dark),
@@ -74,7 +74,7 @@ class OrbixaThemeColors extends ThemeExtension<OrbixaThemeColors> {
   }
 }
 
-/// X-mapped reader palettes. iOS paints chrome with [OrbixaChrome].
+/// High-contrast reader palettes. iOS paints chrome with [OrbixaChrome].
 class OrbixaTheme {
   static const Color accentBlue = Color(0xFF1D9BF0);
   static const Color accentBlueDeep = Color(0xFF1A8CD8);

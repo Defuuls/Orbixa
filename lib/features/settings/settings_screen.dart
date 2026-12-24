@@ -1917,7 +1917,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: Theme(
-          // Groups are flat rows, the way X shows them.
+          // Groups are flat hairline rows.
           data: Theme.of(context).copyWith(
             cardTheme: const CardThemeData(
               color: Colors.transparent,
