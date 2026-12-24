@@ -70,7 +70,7 @@ class _ThreadStatusBadge extends StatelessWidget {
 }
 
 /// A thread in a feed: its board, title, first lines, picture and counts.
-class TimelineThreadRow extends StatelessWidget {
+class TimelineThreadRow extends ConsumerWidget {
   const TimelineThreadRow({
     super.key,
     required this.thread,
@@ -101,7 +101,9 @@ class TimelineThreadRow extends StatelessWidget {
   final VoidCallback onHide;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final compact = ref.watch(postSpacingModeProvider) == 'compact';
+    final readingScale = ref.watch(readingTextScaleProvider);
     final colors = Theme.of(context).colorScheme;
     final mediaUrl = attachment?.mediaUrl;
     final thumbnailUrl = attachment?.thumbnailUrl;
@@ -182,7 +184,6 @@ class TimelineThreadRow extends StatelessWidget {
                   height: frameHeight,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colors.outlineVariant),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
@@ -190,39 +191,42 @@ class TimelineThreadRow extends StatelessWidget {
                     children: [
                       image,
                       if (isVideo)
-                        const Positioned(
-                          left: 10,
-                          bottom: 10,
-                          child: DecoratedBox(
+                        Center(
+                          child: Container(
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(
-                              color: Color(0xB3000000),
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(6),
-                              ),
+                              color: Colors.black.withValues(alpha: 0.68),
+                              shape: BoxShape.circle,
                             ),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.play_arrow_rounded,
-                                    size: 14,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'Video',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 28,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      if (thread.imageCount > 1)
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '+${thread.imageCount - 1}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
                           ),
@@ -234,6 +238,63 @@ class TimelineThreadRow extends StatelessWidget {
             },
           );
         },
+      );
+    }
+
+    final titleText = thread.displayTitle.trim();
+    final commentText = thread.opPost.commentText.trim();
+    final hasSeparateComment =
+        commentText.isNotEmpty && commentText != titleText;
+    final bodyStyle = Theme.of(context).textTheme.bodyMedium;
+
+    final hasHistory = ref
+        .watch(historyProvider)
+        .any(
+          (h) => h.id == thread.scopedId && (h.lastReadPostId ?? '').isNotEmpty,
+        );
+    var unreadReplies = 0;
+    if (hasHistory) {
+      final cached = ref
+          .read(databaseProvider)
+          .getCachedThread(thread.sourceId, thread.boardId, thread.threadId);
+      if (cached != null) {
+        final readReplies = (cached.posts.length - 1).clamp(0, 999999).toInt();
+        if (thread.replyCount > readReplies) {
+          unreadReplies = thread.replyCount - readReplies;
+        }
+      }
+    }
+
+    Widget postBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (titleText.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          LinkifiedText(
+            titleText,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            highlightKeywords: highlightKeywords,
+            style: bodyStyle,
+          ),
+        ],
+        if (hasSeparateComment)
+          _ClampedPostText(
+            text: commentText,
+            maxLines: fullHeightMedia ? 4 : 3,
+            highlightKeywords: highlightKeywords,
+          ),
+      ],
+    );
+    if (readingScale != 1.0) {
+      postBody = MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(
+            MediaQuery.textScalerOf(context).scale(1.0) * readingScale,
+          ),
+        ),
+        child: postBody,
       );
     }
 
@@ -251,29 +312,21 @@ class TimelineThreadRow extends StatelessWidget {
               sourceId: thread.sourceId,
               boardId: thread.boardId,
             ),
-            header: _header(context, lastPostAt),
+            header: _header(context, lastPostAt, unreadReplies: unreadReplies),
+            compact: compact,
             actions: PostActionBar(
               replies: thread.replyCount,
               media: thread.imageCount,
+              mediaTooltip: 'Open thread',
+              onMedia: onTap,
               isBookmarked: isBookmarked,
               onBookmark: onToggleBookmark,
               onShare: onShare,
             ),
             children: [
-              if (thread.opPost.commentText.isNotEmpty &&
-                  thread.opPost.commentText.trim() !=
-                      thread.displayTitle.trim()) ...[
-                const SizedBox(height: 2),
-                LinkifiedText(
-                  thread.opPost.commentText,
-                  maxLines: fullHeightMedia ? 5 : 3,
-                  overflow: TextOverflow.ellipsis,
-                  highlightKeywords: highlightKeywords,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
+              if (titleText.isNotEmpty || hasSeparateComment) postBody,
               if (mediaSection != null) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: compact ? 6 : 10),
                 mediaSection,
               ],
             ],
@@ -283,39 +336,34 @@ class TimelineThreadRow extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context, DateTime lastPostAt) {
-    final title = Text(
-      thread.displayTitle,
-      semanticsLabel: '/${thread.boardId}/ ${thread.displayTitle}',
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: Theme.of(context).colorScheme.onSurface,
-        height: 1.25,
-      ),
+  Widget _header(
+    BuildContext context,
+    DateTime lastPostAt, {
+    int unreadReplies = 0,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final metaStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
     );
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final age = PostAge(lastPostAt);
-              final isTight =
-                  constraints.maxWidth <
-                  MediaQuery.textScalerOf(context).scale(120);
-              return isTight
-                  ? Wrap(spacing: 6, children: [title, age])
-                  : Row(
-                      children: [
-                        Flexible(child: title),
-                        const SizedBox(width: 6),
-                        age,
-                      ],
-                    );
-            },
+          child: Row(
+            children: [
+              Text('/${thread.boardId}/ ', style: metaStyle),
+              Flexible(child: PostAge(lastPostAt)),
+              if (unreadReplies > 0) ...[
+                const SizedBox(width: 6),
+                Text(
+                  '· $unreadReplies new',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         PostMenuButton(
@@ -325,6 +373,59 @@ class TimelineThreadRow extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _ClampedPostText extends StatelessWidget {
+  const _ClampedPostText({
+    required this.text,
+    required this.maxLines,
+    required this.highlightKeywords,
+  });
+
+  final String text;
+  final int maxLines;
+  final List<String> highlightKeywords;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: maxLines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final truncated = painter.didExceedMaxLines;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LinkifiedText(
+              text,
+              maxLines: maxLines,
+              overflow: TextOverflow.ellipsis,
+              highlightKeywords: highlightKeywords,
+              style: style,
+            ),
+            if (truncated)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Show more',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

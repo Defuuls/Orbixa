@@ -581,10 +581,11 @@ class OrbixaChrome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isLight = colors.brightness == Brightness.light;
     final box = DecoratedBox(
       decoration: BoxDecoration(
         color: frosted
-            ? colors.surface.withValues(alpha: 0.94)
+            ? colors.surface.withValues(alpha: isLight ? 0.92 : 0.94)
             : colors.surface,
         borderRadius: radius,
         border: border ?? Border(top: BorderSide(color: colors.outlineVariant)),

@@ -24,6 +24,7 @@ class ThreadHeader extends ConsumerWidget {
     required this.onToggleMediaOnly,
     required this.newReplyCount,
     required this.onShowNewReplies,
+    this.onRetryPictures,
     this.showTitle = true,
   });
 
@@ -48,6 +49,7 @@ class ThreadHeader extends ConsumerWidget {
   /// summary where there is little room, so it covers no post and moves none.
   final int newReplyCount;
   final VoidCallback onShowNewReplies;
+  final VoidCallback? onRetryPictures;
 
   /// Whether the title shows here. A phone page has it in the bar above.
   final bool showTitle;
@@ -102,6 +104,7 @@ class ThreadHeader extends ConsumerWidget {
     }
 
     final metaParts = <String>[
+      '/${thread.boardId}/',
       '${thread.posts.length} posts',
       '${attachments.length} media',
     ];
@@ -115,11 +118,15 @@ class ThreadHeader extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (showTitle)
-          Text(
-            thread.displayTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => ref.read(threadHeaderTapProvider.notifier).state++,
+            child: Text(
+              thread.displayTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
         Text(
           [
@@ -186,6 +193,12 @@ class ThreadHeader extends ConsumerWidget {
       icon: const Icon(Icons.more_horiz_rounded, size: 22),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
+        CheckedPopupMenuItem<VoidCallback>(
+          value: onToggleMediaOnly,
+          checked: mediaOnly,
+          child: const Text('Media only'),
+        ),
+        const PopupMenuDivider(),
         item(
           offlineOnly
               ? 'Refresh unavailable in Offline Mode'
@@ -228,6 +241,8 @@ class ThreadHeader extends ConsumerWidget {
           downloadAll,
           enabled: attachments.isNotEmpty,
         ),
+        if (onRetryPictures != null && attachments.isNotEmpty)
+          item('Retry pictures', onRetryPictures!),
       ],
     );
 

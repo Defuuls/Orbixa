@@ -64,7 +64,7 @@ void main() {
   void expectIndexed() {
     final raw = sqlite3.open(path);
     addTearDown(raw.dispose);
-    expect(raw.select('PRAGMA user_version;').single.values.single, 5);
+    expect(raw.select('PRAGMA user_version;').single.values.single, 6);
     expect(
       _lookupPlan(raw, 'attachments'),
       contains('idx_attachments_attachment'),

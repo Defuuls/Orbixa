@@ -9,7 +9,9 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/format.dart';
+import '../../app/post_actions.dart';
 import '../../app/providers.dart';
+import '../../app/theme.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/networking/app_http_client.dart';
 import '../../platform/platform_bridge.dart';
@@ -881,37 +883,146 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   if (widget.attachments.length > 1) ...[
-                                    _buildScrubber(),
-                                    const SizedBox(height: 10),
+                                    SizedBox(
+                                      height: 44,
+                                      child: ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: widget.attachments.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(width: 6),
+                                        itemBuilder: (context, index) {
+                                          final att = widget.attachments[index];
+                                          final selected =
+                                              index == _currentIndex;
+                                          final url =
+                                              att.thumbnailUrl ?? att.mediaUrl;
+                                          return Semantics(
+                                            button: true,
+                                            selected: selected,
+                                            label:
+                                                'Attachment ${index + 1} of ${widget.attachments.length}',
+                                            child: GestureDetector(
+                                              onTap: () => _jumpToMedia(index),
+                                              child: Container(
+                                                width: 44,
+                                                height: 44,
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                    color: selected
+                                                        ? OrbixaTheme.accentBlue
+                                                        : Colors.white24,
+                                                    width: selected ? 2 : 1,
+                                                  ),
+                                                ),
+                                                clipBehavior: Clip.antiAlias,
+                                                child: OrbixaCachedImage(
+                                                  url: url,
+                                                  fit: BoxFit.cover,
+                                                  blurInStealth: false,
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
                                   ],
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            fontFeatures: [
-                                              FontFeature.tabularFigures(),
-                                            ],
+                                  Builder(
+                                    builder: (context) {
+                                      final activeThread = ref.watch(
+                                        selectedThreadSummaryProvider,
+                                      );
+                                      final isBookmarked =
+                                          activeThread != null &&
+                                          ref
+                                              .watch(favoritesListProvider)
+                                              .any(
+                                                (f) =>
+                                                    f.id ==
+                                                    activeThread.scopedId,
+                                              );
+                                      final shareLink = activeThread == null
+                                          ? null
+                                          : ref
+                                                .watch(threadLinksProvider)
+                                                .of(activeThread);
+                                      return Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${current.fullFilename} (${_currentIndex + 1}/${widget.attachments.length})',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                                fontFeatures: [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.download_rounded,
-                                          color: Colors.white,
-                                          size: 22,
-                                        ),
-                                        tooltip: 'Download',
-                                        onPressed: () =>
-                                            _downloadCurrent(current),
-                                      ),
-                                    ],
+                                          if (activeThread != null) ...[
+                                            IconButton(
+                                              icon: Icon(
+                                                isBookmarked
+                                                    ? Icons.bookmark_rounded
+                                                    : Icons
+                                                          .bookmark_border_rounded,
+                                                color: isBookmarked
+                                                    ? OrbixaTheme.accentBlue
+                                                    : Colors.white,
+                                                size: 20,
+                                              ),
+                                              tooltip: 'Bookmark',
+                                              onPressed: () => toggleBookmark(
+                                                context,
+                                                ref,
+                                                activeThread,
+                                              ),
+                                            ),
+                                            if (shareLink != null)
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.ios_share_rounded,
+                                                  color: Colors.white,
+                                                  size: 20,
+                                                ),
+                                                tooltip: 'Share link',
+                                                onPressed: () => sharePostLink(
+                                                  context,
+                                                  ref,
+                                                  shareLink,
+                                                ),
+                                              ),
+                                          ],
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.save_alt_rounded,
+                                              color: Colors.white,
+                                              size: 20,
+                                            ),
+                                            tooltip: 'Save to Folder',
+                                            onPressed: () =>
+                                                _saveCurrentToFolder(current),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.download_rounded,
+                                              color: Colors.white,
+                                              size: 20,
+                                            ),
+                                            tooltip: 'Download',
+                                            onPressed: () =>
+                                                _downloadCurrent(current),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
                                 ],
                               ),
@@ -925,84 +1036,6 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
             );
           },
         ),
-      ),
-    );
-  }
-
-  Widget _buildScrubber() {
-    final total = widget.attachments.length;
-    final fraction = total > 1 ? _currentIndex / (total - 1) : 1.0;
-
-    void scrubToDx(double localDx, double maxWidth) {
-      if (total <= 1 || maxWidth <= 0) return;
-      final ratio = (localDx / maxWidth).clamp(0.0, 1.0);
-      final target = (ratio * (total - 1)).round().clamp(0, total - 1);
-      if (target != _currentIndex) {
-        _jumpToMedia(target);
-      }
-    }
-
-    return Semantics(
-      slider: true,
-      label: 'Media scrubber',
-      value: '${_currentIndex + 1} of $total',
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final thumbLeft = ((width - 10) * fraction).clamp(
-            0.0,
-            (width - 10).clamp(0.0, double.infinity),
-          );
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (details) => scrubToDx(details.localPosition.dx, width),
-            onHorizontalDragUpdate: (details) =>
-                scrubToDx(details.localPosition.dx, width),
-            child: SizedBox(
-              height: 20,
-              child: Stack(
-                alignment: Alignment.centerLeft,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: SizedBox(
-                      height: 3,
-                      width: double.infinity,
-                      child: Stack(
-                        children: [
-                          ColoredBox(
-                            color: Colors.white.withValues(alpha: 0.24),
-                            child: const SizedBox.expand(),
-                          ),
-                          FractionallySizedBox(
-                            widthFactor: total > 1
-                                ? (_currentIndex + 1) / total
-                                : 1.0,
-                            child: const ColoredBox(
-                              color: Colors.white,
-                              child: SizedBox.expand(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: thumbLeft,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       ),
     );
   }

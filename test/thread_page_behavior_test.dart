@@ -136,8 +136,8 @@ void main() {
   group('header', () {
     testWidgets('sums up the thread', (tester) async {
       await open(tester, _chain);
-      expect(find.text('4 posts · 1 media · Live'), findsOneWidget);
-      expect(find.text('3 Replies', findRichText: true), findsOneWidget);
+      expect(find.text('/g/ · 4 posts · 1 media · Live'), findsOneWidget);
+      expect(find.byTooltip('Isolate reply chain'), findsWidgets);
     });
 
     testWidgets('the bookmark saves and removes the thread', (tester) async {
@@ -362,6 +362,8 @@ void main() {
 
       tapQuoteLink(tester, '>>100', comment('Last word'));
       await settle(tester);
+      await tester.tap(find.text('Jump to post'));
+      await settle(tester);
       expect(body('What are you running?').hitTestable(), findsOneWidget);
     });
 
@@ -369,7 +371,7 @@ void main() {
       tester,
     ) async {
       await open(tester, _chain);
-      await tester.tap(find.text('>>101').first);
+      tapQuoteLink(tester, '>>101', comment('Which model?'));
       await settle(tester);
       expect(find.text('Anonymous • No.101'), findsOneWidget);
 
@@ -385,30 +387,32 @@ void main() {
 
     testWidgets('a phone preview can jump to its post', (tester) async {
       await open(tester, _long);
-      await tester.tap(find.text('>>160'));
+      await threadTool(tester, 'Jump to Bottom');
+      tapQuoteLink(tester, '>>100', comment('Last word'));
       await settle(tester);
       await tester.tap(find.text('Jump to post'));
       await settle(tester);
-      expect(find.text('Anonymous • No.160'), findsNothing);
-      expect(body('Last word').hitTestable(), findsOneWidget);
+      expect(find.text('Anonymous • No.100'), findsNothing);
+      expect(body('What are you running?').hitTestable(), findsOneWidget);
     });
 
     testWidgets('on a wide window, the preview is a dialog', (tester) async {
       await open(tester, _long, size: const Size(1000, 800));
-      await tester.tap(find.text('>>160'));
+      await threadTool(tester, 'Jump to Bottom');
+      tapQuoteLink(tester, '>>100', comment('Last word'));
       await settle(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.text('Anonymous • No.160'), findsOneWidget);
+      expect(find.text('Anonymous • No.100'), findsOneWidget);
 
       await tester.tap(find.text('Close'));
       await settle(tester);
       expect(find.byType(AlertDialog), findsNothing);
 
-      await tester.tap(find.text('>>160'));
+      tapQuoteLink(tester, '>>100', comment('Last word'));
       await settle(tester);
       await tester.tap(find.text('Jump to post'));
       await settle(tester);
-      expect(body('Last word').hitTestable(), findsOneWidget);
+      expect(body('What are you running?').hitTestable(), findsOneWidget);
     });
 
     testWidgets('a quote of a missing post is not a link', (tester) async {
@@ -419,9 +423,16 @@ void main() {
           _post(101, '>>99\nGone', replyTo: [99]),
         ]),
       );
-      await tester.tap(find.text('>>99'));
-      await settle(tester);
-      expect(find.text('Jump to post'), findsNothing);
+      TapGestureRecognizer? link;
+      tester.widget<SelectableText>(comment('Gone')).textSpan!.visitChildren((
+        span,
+      ) {
+        if (span is TextSpan && span.text == '>>99') {
+          link = span.recognizer as TapGestureRecognizer?;
+        }
+        return link == null;
+      });
+      expect(link, isNull);
     });
   });
 

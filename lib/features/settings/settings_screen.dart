@@ -162,8 +162,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           'Orbixa',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        const Text(
-                          'Universal Read-Only Imageboard Browser & Media Archiver',
+                        Text(
+                          'Read-only imageboard reader',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ),
@@ -440,6 +448,57 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         },
                       );
                     }).toList(),
+                  ),
+                  const Divider(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Reading Text Size',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        '${(ref.watch(readingTextScaleProvider) * 100).round()}%',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Slider(
+                    value: ref
+                        .watch(readingTextScaleProvider)
+                        .clamp(0.85, 1.35),
+                    min: 0.85,
+                    max: 1.35,
+                    divisions: 10,
+                    label:
+                        '${(ref.watch(readingTextScaleProvider) * 100).round()}%',
+                    onChanged: (v) =>
+                        ref.read(readingTextScaleProvider.notifier).state = v,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Post Spacing',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(
+                        value: 'comfortable',
+                        label: Text('Comfortable'),
+                      ),
+                      ButtonSegment(value: 'compact', label: Text('Compact')),
+                    ],
+                    selected: {ref.watch(postSpacingModeProvider)},
+                    onSelectionChanged: (s) {
+                      if (s.isNotEmpty) {
+                        ref.read(postSpacingModeProvider.notifier).state =
+                            s.first;
+                      }
+                    },
                   ),
                 ],
               ),

@@ -573,7 +573,6 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
 
   @override
   Widget build(BuildContext context) {
-    final registry = ref.watch(videoPlaybackRegistryProvider);
     final thumb = widget.attachment.thumbnailUrl;
 
     final Widget content;
@@ -680,9 +679,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          isLoading
-                              ? 'Loading ${registry.nativeBackendName}...'
-                              : 'Tap to play (${registry.nativeBackendName})',
+                          isLoading ? 'Loading...' : 'Tap to play',
                           style: const TextStyle(
                             color: Colors.white54,
                             fontSize: 12,

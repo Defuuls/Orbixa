@@ -431,6 +431,7 @@ class BrowsingHistory {
     required this.title,
     required this.visitedAt,
     this.lastReadPostId,
+    this.thumbnailUrl,
   });
 
   final String id;
@@ -440,6 +441,7 @@ class BrowsingHistory {
   final String title;
   final DateTime visitedAt;
   final String? lastReadPostId;
+  final String? thumbnailUrl;
 }
 
 /// Installed plugin metadata.

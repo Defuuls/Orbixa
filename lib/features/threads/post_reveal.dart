@@ -71,13 +71,18 @@ Future<bool> revealRow({
           : controller.position.viewportDimension;
 
       final isBelow = target > last;
+      final boost = attempt >= 6 ? (attempt - 4).toDouble() : 1.0;
       double guess;
       if (isBelow) {
         before = bottom;
-        guess = bottom + (target - last) * rowExtent;
+        final step =
+            (target - last) * rowExtent * (after.isInfinite ? boost : 1.0);
+        guess = bottom + step;
       } else {
         after = top;
-        guess = top - (first - target) * rowExtent;
+        final step =
+            (first - target) * rowExtent * (before.isInfinite ? boost : 1.0);
+        guess = top - step;
       }
       // Rows can turn out taller than guessed, which moves the ones below.
       if (before >= after) {

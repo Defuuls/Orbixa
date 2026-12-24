@@ -300,10 +300,7 @@ void main() {
       expect(openingPost(100), findsOneWidget);
       // The header and the next launch follow the tab on the screen.
       expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Thread 100'),
-        ),
+        find.descendant(of: find.byType(AppBar), matching: find.text('Post')),
         findsOneWidget,
       );
       expect(
@@ -363,7 +360,7 @@ void main() {
 
     testWidgets('a feed opened from Search has no board tabs', (tester) async {
       await open(tester, at: '/search/board/fourchan/g', starred: const [_v]);
-      expect(find.text('All Starred (1)'), findsNothing);
+      expect(find.text('All'), findsNothing);
     });
 
     testWidgets('a bookmark opens above Saved', (tester) async {
@@ -428,7 +425,7 @@ void main() {
       expect(location(tester), '/board/fourchan/v');
       expect(find.text('Thread 7100'), findsOneWidget);
       expect(find.byType(CatalogPane, skipOffstage: false), findsOneWidget);
-      await tapText(tester, 'All Starred (2)');
+      await tapText(tester, 'All');
       expect(location(tester), '/starred');
       await tapText(tester, '/v/');
       await back(tester);
@@ -490,8 +487,8 @@ void main() {
       await open(tester);
       expect(find.byTooltip('Offline Mode: On'), findsNothing);
       await openDrawer(tester);
-      await tapText(tester, 'Offline Mode');
-      await tapText(tester, 'Stealth Privacy Mode');
+      await tapText(tester, 'Offline');
+      await tapText(tester, 'Stealth');
       expect(container.read(offlineOnlyProvider), isTrue);
       expect(container.read(stealthPrivacyModeProvider), isTrue);
       await back(tester);
@@ -570,7 +567,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.getTopLeft(filter).dy,
-        greaterThan(tester.getBottomLeft(find.text('All Starred (2)')).dy),
+        greaterThan(tester.getBottomLeft(find.text('All')).dy),
       );
       expect(find.byTooltip('Refresh'), findsOneWidget);
       await tester.tap(find.byTooltip('Close filter and layout'));
@@ -630,7 +627,7 @@ void main() {
       await tester.tap(done);
       await tester.pumpAndSettle();
       expect(find.byType(CatalogPane), findsOneWidget);
-      expect(find.text('All Starred (2)'), findsOneWidget);
+      expect(find.text('All'), findsOneWidget);
     });
 
     testWidgets('comes back when the last star is removed', (tester) async {

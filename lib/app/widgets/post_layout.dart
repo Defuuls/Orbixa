@@ -13,6 +13,7 @@ class PostLayout extends StatelessWidget {
     required this.children,
     this.actions,
     this.isWide = false,
+    this.compact = false,
   });
 
   /// Small line above the post, such as "Sticky".
@@ -28,15 +29,20 @@ class PostLayout extends StatelessWidget {
   /// that a thread is about.
   final bool isWide;
 
+  /// Tighter vertical padding for compact reading density.
+  final bool compact;
+
   static const double _gap = 12;
 
   @override
   Widget build(BuildContext context) {
     final note = this.note;
     final body = [...children, ?actions];
+    final topPad = compact ? 8.0 : 12.0;
+    final bottomPad = actions == null ? topPad : 2.0;
     return Padding(
       // Buttons in the action bar bring their own space below.
-      padding: EdgeInsets.fromLTRB(16, 12, 16, actions == null ? 12 : 2),
+      padding: EdgeInsets.fromLTRB(16, topPad, 16, bottomPad),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -86,6 +92,8 @@ class PostActionBar extends StatelessWidget {
     this.onReplies,
     this.isShowingReplies = false,
     this.media,
+    this.mediaTooltip,
+    this.onMedia,
     this.isBookmarked = false,
     this.onBookmark,
     this.onShare,
@@ -98,102 +106,111 @@ class PostActionBar extends StatelessWidget {
   final VoidCallback? onReplies;
   final bool isShowingReplies;
   final int? media;
+  final String? mediaTooltip;
+  final VoidCallback? onMedia;
   final bool isBookmarked;
   final VoidCallback? onBookmark;
   final VoidCallback? onShare;
 
   /// Whether there is anything to show.
   bool get isEmpty =>
-      replies == null && media == null && onBookmark == null && onShare == null;
+      replies == null &&
+      (media == null || media == 0) &&
+      onBookmark == null &&
+      onShare == null;
 
   static const double _height = 40;
-
-  /// Keeps the counts in line from one post to the next.
-  static const double _countWidth = 76;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final replies = this.replies;
-    final media = this.media;
+    final media = (this.media != null && this.media! > 0) ? this.media : null;
     return SizedBox(
       height: _height,
-      child: Row(
-        children: [
-          Expanded(
-            // Cuts the counts off rather than overflowing in a narrow pane.
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              physics: const NeverScrollableScrollPhysics(),
-              child: Row(
-                children: [
-                  _slot(
-                    replies == null
-                        ? null
-                        : _Count(
-                            icon: Icons.chat_bubble_outline_rounded,
-                            count: replies,
-                            label: replies == 1 ? 'reply' : 'replies',
-                            tooltip: repliesTooltip,
-                            color: isShowingReplies
-                                ? colors.primary
-                                : colors.onSurfaceVariant,
-                            onTap: onReplies,
-                          ),
-                  ),
-                  _slot(
-                    media == null
-                        ? null
-                        : _Count(
-                            icon: Icons.image_outlined,
-                            count: media,
-                            label: 'media',
-                            color: colors.onSurfaceVariant,
-                          ),
-                  ),
-                ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final itemCount =
+              (replies != null ? 1 : 0) +
+              (media != null ? 1 : 0) +
+              (onBookmark != null ? 1 : 0) +
+              (onShare != null ? 1 : 0);
+          if (itemCount == 0) return const SizedBox.shrink();
+          final textScale = MediaQuery.textScalerOf(context).scale(1);
+          final showCount =
+              constraints.maxWidth >= itemCount * 48 && textScale <= 1.6;
+          final buttonSize = constraints.maxWidth < itemCount * _height
+              ? (constraints.maxWidth / itemCount).floorToDouble().clamp(
+                  20.0,
+                  _height,
+                )
+              : _height;
+
+          final items = <Widget>[
+            if (replies != null)
+              _Count(
+                icon: Icons.chat_bubble_outline_rounded,
+                count: replies,
+                label: replies == 1 ? 'reply' : 'replies',
+                tooltip: repliesTooltip,
+                color: isShowingReplies
+                    ? colors.primary
+                    : colors.onSurfaceVariant,
+                showCount: showCount && replies > 0,
+                onTap: onReplies,
               ),
-            ),
-          ),
-          if (onBookmark != null)
-            _button(
-              icon: isBookmarked
-                  ? Icons.bookmark_rounded
-                  : Icons.bookmark_border_rounded,
-              tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
-              color: isBookmarked ? colors.primary : colors.onSurfaceVariant,
-              onPressed: onBookmark!,
-            ),
-          if (onShare != null)
-            _button(
-              icon: Icons.ios_share_rounded,
-              tooltip: 'Share link',
-              color: colors.onSurfaceVariant,
-              onPressed: onShare!,
-            ),
-        ],
+            if (media != null)
+              _Count(
+                icon: Icons.image_outlined,
+                count: media,
+                label: 'media',
+                tooltip: mediaTooltip,
+                color: colors.onSurfaceVariant,
+                showCount: showCount,
+                onTap: onMedia,
+              ),
+            if (onBookmark != null)
+              _button(
+                icon: isBookmarked
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+                tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
+                color: isBookmarked ? colors.primary : colors.onSurfaceVariant,
+                size: buttonSize,
+                onPressed: onBookmark!,
+              ),
+            if (onShare != null)
+              _button(
+                icon: Icons.ios_share_rounded,
+                tooltip: 'Share link',
+                color: colors.onSurfaceVariant,
+                size: buttonSize,
+                onPressed: onShare!,
+              ),
+          ];
+
+          return Row(
+            mainAxisAlignment: items.length > 1
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.start,
+            children: items,
+          );
+        },
       ),
     );
   }
-
-  Widget _slot(Widget? count) => ConstrainedBox(
-    constraints: const BoxConstraints(
-      minWidth: _countWidth,
-      minHeight: _height,
-    ),
-    child: count,
-  );
 
   Widget _button({
     required IconData icon,
     required String tooltip,
     required Color color,
+    required double size,
     required VoidCallback onPressed,
   }) => IconButton(
-    icon: Icon(icon, size: 19, color: color),
+    icon: Icon(icon, size: size < 32 ? 17 : 19, color: color),
     tooltip: tooltip,
     padding: EdgeInsets.zero,
-    constraints: const BoxConstraints.tightFor(width: _height, height: _height),
+    constraints: BoxConstraints.tightFor(width: size, height: _height),
     style: IconButton.styleFrom(
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: const CircleBorder(),
@@ -208,6 +225,7 @@ class _Count extends StatelessWidget {
     required this.count,
     required this.label,
     required this.color,
+    this.showCount = true,
     this.tooltip,
     this.onTap,
   });
@@ -218,6 +236,7 @@ class _Count extends StatelessWidget {
   /// What is counted, for screen readers.
   final String label;
   final Color color;
+  final bool showCount;
   final String? tooltip;
   final VoidCallback? onTap;
 
@@ -226,27 +245,38 @@ class _Count extends StatelessWidget {
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 17, color: color),
-        const SizedBox(width: 5),
-        Text(
-          '$count',
-          semanticsLabel: '$count $label',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: color,
-            fontSize: 13,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        if (showCount)
+          Icon(icon, size: 17, color: color)
+        else
+          Semantics(
+            label: '$count $label',
+            child: Icon(icon, size: 17, color: color),
           ),
-        ),
+        if (showCount) ...[
+          const SizedBox(width: 5),
+          Text(
+            '$count',
+            semanticsLabel: '$count $label',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: color,
+              fontSize: 13,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ],
     );
-    if (onTap == null) return content;
+    if (onTap == null) return Semantics(container: true, child: content);
     return Tooltip(
       message: tooltip ?? '',
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          padding: EdgeInsets.symmetric(
+            horizontal: showCount ? 4 : 2,
+            vertical: 6,
+          ),
           child: content,
         ),
       ),
@@ -269,7 +299,6 @@ class PostAge extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
-        fontSize: 14,
       ),
     ),
   );
@@ -285,7 +314,7 @@ class PostMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 36,
+    width: 28,
     height: 24,
     child: PopupMenuButton<VoidCallback>(
       icon: Icon(
@@ -299,4 +328,27 @@ class PostMenuButton extends StatelessWidget {
       itemBuilder: (_) => items,
     ),
   );
+}
+
+/// Unified floating confirmation bar for reader actions, with optional Undo.
+void showOrbixaSnackBar(
+  BuildContext context,
+  String message, {
+  String? undoLabel,
+  VoidCallback? onUndo,
+}) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        content: Text(message),
+        action: undoLabel != null && onUndo != null
+            ? SnackBarAction(label: undoLabel, onPressed: onUndo)
+            : null,
+      ),
+    );
 }

@@ -2,16 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/app_router.dart';
 import '../../app/library_service.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/apple_status_bar_scroll.dart';
 import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../platform/device_performance.dart';
+import '../../app/theme.dart';
 import '../../app/widgets/cache_status_banner.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../app/widgets/post_layout.dart';
 import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../media/orbixa_cached_image.dart';
@@ -494,6 +498,17 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     ref.listen(catalogFilterFocusRequestProvider, (_, requested) {
       if (requested) _takeFilterFocusSoon();
     });
+    ref.listen(homeScrollToTopProvider, (_, _) {
+      if (_scrollController.hasClients) {
+        unawaited(
+          _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+    });
 
     void refresh() => unawaited(
       _refreshCatalog(showAllStarred: showAllStarred, usePaged: usePaged),
@@ -515,28 +530,56 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!foldTools) toolbar,
         CatalogBoardTabs(
           board: board,
           showBoards: widget.showBoardTabs,
           onSelected: widget.onBoardSelected,
           trailing: foldTools
-              ? IconButton(
-                  isSelected: showTools,
-                  icon: const Icon(Icons.tune_rounded, size: 22),
-                  tooltip: showTools
-                      ? 'Close filter and layout'
-                      : 'Filter and layout',
-                  onPressed: () {
-                    setState(() => _toolsOpen = !showTools);
-                    if (showTools) {
-                      ref.read(filterProvider.notifier).state = '';
-                    }
-                  },
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.playlist_add_rounded, size: 22),
+                      tooltip: 'Starred boards',
+                      onPressed: () =>
+                          GoRouter.maybeOf(context)?.go(AppTab.search.location),
+                    ),
+                    IconButton(
+                      isSelected: showTools,
+                      icon: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(Icons.tune_rounded, size: 22),
+                          if (filter.isNotEmpty)
+                            Positioned(
+                              right: -2,
+                              top: -2,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: OrbixaTheme.accentBlue,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      tooltip: showTools
+                          ? 'Close filter and layout'
+                          : 'Filter and layout',
+                      onPressed: () {
+                        setState(() => _toolsOpen = !showTools);
+                        if (showTools) {
+                          ref.read(filterProvider.notifier).state = '';
+                        }
+                      },
+                    ),
+                  ],
                 )
               : null,
         ),
-        if (foldTools && showTools) toolbar,
+        if (!foldTools || showTools) toolbar,
         if (!showAllStarred && usePaged && board != null)
           CatalogPageBar(board: boardKeyOf(board), pageCount: board.pages),
         if (showAllStarred &&
@@ -684,6 +727,19 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           ...current,
                           thread.scopedId,
                         ];
+                        showOrbixaSnackBar(
+                          context,
+                          'Thread hidden',
+                          undoLabel: 'Undo',
+                          onUndo: () {
+                            ref
+                                .read(hiddenThreadIdsProvider.notifier)
+                                .state = ref
+                                .read(hiddenThreadIdsProvider)
+                                .where((id) => id != thread.scopedId)
+                                .toList();
+                          },
+                        );
                       }
                     }
 

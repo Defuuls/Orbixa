@@ -525,6 +525,62 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
+  Widget _buildDownloadBanner(BuildContext context) {
+    final tasks = ref.watch(downloadsListProvider);
+    final active = tasks
+        .where(
+          (t) =>
+              t.status == DownloadStatus.queued ||
+              t.status == DownloadStatus.downloading,
+        )
+        .toList();
+    if (active.isEmpty) return const SizedBox.shrink();
+    final total = tasks.length;
+    final done = tasks
+        .where((t) => t.status == DownloadStatus.completed)
+        .length;
+    final current = (done + 1).clamp(1, total);
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => _openMediaSection(2),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer,
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Downloading $current of $total',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: colors.onSurface),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Shows which privacy switches are on, and opens the drawer that holds them.
   Widget _buildPhoneStatusButton() {
     final stealth = ref.watch(stealthPrivacyModeProvider);
@@ -575,6 +631,32 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final openThread = _openThread;
     if (openThread == null) {
       final key = _feedBoard;
+      if (key == null && _tab == AppTab.home) {
+        return Semantics(
+          button: true,
+          label: 'Home',
+          child: Tooltip(
+            message: 'Scroll to top',
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => ref.read(homeScrollToTopProvider.notifier).state++,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.asset(
+                    'assets/icons/orbixa_compass_icon.png',
+                    width: 26,
+                    height: 26,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.explore_rounded, size: 24),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
       final board = key == null ? null : ref.watch(boardInfoProvider(key));
       final title = '/${board?.boardId ?? ''}/';
       final subtitle = board != null && board.title.isNotEmpty
@@ -599,19 +681,15 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ],
       );
     }
-    final thread = ref.watch(selectedThreadSummaryProvider);
-    final threadLabel =
-        thread != null &&
-            threadKeyOf(thread) == openThread &&
-            thread.displayTitle.isNotEmpty
-        ? thread.displayTitle
-        : ref.watch(threadProvider(openThread)).value?.displayTitle ??
-              '#${openThread.threadId}';
-    return Text(
-      threadLabel,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.titleMedium,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => ref.read(threadHeaderTapProvider.notifier).state++,
+      child: Text(
+        'Post',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
     );
   }
 
@@ -652,20 +730,32 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             const Divider(height: 1),
             SwitchListTile(
               secondary: const Icon(Icons.visibility_off_outlined),
-              title: const Text('Stealth Privacy Mode'),
+              title: Semantics(
+                label: 'Stealth Privacy Mode',
+                excludeSemantics: true,
+                child: const Text('Stealth'),
+              ),
               value: ref.watch(stealthPrivacyModeProvider),
               onChanged: (on) =>
                   ref.read(stealthPrivacyModeProvider.notifier).state = on,
             ),
             SwitchListTile(
               secondary: const Icon(Icons.shield_outlined),
-              title: const Text('Zero-Trace Ephemeral Mode'),
+              title: Semantics(
+                label: 'Zero-Trace Ephemeral Mode',
+                excludeSemantics: true,
+                child: const Text('Zero-Trace'),
+              ),
               value: ref.watch(ephemeralModeProvider),
               onChanged: _setEphemeral,
             ),
             SwitchListTile(
               secondary: const Icon(Icons.cloud_off_outlined),
-              title: const Text('Offline Mode'),
+              title: Semantics(
+                label: 'Offline Mode',
+                excludeSemantics: true,
+                child: const Text('Offline'),
+              ),
               value: ref.watch(offlineOnlyProvider),
               onChanged: (on) =>
                   ref.read(offlineOnlyProvider.notifier).state = on,
@@ -801,23 +891,39 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               child: SafeArea(
                 top: false,
                 bottom: false,
-                child: Stack(
-                  children: [
-                    Column(
-                      children: [
-                        _buildWhatsNewBanner(context),
-                        Expanded(
-                          child: PhonePagesScope(
-                            visible: true,
-                            mediaSection: _effectiveMediaSubTab,
-                            child: widget.navigationShell,
-                          ),
+                child: Builder(
+                  builder: (context) {
+                    final mq = MediaQuery.of(context);
+                    final barPad = glass && _tab != AppTab.settings
+                        ? 60.0
+                        : 0.0;
+                    return MediaQuery(
+                      data: mq.copyWith(
+                        padding: mq.padding.copyWith(
+                          bottom: mq.padding.bottom + barPad,
                         ),
-                      ],
-                    ),
-                    if (ref.watch(pinnedMediaProvider) case final pinned?)
-                      PinnedMediaPipWindow(attachment: pinned),
-                  ],
+                      ),
+                      child: Stack(
+                        children: [
+                          Column(
+                            children: [
+                              _buildWhatsNewBanner(context),
+                              _buildDownloadBanner(context),
+                              Expanded(
+                                child: PhonePagesScope(
+                                  visible: true,
+                                  mediaSection: _effectiveMediaSubTab,
+                                  child: widget.navigationShell,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (ref.watch(pinnedMediaProvider) case final pinned?)
+                            PinnedMediaPipWindow(attachment: pinned),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
@@ -918,7 +1024,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                               child: Text(
                                 starredBoards[i].title.isEmpty
                                     ? '/${starredBoards[i].boardId}/'
-                                    : starredBoards[i].title,
+                                    : starredBoards[i].title.startsWith(
+                                        '/${starredBoards[i].boardId}/',
+                                      )
+                                    ? starredBoards[i].title
+                                    : '/${starredBoards[i].boardId}/ — ${starredBoards[i].title}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: textTheme.titleSmall?.copyWith(
@@ -1223,6 +1333,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   child: Column(
                     children: [
                       _buildWhatsNewBanner(context),
+                      _buildDownloadBanner(context),
                       Expanded(child: sectionBody),
                     ],
                   ),
@@ -1370,29 +1481,20 @@ class _WideContextModule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
-            child: Text(
-              title,
-              style: textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          child: Text(
+            title,
+            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
-          Padding(padding: padding, child: child),
-        ],
-      ),
+        ),
+        Padding(padding: padding, child: child),
+        const Divider(height: 1),
+      ],
     );
   }
 }
@@ -1464,7 +1566,7 @@ class OrbixaTabBar extends StatelessWidget {
       child: child,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 8),
+      padding: EdgeInsets.fromLTRB(6, 0, 6, bottom + 6),
       child: SizedBox(
         height: 52,
         child: AnimatedSwitcher(
@@ -1515,7 +1617,9 @@ class _OrbixaTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final color = selected ? colors.onSurface : colors.onSurfaceVariant;
+    final color = selected
+        ? colors.onSurface
+        : colors.onSurfaceVariant.withValues(alpha: 0.78);
     return Semantics(
       button: true,
       selected: selected,
