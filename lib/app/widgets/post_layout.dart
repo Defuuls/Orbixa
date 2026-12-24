@@ -196,6 +196,7 @@ class PostActionBar extends StatelessWidget {
     constraints: const BoxConstraints.tightFor(width: _height, height: _height),
     style: IconButton.styleFrom(
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: const CircleBorder(),
     ),
     onPressed: onPressed,
   );
@@ -242,9 +243,12 @@ class _Count extends StatelessWidget {
     return Tooltip(
       message: tooltip ?? '',
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        customBorder: const CircleBorder(),
         onTap: onTap,
-        child: content,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: content,
+        ),
       ),
     );
   }
@@ -261,6 +265,8 @@ class PostAge extends StatelessWidget {
     message: formatPostTime(time),
     child: Text(
       '· ${formatShortAge(time)}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: Theme.of(context).textTheme.bodySmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 14,

@@ -1532,7 +1532,7 @@ class _OrbixaTab extends StatelessWidget {
           children: [
             Icon(
               selected ? selectedIcon : icon,
-              size: compact && showLabel ? 18 : 22,
+              size: compact && showLabel ? 20 : 24,
               color: color,
             ),
             if (showLabel) ...[

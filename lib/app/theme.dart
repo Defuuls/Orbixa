@@ -488,7 +488,9 @@ class OrbixaTheme {
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: Colors.transparent,
-        useIndicator: false,
+        useIndicator: true,
+        indicatorColor: scheme.onSurface.withValues(alpha: 0.08),
+        indicatorShape: const StadiumBorder(),
         selectedIconTheme: IconThemeData(color: scheme.onSurface, size: 24),
         unselectedIconTheme: IconThemeData(
           color: scheme.onSurfaceVariant,
@@ -582,7 +584,7 @@ class OrbixaChrome extends StatelessWidget {
     final box = DecoratedBox(
       decoration: BoxDecoration(
         color: frosted
-            ? colors.surface.withValues(alpha: 0.84)
+            ? colors.surface.withValues(alpha: 0.94)
             : colors.surface,
         borderRadius: radius,
         border: border ?? Border(top: BorderSide(color: colors.outlineVariant)),
