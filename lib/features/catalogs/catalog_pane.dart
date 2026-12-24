@@ -18,6 +18,7 @@ import '../../app/widgets/orbixa_status_view.dart';
 import '../../app/widgets/post_layout.dart';
 import '../../app/widgets/refresh_pill.dart';
 import '../../core/errors/orbixa_error.dart';
+import '../media/media_route.dart';
 import '../media/orbixa_cached_image.dart';
 import 'catalog_layout.dart';
 import 'catalog_prefetch.dart';
@@ -791,6 +792,42 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                           fullHeightMedia: isFullHeight,
                           highlightKeywords: highlightedKeywords,
                           onTap: onSelect,
+                          onOpenMedia: opAttachment == null
+                              ? null
+                              : () {
+                                  final cached = ref
+                                      .read(databaseProvider)
+                                      .getCachedThread(
+                                        thread.sourceId,
+                                        thread.boardId,
+                                        thread.threadId,
+                                      );
+                                  final attachments = cached != null
+                                      ? cached.posts
+                                            .expand((p) => p.attachments)
+                                            .toList()
+                                      : thread.opPost.attachments;
+                                  final list = attachments.isNotEmpty
+                                      ? attachments
+                                      : [opAttachment];
+                                  ref
+                                          .read(
+                                            selectedThreadSummaryProvider
+                                                .notifier,
+                                          )
+                                          .state =
+                                      thread;
+                                  unawaited(
+                                    openOrbixaMedia(
+                                      context,
+                                      sourceId: thread.sourceId,
+                                      boardId: thread.boardId,
+                                      threadId: thread.threadId,
+                                      attachmentId: opAttachment.attachmentId,
+                                      attachments: list,
+                                    ),
+                                  );
+                                },
                           onToggleBookmark: onToggleFav,
                           onShare: link == null
                               ? null

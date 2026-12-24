@@ -14,6 +14,7 @@ class PostLayout extends StatelessWidget {
     this.actions,
     this.isWide = false,
     this.compact = false,
+    this.showChainLine = false,
   });
 
   /// Small line above the post, such as "Sticky".
@@ -32,6 +33,9 @@ class PostLayout extends StatelessWidget {
   /// Tighter vertical padding for compact reading density.
   final bool compact;
 
+  /// Draws a thin vertical thread-connector line below the avatar.
+  final bool showChainLine;
+
   static const double _gap = 12;
 
   @override
@@ -40,7 +44,7 @@ class PostLayout extends StatelessWidget {
     final body = [...children, ?actions];
     final topPad = compact ? 8.0 : 12.0;
     final bottomPad = actions == null ? topPad : 2.0;
-    return Padding(
+    final content = Padding(
       // Buttons in the action bar bring their own space below.
       padding: EdgeInsets.fromLTRB(16, topPad, 16, bottomPad),
       child: Column(
@@ -76,6 +80,21 @@ class PostLayout extends StatelessWidget {
           if (isWide) ...body,
         ],
       ),
+    );
+    if (!showChainLine || isWide) return content;
+    return Stack(
+      children: [
+        Positioned(
+          left: 16 + OrbixaAvatar.size / 2 - 1,
+          top: topPad + OrbixaAvatar.size + 4,
+          bottom: 0,
+          width: 2,
+          child: ColoredBox(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+        content,
+      ],
     );
   }
 }

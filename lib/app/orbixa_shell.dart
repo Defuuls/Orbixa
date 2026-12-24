@@ -867,7 +867,18 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     onPressed: () => _phoneScaffold.currentState!.openDrawer(),
                   ),
             title: _buildPhoneAppBarTitle(context),
-            actions: [_buildPhoneStatusButton()],
+            actions: [
+              if (_tab == AppTab.home && _openThread == null)
+                IconButton(
+                  icon: const Icon(Icons.search_rounded),
+                  tooltip: 'Search',
+                  onPressed: () {
+                    ref.read(searchFocusRequestProvider.notifier).state = true;
+                    _openTab(AppTab.search);
+                  },
+                ),
+              _buildPhoneStatusButton(),
+            ],
           ),
           body: NotificationListener<ScrollNotification>(
             onNotification: _handlePhoneScroll,

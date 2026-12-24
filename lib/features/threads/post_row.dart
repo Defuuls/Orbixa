@@ -53,6 +53,7 @@ class PostRow extends ConsumerWidget {
     required this.thumbnailGeneration,
     required this.isFocused,
     required this.isChainRoot,
+    this.showChainLine = false,
     required this.isBookmarked,
     this.showOpSubject = true,
     required this.actions,
@@ -72,6 +73,7 @@ class PostRow extends ConsumerWidget {
   /// Selected with the keyboard.
   final bool isFocused;
   final bool isChainRoot;
+  final bool showChainLine;
 
   /// Whether the thread is bookmarked, shown on the first post.
   final bool isBookmarked;
@@ -133,6 +135,7 @@ class PostRow extends ConsumerWidget {
         ),
         isWide: post.isOp,
         compact: compact,
+        showChainLine: showChainLine,
         actions: actionBar.isEmpty
             ? null
             : post.isOp
@@ -159,35 +162,35 @@ class PostRow extends ConsumerWidget {
           ],
           if (post.commentText.isNotEmpty) ...[
             const SizedBox(height: 4),
-            if (readingScale == 1.0)
-              SelectableText.rich(
-                buildCommentSpan(
+            Builder(
+              builder: (context) {
+                final span = buildCommentSpan(
                   context,
                   post.commentText,
                   view.postById,
                   actions.onPreview,
                   highlightKeywords: highlightedKeywords,
                   isOp: post.isOp,
-                ),
-              )
-            else
-              MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(
-                    MediaQuery.textScalerOf(context).scale(1.0) * readingScale,
+                );
+                final Widget textWidget =
+                    !post.isOp && post.commentText.length > 360
+                    ? _ExpandableReplyText(
+                        span: span,
+                        plainText: post.commentText,
+                      )
+                    : SelectableText.rich(span);
+                if (readingScale == 1.0) return textWidget;
+                return MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(
+                      MediaQuery.textScalerOf(context).scale(1.0) *
+                          readingScale,
+                    ),
                   ),
-                ),
-                child: SelectableText.rich(
-                  buildCommentSpan(
-                    context,
-                    post.commentText,
-                    view.postById,
-                    actions.onPreview,
-                    highlightKeywords: highlightedKeywords,
-                    isOp: post.isOp,
-                  ),
-                ),
-              ),
+                  child: textWidget,
+                );
+              },
+            ),
           ],
           if (post.attachments.isNotEmpty) ...[
             SizedBox(height: compact ? 6 : 10),
@@ -488,6 +491,67 @@ class NewSinceLastVisit extends StatelessWidget {
           line,
         ],
       ),
+    );
+  }
+}
+
+class _ExpandableReplyText extends StatefulWidget {
+  const _ExpandableReplyText({required this.span, required this.plainText});
+
+  final TextSpan span;
+  final String plainText;
+
+  @override
+  State<_ExpandableReplyText> createState() => _ExpandableReplyTextState();
+}
+
+class _ExpandableReplyTextState extends State<_ExpandableReplyText> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (_expanded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SelectableText.rich(widget.span),
+          GestureDetector(
+            onTap: () => setState(() => _expanded = false),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Show less',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SelectableText.rich(widget.span, maxLines: 8),
+        GestureDetector(
+          onTap: () => setState(() => _expanded = true),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Show more',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
