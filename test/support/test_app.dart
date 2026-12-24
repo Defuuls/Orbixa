@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/main.dart';
@@ -77,6 +78,38 @@ class TestLayoutVariant extends TestVariant<TestLayout> {
     _current = null;
     debugDefaultTargetPlatformOverride = memento;
   }
+}
+
+/// The named tab, on the phone bar or the wide rail.
+Finder appTab(String label) {
+  // Wide layouts keep the phone pages mounted but hidden, so prefer the rail
+  // whenever it is the control on screen.
+  final rail = find.byType(NavigationRail);
+  if (rail.hitTestable().evaluate().isNotEmpty) {
+    final named = find
+        .descendant(of: rail, matching: find.text(label))
+        .hitTestable();
+    if (named.evaluate().isNotEmpty) return named;
+    // Icon-only rails keep the destination name in semantics, often with
+    // "Tab n of m" after it.
+    return find.descendant(
+      of: rail,
+      matching: find.bySemanticsLabel(
+        RegExp('^${RegExp.escape(label)}(\\n|\$)'),
+      ),
+    );
+  }
+  return find.descendant(
+    of: find.byType(OrbixaTabBar),
+    matching: find.bySemanticsLabel(label),
+  );
+}
+
+/// Opens [label] from the phone bar or the wide rail.
+Future<void> tapAppTab(WidgetTester tester, String label) async {
+  await tester.tap(appTab(label).hitTestable().first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
 }
 
 /// Opens Settings from the side drawer of a phone.

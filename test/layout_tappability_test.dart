@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_models/imageboard_models.dart';
-import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/threads/thread_pane.dart';
 
@@ -74,13 +73,7 @@ void main() {
     await _open(tester, phones.current);
 
     for (final tab in ['Home', 'Search', 'Saved', 'Media']) {
-      expectTappable(
-        find.descendant(
-          of: find.byType(OrbixaTabBar),
-          matching: find.text(tab),
-        ),
-        reason: '$tab tab',
-      );
+      expectTappable(appTab(tab), reason: '$tab tab');
     }
     expectTappable(
       find.byTooltip('Navigation menu'),
@@ -95,7 +88,7 @@ void main() {
     await tester.pumpAndSettle();
     expectTappable(find.text('/p/'), reason: 'Starred board tab');
 
-    await tester.tap(find.text('Search'));
+    await tapAppTab(tester, 'Search');
     await tester.pumpAndSettle();
     expectTappable(_field('Search boards'), reason: 'Search field');
     expectTappable(
@@ -123,7 +116,7 @@ void main() {
     expectTappable(find.byTooltip('Media only'), reason: 'Media only');
     expectTappable(find.byTooltip('Thread tools'), reason: 'Thread menu');
 
-    await tester.tap(find.text('Media').last);
+    await tapAppTab(tester, 'Media');
     await tester.pumpAndSettle();
     expectTappable(find.text('Grid'), reason: 'Media grid and wall switch');
 

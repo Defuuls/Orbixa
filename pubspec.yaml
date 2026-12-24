@@ -51,6 +51,12 @@ flutter:
     - assets/icons/orbixa_compass_icon.png
     - assets/icons/orbixa-192.png
     - assets/icons/orbixa-512.png
+    - assets/icons/orbixa-outline-mark.svg
+    - assets/icons/orbixa-outline-mark-black.svg
+    - assets/icons/orbixa-outline-mark-white.svg
+    - assets/icons/orbixa-outline-compact.svg
+    - assets/icons/orbixa-outline-compact-black.svg
+    - assets/icons/orbixa-outline-compact-white.svg
     - assets/fonts/OFL.txt
   fonts:
     - family: Inter

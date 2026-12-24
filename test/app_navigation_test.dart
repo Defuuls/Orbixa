@@ -155,12 +155,7 @@ void main() {
       .firstWhere((p) => p.axis == Axis.vertical && p.maxScrollExtent > 0);
 
   Future<void> openTab(WidgetTester tester, AppTab tab) async {
-    await tester.tap(
-      find.descendant(
-        of: find.byType(OrbixaTabBar),
-        matching: find.text(tab.label),
-      ),
-    );
+    await tester.tap(appTab(tab.label));
     await tester.pumpAndSettle();
   }
 

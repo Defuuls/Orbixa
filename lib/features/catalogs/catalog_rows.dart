@@ -359,15 +359,19 @@ class TimelineThreadRow extends ConsumerWidget {
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final metaStyle = theme.textTheme.bodySmall?.copyWith(
-      color: colors.onSurfaceVariant,
-    );
     return Row(
       children: [
         Expanded(
           child: Row(
             children: [
-              Text('/${thread.boardId}/ ', style: metaStyle),
+              Text(
+                '/${thread.boardId}/',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(width: 6),
               Flexible(child: PostAge(lastPostAt)),
               if (unreadReplies > 0) ...[
                 const SizedBox(width: 6),

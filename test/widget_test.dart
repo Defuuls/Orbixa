@@ -9,6 +9,7 @@ import 'package:orbixa/app/app_router.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/widgets/linkified_text.dart';
+import 'package:orbixa/app/widgets/orbixa_logo.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
@@ -171,11 +172,12 @@ void main() {
     expect(find.text('Settings'), findsNothing);
 
     Future<void> tapTab(String label) async {
-      await tester.tap(find.descendant(of: navBar, matching: find.text(label)));
-      await tester.pumpAndSettle();
+      await tapAppTab(tester, label);
     }
 
     expect(find.text('Pick your boards'), findsOneWidget);
+    expect(find.byKey(OrbixaLogo.markKey), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
 
     await tapTab('Search');
     expect(find.text('/g/ — Technology'), findsOneWidget);
@@ -278,9 +280,7 @@ void main() {
 
       // 5. The Saved tab lists the thread, and opens it.
       final navBar = find.byType(OrbixaTabBar);
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Saved')),
-      );
+      await tester.tap(appTab('Saved'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Orbixa Fav Test'));
       await tester.pumpAndSettle();
@@ -358,15 +358,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     // Starts in compact card mode.
-    expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
+    await tester.tap(find.byTooltip('Catalog tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Switch to Full-Height Card View'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(AspectRatio), findsNothing);
 
     // Toggle to full-height card view.
-    await tester.tap(find.byTooltip('Switch to Full-Height Card View'));
+    await tester.tap(find.byTooltip('Catalog tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Switch to Full-Height Card View'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.byTooltip('Switch to Compact Card View'), findsOneWidget);
+    await tester.tap(find.byTooltip('Catalog tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Switch to Compact Card View'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(AspectRatio), findsNothing);
     final frame = tester.getRect(
       find.descendant(
@@ -387,11 +402,20 @@ void main() {
     expect(find.text('Orbixa Full Height'), findsOneWidget);
 
     // Toggle back to compact card view.
-    await tester.tap(find.byTooltip('Switch to Compact Card View'));
+    await tester.tap(find.byTooltip('Catalog tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Switch to Compact Card View'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.byTooltip('Switch to Full-Height Card View'), findsOneWidget);
+    await tester.tap(find.byTooltip('Catalog tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Switch to Full-Height Card View'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(AspectRatio), findsNothing);
   });
 
@@ -463,7 +487,10 @@ void main() {
     await tester.tap(find.text('/gif/ — Adult GIF'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    final toFullHeight = find.byTooltip('Switch to Full-Height Card View');
+    await tester.tap(find.byTooltip('Catalog tools'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final toFullHeight = find.text('Switch to Full-Height Card View');
     if (toFullHeight.evaluate().isNotEmpty) {
       await tester.tap(toFullHeight);
       await tester.pump();
@@ -899,7 +926,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pick your boards'), findsOneWidget);
 
-      await tester.tap(find.text('Media'));
+      await tapAppTab(tester, 'Media');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Archives'));
       await tester.pumpAndSettle();
@@ -1066,7 +1093,7 @@ void main() {
       expect(find.byType(NavigationRail), findsOneWidget);
       expect(find.byType(OrbixaTabBar), findsNothing);
 
-      await tester.tap(find.text('Media'));
+      await tapAppTab(tester, 'Media');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Archives'));
       await tester.pumpAndSettle();
@@ -1178,11 +1205,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Search -> Catalog -> Thread with AppBar Back button.
-      final navBar = find.byType(OrbixaTabBar);
       expect(find.text('Pick your boards'), findsOneWidget);
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Search')),
-      );
+      await tester.tap(appTab('Search'));
       await tester.pumpAndSettle();
       expect(find.text('/b/ — Random Discussion'), findsOneWidget);
       await tester.tap(find.text('/b/ — Random Discussion'));
@@ -1199,9 +1223,7 @@ void main() {
       expect(find.text('Small Phone Thread'), findsOneWidget);
 
       // Media (Downloads + Archives) and Settings at 320x568.
-      await tester.tap(
-        find.descendant(of: navBar, matching: find.text('Media')),
-      );
+      await tester.tap(appTab('Media'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Downloads'));
       await tester.pumpAndSettle();
@@ -1236,12 +1258,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationRail), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Settings'),
-      ),
-    );
+    await tapAppTab(tester, 'Settings');
     await tester.pumpAndSettle();
     expect(find.text('Privacy'), findsOneWidget);
     expect(find.text('Destinations'), findsOneWidget);
@@ -1350,11 +1367,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Disabled by default: hidden from Media and ThreadPane toolbar.
-      await tester.tap(find.text('Media'));
+      await tapAppTab(tester, 'Media');
       await tester.pumpAndSettle();
       expect(find.text('Downloads'), findsOneWidget);
       expect(find.text('Archives'), findsNothing);
-      await tester.tap(find.text('Home'));
+      await tapAppTab(tester, 'Home');
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Thread tools'));
       await tester.pumpAndSettle();
@@ -1384,7 +1401,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Media'));
+      await tapAppTab(tester, 'Media');
       await tester.pumpAndSettle();
       expect(find.text('Archives'), findsOneWidget);
 
@@ -1671,7 +1688,10 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 150)),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('pic_17.png (2/2)'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Toggle media controls for pic_17.png'),
+        findsOneWidget,
+      );
 
       await tester.fling(find.byType(PageView), const Offset(0, 300), 1000);
       await tester.pump();

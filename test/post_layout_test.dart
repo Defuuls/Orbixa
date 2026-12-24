@@ -241,7 +241,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(_host(_feedRow()));
-      expect(find.text('/g/'), findsOneWidget);
+      expect(find.text('/g/'), findsWidgets);
       expect(find.text('Keyboards'), findsOneWidget);
       expect(find.bySemanticsLabel('12 replies'), findsOneWidget);
       expect(find.bySemanticsLabel('7 media'), findsOneWidget);

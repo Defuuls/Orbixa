@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Pull-to-refresh control that draws the Orbixa compass outline.
+import 'orbixa_logo.dart';
+
+/// Pull-to-refresh control that draws the compact Orbixa outline mark.
 ///
 /// While the reader pulls, the outline fills with the drag. While [onRefresh]
 /// is in flight, the completed outline glows. The glyph hides when refresh
@@ -241,7 +243,7 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
   }
 }
 
-/// Outline of the Orbixa compass used as the pull-to-refresh glyph.
+/// Compact outline of the Orbixa compass used as the pull-to-refresh glyph.
 class OrbixaRefreshGlyph extends StatelessWidget {
   const OrbixaRefreshGlyph({
     super.key,
@@ -284,75 +286,8 @@ class OrbixaRefreshGlyph extends StatelessWidget {
   }
 }
 
-/// Builds a simplified outline of `assets/icons/orbixa_compass_icon.png`.
-Path orbixaCompassOutlinePath(Size size) {
-  final center = Offset(size.width / 2, size.height / 2);
-  final radius = size.shortestSide / 2;
-  final path = Path()
-    ..addOval(Rect.fromCircle(center: center, radius: radius * 0.92))
-    ..addOval(Rect.fromCircle(center: center, radius: radius * 0.40));
-
-  path.addPath(
-    _fourPointStar(center, radius * 0.78, radius * 0.18),
-    Offset.zero,
-  );
-  path.addOval(
-    Rect.fromCenter(
-      center: center,
-      width: radius * 1.78,
-      height: radius * 0.58,
-    ),
-  );
-
-  final tilted = Path()
-    ..addOval(
-      Rect.fromCenter(
-        center: Offset.zero,
-        width: radius * 1.62,
-        height: radius * 0.50,
-      ),
-    );
-  final matrix = Matrix4.identity()
-    ..translateByDouble(center.dx, center.dy, 0, 1)
-    ..rotateZ(0.72);
-  path.addPath(tilted.transform(matrix.storage), Offset.zero);
-
-  const ticks = 4;
-  for (var i = 0; i < ticks; i++) {
-    final angle = -math.pi / 2 + i * math.pi / 2;
-    final inner = radius * 0.46;
-    final outer = radius * 0.62;
-    path
-      ..moveTo(
-        center.dx + inner * math.cos(angle),
-        center.dy + inner * math.sin(angle),
-      )
-      ..lineTo(
-        center.dx + outer * math.cos(angle),
-        center.dy + outer * math.sin(angle),
-      );
-  }
-  return path;
-}
-
-Path _fourPointStar(Offset center, double outer, double inner) {
-  final path = Path();
-  for (var i = 0; i < 8; i++) {
-    final angle = -math.pi / 2 + i * math.pi / 4;
-    final r = i.isEven ? outer : inner;
-    final point = Offset(
-      center.dx + r * math.cos(angle),
-      center.dy + r * math.sin(angle),
-    );
-    if (i == 0) {
-      path.moveTo(point.dx, point.dy);
-    } else {
-      path.lineTo(point.dx, point.dy);
-    }
-  }
-  path.close();
-  return path;
-}
+/// Compact outline cut used as the pull-to-refresh glyph.
+Path orbixaCompassOutlinePath(Size size) => orbixaCompactOutlinePath(size);
 
 /// Strokes the compass outline up to [progress], with an optional glow.
 class OrbixaCompassOutlinePainter extends CustomPainter {
@@ -393,7 +328,7 @@ class OrbixaCompassOutlinePainter extends CustomPainter {
 
     final track = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15
+      ..strokeWidth = math.max(1.15, 7.0 * size.shortestSide / 256 * 0.55)
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..color = color.withValues(alpha: 0.18);
@@ -413,7 +348,10 @@ class OrbixaCompassOutlinePainter extends CustomPainter {
     final drawn = _splitProgressPath(outline, p, splitDistance);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = glowing ? 1.85 : 1.5
+      ..strokeWidth = math.max(
+        glowing ? 1.85 : 1.5,
+        7.0 * size.shortestSide / 256,
+      )
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..color = color.withValues(alpha: glowing ? 1.0 : 0.55 + p * 0.45);

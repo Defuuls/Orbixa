@@ -162,7 +162,9 @@ void main() {
         for (var i = 1; i <= 12; i++) 'Held reply $i',
         'Arrived later',
       ]);
-      await tester.tap(find.byTooltip('Refresh Thread'));
+      await tester.tap(find.byTooltip('Thread tools'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Refresh Thread'));
       await tester.pumpAndSettle();
 
       expect(find.text('Arrived later'), findsNothing);
@@ -230,7 +232,6 @@ void main() {
         for (final control in [
           find.byKey(const ValueKey('thread_refresh_pill')),
           find.byTooltip('Media only'),
-          find.byTooltip('Bookmark').first,
           find.byTooltip('Thread tools'),
         ]) {
           expect(control.hitTestable(), findsOneWidget);

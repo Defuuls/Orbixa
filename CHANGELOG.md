@@ -5,6 +5,14 @@ All notable changes to **Orbixa** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color shade, and a point release keeps that shade. The Android version code is `major * 100 + minor`. `pubspec.yaml` writes the same release as `major.minor.0+build`.
 
+## [Unreleased]
+
+### Changed
+- **Outline compass**: The phone header, the wide rail, Settings, and pull-to-refresh use the monochrome outline mark. The compact cut is the refresh glyph. The filled bitmap stays the app icon.
+- **Phone tabs**: The bottom bar is icon-only, with the tab names kept for screen readers.
+- **Catalog and thread**: Feed rows lead with a bold board name. Catalog tools sit in quieter chrome. Thread posts keep a reply connector, a read-only action row with download, and filename and size in the post menu. Boards pull to refresh. The media viewer is image-first: filename, index, download, and the scrubber live in overflow.
+- **Wide shell**: The brand mark sits on the rail. Each column has its own header instead of a shared tool strip. Boards, catalog, and thread still sit side by side.
+
 ## [21.1] — Sapphire Nocturne (`#1C2E5E`) - 2026-12-24
 
 Point release. The shade stays Sapphire Nocturne.

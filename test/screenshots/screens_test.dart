@@ -197,15 +197,15 @@ void main() {
             );
             await settleScreen(tester);
           case _Page.search:
-            await tap(find.text('Search'));
+            await tap(appTab('Search'));
           case _Page.results:
-            await tap(find.text('Search'));
+            await tap(appTab('Search'));
             await tester.enterText(find.byType(TextField), 'drives');
             await settleScreen(tester);
           case _Page.saved:
-            await tap(find.text('Saved'));
+            await tap(appTab('Saved'));
           case _Page.media:
-            await tap(find.text('Media'));
+            await tap(appTab('Media'));
             // The size of the cache is counted once the page opens.
             await settleScreen(
               tester,

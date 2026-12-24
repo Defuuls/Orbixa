@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/theme.dart';
 import 'package:orbixa/app/widgets/orbixa_refresh_indicator.dart';
+import 'package:orbixa/features/boards/boards_pane.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/threads/thread_pane.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +58,29 @@ void main() {
     await pumpIndicator(tester, onRefresh: () async {});
     expect(find.byType(OrbixaRefreshGlyph), findsNothing);
     expect(find.byType(RefreshIndicator), findsNothing);
+  });
+
+  testWidgets('pulling fills the compass outline with the drag on iOS', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    var refreshes = 0;
+    await pumpIndicator(
+      tester,
+      onRefresh: () async {
+        refreshes += 1;
+      },
+    );
+
+    final gesture = await tester.startGesture(const Offset(200, 280));
+    await gesture.moveBy(const Offset(0, 70));
+    await tester.pump();
+
+    expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(refreshes, 0);
   });
 
   testWidgets('pulling fills the compass outline with the drag', (
@@ -136,7 +161,7 @@ void main() {
     expect(find.byType(OrbixaRefreshGlyph), findsNothing);
   });
 
-  testWidgets('catalog and thread panes use the Orbixa refresh indicator', (
+  testWidgets('catalog, thread and boards use the Orbixa refresh indicator', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
@@ -174,6 +199,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        boardsProvider.overrideWith((_) async => const [board]),
         catalogProvider.overrideWith((_, _) async => [thread]),
         threadProvider.overrideWith((_, _) async => thread),
       ],
@@ -202,6 +228,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(OrbixaRefreshIndicator), findsOneWidget);
     expect(find.byType(RefreshIndicator), findsNothing);
-    expect(find.byTooltip('Refresh Thread'), findsOneWidget);
+    expect(find.byTooltip('Thread tools'), findsOneWidget);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: Scaffold(body: BoardsPane())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaRefreshIndicator), findsOneWidget);
+    expect(find.byType(RefreshIndicator), findsNothing);
+
+    final gesture = await tester.startGesture(const Offset(400, 280));
+    await gesture.moveBy(const Offset(0, 90));
+    await tester.pump();
+    expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 }

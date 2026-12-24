@@ -634,7 +634,13 @@ void main() {
         await tester.tapAt(const Offset(5, 5));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.byTooltip('Refresh Thread'), findsOneWidget);
+        await tester.tap(find.byTooltip('Thread tools'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Refresh Thread'), findsOneWidget);
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
 
         // Toggle offlineOnlyProvider to true
         final container = ProviderScope.containerOf(
@@ -643,8 +649,11 @@ void main() {
         container.read(offlineOnlyProvider.notifier).state = true;
         await tester.pump();
 
+        await tester.tap(find.byTooltip('Thread tools'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(
-          find.byTooltip('Refresh unavailable in Offline Mode'),
+          find.text('Refresh unavailable in Offline Mode'),
           findsOneWidget,
         );
       },

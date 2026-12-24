@@ -467,7 +467,7 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
-    await tester.tap(find.text('Media'));
+    await tapAppTab(tester, 'Media');
     await _flushRealIo(tester);
     expect(tester.takeException(), isNull);
     expect(find.textContaining('files'), findsWidgets);
@@ -518,7 +518,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('1/80'), findsOneWidget);
+    expect(find.byTooltip('More media actions'), findsOneWidget);
+    expect(find.textContaining('1/80'), findsNothing);
 
     final page = find.byType(PageView);
     for (var i = 0; i < 6; i++) {

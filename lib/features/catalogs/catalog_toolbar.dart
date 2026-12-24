@@ -4,6 +4,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 
 import '../../app/library_service.dart';
 import '../../app/providers.dart';
+import '../../app/widgets/orbixa_search_field.dart';
 import '../../app/widgets/orbixa_tab_strip.dart';
 
 /// Filter field and layout buttons above the feed.
@@ -31,34 +32,20 @@ class CatalogToolbar extends ConsumerWidget {
     final filterProvider = catalogFilterProvider(
       board == null ? null : boardKeyOf(board),
     );
-    final filter = ref.watch(filterProvider);
     final usePaged = ref.watch(usePagedBoardViewProvider);
     final cardStyle = ref.watch(catalogCardStyleProvider);
+    final hint = board == null
+        ? 'Filter ${ref.watch(starredBoardsProvider).length} starred boards...'
+        : 'Filter /${board.boardId}/...';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
       child: Row(
         children: [
           Expanded(
-            child: TextField(
+            child: OrbixaSearchField(
               controller: controller,
               focusNode: focusNode,
-              decoration: InputDecoration(
-                hintText: board == null
-                    ? 'Filter ${ref.watch(starredBoardsProvider).length} starred boards...'
-                    : 'Filter /${board.boardId}/...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: filter.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 18),
-                        tooltip: 'Clear filter',
-                        onPressed: () {
-                          controller.clear();
-                          ref.read(filterProvider.notifier).state = '';
-                        },
-                      )
-                    : null,
-                isDense: true,
-              ),
+              hintText: hint,
               onChanged: (v) => ref.read(filterProvider.notifier).state = v,
             ),
           ),
@@ -90,37 +77,36 @@ class CatalogToolbar extends ConsumerWidget {
               }
             },
           ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              cardStyle == CatalogCardStyle.fullHeightMedia
-                  ? Icons.view_agenda_rounded
-                  : Icons.view_day_outlined,
-              size: 22,
-            ),
-            tooltip: cardStyle == CatalogCardStyle.fullHeightMedia
-                ? 'Switch to Compact Card View'
-                : 'Switch to Full-Height Card View',
-            onPressed: () {
-              ref
-                  .read(catalogCardStyleProvider.notifier)
-                  .state = cardStyle == CatalogCardStyle.fullHeightMedia
-                  ? CatalogCardStyle.compact
-                  : CatalogCardStyle.fullHeightMedia;
-            },
-          ),
-          if (board != null)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                usePaged ? Icons.view_list_rounded : Icons.grid_view_rounded,
-                size: 22,
+          PopupMenuButton<VoidCallback>(
+            tooltip: 'Catalog tools',
+            icon: const Icon(Icons.more_horiz_rounded, size: 22),
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: () {
+                  ref
+                      .read(catalogCardStyleProvider.notifier)
+                      .state = cardStyle == CatalogCardStyle.fullHeightMedia
+                      ? CatalogCardStyle.compact
+                      : CatalogCardStyle.fullHeightMedia;
+                },
+                child: Text(
+                  cardStyle == CatalogCardStyle.fullHeightMedia
+                      ? 'Switch to Compact Card View'
+                      : 'Switch to Full-Height Card View',
+                ),
               ),
-              tooltip: usePaged ? 'Switch to Catalog' : 'Switch to Pages',
-              onPressed: () =>
-                  ref.read(usePagedBoardViewProvider.notifier).state =
-                      !usePaged,
-            ),
+              if (board != null)
+                PopupMenuItem(
+                  value: () =>
+                      ref.read(usePagedBoardViewProvider.notifier).state =
+                          !usePaged,
+                  child: Text(
+                    usePaged ? 'Switch to Catalog' : 'Switch to Pages',
+                  ),
+                ),
+            ],
+          ),
           IconButton(
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.refresh_rounded, size: 22),
