@@ -23,6 +23,7 @@ class PostRowActions {
     required this.onToggleChain,
     required this.onToggleBookmark,
     required this.onShare,
+    required this.onDownload,
   });
 
   /// Shows a quoted post without leaving the current one.
@@ -39,6 +40,9 @@ class PostRowActions {
 
   /// Null when the thread has no known web address.
   final void Function(Post post)? onShare;
+
+  /// Downloads the attachments of this post.
+  final void Function(Post post)? onDownload;
 }
 
 /// One post of a thread: author line, quotes, text, media and replies.
@@ -115,6 +119,9 @@ class PostRow extends ConsumerWidget {
       isBookmarked: isBookmarked,
       onBookmark: post.isOp ? actions.onToggleBookmark : null,
       onShare: onShare == null ? null : () => onShare(post),
+      onDownload: post.attachments.isEmpty || actions.onDownload == null
+          ? null
+          : () => actions.onDownload!(post),
     );
 
     final showSubject = subject.isNotEmpty && (!post.isOp || showOpSubject);
@@ -230,7 +237,7 @@ class PostRow extends ConsumerWidget {
     );
   }
 
-  /// One large picture, a collage of up to four, or a wrapped list of tiles.
+  /// One large picture, or an X collage for two or more.
   Widget _media() {
     Key keyFor(Attachment attachment) =>
         ValueKey('thumb-$thumbnailGeneration-${attachmentKey(attachment)}');

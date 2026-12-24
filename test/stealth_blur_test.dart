@@ -140,7 +140,7 @@ void main() {
 
   testWidgets('covers the pictures of bookmarks', (tester) async {
     await open(tester);
-    await tester.tap(find.text('Saved').hitTestable().first);
+    await tapAppTab(tester, 'Saved');
     await settleScreen(tester);
     expect(find.text('Bookmarks'), findsOneWidget);
     expect(find.byType(RawImage), findsWidgets);

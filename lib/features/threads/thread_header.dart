@@ -200,6 +200,10 @@ class ThreadHeader extends ConsumerWidget {
         ),
         const PopupMenuDivider(),
         item(
+          isBookmarked ? 'Remove bookmark' : 'Bookmark',
+          () => toggleBookmark(context, ref, thread),
+        ),
+        item(
           offlineOnly
               ? 'Refresh unavailable in Offline Mode'
               : 'Refresh Thread',
@@ -307,22 +311,6 @@ class ThreadHeader extends ConsumerWidget {
           final buttons = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (isWide)
-                button(
-                  icon: Icons.refresh_rounded,
-                  tooltip: offlineOnly
-                      ? 'Refresh unavailable in Offline Mode'
-                      : 'Refresh Thread',
-                  onPressed: offlineOnly ? null : onRefresh,
-                ),
-              button(
-                icon: isBookmarked
-                    ? Icons.bookmark_rounded
-                    : Icons.bookmark_add_outlined,
-                tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
-                isOn: isBookmarked,
-                onPressed: () => toggleBookmark(context, ref, thread),
-              ),
               button(
                 icon: mediaOnly
                     ? Icons.perm_media_rounded

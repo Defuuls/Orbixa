@@ -825,6 +825,24 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           ? null
           : (post) =>
                 sharePostLink(context, ref, links.of(thread, post: post)!),
+      onDownload: (post) {
+        final svc = ref.read(downloadServiceProvider);
+        var queued = 0;
+        for (final attachment in post.attachments) {
+          svc.enqueue(attachment);
+          queued += 1;
+        }
+        ref.read(downloadsListProvider.notifier).state = svc.getQueue();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              queued == 1
+                  ? 'Queued ${post.attachments.single.fullFilename}'
+                  : 'Queued $queued attachments',
+            ),
+          ),
+        );
+      },
     );
 
     return ListView.separated(
@@ -851,8 +869,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           thumbnailGeneration: _thumbRetryGeneration,
           isFocused: index == _focusedPostIndex,
           isChainRoot: post.postId == _isolatedRootPostId,
-          showChainLine:
-              _isolatedRootPostId != null && index < posts.length - 1,
+          showChainLine: index < posts.length - 1,
           isBookmarked: isBookmarked,
           showOpSubject: widget.showTitle,
           actions: actions,

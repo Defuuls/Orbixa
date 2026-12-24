@@ -81,7 +81,7 @@ class PostLayout extends StatelessWidget {
         ],
       ),
     );
-    if (!showChainLine || isWide) return content;
+    if (!showChainLine) return content;
     return Stack(
       children: [
         Positioned(
@@ -116,6 +116,7 @@ class PostActionBar extends StatelessWidget {
     this.isBookmarked = false,
     this.onBookmark,
     this.onShare,
+    this.onDownload,
   });
 
   final int? replies;
@@ -130,13 +131,15 @@ class PostActionBar extends StatelessWidget {
   final bool isBookmarked;
   final VoidCallback? onBookmark;
   final VoidCallback? onShare;
+  final VoidCallback? onDownload;
 
   /// Whether there is anything to show.
   bool get isEmpty =>
       replies == null &&
       (media == null || media == 0) &&
       onBookmark == null &&
-      onShare == null;
+      onShare == null &&
+      onDownload == null;
 
   static const double _height = 40;
 
@@ -153,7 +156,8 @@ class PostActionBar extends StatelessWidget {
               (replies != null ? 1 : 0) +
               (media != null ? 1 : 0) +
               (onBookmark != null ? 1 : 0) +
-              (onShare != null ? 1 : 0);
+              (onShare != null ? 1 : 0) +
+              (onDownload != null ? 1 : 0);
           if (itemCount == 0) return const SizedBox.shrink();
           final textScale = MediaQuery.textScalerOf(context).scale(1);
           final showCount =
@@ -205,6 +209,14 @@ class PostActionBar extends StatelessWidget {
                 color: colors.onSurfaceVariant,
                 size: buttonSize,
                 onPressed: onShare!,
+              ),
+            if (onDownload != null)
+              _button(
+                icon: Icons.download_rounded,
+                tooltip: 'Download',
+                color: colors.onSurfaceVariant,
+                size: buttonSize,
+                onPressed: onDownload!,
               ),
           ];
 

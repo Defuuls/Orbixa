@@ -64,7 +64,8 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('first.png (1/2)'), findsOneWidget);
+      expect(find.text('first.png (1/2)'), findsNothing);
+      expect(find.byTooltip('Download'), findsNothing);
       expect(find.byTooltip('More media actions'), findsOneWidget);
 
       await tester.tap(find.byTooltip('More media actions'));
@@ -81,7 +82,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.byType(GridView), findsNothing);
-      expect(find.text('second.jpg (2/2)'), findsOneWidget);
+      expect(find.text('second.jpg (2/2)'), findsNothing);
     });
 
     test('videoMutedProvider persists mute preference', () async {

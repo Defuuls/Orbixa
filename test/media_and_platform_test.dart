@@ -270,8 +270,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('diagram.png (1/1)'), findsOneWidget);
-    expect(find.byTooltip('Download'), findsOneWidget);
+    expect(find.text('diagram.png (1/1)'), findsNothing);
+    expect(find.byTooltip('Download'), findsNothing);
     expect(find.byTooltip('Back'), findsOneWidget);
     await tester.tap(find.byTooltip('More media actions'));
     await tester.pump();
@@ -790,12 +790,13 @@ void main() {
 
       await tester.tap(find.text('Open Viewer'));
       await tester.pumpAndSettle();
-      expect(find.text('first.png (1/2)'), findsOneWidget);
+      expect(find.text('first.png (1/2)'), findsNothing);
 
       // Horizontal swipe left advances to second attachment.
       await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
-      expect(find.text('second.png (2/2)'), findsOneWidget);
+      expect(find.text('second.png (2/2)'), findsNothing);
+      expect(find.byTooltip('More media actions'), findsOneWidget);
 
       // Vertical flick down pops back without tapping the back arrow.
       await tester.fling(

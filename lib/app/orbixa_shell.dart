@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ import 'library_service.dart';
 import 'phone_pages.dart';
 import 'providers.dart';
 import 'theme.dart';
+import 'widgets/orbixa_logo.dart';
 import 'widgets/orbixa_tab_strip.dart';
 
 /// Everything around the pages: the header, the tab bar or the side menu.
@@ -310,6 +312,47 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           ? 'Zero-Trace Ephemeral Mode: On'
           : 'Zero-Trace Ephemeral Mode: Off',
       onPressed: () => _setEphemeral(!ephemeral),
+    );
+  }
+
+  Widget _buildRailPrivacyMenu(BuildContext context) {
+    final offlineOnly = ref.watch(offlineOnlyProvider);
+    final stealth = ref.watch(stealthPrivacyModeProvider);
+    final ephemeral = ref.watch(ephemeralModeProvider);
+    return PopupMenuButton<String>(
+      tooltip: 'Privacy and offline',
+      icon: Icon(
+        offlineOnly || stealth || ephemeral
+            ? Icons.shield_rounded
+            : Icons.more_horiz_rounded,
+      ),
+      onSelected: (value) {
+        switch (value) {
+          case 'offline':
+            ref.read(offlineOnlyProvider.notifier).state = !offlineOnly;
+          case 'stealth':
+            ref.read(stealthPrivacyModeProvider.notifier).state = !stealth;
+          case 'ephemeral':
+            unawaited(_setEphemeral(!ephemeral));
+        }
+      },
+      itemBuilder: (context) => [
+        CheckedPopupMenuItem(
+          value: 'offline',
+          checked: offlineOnly,
+          child: const Text('Offline Mode'),
+        ),
+        CheckedPopupMenuItem(
+          value: 'stealth',
+          checked: stealth,
+          child: const Text('Stealth Privacy Mode'),
+        ),
+        CheckedPopupMenuItem(
+          value: 'ephemeral',
+          checked: ephemeral,
+          child: const Text('Zero-Trace Ephemeral Mode'),
+        ),
+      ],
     );
   }
 
@@ -626,37 +669,28 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   Widget _buildPhoneAppBarTitle(BuildContext context) {
     final openTab = _tab;
     if (openTab == AppTab.media) return _buildMediaTabs();
-    final showsFeed = _feedBoard != null && _tab != AppTab.saved;
-    if (_openThread == null && !showsFeed) return Text(openTab.label);
     final openThread = _openThread;
-    if (openThread == null) {
-      final key = _feedBoard;
-      if (key == null && _tab == AppTab.home) {
-        return Semantics(
-          button: true,
-          label: 'Home',
-          child: Tooltip(
-            message: 'Scroll to top',
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => ref.read(homeScrollToTopProvider.notifier).state++,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.asset(
-                    'assets/icons/orbixa_compass_icon.png',
-                    width: 26,
-                    height: 26,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.explore_rounded, size: 24),
-                  ),
-                ),
-              ),
+    if (openThread == null && _tab == AppTab.home && _feedBoard == null) {
+      return Semantics(
+        button: true,
+        label: 'Home',
+        child: Tooltip(
+          message: 'Scroll to top',
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => ref.read(homeScrollToTopProvider.notifier).state++,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: OrbixaLogo(size: 26),
             ),
           ),
-        );
-      }
+        ),
+      );
+    }
+    final showsFeed = _feedBoard != null && _tab != AppTab.saved;
+    if (openThread == null && !showsFeed) return Text(openTab.label);
+    if (openThread == null) {
+      final key = _feedBoard;
       final board = key == null ? null : ref.watch(boardInfoProvider(key));
       final title = '/${board?.boardId ?? ''}/';
       final subtitle = board != null && board.title.isNotEmpty
@@ -1069,6 +1103,20 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
+  Widget _withColumnHeader({
+    required String title,
+    required Widget child,
+    Widget? leading,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _WideColumnHeader(title: title, leading: leading),
+        Expanded(child: child),
+      ],
+    );
+  }
+
   Widget _wrapCenteredReadingColumn(
     BuildContext context,
     Widget child, {
@@ -1166,7 +1214,6 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final effectiveCenterWidth = showCatalog
         ? centerPanelWidth.clamp(minCenterWidth, centerMax)
         : 0.0;
-    final colors = Theme.of(context).colorScheme;
     final centerSingleColumn = visiblePaneCount == 1 && panelAreaWidth > 680;
     final showsFeed = _tab == AppTab.home || _tab == AppTab.search;
     // Room for X's large menu labels. Under an icon the theme's small ones fit.
@@ -1175,69 +1222,71 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w400)
         : null;
-    final sectionTitle = showsFeed && board != null
-        ? '/${board.boardId}/${board.title.isNotEmpty ? '  ${board.title}' : ''}'
-        : _tab.label;
 
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 52,
-        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
-        title: Row(
-          children: [
-            if (_hasSidePane)
-              IconButton(
-                icon: Icon(showSide ? Icons.menu : Icons.menu_open, size: 20),
-                tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
-                onPressed: () => _toggleLeftPanel(isCompactTablet, showSide),
-              ),
-            if (_tab == AppTab.home || _tab == AppTab.search)
-              IconButton(
-                icon: Icon(
-                  showCatalog
-                      ? Icons.view_sidebar_rounded
-                      : Icons.view_sidebar_outlined,
-                  size: 20,
-                ),
-                tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
-                onPressed: () =>
-                    _toggleCatalogPanel(isCompactTablet, showCatalog),
-              ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: _tab == AppTab.media
-                  ? _buildMediaTabs()
-                  : Text(
-                      sectionTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-            ),
-          ],
-        ),
-        actions: [
-          _buildOfflineToggleButton(context),
-          _buildStealthToggleButton(context),
-          _buildEphemeralToggleButton(context),
-          const SizedBox(width: 4),
-        ],
-      ),
       body: SafeArea(
-        top: false,
         child: Builder(
           builder: (context) {
             final sideLast = showSide && !showCatalog && !showThread;
             final catalogLast = showCatalog && !showThread;
-            final sidePane = _tab == AppTab.search
-                ? const SearchPane()
-                : const SavedPane();
-            final feedPane = _tab == AppTab.home
-                ? HomeFeed(board: board)
-                : const SelectedCatalogPane(showBoardTabs: false);
+            final sidePane = _withColumnHeader(
+              title: _tab.label,
+              leading: _hasSidePane
+                  ? IconButton(
+                      icon: Icon(
+                        showSide ? Icons.menu : Icons.menu_open,
+                        size: 20,
+                      ),
+                      tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
+                      onPressed: () =>
+                          _toggleLeftPanel(isCompactTablet, showSide),
+                    )
+                  : null,
+              child: _tab == AppTab.search
+                  ? const SearchPane()
+                  : const SavedPane(),
+            );
+            final catalogToggle = (_tab == AppTab.home || _tab == AppTab.search)
+                ? IconButton(
+                    icon: Icon(
+                      showCatalog
+                          ? Icons.view_sidebar_rounded
+                          : Icons.view_sidebar_outlined,
+                      size: 20,
+                    ),
+                    tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
+                    onPressed: () =>
+                        _toggleCatalogPanel(isCompactTablet, showCatalog),
+                  )
+                : null;
+            final feedPane = _withColumnHeader(
+              title: showsFeed && board != null ? '/${board.boardId}/' : 'Home',
+              leading: catalogToggle,
+              child: _tab == AppTab.home
+                  ? HomeFeed(board: board)
+                  : const SelectedCatalogPane(showBoardTabs: false),
+            );
+            final threadPane = _withColumnHeader(
+              title: thread == null ? 'Thread' : 'Post',
+              leading: showCatalog ? null : catalogToggle,
+              child: const SelectedThreadPane(),
+            );
             final sectionBody = switch (_tab) {
-              AppTab.media => MediaSections(section: _effectiveMediaSubTab),
-              AppTab.settings => const SettingsScreen(),
+              AppTab.media => _withColumnHeader(
+                title: 'Media',
+                child: Column(
+                  children: [
+                    _buildMediaTabs(),
+                    Expanded(
+                      child: MediaSections(section: _effectiveMediaSubTab),
+                    ),
+                  ],
+                ),
+              ),
+              AppTab.settings => _withColumnHeader(
+                title: 'Settings',
+                child: const SettingsScreen(),
+              ),
               _ => Row(
                 children: [
                   if (showSide) ...[
@@ -1304,7 +1353,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   if (showThread)
                     _wrapCenteredReadingColumn(
                       context,
-                      const SelectedThreadPane(),
+                      threadPane,
                       centerSingleColumn: centerSingleColumn,
                     ),
                 ],
@@ -1317,6 +1366,35 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   extended: isExtendedRail,
                   minWidth: 76,
                   minExtendedWidth: 200,
+                  leading: const Padding(
+                    padding: EdgeInsets.only(top: 12, bottom: 8),
+                    child: OrbixaLogo(size: 28),
+                  ),
+                  trailing: Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        // Three icon buttons need about 156px. A short rail,
+                        // such as phone landscape, keeps them in one menu.
+                        final compact = constraints.maxHeight < 156;
+                        return Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: compact
+                                ? _buildRailPrivacyMenu(context)
+                                : Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _buildOfflineToggleButton(context),
+                                      _buildStealthToggleButton(context),
+                                      _buildEphemeralToggleButton(context),
+                                    ],
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                   selectedIndex: _tab.index,
                   onDestinationSelected: (index) =>
                       _openTab(AppTab.values[index]),
@@ -1324,7 +1402,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     fontWeight: FontWeight.w700,
                   ),
                   unselectedLabelTextStyle: menuLabel,
-                  labelType: isExtendedRail
+                  labelType:
+                      isExtendedRail || MediaQuery.sizeOf(context).height < 500
                       ? NavigationRailLabelType.none
                       : NavigationRailLabelType.all,
                   destinations: [
@@ -1363,6 +1442,42 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _WideColumnHeader extends StatelessWidget {
+  const _WideColumnHeader({required this.title, this.leading});
+
+  final String title;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: SizedBox(
+        height: 52,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            children: [
+              ?leading,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1544,13 +1659,12 @@ class OrbixaTabBar extends StatelessWidget {
     // A screen reader needs every tab within reach at all times.
     final compact = !visible && !MediaQuery.accessibleNavigationOf(context);
 
-    Widget tabButton(AppTab tab, {bool showLabel = true}) => _OrbixaTab(
+    Widget tabButton(AppTab tab) => _OrbixaTab(
       icon: tab.icon,
       selectedIcon: tab.selectedIcon,
       label: tab.label,
       selected: selected == tab,
       compact: compact,
-      showLabel: showLabel,
       onTap: () => onSelected(tab),
     );
     final row = Row(
@@ -1592,7 +1706,7 @@ class OrbixaTabBar extends StatelessWidget {
                     for (final tab in _collapsedTabs)
                       SizedBox.square(
                         dimension: 52,
-                        child: floating(tabButton(tab, showLabel: false)),
+                        child: floating(tabButton(tab)),
                       ),
                   ],
                 )
@@ -1614,7 +1728,6 @@ class _OrbixaTab extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.compact = false,
-    this.showLabel = true,
   });
 
   final IconData icon;
@@ -1623,7 +1736,6 @@ class _OrbixaTab extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool compact;
-  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1642,33 +1754,12 @@ class _OrbixaTab extends StatelessWidget {
           }
           onTap();
         },
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              selected ? selectedIcon : icon,
-              size: compact && showLabel ? 20 : 24,
-              color: color,
-            ),
-            if (showLabel) ...[
-              SizedBox(height: compact ? 1 : 2),
-              // The button already carries the name, so read it out once.
-              ExcludeSemantics(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: color,
-                      fontSize: compact ? 9.5 : 11,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
+        child: Center(
+          child: Icon(
+            selected ? selectedIcon : icon,
+            size: compact ? 22 : 26,
+            color: color,
+          ),
         ),
       ),
     );

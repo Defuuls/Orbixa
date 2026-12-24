@@ -7,7 +7,8 @@ import '../../app/library_service.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
 
-/// X-style 16px-rounded multi-image collage with 2px inner gaps (2, 3, or 4 items).
+/// X-style 16px-rounded multi-image collage with 2px inner gaps.
+/// Two to four pictures fill the grid. Five or more keep a 2x2 and mark the rest.
 class PostMediaCollage extends StatelessWidget {
   const PostMediaCollage({
     super.key,

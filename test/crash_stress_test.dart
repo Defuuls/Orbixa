@@ -194,12 +194,12 @@ void main() {
       }
 
       for (var i = 0; i < 8; i++) {
-        await tester.tap(find.text(i.isEven ? 'Media' : 'Search'));
+        await tester.tap(appTab(i.isEven ? 'Media' : 'Search'));
         await tester.pump();
         expect(tester.takeException(), isNull);
       }
 
-      await tester.tap(find.text('Media'));
+      await tapAppTab(tester, 'Media');
       await tester.pumpAndSettle();
       await openSettings(tester);
       expect(tester.takeException(), isNull);

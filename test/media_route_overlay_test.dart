@@ -277,7 +277,10 @@ void main() {
       );
 
       expect(find.byType(MediaViewerScreen), findsOneWidget);
-      expect(find.text('pic_tail.png (2/2)'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Toggle media controls for pic_tail.png'),
+        findsOneWidget,
+      );
     },
   );
 

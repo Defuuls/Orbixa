@@ -11,6 +11,7 @@ import '../../app/format.dart';
 import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/orbixa_logo.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../platform/platform_bridge.dart';
 import '../../services/vault_service.dart';
@@ -143,16 +144,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.asset(
-                      'assets/icons/orbixa_compass_icon.png',
-                      width: 60,
-                      height: 60,
-                      errorBuilder: (_, _, _) =>
-                          const Icon(Icons.explore_rounded, size: 48),
-                    ),
-                  ),
+                  const OrbixaLogo(size: 60),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(

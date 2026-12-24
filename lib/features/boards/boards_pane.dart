@@ -6,9 +6,16 @@ import '../../app/library_service.dart';
 import '../../app/providers.dart';
 import '../../platform/device_performance.dart';
 import '../../app/widgets/cache_status_banner.dart';
+import '../../app/widgets/orbixa_refresh_indicator.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../discovery/source_management_actions.dart';
+
+/// Lets a short board list still pull to refresh.
+Widget _boardsRefreshFill(Widget child) => ListView(
+  physics: const AlwaysScrollableScrollPhysics(),
+  children: [SizedBox(height: 360, child: child)],
+);
 
 /// The boards whose name or description holds [filter].
 List<Board> matchingBoards(List<Board> boards, String filter) {
@@ -214,82 +221,98 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
             },
           ),
         Expanded(
-          child: paintedBoardsAsync.when(
-            skipLoadingOnReload: paintedBoardsAsync.retrying,
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) {
-              final userError = describeOrbixaError(err, resource: 'boards');
-              return OrbixaStatusView(
-                icon: Icons.cloud_off_rounded,
-                title: userError.title,
-                message: userError.message,
-                actionLabel: userError.canRetry ? 'Retry' : null,
-                onAction: userError.canRetry
-                    ? () => ref.invalidate(boardsProvider)
-                    : null,
-              );
+          child: OrbixaRefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(boardsProvider);
+              await ref.read(boardsProvider.future);
             },
-            data: (boards) {
-              if (boards.isEmpty) {
-                return OrbixaStatusView(
-                  icon: Icons.forum_outlined,
-                  message: 'No boards available.',
-                  actionLabel: 'Retry',
-                  onAction: () => ref.invalidate(boardsProvider),
+            child: paintedBoardsAsync.when(
+              skipLoadingOnReload: paintedBoardsAsync.retrying,
+              loading: () => _boardsRefreshFill(
+                const Center(child: CircularProgressIndicator()),
+              ),
+              error: (err, _) {
+                final userError = describeOrbixaError(err, resource: 'boards');
+                return _boardsRefreshFill(
+                  OrbixaStatusView(
+                    icon: Icons.cloud_off_rounded,
+                    title: userError.title,
+                    message: userError.message,
+                    actionLabel: userError.canRetry ? 'Retry' : null,
+                    onAction: userError.canRetry
+                        ? () => ref.invalidate(boardsProvider)
+                        : null,
+                  ),
                 );
-              }
+              },
+              data: (boards) {
+                if (boards.isEmpty) {
+                  return _boardsRefreshFill(
+                    OrbixaStatusView(
+                      icon: Icons.forum_outlined,
+                      message: 'No boards available.',
+                      actionLabel: 'Retry',
+                      onAction: () => ref.invalidate(boardsProvider),
+                    ),
+                  );
+                }
 
-              final matching = matchingBoards(boards, widget.filter);
+                final matching = matchingBoards(boards, widget.filter);
 
-              if (matching.isEmpty) {
-                return OrbixaStatusView(
-                  icon: Icons.search_off_rounded,
-                  message: 'No boards match "${widget.filter.trim()}".',
-                  actionLabel: 'Clear Filter',
-                  onAction: widget.onClearFilter,
+                if (matching.isEmpty) {
+                  return _boardsRefreshFill(
+                    OrbixaStatusView(
+                      icon: Icons.search_off_rounded,
+                      message: 'No boards match "${widget.filter.trim()}".',
+                      actionLabel: 'Clear Filter',
+                      onAction: widget.onClearFilter,
+                    ),
+                  );
+                }
+
+                final starred = matching
+                    .where((b) => subscribedBoardIds.contains(b.scopedId))
+                    .toList();
+                final unstarred = matching
+                    .where((b) => !subscribedBoardIds.contains(b.scopedId))
+                    .toList();
+                final visible = [...starred, ...unstarred];
+
+                return ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  cacheExtent: DevicePerformance.current.scrollCacheExtent,
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom,
+                  ),
+                  itemCount: visible.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, thickness: 1),
+                  itemBuilder: (context, index) {
+                    final board = visible[index];
+                    final isSelected =
+                        selectedBoard?.scopedId == board.scopedId;
+                    final isSubscribed = subscribedBoardIds.contains(
+                      board.scopedId,
+                    );
+                    void toggleStar() => ref
+                        .read(libraryServiceProvider)
+                        .toggleBoard(board, sourceName: selectedSource?.name);
+                    return BoardTile(
+                      board: board,
+                      isSelected: isSelected,
+                      isStarred: isSubscribed,
+                      onToggleStar: toggleStar,
+                      onTap: widget.tapStars
+                          ? toggleStar
+                          : () {
+                              ref.read(libraryServiceProvider).openBoard(board);
+                              widget.onBoardSelected?.call();
+                            },
+                    );
+                  },
                 );
-              }
-
-              final starred = matching
-                  .where((b) => subscribedBoardIds.contains(b.scopedId))
-                  .toList();
-              final unstarred = matching
-                  .where((b) => !subscribedBoardIds.contains(b.scopedId))
-                  .toList();
-              final visible = [...starred, ...unstarred];
-
-              return ListView.separated(
-                cacheExtent: DevicePerformance.current.scrollCacheExtent,
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.paddingOf(context).bottom,
-                ),
-                itemCount: visible.length,
-                separatorBuilder: (_, _) =>
-                    const Divider(height: 1, thickness: 1),
-                itemBuilder: (context, index) {
-                  final board = visible[index];
-                  final isSelected = selectedBoard?.scopedId == board.scopedId;
-                  final isSubscribed = subscribedBoardIds.contains(
-                    board.scopedId,
-                  );
-                  void toggleStar() => ref
-                      .read(libraryServiceProvider)
-                      .toggleBoard(board, sourceName: selectedSource?.name);
-                  return BoardTile(
-                    board: board,
-                    isSelected: isSelected,
-                    isStarred: isSubscribed,
-                    onToggleStar: toggleStar,
-                    onTap: widget.tapStars
-                        ? toggleStar
-                        : () {
-                            ref.read(libraryServiceProvider).openBoard(board);
-                            widget.onBoardSelected?.call();
-                          },
-                  );
-                },
-              );
-            },
+              },
+            ),
           ),
         ),
       ],
