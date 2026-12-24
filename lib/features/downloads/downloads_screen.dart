@@ -348,16 +348,19 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                                     svc.getQueue();
                               },
                             ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            tooltip: 'Cancel',
-                            onPressed: () {
-                              final svc = ref.read(downloadServiceProvider);
-                              svc.cancel(item);
-                              ref.read(downloadsListProvider.notifier).state =
-                                  svc.getQueue();
-                            },
-                          ),
+                          if (item.status == DownloadStatus.queued ||
+                              item.status == DownloadStatus.downloading ||
+                              item.status == DownloadStatus.paused)
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              tooltip: 'Cancel',
+                              onPressed: () {
+                                final svc = ref.read(downloadServiceProvider);
+                                svc.cancel(item);
+                                ref.read(downloadsListProvider.notifier).state =
+                                    svc.getQueue();
+                              },
+                            ),
                         ],
                       ),
                     );

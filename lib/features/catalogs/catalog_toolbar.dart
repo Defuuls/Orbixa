@@ -89,6 +89,18 @@ class CatalogToolbar extends ConsumerWidget {
                       .state = cardStyle == CatalogCardStyle.fullHeightMedia
                       ? CatalogCardStyle.compact
                       : CatalogCardStyle.fullHeightMedia;
+                  if (viewMode != CatalogViewMode.compactList) {
+                    ref.read(catalogViewModeProvider.notifier).state =
+                        CatalogViewMode.compactList;
+                    if (board != null) {
+                      final profiles = Map<String, String>.from(
+                        ref.read(boardLayoutProfilesProvider),
+                      );
+                      profiles[board.scopedId] = 'compact';
+                      ref.read(boardLayoutProfilesProvider.notifier).state =
+                          profiles;
+                    }
+                  }
                 },
                 child: Text(
                   cardStyle == CatalogCardStyle.fullHeightMedia

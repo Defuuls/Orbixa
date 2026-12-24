@@ -588,7 +588,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final current = (done + 1).clamp(1, total);
     final colors = Theme.of(context).colorScheme;
     return InkWell(
-      onTap: () => _openMediaSection(2),
+      onTap: () {
+        _openMediaSection(2);
+        if (_tab != AppTab.media) _openTab(AppTab.media);
+      },
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surfaceContainer,
@@ -1287,19 +1290,20 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           builder: (context) {
             final sideLast = showSide && !showCatalog && !showThread;
             final catalogLast = showCatalog && !showThread;
+            final sideToggle = _hasSidePane
+                ? IconButton(
+                    icon: Icon(
+                      showSide ? Icons.menu_open : Icons.menu,
+                      size: 20,
+                    ),
+                    tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
+                    onPressed: () =>
+                        _toggleLeftPanel(isCompactTablet, showSide),
+                  )
+                : null;
             final sidePane = _withColumnHeader(
               title: _tab.label,
-              leading: _hasSidePane
-                  ? IconButton(
-                      icon: Icon(
-                        showSide ? Icons.menu : Icons.menu_open,
-                        size: 20,
-                      ),
-                      tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
-                      onPressed: () =>
-                          _toggleLeftPanel(isCompactTablet, showSide),
-                    )
-                  : null,
+              leading: sideToggle,
               child: _tab == AppTab.search
                   ? const SearchPane()
                   : const SavedPane(),
@@ -1326,7 +1330,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             );
             final threadPane = _withColumnHeader(
               title: thread == null ? 'Thread' : 'Post',
-              leading: showCatalog ? null : catalogToggle,
+              leading: showCatalog
+                  ? null
+                  : (catalogToggle ?? (showSide ? null : sideToggle)),
               child: const SelectedThreadPane(),
             );
             final sectionBody = switch (_tab) {
