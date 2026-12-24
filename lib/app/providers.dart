@@ -1748,3 +1748,6 @@ final seenCoachMarksProvider =
         write: (prefs, k, v) => prefs.setStringList(k, v),
       ),
     );
+
+/// Incremented when tapping the phone Home header mark to scroll to top.
+final homeScrollToTopProvider = StateProvider<int>((ref) => 0);

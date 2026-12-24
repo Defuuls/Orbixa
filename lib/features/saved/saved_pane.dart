@@ -66,27 +66,55 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
       count: threads.length,
       row: (index) {
         final saved = threads[index];
-        return ThreadTile(
-          sourceId: saved.sourceId,
-          boardId: saved.boardId,
-          title: saved.title,
-          detail: 'Saved ${formatAge(saved.createdAt)}',
-          thumbnailUrl: saved.thumbnailUrl,
-          action: IconButton(
-            tooltip: 'Remove bookmark',
-            icon: Icon(
-              Icons.bookmark_rounded,
-              size: 20,
-              color: Theme.of(context).colorScheme.primary,
+        final colors = Theme.of(context).colorScheme;
+        return Dismissible(
+          key: ValueKey('bookmark:${saved.id}'),
+          direction: DismissDirection.endToStart,
+          background: Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            color: colors.errorContainer,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.bookmark_remove_outlined,
+                  color: colors.onErrorContainer,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Remove',
+                  style: TextStyle(
+                    color: colors.onErrorContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
-            onPressed: () => removeBookmark(context, ref, saved),
           ),
-          onTap: () => _openThread(
+          onDismissed: (_) => removeBookmark(context, ref, saved),
+          child: ThreadTile(
             sourceId: saved.sourceId,
             boardId: saved.boardId,
-            threadId: saved.threadId!,
             title: saved.title,
-            timestamp: saved.createdAt,
+            detail: 'Saved ${formatAge(saved.createdAt)}',
+            thumbnailUrl: saved.thumbnailUrl,
+            action: IconButton(
+              tooltip: 'Remove bookmark',
+              icon: Icon(
+                Icons.bookmark_rounded,
+                size: 20,
+                color: colors.primary,
+              ),
+              onPressed: () => removeBookmark(context, ref, saved),
+            ),
+            onTap: () => _openThread(
+              sourceId: saved.sourceId,
+              boardId: saved.boardId,
+              threadId: saved.threadId!,
+              title: saved.title,
+              timestamp: saved.createdAt,
+            ),
           ),
         );
       },
@@ -112,6 +140,7 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
           boardId: read.boardId,
           title: read.title,
           detail: 'Read ${formatAge(read.visitedAt)}',
+          thumbnailUrl: read.thumbnailUrl,
           onTap: () => _openThread(
             sourceId: read.sourceId,
             boardId: read.boardId,

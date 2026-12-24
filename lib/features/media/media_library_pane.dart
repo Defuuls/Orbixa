@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
+import '../../app/app_router.dart';
 import '../../app/format.dart';
 import '../../app/providers.dart';
 import '../../app/widgets/orbixa_status_view.dart';
+import '../../app/widgets/orbixa_tab_strip.dart';
 import '../../platform/platform_bridge.dart';
 import 'clear_media_cache.dart';
 import 'library_video_poster.dart';
@@ -326,50 +329,54 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
 
     return Column(
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            border: Border(bottom: BorderSide(color: colors.outline)),
-          ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 8, 2),
+          child: Row(
             children: [
-              Text(
-                '${mediaFiles.length} files • ${formatBytes(totalMediaBytes)} (Cache: ${formatBytes(_cacheSizeBytes)})',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                overflow: TextOverflow.ellipsis,
-              ),
-              SegmentedButton<bool>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: const [
-                  ButtonSegment(
-                    value: false,
-                    icon: Icon(Icons.list_rounded, size: 16),
-                    label: Text('Grid'),
+              Expanded(
+                child: Text(
+                  '${mediaFiles.length} files • ${formatBytes(totalMediaBytes)} (Cache: ${formatBytes(_cacheSizeBytes)})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
-                  ButtonSegment(
-                    value: true,
-                    icon: Icon(Icons.dashboard_outlined, size: 16),
-                    label: Text('Wall'),
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Media tools',
+                icon: Icon(
+                  Icons.more_horiz_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+                padding: EdgeInsets.zero,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(34, 34),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onSelected: (value) {
+                  if (value == 'clear_cache') _clearCache();
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'clear_cache',
+                    child: Text('Clear Cache'),
                   ),
                 ],
-                selected: {_showWall},
-                onSelectionChanged: (s) => setState(() => _showWall = s.first),
-              ),
-              TextButton.icon(
-                onPressed: _clearCache,
-                icon: const Icon(Icons.cleaning_services_outlined, size: 18),
-                label: const Text('Clear Cache'),
               ),
             ],
+          ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+          ),
+          child: OrbixaTabStrip<bool>(
+            selected: _showWall,
+            tabs: const {false: 'Grid', true: 'Wall'},
+            onSelected: (v) => setState(() => _showWall = v),
           ),
         ),
         if (_showWall)
@@ -377,11 +384,14 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
         else
           Expanded(
             child: mediaFiles.isEmpty
-                ? const OrbixaStatusView(
+                ? OrbixaStatusView(
                     icon: Icons.photo_library_outlined,
                     title: 'No Local Media',
                     message:
                         'Download images or videos from any thread to manage them here.',
+                    actionLabel: 'Open Home',
+                    onAction: () =>
+                        GoRouter.maybeOf(context)?.go(AppTab.home.location),
                   )
                 : GridView.builder(
                     padding: EdgeInsets.fromLTRB(

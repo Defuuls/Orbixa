@@ -125,10 +125,7 @@ void main() {
 
     await tester.tap(find.text('Media').last);
     await tester.pumpAndSettle();
-    expectTappable(
-      find.byWidgetPredicate((w) => w is SegmentedButton),
-      reason: 'Media grid and wall switch',
-    );
+    expectTappable(find.text('Grid'), reason: 'Media grid and wall switch');
 
     await openSettings(tester);
     expectTappable(_field('Search settings'), reason: 'Settings search');

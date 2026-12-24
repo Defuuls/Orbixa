@@ -167,7 +167,7 @@ void main() {
           postId: '201',
           timestamp: DateTime(2026, 12, 16, 10, 5),
           author: 'Anon',
-          commentText: '>>200\nReplying to OP.',
+          commentText: 'Replying to OP.',
           replyToIds: const ['200'],
         );
         final thread = Thread(

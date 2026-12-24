@@ -102,6 +102,7 @@ class ThreadHeader extends ConsumerWidget {
     }
 
     final metaParts = <String>[
+      '/${thread.boardId}/',
       '${thread.posts.length} posts',
       '${attachments.length} media',
     ];
@@ -186,6 +187,12 @@ class ThreadHeader extends ConsumerWidget {
       icon: const Icon(Icons.more_horiz_rounded, size: 22),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
+        CheckedPopupMenuItem<VoidCallback>(
+          value: onToggleMediaOnly,
+          checked: mediaOnly,
+          child: const Text('Media only'),
+        ),
+        const PopupMenuDivider(),
         item(
           offlineOnly
               ? 'Refresh unavailable in Offline Mode'

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
+import '../../app/app_router.dart';
 import '../../app/library_service.dart';
 import '../../app/post_actions.dart';
 import '../../app/providers.dart';
@@ -494,6 +496,17 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     ref.listen(catalogFilterFocusRequestProvider, (_, requested) {
       if (requested) _takeFilterFocusSoon();
     });
+    ref.listen(homeScrollToTopProvider, (_, _) {
+      if (_scrollController.hasClients) {
+        unawaited(
+          _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
+    });
 
     void refresh() => unawaited(
       _refreshCatalog(showAllStarred: showAllStarred, usePaged: usePaged),
@@ -515,28 +528,38 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!foldTools) toolbar,
         CatalogBoardTabs(
           board: board,
           showBoards: widget.showBoardTabs,
           onSelected: widget.onBoardSelected,
           trailing: foldTools
-              ? IconButton(
-                  isSelected: showTools,
-                  icon: const Icon(Icons.tune_rounded, size: 22),
-                  tooltip: showTools
-                      ? 'Close filter and layout'
-                      : 'Filter and layout',
-                  onPressed: () {
-                    setState(() => _toolsOpen = !showTools);
-                    if (showTools) {
-                      ref.read(filterProvider.notifier).state = '';
-                    }
-                  },
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.playlist_add_rounded, size: 22),
+                      tooltip: 'Starred boards',
+                      onPressed: () =>
+                          GoRouter.maybeOf(context)?.go(AppTab.search.location),
+                    ),
+                    IconButton(
+                      isSelected: showTools,
+                      icon: const Icon(Icons.tune_rounded, size: 22),
+                      tooltip: showTools
+                          ? 'Close filter and layout'
+                          : 'Filter and layout',
+                      onPressed: () {
+                        setState(() => _toolsOpen = !showTools);
+                        if (showTools) {
+                          ref.read(filterProvider.notifier).state = '';
+                        }
+                      },
+                    ),
+                  ],
                 )
               : null,
         ),
-        if (foldTools && showTools) toolbar,
+        if (!foldTools || showTools) toolbar,
         if (!showAllStarred && usePaged && board != null)
           CatalogPageBar(board: boardKeyOf(board), pageCount: board.pages),
         if (showAllStarred &&

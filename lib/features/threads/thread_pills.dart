@@ -234,7 +234,11 @@ class MediaRailTip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              'Hover/drag rail to jump to media',
+              (Theme.of(context).platform == TargetPlatform.iOS ||
+                      Theme.of(context).platform == TargetPlatform.android ||
+                      MediaQuery.sizeOf(context).width < 600)
+                  ? 'Drag the edge to jump to media'
+                  : 'Hover/drag rail to jump to media',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: colors.onSurface,
               ),

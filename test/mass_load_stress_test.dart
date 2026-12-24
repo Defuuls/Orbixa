@@ -528,9 +528,11 @@ void main() {
     }
 
     await tester.tap(find.byTooltip('More media actions'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Grid Overview'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
     final grid = find.byType(GridView);
     await tester.fling(grid, const Offset(0, -900), 3000);

@@ -2,7 +2,7 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// SQLite schema & migrations for Orbixa (all 14 planned tables + FTS5).
 class OrbixaSchema {
-  static const int currentVersion = 5;
+  static const int currentVersion = 6;
 
   static void migrate(Database db) {
     db.execute('PRAGMA foreign_keys = ON;');
@@ -23,6 +23,9 @@ class OrbixaSchema {
     }
     if (current < 5) {
       _migrateV5(db);
+    }
+    if (current < 6) {
+      _migrateV6(db);
     }
     if (current < currentVersion) {
       db.execute('PRAGMA user_version = $currentVersion;');
@@ -252,7 +255,8 @@ class OrbixaSchema {
         thread_id TEXT NOT NULL,
         title TEXT NOT NULL,
         visited_at INTEGER NOT NULL,
-        last_read_post_id TEXT
+        last_read_post_id TEXT,
+        thumbnail_url TEXT
       );
     ''');
     db.execute(
@@ -395,5 +399,12 @@ class OrbixaSchema {
     db.execute(
       'CREATE INDEX IF NOT EXISTS idx_media_files_attachment ON media_files(attachment_id, source_id);',
     );
+  }
+
+  static void _migrateV6(Database db) {
+    final cols = db.select('PRAGMA table_info(browsing_history);');
+    if (!cols.any((r) => r['name'] == 'thumbnail_url')) {
+      db.execute('ALTER TABLE browsing_history ADD COLUMN thumbnail_url TEXT;');
+    }
   }
 }

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
-import '../../app/format.dart';
 import '../../app/library_service.dart';
 import '../media/hover_scrub_video_thumbnail.dart';
 import '../media/orbixa_cached_image.dart';
@@ -25,7 +24,7 @@ class PostMediaCollage extends StatelessWidget {
   final void Function(Attachment att, bool failed) onFailedChanged;
   final void Function(Attachment att) onTapAttachment;
 
-  Widget _tile(BuildContext context, Attachment att) {
+  Widget _tile(BuildContext context, Attachment att, {int extraCount = 0}) {
     final colors = Theme.of(context).colorScheme;
     final isVideo = att.mediaKind == MediaKind.video;
     final isDuplicate = isDuplicateFor(att);
@@ -69,18 +68,25 @@ class PostMediaCollage extends StatelessWidget {
             children: [
               isDuplicate ? Opacity(opacity: 0.42, child: image) : image,
               if (isDuplicate)
-                Positioned(
+                const Positioned(
                   left: 6,
                   top: 6,
                   child: _MediaBadge(label: 'Duplicate'),
                 ),
-              if (isVideo)
-                Positioned(
-                  left: 6,
-                  bottom: 6,
-                  child: _MediaBadge(
-                    label: 'Video',
-                    icon: Icons.play_arrow_rounded,
+              if (isVideo && extraCount <= 0)
+                const Center(child: _VideoPlayCircle()),
+              if (extraCount > 0)
+                ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.56),
+                  child: Center(
+                    child: Text(
+                      '+$extraCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -92,9 +98,9 @@ class PostMediaCollage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final count = attachments.length;
     final height = count == 2 ? 220.0 : (count == 3 ? 240.0 : 260.0);
+    final extra = count > 4 ? count - 4 : 0;
 
     Widget grid;
     if (count == 2) {
@@ -139,7 +145,9 @@ class PostMediaCollage extends StatelessWidget {
               children: [
                 Expanded(child: _tile(context, attachments[2])),
                 const SizedBox(width: 2),
-                Expanded(child: _tile(context, attachments[3])),
+                Expanded(
+                  child: _tile(context, attachments[3], extraCount: extra),
+                ),
               ],
             ),
           ),
@@ -149,10 +157,7 @@ class PostMediaCollage extends StatelessWidget {
 
     return Container(
       height: height,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
-      ),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
       child: grid,
     );
@@ -183,9 +188,6 @@ class PostAttachmentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final isVideo = attachment.mediaKind == MediaKind.video;
-    final metaText = attachment.fileSizeBytes > 0
-        ? '${attachment.fullFilename} (${formatBytes(attachment.fileSizeBytes)})'
-        : attachment.fullFilename;
     final hasDims =
         attachment.width != null &&
         attachment.height != null &&
@@ -240,7 +242,6 @@ class PostAttachmentTile extends StatelessWidget {
               height: height,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: colors.outlineVariant),
               ),
               clipBehavior: Clip.antiAlias,
               child: Stack(
@@ -255,14 +256,7 @@ class PostAttachmentTile extends StatelessWidget {
                       top: 8,
                       child: _MediaBadge(label: 'Duplicate'),
                     ),
-                  if (isVideo)
-                    Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: _MediaBadge(
-                        label: 'Video',
-                        icon: Icons.play_arrow_rounded,
-                      ),
-                    ),
+                  if (isVideo) const Center(child: _VideoPlayCircle()),
                 ],
               ),
             ),
@@ -291,18 +285,6 @@ class PostAttachmentTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           mediaBox,
-          if (metaText.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              metaText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 12,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
           if (otherThreadMatches.isNotEmpty) ...[
             const SizedBox(height: 3),
             InkWell(
@@ -376,38 +358,42 @@ class PostAttachmentTile extends StatelessWidget {
 
 /// Small dark label on a thumbnail.
 class _MediaBadge extends StatelessWidget {
-  const _MediaBadge({required this.label, this.icon});
+  const _MediaBadge({required this.label});
 
   final String label;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    final icon = this.icon;
-    final text = Text(
-      label,
-      style: TextStyle(
-        color: Colors.white,
-        fontSize: icon == null ? 10.5 : 12,
-        fontWeight: FontWeight.w600,
-      ),
-    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: icon == null
-          ? text
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: Colors.white),
-                const SizedBox(width: 2),
-                text,
-              ],
-            ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
+}
+
+class _VideoPlayCircle extends StatelessWidget {
+  const _VideoPlayCircle();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 44,
+    height: 44,
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.68),
+      shape: BoxShape.circle,
+    ),
+    alignment: Alignment.center,
+    child: const Icon(Icons.play_arrow_rounded, size: 28, color: Colors.white),
+  );
 }

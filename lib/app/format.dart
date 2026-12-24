@@ -1,14 +1,28 @@
 import 'package:clock/clock.dart';
 
-/// `2026-12-23 14:05`, in local time.
+/// `9:00 AM · Dec 23, 2026`, in local time.
 String formatPostTime(DateTime dt) {
   final local = dt.toLocal();
-  final y = local.year.toString().padLeft(4, '0');
-  final m = local.month.toString().padLeft(2, '0');
-  final d = local.day.toString().padLeft(2, '0');
-  final hh = local.hour.toString().padLeft(2, '0');
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final hour24 = local.hour;
+  final hour12 = hour24 == 0 ? 12 : (hour24 > 12 ? hour24 - 12 : hour24);
+  final amPm = hour24 >= 12 ? 'PM' : 'AM';
   final mm = local.minute.toString().padLeft(2, '0');
-  return '$y-$m-$d $hh:$mm';
+  final mon = months[local.month - 1];
+  return '$hour12:$mm $amPm · $mon ${local.day}, ${local.year}';
 }
 
 /// `820 KB`, `1.5 MB`. Zero or less is `0 B`.

@@ -55,11 +55,7 @@ TextSpan buildCommentSpan(
       spans.add(
         TextSpan(
           text: match.group(0),
-          style: TextStyle(
-            color: quoteColor,
-            fontWeight: FontWeight.w500,
-            decoration: target != null ? TextDecoration.underline : null,
-          ),
+          style: TextStyle(color: quoteColor, fontWeight: FontWeight.w500),
           recognizer: target != null
               ? (TapGestureRecognizer()..onTap = () => onQuoteTap(target))
               : null,

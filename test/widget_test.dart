@@ -482,7 +482,7 @@ void main() {
     );
     expect(frame.left - pane.left, greaterThan(80));
     expect(pane.right - frame.right, greaterThan(80));
-    final badge = tester.getRect(find.text('Video'));
+    final badge = tester.getRect(find.byIcon(Icons.play_arrow_rounded));
     expect(badge.right, lessThanOrEqualTo(frame.right));
     expect(badge.left, greaterThanOrEqualTo(frame.left));
   });
@@ -672,7 +672,7 @@ void main() {
     // Even with no board tapped, CatalogPane shows all starred boards.
     final catalogAllStarred = find.descendant(
       of: find.byType(CatalogPane),
-      matching: find.text('All Starred (2)'),
+      matching: find.text('All'),
     );
     expect(catalogAllStarred, findsOneWidget);
     expect(find.text('Starred Tech Thread'), findsOneWidget);

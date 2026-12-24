@@ -182,7 +182,6 @@ class TimelineThreadRow extends StatelessWidget {
                   height: frameHeight,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: colors.outlineVariant),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
@@ -190,40 +189,19 @@ class TimelineThreadRow extends StatelessWidget {
                     children: [
                       image,
                       if (isVideo)
-                        const Positioned(
-                          left: 10,
-                          bottom: 10,
-                          child: DecoratedBox(
+                        Center(
+                          child: Container(
+                            width: 44,
+                            height: 44,
                             decoration: BoxDecoration(
-                              color: Color(0xB3000000),
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(6),
-                              ),
+                              color: Colors.black.withValues(alpha: 0.68),
+                              shape: BoxShape.circle,
                             ),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.play_arrow_rounded,
-                                    size: 14,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 2),
-                                  Text(
-                                    'Video',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 28,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -236,6 +214,12 @@ class TimelineThreadRow extends StatelessWidget {
         },
       );
     }
+
+    final titleText = thread.displayTitle.trim();
+    final commentText = thread.opPost.commentText.trim();
+    final hasSeparateComment =
+        commentText.isNotEmpty && commentText != titleText;
+    final bodyStyle = Theme.of(context).textTheme.bodyMedium;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -255,23 +239,29 @@ class TimelineThreadRow extends StatelessWidget {
             actions: PostActionBar(
               replies: thread.replyCount,
               media: thread.imageCount,
+              mediaTooltip: 'Open thread',
+              onMedia: onTap,
               isBookmarked: isBookmarked,
               onBookmark: onToggleBookmark,
               onShare: onShare,
             ),
             children: [
-              if (thread.opPost.commentText.isNotEmpty &&
-                  thread.opPost.commentText.trim() !=
-                      thread.displayTitle.trim()) ...[
+              if (titleText.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 LinkifiedText(
-                  thread.opPost.commentText,
-                  maxLines: fullHeightMedia ? 5 : 3,
+                  titleText,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   highlightKeywords: highlightKeywords,
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: bodyStyle,
                 ),
               ],
+              if (hasSeparateComment)
+                _ClampedPostText(
+                  text: commentText,
+                  maxLines: fullHeightMedia ? 4 : 3,
+                  highlightKeywords: highlightKeywords,
+                ),
               if (mediaSection != null) ...[
                 const SizedBox(height: 10),
                 mediaSection,
@@ -284,38 +274,19 @@ class TimelineThreadRow extends StatelessWidget {
   }
 
   Widget _header(BuildContext context, DateTime lastPostAt) {
-    final title = Text(
-      thread.displayTitle,
-      semanticsLabel: '/${thread.boardId}/ ${thread.displayTitle}',
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        color: Theme.of(context).colorScheme.onSurface,
-        height: 1.25,
-      ),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final metaStyle = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
     );
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final age = PostAge(lastPostAt);
-              final isTight =
-                  constraints.maxWidth <
-                  MediaQuery.textScalerOf(context).scale(120);
-              return isTight
-                  ? Wrap(spacing: 6, children: [title, age])
-                  : Row(
-                      children: [
-                        Flexible(child: title),
-                        const SizedBox(width: 6),
-                        age,
-                      ],
-                    );
-            },
+          child: Row(
+            children: [
+              Text('/${thread.boardId}/ ', style: metaStyle),
+              Flexible(child: PostAge(lastPostAt)),
+            ],
           ),
         ),
         PostMenuButton(
@@ -325,6 +296,59 @@ class TimelineThreadRow extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _ClampedPostText extends StatelessWidget {
+  const _ClampedPostText({
+    required this.text,
+    required this.maxLines,
+    required this.highlightKeywords,
+  });
+
+  final String text;
+  final int maxLines;
+  final List<String> highlightKeywords;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodyMedium;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          maxLines: maxLines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final truncated = painter.didExceedMaxLines;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LinkifiedText(
+              text,
+              maxLines: maxLines,
+              overflow: TextOverflow.ellipsis,
+              highlightKeywords: highlightKeywords,
+              style: style,
+            ),
+            if (truncated)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  'Show more',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

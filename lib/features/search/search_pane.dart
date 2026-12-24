@@ -198,9 +198,10 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
   }
 }
 
-/// Makes the words that were searched for bold.
+/// Makes the words that were searched for bold, without leading `>>id` noise.
 TextSpan _emphasizeMatches(String snippet) {
-  final (first, rest) = switch (snippet.split(SearchHit.matchStart)) {
+  final cleaned = snippet.replaceFirst(RegExp(r'^(?:>>\d+\s*)+'), '');
+  final (first, rest) = switch (cleaned.split(SearchHit.matchStart)) {
     [final first, ...final rest] => (first, rest),
     _ => ('', const <String>[]),
   };

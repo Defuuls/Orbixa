@@ -186,7 +186,7 @@ class CatalogBoardTabs extends ConsumerWidget {
           ],
           if (starredBoards.isNotEmpty)
             OrbixaTextTab(
-              label: 'All Starred (${starredBoards.length})',
+              label: 'All',
               selected: board == null,
               onTap: () {
                 ref

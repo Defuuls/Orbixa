@@ -53,6 +53,7 @@ class PostRow extends StatelessWidget {
     required this.isFocused,
     required this.isChainRoot,
     required this.isBookmarked,
+    this.showOpSubject = true,
     required this.actions,
   });
 
@@ -73,6 +74,9 @@ class PostRow extends StatelessWidget {
 
   /// Whether the thread is bookmarked, shown on the first post.
   final bool isBookmarked;
+
+  /// Whether to show the opening post subject heading (hidden on phone when AppBar already shows it).
+  final bool showOpSubject;
   final PostRowActions actions;
 
   @override
@@ -81,21 +85,34 @@ class PostRow extends StatelessWidget {
     final colors = theme.colorScheme;
     final subject = post.subject?.trim() ?? '';
     final replies = view.repliesTo[post.postId] ?? const <String>[];
+    final extraQuotes = post.replyToIds
+        .where(
+          (id) => !RegExp(
+            r'>>' + RegExp.escape(id) + r'(?!\d)',
+          ).hasMatch(post.commentText),
+        )
+        .toList();
 
     final onShare = actions.onShare;
+    final opReplyCount = view.thread.posts.length > 1
+        ? view.thread.posts.length - 1
+        : (replies.isEmpty ? null : replies.length);
     final actionBar = PostActionBar(
-      replies: replies.isEmpty ? null : replies.length,
+      replies: post.isOp
+          ? opReplyCount
+          : (replies.isEmpty ? null : replies.length),
       repliesTooltip: isChainRoot ? 'Show all posts' : 'Isolate reply chain',
       onReplies: () => actions.onToggleChain(post),
       isShowingReplies: isChainRoot,
-      // The first post lists the media of the whole thread above.
-      media: post.isOp || post.attachments.isEmpty
-          ? null
-          : post.attachments.length,
+      media: post.isOp
+          ? (mediaCount > 0 ? mediaCount : null)
+          : (post.attachments.isEmpty ? null : post.attachments.length),
       isBookmarked: isBookmarked,
       onBookmark: post.isOp ? actions.onToggleBookmark : null,
       onShare: onShare == null ? null : () => onShare(post),
     );
+
+    final showSubject = subject.isNotEmpty && (!post.isOp || showOpSubject);
 
     final row = DecoratedBox(
       position: DecorationPosition.foreground,
@@ -120,7 +137,7 @@ class PostRow extends StatelessWidget {
               )
             : actionBar,
         children: [
-          if (subject.isNotEmpty) ...[
+          if (showSubject) ...[
             SizedBox(height: post.isOp ? 12 : 2),
             Text(
               subject,
@@ -129,9 +146,9 @@ class PostRow extends StatelessWidget {
               ),
             ),
           ],
-          if (post.replyToIds.isNotEmpty) ...[
+          if (extraQuotes.isNotEmpty) ...[
             const SizedBox(height: 2),
-            _quotePills(post.replyToIds),
+            _quotePills(extraQuotes),
           ],
           if (post.commentText.isNotEmpty) ...[
             const SizedBox(height: 4),
@@ -140,7 +157,7 @@ class PostRow extends StatelessWidget {
                 context,
                 post.commentText,
                 view.postById,
-                actions.onJump,
+                actions.onPreview,
                 highlightKeywords: highlightedKeywords,
                 isOp: post.isOp,
               ),
@@ -150,10 +167,6 @@ class PostRow extends StatelessWidget {
             const SizedBox(height: 10),
             _media(),
           ],
-          if (replies.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _quotePills(replies),
-          ],
           if (post.isOp) ...[
             const SizedBox(height: 12),
             Text(
@@ -162,13 +175,7 @@ class PostRow extends StatelessWidget {
                 color: colors.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 10),
-            _ThreadCounts(
-              replies: view.thread.posts.isEmpty
-                  ? 0
-                  : view.thread.posts.length - 1,
-              media: mediaCount,
-            ),
+            const SizedBox(height: 6),
           ],
         ],
       ),
@@ -216,19 +223,12 @@ class PostRow extends StatelessWidget {
     if (attachments.length == 1) {
       return tile(attachments.single, fullWidth: true);
     }
-    if (attachments.length <= 4) {
-      return PostMediaCollage(
-        attachments: attachments,
-        isDuplicateFor: view.isDuplicate,
-        keyFor: keyFor,
-        onFailedChanged: actions.onThumbnailFailed,
-        onTapAttachment: actions.onOpenMedia,
-      );
-    }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [for (final attachment in attachments) tile(attachment)],
+    return PostMediaCollage(
+      attachments: attachments,
+      isDuplicateFor: view.isDuplicate,
+      keyFor: keyFor,
+      onFailedChanged: actions.onThumbnailFailed,
+      onTapAttachment: actions.onOpenMedia,
     );
   }
 }
@@ -248,61 +248,71 @@ class _PostAuthorLine extends ConsumerWidget {
     final tripcode = post.tripcode ?? '';
     final posterId = post.posterId ?? '';
 
+    final identitySpan = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: post.author,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
+            ),
+          ),
+          if (post.isOp)
+            TextSpan(
+              text: ' OP',
+              style: TextStyle(
+                color: colors.primary,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+          if (tripcode.isNotEmpty) TextSpan(text: ' $tripcode', style: detail),
+          if (posterId.isNotEmpty)
+            TextSpan(text: ' ID:$posterId', style: detail),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final ageWidget = PostAge(post.timestamp);
+    final postNumberWidget = Text(
+      'No.${post.postId}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: detail?.copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+
     return Row(
       children: [
         Expanded(
-          child: Row(
-            children: [
-              Flexible(
-                flex: 3,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: post.author,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      if (post.isOp)
-                        TextSpan(
-                          text: ' OP',
-                          style: TextStyle(
-                            color: colors.primary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      if (tripcode.isNotEmpty)
-                        TextSpan(text: ' $tripcode', style: detail),
-                      if (posterId.isNotEmpty)
-                        TextSpan(text: ' ID:$posterId', style: detail),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              // The first post has its date and number below the text.
-              if (!post.isOp) ...[
-                const SizedBox(width: 4),
-                Flexible(child: PostAge(post.timestamp)),
-                const SizedBox(width: 4),
-                Flexible(
-                  flex: 2,
-                  child: Text(
-                    'No.${post.postId}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: detail?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (post.isOp) return identitySpan;
+              if (constraints.maxWidth < 150) {
+                return Row(
+                  children: [
+                    Flexible(flex: 3, child: identitySpan),
+                    const SizedBox(width: 4),
+                    Flexible(child: ageWidget),
+                    const SizedBox(width: 4),
+                    Flexible(flex: 2, child: postNumberWidget),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Flexible(child: identitySpan),
+                  const SizedBox(width: 4),
+                  ageWidget,
+                  const SizedBox(width: 4),
+                  postNumberWidget,
+                ],
+              );
+            },
           ),
         ),
         PostMenuButton(
@@ -322,6 +332,19 @@ class _PostAuthorLine extends ConsumerWidget {
               value: () => _askKeyword(context, ref),
               child: const Text('Mute Keyword from Post...'),
             ),
+            if (post.attachments.isNotEmpty) const PopupMenuDivider(),
+            for (final att in post.attachments)
+              if (att.fullFilename.isNotEmpty)
+                PopupMenuItem(
+                  enabled: false,
+                  child: Text(
+                    att.fileSizeBytes > 0
+                        ? '${att.fullFilename} (${formatBytes(att.fileSizeBytes)})'
+                        : att.fullFilename,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
           ],
         ),
       ],
@@ -373,50 +396,6 @@ class _PostAuthorLine extends ConsumerWidget {
     final keyword = entered?.trim() ?? '';
     if (keyword.isEmpty || !context.mounted) return;
     _mute(context, ref, keyword, message: 'Muted keyword: $keyword');
-  }
-}
-
-/// "142 Replies  31 Media", under the first post.
-class _ThreadCounts extends StatelessWidget {
-  const _ThreadCounts({required this.replies, required this.media});
-
-  final int replies;
-  final int media;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    Widget count(int value, String label) => Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: '$value',
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: colors.onSurface,
-              fontSize: 14,
-            ),
-          ),
-          TextSpan(
-            text: ' $label',
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 14),
-          ),
-        ],
-      ),
-    );
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: Wrap(
-        spacing: 16,
-        runSpacing: 4,
-        children: [count(replies, 'Replies'), count(media, 'Media')],
-      ),
-    );
   }
 }
 

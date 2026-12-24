@@ -638,10 +638,13 @@ class OrbixaDatabase {
         LIMIT ?2
       )
       SELECT search_index.*, hits.posted_at,
+             COALESCE(NULLIF(search_index.subject, ''), NULLIF(t.subject, ''), '') AS resolved_subject,
              snippet(search_index, 7, '${SearchHit.matchStart}',
                '${SearchHit.matchEnd}', '...', 18) AS snippet
       FROM hits
       JOIN search_index ON search_index.rowid = hits.hit
+      LEFT JOIN threads t
+        ON t.scoped_id = (search_index.source_id || ':' || search_index.board_id || ':' || search_index.thread_id)
       WHERE search_index MATCH ?1
       ORDER BY $sorting;
       ''',
@@ -656,7 +659,7 @@ class OrbixaDatabase {
             boardId: r['board_id'] as String,
             threadId: r['thread_id'] as String,
             postId: r['post_id'] as String,
-            subject: (r['subject'] as String?) ?? '',
+            subject: (r['resolved_subject'] as String?) ?? '',
             author: (r['author'] as String?) ?? '',
             snippet: (r['snippet'] as String?) ?? '',
             postedAt: r['posted_at'] == null
@@ -987,12 +990,13 @@ class OrbixaDatabase {
     _db.execute(
       '''
       INSERT INTO browsing_history (
-        id, source_id, board_id, thread_id, title, visited_at, last_read_post_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        id, source_id, board_id, thread_id, title, visited_at, last_read_post_id, thumbnail_url
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title,
         visited_at = excluded.visited_at,
-        last_read_post_id = excluded.last_read_post_id;
+        last_read_post_id = excluded.last_read_post_id,
+        thumbnail_url = COALESCE(excluded.thumbnail_url, browsing_history.thumbnail_url);
       ''',
       [
         entry.id,
@@ -1002,6 +1006,7 @@ class OrbixaDatabase {
         entry.title,
         entry.visitedAt.millisecondsSinceEpoch,
         entry.lastReadPostId,
+        entry.thumbnailUrl,
       ],
     );
   }
@@ -1024,6 +1029,7 @@ class OrbixaDatabase {
               r['visited_at'] as int,
             ),
             lastReadPostId: r['last_read_post_id'] as String?,
+            thumbnailUrl: r['thumbnail_url'] as String?,
           ),
         )
         .toList();

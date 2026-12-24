@@ -807,6 +807,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
           isFocused: index == _focusedPostIndex,
           isChainRoot: post.postId == _isolatedRootPostId,
           isBookmarked: isBookmarked,
+          showOpSubject: widget.showTitle,
           actions: actions,
         );
         if (post.postId != newPostId) return row;

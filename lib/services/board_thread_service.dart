@@ -552,6 +552,8 @@ class BoardThreadService {
       final now = DateTime.now();
       _cachedAtByKey[cacheKey] = now;
       if (!ephemeral) {
+        final opAtt = thread.opPost.attachments.firstOrNull;
+        final thumbUrl = opAtt?.thumbnailUrl ?? opAtt?.mediaUrl;
         _db.recordHistory(
           BrowsingHistory(
             id: '${source.id}:${board.boardId}:$threadId',
@@ -563,6 +565,7 @@ class BoardThreadService {
             lastReadPostId: thread.posts.isNotEmpty
                 ? thread.posts.last.postId
                 : null,
+            thumbnailUrl: thumbUrl,
           ),
         );
         onHistoryRecorded?.call();
