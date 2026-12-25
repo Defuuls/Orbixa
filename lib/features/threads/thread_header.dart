@@ -104,10 +104,12 @@ class ThreadHeader extends ConsumerWidget {
       statePillLabel = 'Live';
     }
 
+    final postCount = thread.posts.length;
+    final mediaCount = attachments.length;
     final metaParts = <String>[
       '/${thread.boardId}/',
-      '${thread.posts.length} posts',
-      '${attachments.length} media',
+      postCount == 1 ? '1 post' : '$postCount posts',
+      mediaCount == 1 ? '1 media' : '$mediaCount media',
     ];
 
     final metaStyle = Theme.of(

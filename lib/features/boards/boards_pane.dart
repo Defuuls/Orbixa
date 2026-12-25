@@ -161,25 +161,21 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 onPressed: _registering ? null : _showAddSourceDialog,
               );
 
-              if (constraints.maxWidth < 260) {
+              // The iPad search column is about 280px. One row cuts the site
+              // name down to a few letters.
+              if (constraints.maxWidth < 340) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Row(children: [dropdown]),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
-                        dropdown,
-                        if (selectedSource != null) ...[
-                          const SizedBox(width: 2),
+                        if (selectedSource != null)
                           _SourceHealthIndicator(
                             healthState: selectedSource.healthState,
                           ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
+                        const Spacer(),
                         syncButton,
                         const SizedBox(width: 4),
                         addButton,

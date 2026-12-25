@@ -35,98 +35,113 @@ class CatalogToolbar extends ConsumerWidget {
     );
     final usePaged = ref.watch(usePagedBoardViewProvider);
     final cardStyle = ref.watch(catalogCardStyleProvider);
-    final hint = board == null
-        ? 'Filter ${ref.watch(starredBoardsProvider).length} starred boards...'
-        : 'Filter /${board.boardId}/...';
+    final starredCount = ref.watch(starredBoardsProvider).length;
+    final boardHint = board == null ? null : 'Filter /${board.boardId}/...';
+    final starredHint = starredCount == 1
+        ? 'Filter 1 starred board...'
+        : 'Filter $starredCount starred boards...';
+    final shortStarredHint = starredCount == 1
+        ? 'Filter 1 board...'
+        : 'Filter $starredCount boards...';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: OrbixaSearchField(
-              controller: controller,
-              focusNode: focusNode,
-              hintText: hint,
-              onChanged: (v) => ref.read(filterProvider.notifier).state = v,
-            ),
-          ),
-          const SizedBox(width: 4),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              viewMode == CatalogViewMode.masonryGrid
-                  ? OrbixaIcons.list
-                  : OrbixaIcons.dashboard,
-              size: 22,
-            ),
-            tooltip: viewMode == CatalogViewMode.masonryGrid
-                ? 'Switch to Timeline View'
-                : 'Switch to Media Grid View',
-            onPressed: () {
-              final next = viewMode == CatalogViewMode.masonryGrid
-                  ? CatalogViewMode.compactList
-                  : CatalogViewMode.masonryGrid;
-              ref.read(catalogViewModeProvider.notifier).state = next;
-              if (board != null) {
-                final profiles = Map<String, String>.from(
-                  ref.read(boardLayoutProfilesProvider),
-                );
-                profiles[board.scopedId] = next == CatalogViewMode.compactList
-                    ? 'compact'
-                    : 'masonry';
-                ref.read(boardLayoutProfilesProvider.notifier).state = profiles;
-              }
-            },
-          ),
-          PopupMenuButton<VoidCallback>(
-            tooltip: 'Catalog tools',
-            icon: const Icon(OrbixaIcons.more, size: 22),
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: () {
-                  ref
-                      .read(catalogCardStyleProvider.notifier)
-                      .state = cardStyle == CatalogCardStyle.fullHeightMedia
-                      ? CatalogCardStyle.compact
-                      : CatalogCardStyle.fullHeightMedia;
-                  if (viewMode != CatalogViewMode.compactList) {
-                    ref.read(catalogViewModeProvider.notifier).state =
-                        CatalogViewMode.compactList;
-                    if (board != null) {
-                      final profiles = Map<String, String>.from(
-                        ref.read(boardLayoutProfilesProvider),
-                      );
-                      profiles[board.scopedId] = 'compact';
-                      ref.read(boardLayoutProfilesProvider.notifier).state =
-                          profiles;
-                    }
-                  }
-                },
-                child: Text(
-                  cardStyle == CatalogCardStyle.fullHeightMedia
-                      ? 'Switch to Compact Card View'
-                      : 'Switch to Full-Height Card View',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // The iPad catalog column is about 360px, which cuts the long hint.
+          final hint =
+              boardHint ??
+              (constraints.maxWidth < 400 ? shortStarredHint : starredHint);
+          return Row(
+            children: [
+              Expanded(
+                child: OrbixaSearchField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  hintText: hint,
+                  onChanged: (v) => ref.read(filterProvider.notifier).state = v,
                 ),
               ),
-              if (board != null)
-                PopupMenuItem(
-                  value: () =>
-                      ref.read(usePagedBoardViewProvider.notifier).state =
-                          !usePaged,
-                  child: Text(
-                    usePaged ? 'Switch to Catalog' : 'Switch to Pages',
-                  ),
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  viewMode == CatalogViewMode.masonryGrid
+                      ? OrbixaIcons.list
+                      : OrbixaIcons.dashboard,
+                  size: 22,
                 ),
+                tooltip: viewMode == CatalogViewMode.masonryGrid
+                    ? 'Switch to Timeline View'
+                    : 'Switch to Media Grid View',
+                onPressed: () {
+                  final next = viewMode == CatalogViewMode.masonryGrid
+                      ? CatalogViewMode.compactList
+                      : CatalogViewMode.masonryGrid;
+                  ref.read(catalogViewModeProvider.notifier).state = next;
+                  if (board != null) {
+                    final profiles = Map<String, String>.from(
+                      ref.read(boardLayoutProfilesProvider),
+                    );
+                    profiles[board.scopedId] =
+                        next == CatalogViewMode.compactList
+                        ? 'compact'
+                        : 'masonry';
+                    ref.read(boardLayoutProfilesProvider.notifier).state =
+                        profiles;
+                  }
+                },
+              ),
+              PopupMenuButton<VoidCallback>(
+                tooltip: 'Catalog tools',
+                icon: const Icon(OrbixaIcons.more, size: 22),
+                onSelected: (action) => action(),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: () {
+                      ref
+                          .read(catalogCardStyleProvider.notifier)
+                          .state = cardStyle == CatalogCardStyle.fullHeightMedia
+                          ? CatalogCardStyle.compact
+                          : CatalogCardStyle.fullHeightMedia;
+                      if (viewMode != CatalogViewMode.compactList) {
+                        ref.read(catalogViewModeProvider.notifier).state =
+                            CatalogViewMode.compactList;
+                        if (board != null) {
+                          final profiles = Map<String, String>.from(
+                            ref.read(boardLayoutProfilesProvider),
+                          );
+                          profiles[board.scopedId] = 'compact';
+                          ref.read(boardLayoutProfilesProvider.notifier).state =
+                              profiles;
+                        }
+                      }
+                    },
+                    child: Text(
+                      cardStyle == CatalogCardStyle.fullHeightMedia
+                          ? 'Switch to Compact Card View'
+                          : 'Switch to Full-Height Card View',
+                    ),
+                  ),
+                  if (board != null)
+                    PopupMenuItem(
+                      value: () =>
+                          ref.read(usePagedBoardViewProvider.notifier).state =
+                              !usePaged,
+                      child: Text(
+                        usePaged ? 'Switch to Catalog' : 'Switch to Pages',
+                      ),
+                    ),
+                ],
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(OrbixaIcons.refresh, size: 22),
+                tooltip: 'Refresh',
+                onPressed: onRefresh,
+              ),
             ],
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(OrbixaIcons.refresh, size: 22),
-            tooltip: 'Refresh',
-            onPressed: onRefresh,
-          ),
-        ],
+          );
+        },
       ),
     );
   }

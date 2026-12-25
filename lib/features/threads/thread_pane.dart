@@ -33,12 +33,18 @@ import 'thread_view.dart';
 
 /// Shows the thread that was opened last, or a hint when there is none.
 class SelectedThreadPane extends ConsumerWidget {
-  const SelectedThreadPane({super.key});
+  const SelectedThreadPane({super.key, this.showTitle = true});
+
+  /// Whether the title shows above the posts. The split-view column header
+  /// already names the thread, so that layout leaves the title off.
+  final bool showTitle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final thread = ref.watch(selectedThreadSummaryProvider);
-    if (thread != null) return ThreadPane(thread: thread);
+    if (thread != null) {
+      return ThreadPane(thread: thread, showTitle: showTitle);
+    }
     return const OrbixaStatusView(
       icon: OrbixaIcons.forum,
       message: 'Select a thread from the catalog to read.',

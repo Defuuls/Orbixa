@@ -1319,7 +1319,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               leading: showCatalog
                   ? null
                   : (catalogToggle ?? (showSide ? null : sideToggle)),
-              child: const SelectedThreadPane(),
+              child: const SelectedThreadPane(showTitle: false),
             );
             final sectionBody = switch (_tab) {
               AppTab.media => _withColumnHeader(
