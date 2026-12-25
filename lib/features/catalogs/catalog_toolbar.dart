@@ -185,7 +185,10 @@ class CatalogBoardTabs extends ConsumerWidget {
           ],
           if (starredBoards.isNotEmpty)
             OrbixaTextTab(
-              label: 'All',
+              label: _boardTabLabel(
+                'All',
+                _unreadRepliesOnBoards(ref, starredBoards),
+              ),
               selected: board == null,
               onTap: () {
                 ref
@@ -196,7 +199,10 @@ class CatalogBoardTabs extends ConsumerWidget {
             ),
           for (final fav in starredBoards)
             OrbixaTextTab(
-              label: '/${fav.boardId}/',
+              label: _boardTabLabel(
+                '/${fav.boardId}/',
+                _unreadRepliesOnBoard(ref, fav.sourceId, fav.boardId),
+              ),
               selected: board?.scopedId == '${fav.sourceId}:${fav.boardId}',
               onTap: () {
                 ref
@@ -226,6 +232,34 @@ class CatalogBoardTabs extends ConsumerWidget {
             ),
     );
   }
+}
+
+String _boardTabLabel(String name, int unread) =>
+    unread > 0 ? '$name · $unread new' : name;
+
+int _unreadRepliesOnBoards(WidgetRef ref, List<Favorite> boards) {
+  var total = 0;
+  for (final board in boards) {
+    total += _unreadRepliesOnBoard(ref, board.sourceId, board.boardId);
+  }
+  return total;
+}
+
+/// New replies on threads of [boardId] that were read before.
+int _unreadRepliesOnBoard(WidgetRef ref, String sourceId, String boardId) {
+  final history = ref.watch(historyProvider);
+  final db = ref.watch(databaseProvider);
+  var unread = 0;
+  for (final entry in history) {
+    if (entry.sourceId != sourceId || entry.boardId != boardId) continue;
+    if ((entry.lastReadPostId ?? '').isEmpty) continue;
+    final cached = db.getCachedThread(sourceId, boardId, entry.threadId);
+    if (cached == null || cached.posts.isEmpty) continue;
+    final readReplies = (cached.posts.length - 1).clamp(0, 999999);
+    final replyCount = cached.replyCount;
+    if (replyCount > readReplies) unread += replyCount - readReplies;
+  }
+  return unread;
 }
 
 /// Previous and next buttons of a board that is read page by page.

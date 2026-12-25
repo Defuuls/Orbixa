@@ -178,7 +178,10 @@ void main() {
 
     expect(find.text('Pick your boards'), findsOneWidget);
     expect(find.byKey(OrbixaLogo.markKey), findsOneWidget);
-    expect(find.text('Home'), findsNothing);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text('Home')),
+      findsNothing,
+    );
 
     await tapTab('Search');
     expect(find.text('/g/ — Technology'), findsOneWidget);

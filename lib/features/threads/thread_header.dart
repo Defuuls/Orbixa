@@ -104,8 +104,10 @@ class ThreadHeader extends ConsumerWidget {
       statePillLabel = 'Live';
     }
 
+    final subject = thread.displayTitle.trim();
     final metaParts = <String>[
       '/${thread.boardId}/',
+      if (!showTitle && subject.isNotEmpty) subject,
       '${thread.posts.length} posts',
       '${attachments.length} media',
     ];
@@ -319,11 +321,30 @@ class ThreadHeader extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               button(
+                icon: isBookmarked
+                    ? OrbixaIcons.bookmarkFilled
+                    : OrbixaIcons.bookmark,
+                tooltip: isBookmarked ? 'Remove bookmark' : 'Bookmark',
+                isOn: isBookmarked,
+                onPressed: () => toggleBookmark(context, ref, thread),
+              ),
+              button(
                 icon: mediaOnly ? OrbixaIcons.mediaLit : OrbixaIcons.media,
                 tooltip: mediaOnly ? 'Show all posts' : 'Media only',
                 isOn: mediaOnly,
                 onPressed: onToggleMediaOnly,
               ),
+              if (mediaOnly)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Text(
+                    'Media only',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               menu,
             ],
           );

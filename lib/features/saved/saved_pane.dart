@@ -102,8 +102,8 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
                 threadId: saved.threadId!,
               );
               final detail = unread > 0
-                  ? 'Saved ${formatAge(saved.createdAt)} · $unread new'
-                  : 'Saved ${formatAge(saved.createdAt)}';
+                  ? '/${saved.boardId}/ · Saved ${formatAge(saved.createdAt)} · $unread new'
+                  : '/${saved.boardId}/ · Saved ${formatAge(saved.createdAt)}';
               return ThreadTile(
                 sourceId: saved.sourceId,
                 boardId: saved.boardId,
@@ -151,12 +151,15 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
   }
 
   Future<void> _confirmClearHistory() async {
+    final count = ref.read(historyProvider).length;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Clear History?'),
-        content: const Text(
-          'This removes your reading history. Bookmarks and saved downloads stay.',
+        content: Text(
+          count == 1
+              ? 'This removes 1 thread from your reading history. Bookmarks and saved downloads stay.'
+              : 'This removes $count threads from your reading history. Bookmarks and saved downloads stay.',
         ),
         actions: [
           TextButton(
@@ -224,7 +227,7 @@ class _SavedPaneState extends ConsumerState<SavedPane> {
                 sourceId: read.sourceId,
                 boardId: read.boardId,
                 title: read.title,
-                detail: 'Read ${formatAge(read.visitedAt)}',
+                detail: '/${read.boardId}/ · Read ${formatAge(read.visitedAt)}',
                 thumbnailUrl: read.thumbnailUrl,
                 onTap: () => _openThread(
                   sourceId: read.sourceId,

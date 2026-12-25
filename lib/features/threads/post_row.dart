@@ -122,6 +122,7 @@ class PostRow extends ConsumerWidget {
       onDownload: post.attachments.isEmpty || actions.onDownload == null
           ? null
           : () => actions.onDownload!(post),
+      spread: post.isOp,
     );
 
     final showSubject = subject.isNotEmpty && (!post.isOp || showOpSubject);
@@ -135,7 +136,11 @@ class PostRow extends ConsumerWidget {
             )
           : const BoxDecoration(),
       child: PostLayout(
-        avatar: OrbixaAvatar.poster(post.posterId),
+        avatar: OrbixaAvatar.poster(
+          post.posterId,
+          sourceId: post.sourceId,
+          boardId: post.boardId,
+        ),
         header: _PostAuthorLine(
           post: post,
           onCopyLink: onShare == null ? null : () => onShare(post),
@@ -342,62 +347,37 @@ class _PostAuthorLine extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               if (post.isOp) return identitySpan;
-              if (constraints.maxWidth < 150) {
-                return Row(
-                  children: [
-                    Flexible(flex: 3, child: identitySpan),
-                    const SizedBox(width: 4),
-                    Flexible(child: ageWidget),
-                    const SizedBox(width: 4),
-                    Flexible(flex: 2, child: postNumberWidget),
-                  ],
-                );
-              }
-              if (hasId && constraints.maxWidth >= 220) {
-                return Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(child: authorOnly),
-                          if (tripcode.isNotEmpty) ...[
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                tripcode,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: compactMeta,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(width: 3),
-                          Flexible(
-                            flex: 3,
-                            child: Text(
-                              'ID:$posterId',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: compactMeta,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    ageWidget,
-                    const SizedBox(width: 4),
-                    postNumberWidget,
-                  ],
-                );
-              }
+              // Keep the name whole. The poster ID shortens first when the
+              // line is tight, so Anonymous never collapses to Ano...
               return Row(
                 children: [
-                  Flexible(flex: 2, child: identitySpan),
-                  SizedBox(width: hasId ? 2 : 4),
+                  Flexible(fit: FlexFit.loose, child: authorOnly),
+                  if (tripcode.isNotEmpty) ...[
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: Text(
+                        tripcode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: compactMeta,
+                      ),
+                    ),
+                  ],
+                  if (hasId) ...[
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'ID:$posterId',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: compactMeta,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 4),
                   Flexible(child: ageWidget),
-                  SizedBox(width: hasId ? 2 : 4),
-                  Flexible(flex: 2, child: postNumberWidget),
+                  const SizedBox(width: 4),
+                  Flexible(child: postNumberWidget),
                 ],
               );
             },

@@ -142,17 +142,17 @@ void main() {
 
     testWidgets('the bookmark saves and removes the thread', (tester) async {
       await open(tester, _chain);
-      expect(find.byTooltip('Bookmark'), findsOneWidget);
-      await tester.tap(find.byTooltip('Bookmark'));
+      expect(find.byTooltip('Bookmark'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Bookmark').first);
       await tester.pump();
       expect(db.getFavorites().single.id, 'fourchan:g:100');
       expect(find.text('Bookmarked'), findsOneWidget);
       await settle(tester);
 
-      await tester.tap(find.byTooltip('Remove bookmark'));
+      await tester.tap(find.byTooltip('Remove bookmark').first);
       await tester.pump();
       expect(db.getFavorites(), isEmpty);
-      expect(find.byTooltip('Bookmark'), findsOneWidget);
+      expect(find.byTooltip('Bookmark'), findsNWidgets(2));
     });
 
     testWidgets('jumps to the bottom and back to the top', (tester) async {
