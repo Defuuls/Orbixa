@@ -77,6 +77,7 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     this.advanceOnComplete = false,
     this.onCompleted,
     this.onDownload,
+    this.controlsBottomInset = 0,
   });
 
   final Attachment attachment;
@@ -86,6 +87,13 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   final bool advanceOnComplete;
   final VoidCallback? onCompleted;
   final VoidCallback? onDownload;
+
+  /// Space kept clear under the playback controls.
+  ///
+  /// The media viewer paints its filmstrip and file actions over the bottom of
+  /// the video. Without this inset those controls cover the timeline, and a
+  /// drag there never reaches the seek bar.
+  final double controlsBottomInset;
 
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
@@ -391,9 +399,13 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
 
         _initialized = true;
         if (mounted && !_disposed) {
+          final knownDuration = player.state.duration;
           setState(() {
             _isPlaying = true;
             _showHud = true;
+            if (_duration <= Duration.zero && knownDuration > Duration.zero) {
+              _duration = knownDuration;
+            }
           });
           _resetHudTimer();
         }
@@ -502,6 +514,12 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
     }
   }
 
+  Duration get _playbackDuration {
+    if (_duration > Duration.zero) return _duration;
+    final reported = _player?.state.duration ?? Duration.zero;
+    return reported > Duration.zero ? reported : Duration.zero;
+  }
+
   String _formatDuration(Duration d) {
     final totalSeconds = d.inSeconds < 0 ? 0 : d.inSeconds;
     final hours = totalSeconds ~/ 3600;
@@ -517,9 +535,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
 
   void _notePlaybackEnd(Duration pos) {
     if (!widget.advanceOnComplete || _advanceFired || _disposed) return;
-    final dur = _duration > Duration.zero
-        ? _duration
-        : (_player?.state.duration ?? Duration.zero);
+    final dur = _playbackDuration;
     if (dur < const Duration(milliseconds: 400)) return;
     if (pos < dur - const Duration(milliseconds: 250)) return;
     _advanceFired = true;
@@ -698,8 +714,9 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
         ),
       );
     } else {
-      final maxMs = _duration.inMilliseconds > 0
-          ? _duration.inMilliseconds.toDouble()
+      final duration = _playbackDuration;
+      final maxMs = duration.inMilliseconds > 0
+          ? duration.inMilliseconds.toDouble()
           : 1.0;
       final currentPos = _isScrubbing ? _scrubPosition : _position;
       final sliderValue = currentPos.inMilliseconds
@@ -738,9 +755,10 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                 Positioned(
                   left: 0,
                   right: 0,
-                  bottom: 0,
+                  bottom: widget.controlsBottomInset,
                   child: SafeArea(
                     top: false,
+                    bottom: widget.controlsBottomInset <= 0,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () {},
@@ -811,7 +829,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                                   ),
                                 ),
                                 Text(
-                                  _formatDuration(_duration),
+                                  _formatDuration(duration),
                                   style: const TextStyle(
                                     color: Colors.white70,
                                     fontSize: 12,

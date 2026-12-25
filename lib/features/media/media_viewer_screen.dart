@@ -60,6 +60,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   late int _currentIndex;
   bool _showChrome = true;
   bool _showGridOverview = false;
+  final GlobalKey _bottomChromeKey = GlobalKey();
+  double _bottomChromeHeight = 0;
   bool _isZoomed = false;
   double _dismissDragDy = 0;
   bool _isDraggingDismiss = false;
@@ -496,8 +498,23 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     );
   }
 
+  void _syncBottomChromeHeight() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final chromeVisible = _showChrome && !_showGridOverview;
+      final box =
+          _bottomChromeKey.currentContext?.findRenderObject() as RenderBox?;
+      final height = chromeVisible && box != null && box.hasSize
+          ? box.size.height
+          : 0.0;
+      if ((height - _bottomChromeHeight).abs() < 0.5) return;
+      setState(() => _bottomChromeHeight = height);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    _syncBottomChromeHeight();
     final activeThread = ref.watch(selectedThreadSummaryProvider);
     if (widget.attachments.length == 1 &&
         activeThread != null &&
@@ -700,6 +717,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           splooge && index == _currentIndex,
                                       onCompleted: _advanceToNextVideo,
                                       onDownload: () => _downloadCurrent(att),
+                                      controlsBottomInset: _bottomChromeHeight,
                                     );
                                   }
                                   final uri = Uri.tryParse(att.mediaUrl);
@@ -837,6 +855,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                         right: 0,
                         bottom: 0,
                         child: Container(
+                          key: _bottomChromeKey,
                           decoration: const BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.bottomCenter,
