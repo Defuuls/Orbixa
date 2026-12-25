@@ -160,6 +160,28 @@ void main() {
     expect(find.byType(OrbixaRefreshGlyph), findsNothing);
   });
 
+  testWidgets('a fast refresh still spins the star for a full turn', (
+    tester,
+  ) async {
+    await pumpIndicator(tester, onRefresh: () async {});
+
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
+    expect(glyphOf(tester).glowing, isTrue);
+    final before = glyphOf(tester).orbitTurn;
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
+    expect(glyphOf(tester).glowing, isTrue);
+    expect(glyphOf(tester).orbitTurn, isNot(before));
+
+    await tester.pump(OrbixaRefreshIndicator.minSpinDuration);
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
+  });
+
   testWidgets('with reduced motion the mark stays lit and still', (
     tester,
   ) async {
@@ -267,6 +289,47 @@ void main() {
     expect(find.byType(OrbixaRefreshGlyph), findsOneWidget);
     await gesture.up();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a pill inset keeps the spinning star below that band', (
+    tester,
+  ) async {
+    final hold = Completer<void>();
+    tester.view.physicalSize = const Size(400, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: OrbixaTheme.dark(),
+        home: Scaffold(
+          body: OrbixaRefreshIndicator(
+            topInset: 72,
+            onRefresh: () => hold.future,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: 24,
+              itemBuilder: (_, index) =>
+                  SizedBox(height: 56, child: Text('row $index')),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    final glyph = tester.getRect(find.byType(OrbixaRefreshGlyph));
+    expect(glyph.top, greaterThanOrEqualTo(72));
+    expect(glyphOf(tester).glowing, isTrue);
+    final before = glyphOf(tester).orbitTurn;
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(glyphOf(tester).orbitTurn, isNot(before));
+
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(OrbixaRefreshGlyph), findsNothing);
   });
 
   testWidgets('pulling down displaces the list below the glyph and collapses', (
