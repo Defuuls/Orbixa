@@ -159,9 +159,9 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 onPressed: _registering ? null : _showAddSourceDialog,
               );
 
-              // The iPad search column is about 280px. One row cuts the site
-              // name down to a few letters.
-              if (constraints.maxWidth < 340) {
+              // A phone row, and the iPad search column, cut the site name
+              // once the source buttons are a full 48px touch target.
+              if (constraints.maxWidth < 420) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

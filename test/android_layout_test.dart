@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
@@ -112,6 +113,17 @@ void main() {
       'Clear cache',
     );
   }, variant: android);
+
+  testWidgets('a phone search keeps the full site name', (tester) async {
+    await _open(tester, phones.current);
+    await tester.tap(appTab('Search'));
+    await tester.pumpAndSettle();
+
+    final name = find.text('4chan (Read-Only)');
+    expect(name, findsOneWidget);
+    final paragraph = tester.renderObject<RenderParagraph>(name);
+    expect(paragraph.didExceedMaxLines, isFalse);
+  }, variant: phones);
 
   testWidgets('a phone thread keeps the counts and the live state', (
     tester,
