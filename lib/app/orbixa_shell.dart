@@ -1035,13 +1035,13 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 bottom: false,
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _phoneBarVisible,
-                  builder: (context, barVisible, _) {
+                  builder: (context, _, _) {
                     final mq = MediaQuery.of(context);
+                    // Keep the expanded bar's room even after it collapses,
+                    // so a reply is never left under the tabs.
                     final barPad = glass && _tab != AppTab.settings
                         ? OrbixaTabBar.overlayHeight(
-                            visible:
-                                barVisible ||
-                                MediaQuery.accessibleNavigationOf(context),
+                            visible: true,
                             bottomInset: mq.padding.bottom,
                           )
                         : 0.0;

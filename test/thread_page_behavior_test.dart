@@ -140,6 +140,12 @@ void main() {
       expect(find.byTooltip('Isolate reply chain'), findsWidgets);
     });
 
+    testWidgets('a phone reply keeps the name Anonymous whole', (tester) async {
+      await open(tester, _chain, size: const Size(393, 852));
+      expect(find.text('Anonymous'), findsWidgets);
+      expect(find.text('ID:AAA'), findsOneWidget);
+    });
+
     testWidgets('the bookmark saves and removes the thread', (tester) async {
       await open(tester, _chain);
       expect(find.byTooltip('Bookmark'), findsNWidgets(2));
