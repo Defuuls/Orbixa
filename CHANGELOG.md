@@ -7,6 +7,12 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
+### Added
+- **Opening animation**: Light streaks past, the neon star draws itself, and then it opens like a window onto the app. It plays when Orbixa starts fresh, not when you switch back to it, and a tap skips it. When your device is set to reduce motion, you see the still mark for a moment instead. If it stutters on your device, pick the **Lighter** glow under Settings → About.
+
+### Changed
+- **Dark launch screen**: iPhone, iPad and Android open on the same dark color as the animation. Before, iPhone always flashed white first, and so did Android in the light theme.
+
 ## [23.0] — Emerald Canopy (#1F5E43) - 2026-12-24
 
 ### Changed

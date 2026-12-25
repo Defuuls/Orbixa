@@ -440,8 +440,8 @@ class OrbixaRefreshPainter extends CustomPainter {
     paintOrbixaMark(
       canvas,
       size,
-      star: _start(star, progress),
-      orbit: _start(orbit, progress),
+      star: orbixaPathStart(star, progress),
+      orbit: orbixaPathStart(orbit, progress),
       colors: colors,
       // White has no room for a glow, so there the swell carries the pulse.
       glow: colors.glows ? 0.35 * progress + 0.55 * glowT : 0,
@@ -460,16 +460,6 @@ class OrbixaRefreshPainter extends CustomPainter {
       ..scaleByDouble(scale, scale, 1, 1)
       ..translateByDouble(-center.dx, -center.dy, 0, 1);
     return path.transform(matrix.storage);
-  }
-
-  /// The first [amount] of [path], from 0 to 1.
-  Path _start(Path path, double amount) {
-    if (amount >= 1) return path;
-    final drawn = Path();
-    for (final metric in path.computeMetrics()) {
-      drawn.addPath(metric.extractPath(0, metric.length * amount), Offset.zero);
-    }
-    return drawn;
   }
 
   @override
