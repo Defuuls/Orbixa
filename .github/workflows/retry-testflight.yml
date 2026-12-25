@@ -1,0 +1,46 @@
+name: Retry TestFlight
+
+on:
+  workflow_run:
+    workflows: ["Orbixa Release"]
+    types: [completed]
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/retry-testflight.yml"
+      - "tool/retry_failed_testflight.py"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Orbixa Release run id. Leave empty to use the latest release run."
+        required: false
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the retry decision
+        run: python3 tool/retry_failed_testflight.py --self-test
+
+      - name: Restart TestFlight when the iOS job did not finish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || github.event.inputs.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "${RUN_ID}" ]; then
+            python3 tool/retry_failed_testflight.py --run-id "${RUN_ID}"
+          else
+            python3 tool/retry_failed_testflight.py
+          fi

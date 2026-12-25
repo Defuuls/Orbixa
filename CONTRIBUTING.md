@@ -62,5 +62,6 @@ Versions are `major.minor`. `20.0` is major 20. `20.1` is a point release and ke
 4. Merge that change to `main`.
 5. Tag the merge commit `20.1` and push the tag. Do not prefix it with `v`.
 6. The release workflow runs tests first. Android, Debian, and iOS then build at the same time, each on its own runner. The APK and the `.deb` are separate files. iOS goes to TestFlight and is not packed into either file. The GitHub Release attaches whichever of the APK and `.deb` finished. `SHA256SUMS` lists only those files.
+7. If the iOS job fails, or the `xcode-27` runner never starts it, Retry TestFlight re-runs the failed jobs automatically. It stops after three attempts. Cancelling the whole release does not restart it.
 
 `workflow_dispatch` can build the same version without a new tag. Leave TestFlight enabled unless you are diagnosing a signing failure. Tags `16.0` and `18.0` have no GitHub Release assets because their Android jobs failed.
