@@ -23,7 +23,7 @@ class PinnedMediaPipWindow extends ConsumerStatefulWidget {
 
 class _PinnedMediaPipWindowState extends ConsumerState<PinnedMediaPipWindow> {
   double _right = 12;
-  double _bottom = 76;
+  double _bottom = 200;
 
   @override
   Widget build(BuildContext context) {
@@ -31,13 +31,13 @@ class _PinnedMediaPipWindowState extends ConsumerState<PinnedMediaPipWindow> {
     const width = 168.0;
     const height = 132.0;
     final colors = Theme.of(context).colorScheme;
+    // The phone body draws under the floating tab bar.
+    final minBottom = MediaQuery.paddingOf(context).bottom + 8;
+    final maxBottom = (screen.height - height - 80).clamp(minBottom, 9999.0);
 
     return Positioned(
       right: _right.clamp(8.0, (screen.width - width - 8).clamp(8.0, 9999.0)),
-      bottom: _bottom.clamp(
-        16.0,
-        (screen.height - height - 80).clamp(16.0, 9999.0),
-      ),
+      bottom: _bottom.clamp(minBottom, maxBottom),
       child: GestureDetector(
         onPanUpdate: (details) {
           setState(() {

@@ -17,6 +17,7 @@ import 'app/widgets/orbixa_splash.dart';
 import 'core/networking/encrypted_dns.dart';
 import 'platform/device_performance.dart';
 import 'platform/platform_bridge.dart';
+import 'services/stored_download_paths.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +33,7 @@ Future<void> main() async {
   await Directory(cacheDir).create(recursive: true);
 
   final db = OrbixaDatabase.openFile(dbPath);
+  rebaseStoredDownloadPaths(db, supportDir.path);
   final prefs = await SharedPreferences.getInstance();
   EncryptedDnsResolver.shared.configure(
     enabled: prefs.getBool('orbixa_encrypted_dns_enabled') ?? true,

@@ -196,6 +196,25 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('pinned-size controls stay inside a narrow window', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      SizedBox(
+        width: 168,
+        height: 132,
+        child: OrbixaVideoPlayer(attachment: _clip(), autoPlay: true),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byTooltip('Mute'), findsOneWidget);
+    expect(find.byTooltip('Loop Off'), findsNothing);
+    expect(find.byTooltip('Playback Speed'), findsNothing);
+    await close(tester);
+  });
+
   testWidgets('pauses and plays', (tester) async {
     await show(tester, OrbixaVideoPlayer(attachment: _clip(), autoPlay: true));
     await tester.tap(find.byTooltip('Pause'));

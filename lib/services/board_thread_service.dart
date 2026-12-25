@@ -3,6 +3,7 @@ import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import '../core/errors/orbixa_error.dart';
 import '../core/networking/app_http_client.dart';
+import '../plugins/built_in/html_utils.dart';
 import '../plugins/registry/plugin_registry.dart';
 
 /// Result of a fetch that may transparently fall back to SQLite cache on
@@ -110,7 +111,7 @@ class BoardThreadService {
   }
 
   CachedFetchResult<List<Board>>? peekBoards(ImageboardSource source) {
-    final cached = _db.getBoardsForSource(source.id);
+    final cached = _readableBoards(_db.getBoardsForSource(source.id));
     if (cached.isEmpty) return null;
     final cacheKey = _boardsKey(source.id);
     return CachedFetchResult<List<Board>>(
@@ -120,6 +121,22 @@ class BoardThreadService {
       isRevalidating: true,
     );
   }
+
+  /// Cached board rows can still hold HTML entities from older fetches.
+  List<Board> _readableBoards(List<Board> boards) => [
+    for (final board in boards)
+      Board(
+        sourceId: board.sourceId,
+        boardId: board.boardId,
+        title: PostHtmlUtils.htmlToPlainText(board.title),
+        description: PostHtmlUtils.htmlToPlainText(board.description),
+        isNsfw: board.isNsfw,
+        pages: board.pages,
+        threadsPerPage: board.threadsPerPage,
+        supportsCatalog: board.supportsCatalog,
+        supportsArchive: board.supportsArchive,
+      ),
+  ];
 
   CachedFetchResult<List<Thread>>? peekCatalog(
     ImageboardSource source,
@@ -203,7 +220,7 @@ class BoardThreadService {
   }) async* {
     final cacheKey = _boardsKey(source.id);
     if (offlineOnly) {
-      final cached = _db.getBoardsForSource(source.id);
+      final cached = _readableBoards(_db.getBoardsForSource(source.id));
       yield CachedFetchResult<List<Board>>(
         data: cached,
         fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
@@ -217,7 +234,7 @@ class BoardThreadService {
     }
     final adapter = _registry.getAdapter(source.pluginId);
     if (adapter == null) {
-      final cached = _db.getBoardsForSource(source.id);
+      final cached = _readableBoards(_db.getBoardsForSource(source.id));
       yield CachedFetchResult<List<Board>>(
         data: cached,
         fetchedAt: _cachedAtByKey[cacheKey] ?? DateTime.now(),
@@ -226,9 +243,11 @@ class BoardThreadService {
       return;
     }
     try {
-      final boards = await adapter.getBoards(
-        source,
-        _clientFactory(adapter.metadata, source.baseUrl),
+      final boards = _readableBoards(
+        await adapter.getBoards(
+          source,
+          _clientFactory(adapter.metadata, source.baseUrl),
+        ),
       );
       _db.upsertBoards(boards);
       final now = DateTime.now();
@@ -236,7 +255,7 @@ class BoardThreadService {
       yield CachedFetchResult<List<Board>>(data: boards, fetchedAt: now);
     } catch (e, st) {
       logOrbixaError('BoardThreadService.loadBoards(${source.id})', e, st);
-      final cached = _db.getBoardsForSource(source.id);
+      final cached = _readableBoards(_db.getBoardsForSource(source.id));
       if (cached.isNotEmpty) {
         yield CachedFetchResult<List<Board>>(
           data: cached,

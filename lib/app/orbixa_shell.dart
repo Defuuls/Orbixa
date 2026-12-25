@@ -718,6 +718,8 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ],
       );
     }
+    final thread = ref.watch(selectedThreadSummaryProvider);
+    final title = thread?.displayTitle.trim();
     return Semantics(
       button: true,
       label: 'Scroll to top',
@@ -725,7 +727,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         behavior: HitTestBehavior.opaque,
         onTap: () => ref.read(threadHeaderTapProvider.notifier).state++,
         child: Text(
-          'Post',
+          (title == null || title.isEmpty) ? 'Thread' : title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
@@ -1309,7 +1311,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   : const SelectedCatalogPane(showBoardTabs: false),
             );
             final threadPane = _withColumnHeader(
-              title: thread == null ? 'Thread' : 'Post',
+              title: thread == null
+                  ? 'Thread'
+                  : (thread.displayTitle.trim().isEmpty
+                        ? 'Thread'
+                        : thread.displayTitle),
               leading: showCatalog
                   ? null
                   : (catalogToggle ?? (showSide ? null : sideToggle)),

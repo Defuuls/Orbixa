@@ -325,33 +325,10 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
             tooltip: _canGoBack ? 'Back' : 'Close Browser',
             onPressed: _handleBackNavigation,
           ),
-          titleSpacing: 0,
-          title: SizedBox(
-            height: 38,
-            child: TextField(
-              controller: _urlCtrl,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              style: Theme.of(context).textTheme.bodyMedium,
-              decoration: InputDecoration(
-                hintText: 'Enter URL or search...',
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                prefixIcon: Icon(
-                  _currentUrl.startsWith('https://')
-                      ? OrbixaIcons.lock
-                      : OrbixaIcons.globe,
-                  size: 16,
-                ),
-              ),
-              onSubmitted: _navigateToInput,
-            ),
+          title: Text(
+            _pageTitle.isEmpty ? 'Browser' : _pageTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           actions: [
             IconButton(
@@ -419,12 +396,48 @@ class _OrbixaBrowserScreenState extends ConsumerState<OrbixaBrowserScreen> {
               ],
             ),
           ],
-          bottom: _progress > 0 && _progress < 1
-              ? PreferredSize(
-                  preferredSize: const Size.fromHeight(2),
-                  child: LinearProgressIndicator(value: _progress),
-                )
-              : null,
+          bottom: PreferredSize(
+            preferredSize: Size.fromHeight(
+              _progress > 0 && _progress < 1 ? 54 : 52,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: SizedBox(
+                    height: 38,
+                    child: TextField(
+                      controller: _urlCtrl,
+                      keyboardType: TextInputType.url,
+                      textInputAction: TextInputAction.go,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      decoration: InputDecoration(
+                        hintText: 'Enter URL or search...',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        prefixIcon: Icon(
+                          _currentUrl.startsWith('https://')
+                              ? OrbixaIcons.lock
+                              : OrbixaIcons.globe,
+                          size: 16,
+                        ),
+                      ),
+                      onSubmitted: _navigateToInput,
+                    ),
+                  ),
+                ),
+                if (_progress > 0 && _progress < 1)
+                  LinearProgressIndicator(value: _progress),
+              ],
+            ),
+          ),
         ),
         body: GestureDetector(
           behavior: HitTestBehavior.translucent,

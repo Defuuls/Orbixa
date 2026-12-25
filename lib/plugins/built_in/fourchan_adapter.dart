@@ -104,7 +104,9 @@ class FourChanAdapter extends ImageboardAdapter {
       return Board(
         sourceId: source.id,
         boardId: m['board'] as String,
-        title: (m['title'] as String?) ?? (m['board'] as String),
+        title: PostHtmlUtils.htmlToPlainText(
+          (m['title'] as String?) ?? (m['board'] as String),
+        ),
         description: PostHtmlUtils.htmlToPlainText(
           (m['meta_description'] as String?) ?? '',
         ),

@@ -210,6 +210,21 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     _positions.saveOffset(widget.thread.scopedId, _scrollController.offset);
   }
 
+  /// Layout can end a scroll while the tree is building. Save after that frame.
+  void _saveScrollOffsetAfterFrame() {
+    if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
+    final scopedId = widget.thread.scopedId;
+    final resume = _resumeOffset;
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      _positions.saveOffset(scopedId, offset);
+      if (resume != null && offset >= resume - 80) {
+        setState(() => _resumeOffset = null);
+      }
+    });
+  }
+
   /// Leaving in the middle of a scroll still remembers the position. It is
   /// saved a moment later, because a provider can't change during a build.
   @override
@@ -767,12 +782,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             Expanded(
               child: NotificationListener<ScrollEndNotification>(
                 onNotification: (_) {
-                  _saveScrollOffset();
-                  if (_resumeOffset != null &&
-                      _scrollController.hasClients &&
-                      _scrollController.offset >= _resumeOffset! - 80) {
-                    setState(() => _resumeOffset = null);
-                  }
+                  _saveScrollOffsetAfterFrame();
                   return false;
                 },
                 child: AppleStatusBarScroll(
