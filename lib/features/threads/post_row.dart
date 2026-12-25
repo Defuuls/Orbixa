@@ -361,8 +361,11 @@ class _PostAuthorLine extends ConsumerWidget {
                 textDirection: TextDirection.ltr,
                 textScaler: MediaQuery.textScalerOf(context),
               )..layout();
-              final metaPainter = TextPainter(
-                text: TextSpan(text: '· 00m No.000000', style: compactMeta),
+              final agePainter = TextPainter(
+                text: TextSpan(
+                  text: '· ${formatShortAge(post.timestamp)}',
+                  style: compactMeta,
+                ),
                 maxLines: 1,
                 textDirection: TextDirection.ltr,
                 textScaler: MediaQuery.textScalerOf(context),
@@ -379,7 +382,10 @@ class _PostAuthorLine extends ConsumerWidget {
                   constraints.maxWidth;
               final showAge =
                   showNumber &&
-                  namePainter.width + metaPainter.width + 12 <=
+                  namePainter.width +
+                          agePainter.width +
+                          numberPainter.width +
+                          16 <=
                       constraints.maxWidth;
               return Row(
                 children: [
