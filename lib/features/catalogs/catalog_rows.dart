@@ -312,6 +312,19 @@ class TimelineThreadRow extends ConsumerWidget {
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
+      onEnter: (_) {
+        ref
+            .read(pencilHoverThreadProvider.notifier)
+            .state = thread.displayTitle.trim().isEmpty
+            ? '/${thread.boardId}/'
+            : thread.displayTitle;
+      },
+      onExit: (_) {
+        if (ref.read(pencilHoverThreadProvider) == thread.displayTitle ||
+            ref.read(pencilHoverThreadProvider) == '/${thread.boardId}/') {
+          ref.read(pencilHoverThreadProvider.notifier).state = null;
+        }
+      },
       child: Material(
         color: selected
             ? colors.onSurface.withValues(alpha: 0.05)

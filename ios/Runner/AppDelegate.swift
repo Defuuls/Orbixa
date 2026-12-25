@@ -46,6 +46,7 @@ import UniformTypeIdentifiers
       name: channelName,
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     )
+    PencilBridge.shared.start(messenger: engineBridge.applicationRegistrar.messenger())
     channel.setMethodCallHandler { [weak self] call, result in
       switch call.method {
       case "exportToGallery":

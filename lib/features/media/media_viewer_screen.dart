@@ -707,6 +707,12 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 onPageChanged: (idx) {
                                   _transformationController.value =
                                       Matrix4.identity();
+                                  ref
+                                          .read(
+                                            pencilMediaRollProvider.notifier,
+                                          )
+                                          .state =
+                                      0;
                                   setState(() {
                                     _currentIndex = idx;
                                     _isZoomed = false;
@@ -759,36 +765,41 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           minScale: 1.0,
                                           maxScale: 5.0,
                                           panEnabled: _isZoomed,
-                                          child: Center(
-                                            child: isLocalFile
-                                                ? OrbixaLocalImage(
-                                                    blurInStealth: false,
-                                                    file: File.fromUri(uri),
-                                                    fit: BoxFit.contain,
-                                                    errorWidget: const Icon(
-                                                      Icons
-                                                          .broken_image_outlined,
-                                                      size: 64,
-                                                      color: Colors.white54,
+                                          child: Transform.rotate(
+                                            angle: ref.watch(
+                                              pencilMediaRollProvider,
+                                            ),
+                                            child: Center(
+                                              child: isLocalFile
+                                                  ? OrbixaLocalImage(
+                                                      blurInStealth: false,
+                                                      file: File.fromUri(uri),
+                                                      fit: BoxFit.contain,
+                                                      errorWidget: const Icon(
+                                                        Icons
+                                                            .broken_image_outlined,
+                                                        size: 64,
+                                                        color: Colors.white54,
+                                                      ),
+                                                    )
+                                                  : OrbixaCachedImage(
+                                                      blurInStealth: false,
+                                                      url: _viewerImageUrl(att),
+                                                      fallbackUrl:
+                                                          att.thumbnailUrl,
+                                                      placeholderUrl:
+                                                          _viewerPlaceholderUrl(
+                                                            att,
+                                                          ),
+                                                      fit: BoxFit.contain,
+                                                      errorWidget: const Icon(
+                                                        Icons
+                                                            .broken_image_outlined,
+                                                        size: 64,
+                                                        color: Colors.white54,
+                                                      ),
                                                     ),
-                                                  )
-                                                : OrbixaCachedImage(
-                                                    blurInStealth: false,
-                                                    url: _viewerImageUrl(att),
-                                                    fallbackUrl:
-                                                        att.thumbnailUrl,
-                                                    placeholderUrl:
-                                                        _viewerPlaceholderUrl(
-                                                          att,
-                                                        ),
-                                                    fit: BoxFit.contain,
-                                                    errorWidget: const Icon(
-                                                      Icons
-                                                          .broken_image_outlined,
-                                                      size: 64,
-                                                      color: Colors.white54,
-                                                    ),
-                                                  ),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -829,6 +840,50 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 _buildOverflowMenu(context, current),
                               ],
                             ),
+                          ),
+                        ),
+                      ),
+                    if (_showChrome && !_showGridOverview)
+                      Positioned(
+                        left: ref.watch(tabletHoldingHandProvider) == 'left'
+                            ? 12
+                            : null,
+                        right: ref.watch(tabletHoldingHandProvider) == 'left'
+                            ? null
+                            : 12,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _FloatingCircleButton(
+                                child: IconButton(
+                                  tooltip: 'Previous media',
+                                  onPressed: _currentIndex > 0
+                                      ? () => _jumpToMedia(_currentIndex - 1)
+                                      : null,
+                                  icon: const Icon(
+                                    OrbixaIcons.chevronLeft,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _FloatingCircleButton(
+                                child: IconButton(
+                                  tooltip: 'Next media',
+                                  onPressed:
+                                      _currentIndex < _attachments.length - 1
+                                      ? () => _jumpToMedia(_currentIndex + 1)
+                                      : null,
+                                  icon: const Icon(
+                                    OrbixaIcons.chevronRight,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
