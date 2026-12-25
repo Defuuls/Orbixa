@@ -349,18 +349,11 @@ class _PostAuthorLine extends ConsumerWidget {
               if (post.isOp) return identitySpan;
               // Keep the name whole. The poster ID shortens first when the
               // line is tight, so Anonymous never collapses to Ano...
-              // The name keeps its width. The poster ID takes what is left
-              // and shortens first, so Anonymous stays whole.
-              final nameCap = (constraints.maxWidth - 128).clamp(
-                72.0,
-                constraints.maxWidth,
-              );
+              // The name gets most of the line. The poster ID shortens first,
+              // and a very narrow row can still shrink every part.
               return Row(
                 children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: nameCap),
-                    child: authorOnly,
-                  ),
+                  Flexible(flex: 4, fit: FlexFit.loose, child: authorOnly),
                   if (tripcode.isNotEmpty) ...[
                     const SizedBox(width: 3),
                     Flexible(
@@ -374,7 +367,8 @@ class _PostAuthorLine extends ConsumerWidget {
                   ],
                   if (hasId) ...[
                     const SizedBox(width: 4),
-                    Expanded(
+                    Flexible(
+                      flex: 2,
                       child: Text(
                         'ID:$posterId',
                         maxLines: 1,
@@ -382,8 +376,7 @@ class _PostAuthorLine extends ConsumerWidget {
                         style: compactMeta,
                       ),
                     ),
-                  ] else
-                    const Spacer(),
+                  ],
                   const SizedBox(width: 4),
                   Flexible(child: ageWidget),
                   const SizedBox(width: 4),

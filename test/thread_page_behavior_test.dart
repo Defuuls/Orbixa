@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -143,6 +144,10 @@ void main() {
     testWidgets('a phone reply keeps the name Anonymous whole', (tester) async {
       await open(tester, _chain, size: const Size(393, 852));
       expect(find.text('Anonymous'), findsWidgets);
+      for (final element in find.text('Anonymous').evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
       expect(find.text('ID:AAA'), findsOneWidget);
     });
 
