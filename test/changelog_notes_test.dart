@@ -74,9 +74,13 @@ void main() {
   });
 
   test(
-    'bundled CHANGELOG.md has the notes for 23.1, 22.0, 21.1, 21.0 and 20.5',
+    'bundled CHANGELOG.md has the notes for 23.2, 23.1, 22.0, 21.1, 21.0 and 20.5',
     () {
       final content = File('CHANGELOG.md').readAsStringSync();
+      final v232 = resolveWhatsNewNotes(content, '23.2.0+2302');
+      expect(v232.body, contains('Phone tab bar gap'));
+      expect(v232.body, contains('Pull to refresh'));
+
       final v231 = resolveWhatsNewNotes(content, '23.1.0+2301');
       expect(v231.body, contains('One-hand iPad layout'));
       expect(v231.body, contains('Video seeking'));

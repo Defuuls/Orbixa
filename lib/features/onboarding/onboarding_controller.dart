@@ -12,7 +12,7 @@ const String lastSeenAppVersionKey = 'orbixa_last_seen_app_version';
 /// platform channel returns a bundle version).
 const String kDefaultAppVersion = String.fromEnvironment(
   'ORBIXA_APP_VERSION',
-  defaultValue: '23.1.0+2301',
+  defaultValue: '23.2.0+2302',
 );
 
 /// Bump only when onboarding introduces a new mandatory setup step.
