@@ -7,19 +7,29 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
-### Fixed
-- **Video seeking**: The playback timeline sits above the filmstrip and file actions, so a drag on the seek bar moves through the video.
-- **Grid overview**: Choosing an item in the grid opens that item. The filename no longer changes while the previous picture stays on screen.
+## [23.1] — Emerald Canopy (`#1F5E43`) - 2026-12-25
+
+Point release. The shade stays Emerald Canopy.
 
 ### Added
 - **Opening animation**: Light streaks past, the neon star draws itself, and then it opens like a window onto the app. It plays when Orbixa starts fresh, not when you switch back to it, and a tap skips it. When your device is set to reduce motion, you see the still mark for a moment instead. If it stutters on your device, pick the **Lighter** glow under Settings → About.
+- **One-hand iPad layout**: The navigation rail and a bottom thumb dock can sit on the holding side, so Search, Refresh, Bookmark, Media only, and thread jumps stay in thumb reach. Playback settings choose the holding hand.
+- **Apple Pencil Pro**: Hover previews follow roll and tilt. Squeeze, double-tap, and barrel roll drive a palette, media rotation, and Pencil haptics.
 
 ### Changed
 - **Dark launch screen**: iPhone, iPad and Android open on the same dark color as the animation. Before, iPhone always flashed white first, and so did Android in the light theme.
 - **Anonymous avatars**: A post with no poster ID shows the board name, such as `/g/`, in place of a person mark.
-- **Reading**: The thread subject stays in the title and on the metadata line. Anonymous and the full poster ID stay whole; on a narrow reply the age and post number move to the next line. Bookmark is back on the thread header. Media only shows its name while it is on. Reply actions stay together on the left. Continue names the post it opens.
+- **Reading**: The thread subject stays in the title. Anonymous and the full poster ID stay whole; on a narrow reply the age and post number move to the next line. Bookmark is back on the thread header. Media only shows its name while it is on. Reply actions stay together on the left. Continue names the post it opens.
 - **Navigation**: Phone tabs show their names. The floating bar no longer covers the post being read. An active filter or layout marks the tune button. The download banner names the file being saved.
 - **Lists and settings**: Board tabs show unread replies. The drawer opens Search with the keyboard up. Saved and History rows show the board. Clear History says how many threads it removes. The media library separates saved files from the cache size. Privacy is grouped into Safety, Storage, and Browser. Reduce Motion also stills the tab bar and the Continue jump.
+- **Android phone layout**: Thread counts and tab names stay readable. Search sync and register, board stars, catalog refresh, thread bookmark and media-only, and the media cache button are a 48px touch target. Phone search stacks those source buttons under the site name so `4chan (Read-Only)` stays whole.
+- **iPad split view**: Narrow panes keep the filter hint, the site name, and history titles readable. The split thread pane leaves the title to the column header.
+
+### Fixed
+- **Video seeking**: The playback timeline sits above the filmstrip and file actions, so a drag on the seek bar moves through the video.
+- **Grid overview**: Choosing an item in the grid opens that item. The filename no longer changes while the previous picture stays on screen.
+- **Phone and iPad chrome**: The catalog refresh pill no longer covers the first thread. Pinned video controls fit the small window. The thread minimap stays above the tab bar. Board titles show decoded text such as `Pokémon`. A finished download queue no longer offers Resume All and Pause All.
+- **Stored file paths**: iOS can reopen the app in a new container path. Stored download and library paths are rewritten when the file moved with the app.
 
 ## [23.0] — Emerald Canopy (#1F5E43) - 2026-12-24
 

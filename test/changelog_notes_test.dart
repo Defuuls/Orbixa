@@ -73,23 +73,30 @@ void main() {
     expect(notes.body, isNot(contains('Unreleased\n\n')));
   });
 
-  test('bundled CHANGELOG.md has the notes for 22.0, 21.1, 21.0 and 20.5', () {
-    final content = File('CHANGELOG.md').readAsStringSync();
-    final v220 = resolveWhatsNewNotes(content, '22.0.0+2200');
-    expect(v220.body, contains('Reader UI overhaul'));
-    expect(v220.body, contains('Quality of life'));
+  test(
+    'bundled CHANGELOG.md has the notes for 23.1, 22.0, 21.1, 21.0 and 20.5',
+    () {
+      final content = File('CHANGELOG.md').readAsStringSync();
+      final v231 = resolveWhatsNewNotes(content, '23.1.0+2301');
+      expect(v231.body, contains('One-hand iPad layout'));
+      expect(v231.body, contains('Video seeking'));
 
-    final v210 = extractChangelogSection(content, '21.0');
-    expect(v210, contains("What's New notes"));
-    expect(v210, contains('Slim first-run browser page'));
+      final v220 = resolveWhatsNewNotes(content, '22.0.0+2200');
+      expect(v220.body, contains('Reader UI overhaul'));
+      expect(v220.body, contains('Quality of life'));
 
-    expect(v210, contains('Home, Search, Saved and Media tabs'));
+      final v210 = extractChangelogSection(content, '21.0');
+      expect(v210, contains("What's New notes"));
+      expect(v210, contains('Slim first-run browser page'));
 
-    final notes = resolveWhatsNewNotes(content, '21.1.0+2101');
-    expect(notes.body, contains('Stealth Privacy Mode'));
-    expect(
-      extractChangelogSection(content, '20.5'),
-      contains('Vault import key isolation'),
-    );
-  });
+      expect(v210, contains('Home, Search, Saved and Media tabs'));
+
+      final notes = resolveWhatsNewNotes(content, '21.1.0+2101');
+      expect(notes.body, contains('Stealth Privacy Mode'));
+      expect(
+        extractChangelogSection(content, '20.5'),
+        contains('Vault import key isolation'),
+      );
+    },
+  );
 }
