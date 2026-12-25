@@ -91,8 +91,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               final selectedId = selectedSource?.id;
               final selectedIsListed = sources.any((s) => s.id == selectedId);
               const buttonConstraints = BoxConstraints.tightFor(
-                width: 34,
-                height: 34,
+                width: 48,
+                height: 48,
               );
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
@@ -132,7 +132,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               );
 
               final syncButton = IconButton(
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: buttonConstraints,
                 icon: _syncing
@@ -147,7 +146,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               );
 
               final addButton = IconButton(
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: buttonConstraints,
                 icon: _registering
@@ -413,7 +411,6 @@ class BoardTile extends StatelessWidget {
               ),
             ),
           IconButton(
-            visualDensity: VisualDensity.compact,
             icon: Icon(
               isStarred ? OrbixaIcons.starFilled : OrbixaIcons.star,
               size: 20,
