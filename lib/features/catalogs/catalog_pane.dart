@@ -874,6 +874,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                       AppleStatusBarScroll(
                         controller: _scrollController,
                         child: OrbixaRefreshIndicator(
+                          // The new-threads pill floats over the top of the
+                          // feed. Leave that band clear so the star can spin.
+                          topInset: pillClearance,
                           onRefresh: () => _refreshCatalog(
                             showAllStarred: showAllStarred,
                             usePaged: usePaged,

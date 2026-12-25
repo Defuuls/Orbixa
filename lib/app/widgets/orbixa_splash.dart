@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
@@ -37,8 +38,8 @@ class OrbixaSplash extends StatefulWidget {
   final SplashGlow glow;
   final Widget child;
 
-  static const Duration duration = Duration(milliseconds: 1500);
-  static const Duration stillDuration = Duration(milliseconds: 800);
+  static const Duration duration = Duration(milliseconds: 3600);
+  static const Duration stillDuration = Duration(milliseconds: 1400);
   static const Key overlayKey = ValueKey<String>('orbixa_splash');
 
   @override
@@ -47,19 +48,19 @@ class OrbixaSplash extends StatefulWidget {
 
 class _OrbixaSplashState extends State<OrbixaSplash>
     with SingleTickerProviderStateMixin {
-  // Flutter speeds animations up when the device asks for less motion. The
-  // still mark keeps its time, or it would only flash.
-  late final AnimationController _controller =
-      AnimationController(
-        vsync: this,
-        animationBehavior: AnimationBehavior.preserve,
-      )..addStatusListener((status) {
-        if (status.isCompleted) _finish();
-      });
+  /// A cold start can stall for seconds. Count only a short step of that stall,
+  /// so the star still draws itself once frames start coming again.
+  static const Duration _maxStep = Duration(milliseconds: 64);
+
+  late final Ticker _ticker = createTicker(_onTick);
   late final SplashGlowPictures? _pictures = switch (widget.glow) {
     SplashGlow.full => null,
     SplashGlow.lighter => SplashGlowPictures(),
   };
+  Duration _elapsed = Duration.zero;
+  Duration? _lastTick;
+  Duration _duration = OrbixaSplash.duration;
+  double _progress = 0;
   bool _done = false;
 
   @override
@@ -69,19 +70,37 @@ class _OrbixaSplashState extends State<OrbixaSplash>
     // beginning of the animation from being skipped.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _done) return;
-      _controller
-        ..duration = _still(context)
-            ? OrbixaSplash.stillDuration
-            : OrbixaSplash.duration
-        ..forward();
+      // Flutter speeds animations up when the device asks for less motion. The
+      // still mark keeps its time, or it would only flash.
+      _duration = _still(context)
+          ? OrbixaSplash.stillDuration
+          : OrbixaSplash.duration;
+      _ticker.start();
     });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _ticker.dispose();
     _pictures?.dispose();
     super.dispose();
+  }
+
+  void _onTick(Duration elapsed) {
+    if (_done || !mounted) return;
+    final last = _lastTick;
+    _lastTick = elapsed;
+    if (last != null) {
+      var step = elapsed - last;
+      if (step > _maxStep) step = _maxStep;
+      _elapsed += step;
+    }
+    final total = _duration.inMicroseconds;
+    final next = total <= 0
+        ? 1.0
+        : (_elapsed.inMicroseconds / total).clamp(0.0, 1.0);
+    setState(() => _progress = next);
+    if (next >= 1) _finish();
   }
 
   /// iPhones report reduced motion apart from the other platforms.
@@ -92,7 +111,7 @@ class _OrbixaSplashState extends State<OrbixaSplash>
   void _finish() {
     if (_done) return;
     setState(() => _done = true);
-    _controller.stop();
+    _ticker.stop();
   }
 
   @override
@@ -114,7 +133,7 @@ class _OrbixaSplashState extends State<OrbixaSplash>
               child: RepaintBoundary(
                 child: CustomPaint(
                   painter: OrbixaSplashPainter(
-                    progress: _controller,
+                    progress: _progress,
                     still: _still(context),
                     pictures: _pictures,
                   ),
@@ -191,9 +210,10 @@ class OrbixaSplashPainter extends CustomPainter {
     required this.progress,
     this.still = false,
     this.pictures,
-  }) : super(repaint: progress);
+  });
 
-  final Animation<double> progress;
+  /// How far the opening has played, from 0 to 1.
+  final double progress;
 
   /// Shows the finished mark and fades it, with nothing moving.
   final bool still;
@@ -225,7 +245,7 @@ class OrbixaSplashPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final t = progress.value;
+    final t = progress;
     if (still) {
       final fade = 1 - _span(t, 0.75, 1);
       canvas.saveLayer(

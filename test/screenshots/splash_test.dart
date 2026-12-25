@@ -34,7 +34,13 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.pump(Duration(milliseconds: milliseconds));
+      const step = Duration(milliseconds: 16);
+      var left = Duration(milliseconds: milliseconds);
+      while (left > Duration.zero) {
+        final slice = left < step ? left : step;
+        await tester.pump(slice);
+        left -= slice;
+      }
       await expectLater(
         find.byType(OrbixaSplash),
         matchesGoldenFile('goldens/splash_$name.png'),
@@ -44,12 +50,12 @@ void main() {
   }
 
   moment('iPhone_start', 0);
-  moment('iPhone_drawing', 420);
-  moment('iPhone_lit', 760);
-  moment('iPhone_opening', 1240);
-  moment('iPhone_almost_open', 1380);
-  moment('iPhone_still', 300, still: true);
-  moment('iPhone_lit_lighter', 760, glow: SplashGlow.lighter);
-  moment('iPhone_opening_lighter', 1240, glow: SplashGlow.lighter);
-  moment('desktop_opening', 1240, size: const Size(1280, 900));
+  moment('iPhone_drawing', 1008);
+  moment('iPhone_lit', 1824);
+  moment('iPhone_opening', 2976);
+  moment('iPhone_almost_open', 3312);
+  moment('iPhone_still', 525, still: true);
+  moment('iPhone_lit_lighter', 1824, glow: SplashGlow.lighter);
+  moment('iPhone_opening_lighter', 2976, glow: SplashGlow.lighter);
+  moment('desktop_opening', 2976, size: const Size(1280, 900));
 }

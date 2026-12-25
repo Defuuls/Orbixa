@@ -56,15 +56,35 @@ void main() {
     return log;
   }
 
+  /// Plays the splash in frame-sized steps. One long pump is a stall, and a
+  /// stall must not skip the star.
+  Future<void> play(WidgetTester tester, Duration duration) async {
+    const step = Duration(milliseconds: 16);
+    var left = duration;
+    while (left > Duration.zero) {
+      final slice = left < step ? left : step;
+      await tester.pump(slice);
+      left -= slice;
+    }
+  }
+
   testWidgets('plays once, then hands over the running app', (tester) async {
     final log = await open(tester);
     expect(overlay, findsOneWidget);
     expect(button, findsOneWidget, reason: 'the app loads underneath');
 
     await tester.pump();
-    await tester.pump(OrbixaSplash.duration - const Duration(milliseconds: 20));
+    await play(tester, const Duration(milliseconds: 900));
+    final mid = tester.widget<CustomPaint>(
+      find.descendant(of: overlay, matching: find.byType(CustomPaint)),
+    );
+    expect((mid.painter! as OrbixaSplashPainter).progress, greaterThan(0.1));
+    await play(
+      tester,
+      OrbixaSplash.duration - const Duration(milliseconds: 920),
+    );
     expect(overlay, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 40));
+    await play(tester, const Duration(milliseconds: 40));
     await tester.pump();
     expect(overlay, findsNothing);
     expect(tester.hasRunningAnimations, isFalse);
@@ -80,7 +100,7 @@ void main() {
   testWidgets('a tap skips it without pressing what is behind', (tester) async {
     final log = await open(tester);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await play(tester, const Duration(milliseconds: 300));
 
     await tester.tap(button, warnIfMissed: false);
     await tester.pump();
@@ -101,10 +121,24 @@ void main() {
     expect(overlay, findsNothing);
   });
 
+  testWidgets('a stalled frame does not skip the star', (tester) async {
+    await open(tester);
+    await tester.pump();
+    // A cold start can sit on one frame for seconds. That stall must not
+    // jump the opening past the star.
+    await tester.pump(const Duration(seconds: 2));
+    final mid = tester.widget<CustomPaint>(
+      find.descendant(of: overlay, matching: find.byType(CustomPaint)),
+    );
+    expect((mid.painter! as OrbixaSplashPainter).progress, lessThan(0.2));
+    expect(overlay, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('closing the app halfway leaves nothing running', (tester) async {
     await open(tester);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await play(tester, const Duration(milliseconds: 300));
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);
   });
@@ -141,9 +175,9 @@ void main() {
       expect((paint.painter! as OrbixaSplashPainter).still, isTrue);
 
       // It stays long enough to be seen, and is shorter than the animation.
-      await tester.pump(const Duration(milliseconds: 700));
+      await play(tester, const Duration(milliseconds: 1200));
       expect(overlay, findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 120));
+      await play(tester, const Duration(milliseconds: 220));
       await tester.pump();
       expect(overlay, findsNothing);
     });
@@ -166,7 +200,7 @@ void main() {
                 as OrbixaSplashPainter)
             .pictures;
     final first = pictures()!;
-    await tester.pump(const Duration(milliseconds: 1000));
+    await play(tester, const Duration(milliseconds: 1000));
     expect(pictures(), same(first));
 
     await tester.pumpAndSettle();

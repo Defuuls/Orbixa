@@ -11,14 +11,16 @@ import 'orbixa_logo.dart';
 /// Pulling down opens a clean header gap above the list while the star turns
 /// into place and both tubes fill with the drag. While [onRefresh] is in
 /// flight, the gap holds open as the orbit runs around the pulsing star (or
-/// stays lit and still when reduced motion is enabled), then smoothly collapses
-/// when refresh ends.
+/// stays lit and still when reduced motion is enabled). A reload that finishes
+/// immediately still keeps that spin for [minSpinDuration], then the gap
+/// collapses.
 class OrbixaRefreshIndicator extends StatefulWidget {
   const OrbixaRefreshIndicator({
     super.key,
     required this.onRefresh,
     required this.child,
     this.notificationPredicate = defaultScrollNotificationPredicate,
+    this.topInset = 0,
   });
 
   /// Called when the reader releases a pull past the trigger distance.
@@ -31,8 +33,14 @@ class OrbixaRefreshIndicator extends StatefulWidget {
   /// Which scroll notifications start a pull. Defaults to depth 0.
   final ScrollNotificationPredicate notificationPredicate;
 
+  /// Space kept above the star, so a floating pill does not cover it.
+  final double topInset;
+
   /// Distance as a fraction of the viewport that arms refresh.
   static const double dragTriggerFraction = 0.16;
+
+  /// Shortest time the orbit keeps turning, even if the reload is already done.
+  static const Duration minSpinDuration = Duration(milliseconds: 1400);
 
   @override
   State<OrbixaRefreshIndicator> createState() => _OrbixaRefreshIndicatorState();
@@ -80,6 +88,9 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     if (status == AnimationStatus.completed &&
         _mode == _OrbixaRefreshMode.collapsing &&
         mounted) {
+      _controller
+        ..stop()
+        ..value = 0.0;
       setState(() {
         _mode = null;
         _dragOffset = null;
@@ -217,25 +228,35 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     setState(() {
       _mode = _OrbixaRefreshMode.refresh;
     });
-    if (!MediaQuery.disableAnimationsOf(context)) _controller.repeat();
+    final animate = !MediaQuery.disableAnimationsOf(context);
+    if (animate) _controller.repeat();
     final pending = widget.onRefresh();
     _pendingRefresh = pending;
     try {
-      await pending;
+      // A cached reload can finish before the orbit has turned. Hold the spin
+      // long enough to see it.
+      if (animate) {
+        await Future.wait<void>([
+          pending,
+          Future<void>.delayed(OrbixaRefreshIndicator.minSpinDuration),
+        ]);
+      } else {
+        await pending;
+      }
     } finally {
       if (identical(_pendingRefresh, pending) && mounted) {
         _pendingRefresh = null;
-        _controller
-          ..stop()
-          ..value = 0.0;
-        if (MediaQuery.disableAnimationsOf(context)) {
+        if (!animate || MediaQuery.disableAnimationsOf(context)) {
+          _controller
+            ..stop()
+            ..value = 0.0;
           setState(() {
             _mode = null;
             _dragOffset = null;
           });
         } else {
           setState(() {
-            _collapseFrom = _refreshHoldHeight;
+            _collapseFrom = _holdHeight();
             _collapseProgressFrom = 1.0;
             _mode = _OrbixaRefreshMode.collapsing;
             _dragOffset = null;
@@ -260,10 +281,14 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
     return ((_dragOffset ?? 0.0) / trigger).clamp(0.0, 1.0);
   }
 
+  /// How far the list moves down. A pill above the list adds [topInset], so
+  /// the star still has a gap of its own under that pill.
+  double _holdHeight() => _refreshHoldHeight + widget.topInset;
+
   double _currentDisplacement() {
     switch (_mode) {
       case _OrbixaRefreshMode.refresh:
-        return _refreshHoldHeight;
+        return _holdHeight();
       case _OrbixaRefreshMode.collapsing:
         final t = Curves.easeOutCubic.transform(_collapseController.value);
         return _collapseFrom * (1.0 - t);
@@ -275,13 +300,14 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
         final trigger = viewport * OrbixaRefreshIndicator.dragTriggerFraction;
         final offset = _dragOffset ?? 0.0;
         if (trigger <= 0 || offset <= 0) return 0.0;
+        final hold = _holdHeight();
         if (offset <= trigger) {
-          return (offset / trigger) * _refreshHoldHeight;
+          return (offset / trigger) * hold;
         }
         final extra = (offset - trigger) * 0.25;
-        return (_refreshHoldHeight + extra).clamp(
-          _refreshHoldHeight,
-          _maxPullDisplacement,
+        return (hold + extra).clamp(
+          hold,
+          _maxPullDisplacement + widget.topInset,
         );
       case null:
         return 0.0;
@@ -297,7 +323,10 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
         builder: (context, child) {
           final progress = _pullProgress();
           final displacement = _currentDisplacement();
-          final glowing = _mode == _OrbixaRefreshMode.refresh;
+          final glowing =
+              _mode == _OrbixaRefreshMode.refresh ||
+              (_mode == _OrbixaRefreshMode.collapsing &&
+                  _controller.isAnimating);
           final visible =
               _mode != null &&
               _mode != _OrbixaRefreshMode.collapsing &&
@@ -315,7 +344,14 @@ class _OrbixaRefreshIndicatorState extends State<OrbixaRefreshIndicator>
                 ),
                 if (visible || collapsingVisible)
                   Positioned(
-                    top: ((displacement - 40) / 2).clamp(4.0, 24.0),
+                    // Stay in the open gap, and below a pill that covers the
+                    // top of the list.
+                    top:
+                        widget.topInset +
+                        math.max(
+                          4.0,
+                          (displacement - widget.topInset - 40) / 2,
+                        ),
                     left: 0,
                     right: 0,
                     child: IgnorePointer(
