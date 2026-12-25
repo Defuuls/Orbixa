@@ -244,6 +244,60 @@ void main() {
       await tester.tap(find.byType(ThreadMinimapRail));
       await tester.pump();
       expect(jumpedIndex, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ThreadMinimapRail stays above the floating tab bar inset', (
+      tester,
+    ) async {
+      final posts = [
+        Post(
+          sourceId: 'fourchan',
+          boardId: 'g',
+          threadId: '1',
+          postId: '1',
+          timestamp: DateTime(2026, 12, 16),
+          isOp: true,
+          attachments: const [
+            Attachment(
+              attachmentId: 'a1',
+              sourceId: 'fourchan',
+              boardId: 'g',
+              threadId: '1',
+              postId: '1',
+              filename: 'op',
+              extension: 'png',
+              mimeType: 'image/png',
+              mediaUrl: 'https://i.4cdn.org/g/1.png',
+              mediaKind: MediaKind.image,
+            ),
+          ],
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(padding: EdgeInsets.only(bottom: 94)),
+            child: Scaffold(
+              body: SizedBox(
+                height: 400,
+                width: 40,
+                child: ThreadMinimapRail(
+                  posts: posts,
+                  onJumpToPostIndex: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final track = tester.getRect(
+        find.byKey(const ValueKey('thread_minimap_track')),
+      );
+      expect(track.bottom, lessThanOrEqualTo(400 - 94 + 0.5));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('MasonryWallPane shows actionable empty state', (tester) async {

@@ -361,10 +361,7 @@ void main() {
         await tester.pump();
 
         await tester.enterText(
-          find.widgetWithText(
-            TextField,
-            'Search settings (proxy, playback, keybindings, fallback...)',
-          ),
+          find.widgetWithText(TextField, 'Search settings'),
           'proxy',
         );
         await tester.pump();
@@ -513,10 +510,7 @@ void main() {
 
       // Search must not surface gated archive controls either.
       await tester.enterText(
-        find.widgetWithText(
-          TextField,
-          'Search settings (proxy, playback, keybindings, fallback...)',
-        ),
+        find.widgetWithText(TextField, 'Search settings'),
         'vault',
       );
       await tester.pump();
@@ -554,10 +548,7 @@ void main() {
         await tester.pump();
 
         await tester.enterText(
-          find.widgetWithText(
-            TextField,
-            'Search settings (proxy, playback, keybindings, fallback...)',
-          ),
+          find.widgetWithText(TextField, 'Search settings'),
           'proxy',
         );
         await tester.pump();
@@ -579,10 +570,7 @@ void main() {
         await tester.drag(find.byType(ListView).first, const Offset(0, 400));
         await tester.pump();
         await tester.enterText(
-          find.widgetWithText(
-            TextField,
-            'Search settings (proxy, playback, keybindings, fallback...)',
-          ),
+          find.widgetWithText(TextField, 'Search settings'),
           '',
         );
         await tester.pump();
@@ -712,10 +700,7 @@ void main() {
         await tester.pump();
 
         await tester.enterText(
-          find.widgetWithText(
-            TextField,
-            'Search settings (proxy, playback, keybindings, fallback...)',
-          ),
+          find.widgetWithText(TextField, 'Search settings'),
           'vault',
         );
         await tester.pumpAndSettle();

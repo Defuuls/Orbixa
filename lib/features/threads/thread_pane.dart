@@ -34,12 +34,18 @@ import 'thread_view.dart';
 
 /// Shows the thread that was opened last, or a hint when there is none.
 class SelectedThreadPane extends ConsumerWidget {
-  const SelectedThreadPane({super.key});
+  const SelectedThreadPane({super.key, this.showTitle = true});
+
+  /// Whether the title shows above the posts. The split-view column header
+  /// already names the thread, so that layout leaves the title off.
+  final bool showTitle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final thread = ref.watch(selectedThreadSummaryProvider);
-    if (thread != null) return ThreadPane(thread: thread);
+    if (thread != null) {
+      return ThreadPane(thread: thread, showTitle: showTitle);
+    }
     return const OrbixaStatusView(
       icon: OrbixaIcons.forum,
       message: 'Select a thread from the catalog to read.',
@@ -210,6 +216,23 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   void _saveScrollOffset() {
     if (!_scrollController.hasClients) return;
     _positions.saveOffset(widget.thread.scopedId, _scrollController.offset);
+  }
+
+  /// Layout can end a scroll while the tree is building. Save after that frame.
+  void _saveScrollOffsetAfterFrame() {
+    if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
+    final scopedId = widget.thread.scopedId;
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      _positions.saveOffset(scopedId, offset);
+      if (_continueTargetIsVisible()) {
+        setState(() {
+          _resumeOffset = null;
+          _resumePostId = null;
+        });
+      }
+    });
   }
 
   /// Leaving in the middle of a scroll still remembers the position. It is
@@ -812,13 +835,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
             Expanded(
               child: NotificationListener<ScrollEndNotification>(
                 onNotification: (_) {
-                  _saveScrollOffset();
-                  if (_continueTargetIsVisible()) {
-                    setState(() {
-                      _resumeOffset = null;
-                      _resumePostId = null;
-                    });
-                  }
+                  _saveScrollOffsetAfterFrame();
                   return false;
                 },
                 child: AppleStatusBarScroll(

@@ -121,19 +121,25 @@ class _SearchPaneState extends ConsumerState<SearchPane> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-          child: OrbixaSearchField(
-            controller: _field,
-            focusNode: _focusNode,
-            hintText: 'Search boards and saved posts',
-            onChanged: _onTyped,
-            onSubmitted: (text) {
-              _typing?.cancel();
-              final trimmed = text.trim();
-              if (trimmed.isEmpty) return;
-              setState(() {
-                _query = trimmed;
-                _search();
-              });
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return OrbixaSearchField(
+                controller: _field,
+                focusNode: _focusNode,
+                hintText: constraints.maxWidth < 280
+                    ? 'Search'
+                    : 'Search boards and saved posts',
+                onChanged: _onTyped,
+                onSubmitted: (text) {
+                  _typing?.cancel();
+                  final trimmed = text.trim();
+                  if (trimmed.isEmpty) return;
+                  setState(() {
+                    _query = trimmed;
+                    _search();
+                  });
+                },
+              );
             },
           ),
         ),

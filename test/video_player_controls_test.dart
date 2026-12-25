@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:orbixa/app/orbixa_icons.dart';
 import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/features/media/media_viewer_screen.dart';
 import 'package:orbixa/features/media/orbixa_video_player.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -191,6 +193,25 @@ void main() {
     await settle(tester);
     expect(players.single.calls, contains('open play=true'));
     expect(find.byTooltip('Pause'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('pinned-size controls stay inside a narrow window', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      SizedBox(
+        width: 168,
+        height: 132,
+        child: OrbixaVideoPlayer(attachment: _clip(), autoPlay: true),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byTooltip('Mute'), findsOneWidget);
+    expect(find.byTooltip('Loop Off'), findsNothing);
+    expect(find.byTooltip('Playback Speed'), findsNothing);
     await close(tester);
   });
 
@@ -418,5 +439,95 @@ void main() {
     expect(find.textContaining('Unsupported format'), findsOneWidget);
     expect(players, isEmpty);
     await close(tester);
+  });
+
+  testWidgets('the viewer timeline stays above the filmstrip and seeks', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+    container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        videoPlaybackFactoryProvider.overrideWithValue(({
+          required hardwareDecode,
+        }) {
+          final player = createPlayer();
+          players.add(player);
+          return (player: player, picture: const SizedBox.expand());
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    const video = Attachment(
+      attachmentId: 'scene',
+      postId: '1',
+      sourceId: 'test',
+      boardId: 'g',
+      threadId: '1',
+      filename: 'scene',
+      extension: 'webm',
+      mimeType: 'video/webm',
+      mediaUrl: 'file:///tmp/scene.webm',
+      mediaKind: MediaKind.video,
+    );
+    final still = Attachment(
+      attachmentId: 'still',
+      postId: '2',
+      sourceId: 'test',
+      boardId: 'g',
+      threadId: '1',
+      filename: 'still',
+      extension: 'png',
+      mimeType: 'image/png',
+      mediaUrl: 'file:///tmp/still.png',
+      mediaKind: MediaKind.image,
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: MediaViewerScreen(attachments: [video, still]),
+        ),
+      ),
+    );
+    await settle(tester);
+    // The filmstrip height is measured after the first layout.
+    await tester.pump();
+    players.single.durations.add(const Duration(seconds: 100));
+    players.single.at(const Duration(seconds: 10));
+    await tester.pump();
+
+    final slider = tester.getRect(find.byType(Slider));
+    final filmstrip = tester.getRect(
+      find.bySemanticsLabel('Attachment 1 of 2'),
+    );
+    expect(slider.bottom, lessThanOrEqualTo(filmstrip.top));
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(
+      tester.getRect(find.byTooltip('Pause')).bottom,
+      lessThanOrEqualTo(filmstrip.top),
+    );
+
+    final drag = await tester.startGesture(slider.center);
+    await drag.moveBy(const Offset(80, 0));
+    await tester.pump();
+    await drag.up();
+    await tester.pump();
+    final seeks = players.single.calls
+        .where((call) => call.startsWith('seek'))
+        .toList();
+    expect(seeks, hasLength(1));
+    expect(int.parse(seeks.single.split(' ').last), greaterThan(50));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await settle(tester);
   });
 }

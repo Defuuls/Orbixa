@@ -91,8 +91,8 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               final selectedId = selectedSource?.id;
               final selectedIsListed = sources.any((s) => s.id == selectedId);
               const buttonConstraints = BoxConstraints.tightFor(
-                width: 34,
-                height: 34,
+                width: 48,
+                height: 48,
               );
               final dropdown = Expanded(
                 child: DropdownButtonFormField<String>(
@@ -132,7 +132,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               );
 
               final syncButton = IconButton(
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: buttonConstraints,
                 icon: _syncing
@@ -147,7 +146,6 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
               );
 
               final addButton = IconButton(
-                visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
                 constraints: buttonConstraints,
                 icon: _registering
@@ -161,25 +159,21 @@ class _BoardsPaneState extends ConsumerState<BoardsPane> {
                 onPressed: _registering ? null : _showAddSourceDialog,
               );
 
-              if (constraints.maxWidth < 260) {
+              // A phone row, and the iPad search column, cut the site name
+              // once the source buttons are a full 48px touch target.
+              if (constraints.maxWidth < 420) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Row(children: [dropdown]),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
-                        dropdown,
-                        if (selectedSource != null) ...[
-                          const SizedBox(width: 2),
+                        if (selectedSource != null)
                           _SourceHealthIndicator(
                             healthState: selectedSource.healthState,
                           ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
+                        const Spacer(),
                         syncButton,
                         const SizedBox(width: 4),
                         addButton,
@@ -417,7 +411,6 @@ class BoardTile extends StatelessWidget {
               ),
             ),
           IconButton(
-            visualDensity: VisualDensity.compact,
             icon: Icon(
               isStarred ? OrbixaIcons.starFilled : OrbixaIcons.star,
               size: 20,

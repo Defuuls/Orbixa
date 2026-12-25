@@ -727,6 +727,13 @@ class OrbixaDatabase {
     _db.execute('DELETE FROM downloads WHERE id = ?;', [id]);
   }
 
+  void updateDownloadDestination(String id, String destinationPath) {
+    _db.execute('UPDATE downloads SET destination_path = ? WHERE id = ?;', [
+      destinationPath,
+      id,
+    ]);
+  }
+
   // --- Media Files (deduplication by sha256) ---
 
   void upsertMediaFile(MediaFile file) {
@@ -805,6 +812,13 @@ class OrbixaDatabase {
 
   void deleteMediaFile(String id) {
     _db.execute('DELETE FROM media_files WHERE id = ?;', [id]);
+  }
+
+  void updateMediaFilePath(String id, String localPath) {
+    _db.execute('UPDATE media_files SET local_path = ? WHERE id = ?;', [
+      localPath,
+      id,
+    ]);
   }
 
   void markMediaFileExportedByPath(String localPath) {

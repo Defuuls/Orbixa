@@ -194,6 +194,11 @@ void main() {
     expect(find.text('Hold me'), findsWidgets);
     expect(find.text('Arrived later'), findsNothing);
     expect(find.byKey(const ValueKey('catalog_refresh_pill')), findsOneWidget);
+    final pill = tester.getRect(
+      find.byKey(const ValueKey('catalog_refresh_pill')),
+    );
+    final held = tester.getRect(find.text('Hold me').first);
+    expect(held.top, greaterThanOrEqualTo(pill.bottom));
 
     await tester.tap(find.byKey(const ValueKey('catalog_refresh_pill')));
     await tester.pumpAndSettle();

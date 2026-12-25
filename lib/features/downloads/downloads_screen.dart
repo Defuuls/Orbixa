@@ -128,6 +128,13 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   @override
   Widget build(BuildContext context) {
     final downloads = ref.watch(downloadsListProvider);
+    final unfinished = downloads
+        .where(
+          (item) =>
+              item.status != DownloadStatus.completed &&
+              item.status != DownloadStatus.canceled,
+        )
+        .length;
 
     return DefaultTabController(
       length: 2,
@@ -137,8 +144,8 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
             tabs: [
               Tab(
                 icon: Badge.count(
-                  count: downloads.length,
-                  isLabelVisible: downloads.isNotEmpty,
+                  count: unfinished,
+                  isLabelVisible: unfinished > 0,
                   child: const Icon(OrbixaIcons.downloading),
                 ),
                 text: 'Queue',
@@ -166,6 +173,22 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
   ) {
     final colors = Theme.of(context).colorScheme;
     final downloadLocation = ref.watch(downloadLocationProvider);
+    final canResume = downloads.any(
+      (item) =>
+          item.status == DownloadStatus.queued ||
+          item.status == DownloadStatus.paused ||
+          item.status == DownloadStatus.failed,
+    );
+    final canPause = downloads.any(
+      (item) =>
+          item.status == DownloadStatus.downloading ||
+          item.status == DownloadStatus.queued,
+    );
+    final canClear = downloads.any(
+      (item) =>
+          item.status == DownloadStatus.completed ||
+          item.status == DownloadStatus.canceled,
+    );
     return Column(
       children: [
         Container(
@@ -225,7 +248,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                 runSpacing: 8,
                 children: [
                   FilledButton.tonalIcon(
-                    onPressed: _batchRunning
+                    onPressed: _batchRunning || !canResume
                         ? null
                         : () => _resumeAll(ref, downloads),
                     icon: _batchRunning
@@ -240,12 +263,16 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     ),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _pauseAll(ref, downloads),
+                    onPressed: canPause
+                        ? () => _pauseAll(ref, downloads)
+                        : null,
                     icon: const Icon(OrbixaIcons.pause, size: 18),
                     label: const Text('Pause All'),
                   ),
                   TextButton.icon(
-                    onPressed: () => _clearCompleted(ref, downloads),
+                    onPressed: canClear
+                        ? () => _clearCompleted(ref, downloads)
+                        : null,
                     icon: const Icon(OrbixaIcons.clearAll, size: 18),
                     label: const Text('Clear Completed'),
                   ),

@@ -838,6 +838,11 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
                   final bottomPadding =
                       12.0 + MediaQuery.paddingOf(context).bottom;
+                  final pillVisible =
+                      _pendingChangeCount > 0 && _pendingPillLabel.isNotEmpty;
+                  // Pill sits at top 10 and is about 48px tall. Leave a gap
+                  // so the first thread title stays readable under it.
+                  final pillClearance = pillVisible ? 72.0 : 0.0;
                   final starredBoards = ref.watch(starredBoardsProvider);
                   void switchStarredBoard(int delta) {
                     if (starredBoards.isEmpty) return;
@@ -886,7 +891,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                     SliverPadding(
                                       padding: EdgeInsets.fromLTRB(
                                         kCatalogGridPadding,
-                                        kCatalogGridPadding,
+                                        kCatalogGridPadding + pillClearance,
                                         kCatalogGridPadding,
                                         bottomPadding,
                                       ),
@@ -956,6 +961,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
                                   padding: EdgeInsets.only(
+                                    top: pillClearance,
                                     bottom: bottomPadding,
                                   ),
                                   itemCount: filtered.length,

@@ -181,8 +181,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: TextField(
               controller: _settingsSearchCtrl,
               decoration: InputDecoration(
-                hintText:
-                    'Search settings (proxy, playback, keybindings, fallback...)',
+                hintText: 'Search settings',
                 prefixIcon: const Icon(OrbixaIcons.search),
                 suffixIcon: _settingsFilter.isNotEmpty
                     ? IconButton(
@@ -967,9 +966,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ListTile(
                   leading: const Icon(OrbixaIcons.filter),
                   title: const Text('Regex & Hash Filter Manager'),
-                  subtitle: Text(
-                    '${ref.watch(filterRulesProvider).length} rule(s) configured',
-                  ),
+                  subtitle: Text(switch (ref
+                      .watch(filterRulesProvider)
+                      .length) {
+                    1 => '1 rule configured',
+                    final count => '$count rules configured',
+                  }),
                   trailing: const Icon(OrbixaIcons.chevronRight),
                   onTap: () {
                     Navigator.of(context, rootNavigator: true).push(
@@ -1096,7 +1098,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         SnackBar(
                           behavior: SnackBarBehavior.floating,
                           content: Text(
-                            'Saved ${chain.length} archive fallback URL(s)',
+                            chain.length == 1
+                                ? 'Saved 1 archive fallback URL'
+                                : 'Saved ${chain.length} archive fallback URLs',
                           ),
                         ),
                       );
@@ -1626,7 +1630,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: TextField(
                     controller: _muteCtrl,
                     decoration: const InputDecoration(
-                      hintText: 'Add keyword to hide matching threads...',
+                      hintText: 'Hide matching threads',
                       isDense: true,
                     ),
                     onSubmitted: (_) => _addMutedKeyword(muted),
@@ -1672,7 +1676,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: TextField(
                     controller: _highlightCtrl,
                     decoration: const InputDecoration(
-                      hintText: 'Add keyword to highlight in posts...',
+                      hintText: 'Highlight in posts',
                       isDense: true,
                     ),
                     onSubmitted: (_) => _addHighlightedKeyword(highlighted),
@@ -2452,19 +2456,20 @@ class _StorageDashboardCardState extends State<_StorageDashboardCard> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: Text(
-                        widget.retentionDays == 0
-                            ? 'Cleanup rule: manual only (auto-prune off).'
-                            : 'Cleanup rule: prune unstarred media older than ${widget.retentionDays} days.',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
+                    Text(
+                      widget.retentionDays == 0
+                          ? 'Cleanup rule: manual only (auto-prune off).'
+                          : 'Cleanup rule: prune unstarred media older than ${widget.retentionDays} days.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: widget.isPruning
                           ? null
@@ -2559,15 +2564,18 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
         children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
-            ),
+          Semantics(
+            header: true,
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
           ),
-          ...trailing,
+          if (trailing.isNotEmpty)
+            Row(mainAxisSize: MainAxisSize.min, children: trailing),
         ],
       ),
     );

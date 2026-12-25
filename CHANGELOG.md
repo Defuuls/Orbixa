@@ -7,6 +7,10 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
+### Fixed
+- **Video seeking**: The playback timeline sits above the filmstrip and file actions, so a drag on the seek bar moves through the video.
+- **Grid overview**: Choosing an item in the grid opens that item. The filename no longer changes while the previous picture stays on screen.
+
 ### Added
 - **Opening animation**: Light streaks past, the neon star draws itself, and then it opens like a window onto the app. It plays when Orbixa starts fresh, not when you switch back to it, and a tap skips it. When your device is set to reduce motion, you see the still mark for a moment instead. If it stutters on your device, pick the **Lighter** glow under Settings → About.
 

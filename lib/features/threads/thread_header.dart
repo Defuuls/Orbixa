@@ -104,12 +104,13 @@ class ThreadHeader extends ConsumerWidget {
       statePillLabel = 'Live';
     }
 
-    final subject = thread.displayTitle.trim();
+    final postCount = thread.posts.length;
+    final mediaCount = attachments.length;
+    // The phone bar and the wide column header already show the title.
     final metaParts = <String>[
       '/${thread.boardId}/',
-      if (!showTitle && subject.isNotEmpty) subject,
-      '${thread.posts.length} posts',
-      '${attachments.length} media',
+      postCount == 1 ? '1 post' : '$postCount posts',
+      mediaCount == 1 ? '1 media' : '$mediaCount media',
     ];
 
     final metaStyle = Theme.of(
@@ -259,7 +260,6 @@ class ThreadHeader extends ConsumerWidget {
       required VoidCallback? onPressed,
       bool? isOn,
     }) => IconButton(
-      visualDensity: VisualDensity.compact,
       isSelected: isOn,
       icon: Icon(
         icon,
