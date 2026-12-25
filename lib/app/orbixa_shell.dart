@@ -1057,34 +1057,41 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   valueListenable: _phoneBarVisible,
                   builder: (context, _, _) {
                     final mq = MediaQuery.of(context);
-                    // Keep the expanded bar's room even after it collapses,
-                    // so a reply is never left under the tabs.
+                    // extendBody already reports the floating bar's full height
+                    // as padding.bottom. Adding the bar height again left a
+                    // large empty band above the tabs.
                     final barPad = glass && _tab != AppTab.settings
-                        ? OrbixaTabBar.overlayHeight(
-                            visible: true,
-                            bottomInset: mq.padding.bottom,
-                          )
+                        ? mq.padding.bottom
                         : 0.0;
-                    return Padding(
-                      padding: EdgeInsets.only(bottom: barPad),
-                      child: Stack(
-                        children: [
-                          Column(
-                            children: [
-                              _buildWhatsNewBanner(context),
-                              _buildDownloadBanner(context),
-                              Expanded(
-                                child: PhonePagesScope(
-                                  visible: true,
-                                  mediaSection: _effectiveMediaSubTab,
-                                  child: widget.navigationShell,
+                    // The shell already lifted the page above the floating bar.
+                    // Child lists must not add that same inset again.
+                    final bodyMq = barPad > 0
+                        ? mq.copyWith(padding: mq.padding.copyWith(bottom: 0))
+                        : mq;
+                    return MediaQuery(
+                      data: bodyMq,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: barPad),
+                        child: Stack(
+                          children: [
+                            Column(
+                              children: [
+                                _buildWhatsNewBanner(context),
+                                _buildDownloadBanner(context),
+                                Expanded(
+                                  child: PhonePagesScope(
+                                    visible: true,
+                                    mediaSection: _effectiveMediaSubTab,
+                                    child: widget.navigationShell,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          if (ref.watch(pinnedMediaProvider) case final pinned?)
-                            PinnedMediaPipWindow(attachment: pinned),
-                        ],
+                              ],
+                            ),
+                            if (ref.watch(pinnedMediaProvider)
+                                case final pinned?)
+                              PinnedMediaPipWindow(attachment: pinned),
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -1797,15 +1804,6 @@ class OrbixaTabBar extends StatelessWidget {
   static const _collapsedTabs = [AppTab.home, AppTab.search];
 
   static const _duration = Duration(milliseconds: 200);
-
-  /// Height of the floating bar above the home indicator, including its gap.
-  static double overlayHeight({
-    required bool visible,
-    required double bottomInset,
-  }) {
-    final bar = visible ? expandedHeight : collapsedHeight;
-    return bar + 6 + bottomInset;
-  }
 
   static const double expandedHeight = 64;
   static const double collapsedHeight = 52;

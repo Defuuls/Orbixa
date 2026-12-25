@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 
 import 'package:orbixa/app/orbixa_shell.dart';
+import 'package:orbixa/features/catalogs/catalog_pane.dart';
 
 import 'support/test_app.dart';
 
@@ -62,6 +63,7 @@ void _expectReachable(WidgetTester tester, Finder finder, String reason) {
 
 void main() {
   final android = TestLayoutVariant({TestLayout.androidPhone});
+  final iphone = TestLayoutVariant({TestLayout.iPhone});
   final phones = TestLayoutVariant({
     TestLayout.androidPhone,
     TestLayout.iPhone,
@@ -149,4 +151,26 @@ void main() {
     final last = tester.getRect(find.byTooltip('Bookmark').hitTestable().last);
     expect(last.bottom, lessThanOrEqualTo(bar.top));
   }, variant: android);
+
+  testWidgets('an iPhone feed sits just above the floating tab bar', (
+    tester,
+  ) async {
+    await _open(tester, iphone.current);
+
+    final bar = tester.getRect(find.byType(OrbixaTabBar));
+    final feed = tester.getRect(find.byType(CatalogPane));
+    expect(feed.bottom, lessThanOrEqualTo(bar.top));
+    expect(bar.top - feed.bottom, lessThan(8));
+
+    await tester.drag(
+      find.text('What are you running?').hitTestable().first,
+      const Offset(0, -2400),
+    );
+    await tester.pumpAndSettle();
+
+    final endBar = tester.getRect(find.byType(OrbixaTabBar));
+    final last = tester.getRect(find.byTooltip('Bookmark').hitTestable().last);
+    expect(last.bottom, lessThanOrEqualTo(endBar.top));
+    expect(endBar.top - last.bottom, lessThan(36));
+  }, variant: iphone);
 }
