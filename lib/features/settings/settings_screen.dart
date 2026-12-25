@@ -1358,7 +1358,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.playback) &&
             (_settingsFilter.isEmpty ||
-                'playback decoding loop hardware splooge keybindings shortcuts swipe gestures'
+                'playback decoding loop hardware splooge keybindings shortcuts swipe gestures pencil hover squeeze barrel roll holding hand ipad'
                     .contains(_settingsFilter))) ...[
           _SectionHeaderWithReset(
             title: 'Playback, Keybindings & Swipe Gestures',
@@ -1582,6 +1582,133 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     },
                   ),
                 ),
+                if (OrbixaTheme.showsApplePencilSettings) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(OrbixaIcons.menu),
+                    title: const Text('Holding Hand'),
+                    subtitle: const Text(
+                      'Puts the iPad menu and thumb actions on that side.',
+                    ),
+                    trailing: DropdownButton<String>(
+                      icon: const Icon(OrbixaIcons.chevronDown, size: 18),
+                      value: _knownValue(
+                        ref.watch(tabletHoldingHandProvider),
+                        const ['left', 'right'],
+                        'right',
+                      ),
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'right', child: Text('Right')),
+                        DropdownMenuItem(value: 'left', child: Text('Left')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref.read(tabletHoldingHandProvider.notifier).state =
+                              v;
+                        }
+                      },
+                    ),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Pencil Hover Previews'),
+                    subtitle: const Text(
+                      'Shows the thread under a hovering Apple Pencil.',
+                    ),
+                    value: ref.watch(pencilHoverPreviewProvider),
+                    onChanged: (v) =>
+                        ref.read(pencilHoverPreviewProvider.notifier).state = v,
+                  ),
+                  ListTile(
+                    title: const Text('Pencil Squeeze'),
+                    trailing: DropdownButton<String>(
+                      icon: const Icon(OrbixaIcons.chevronDown, size: 18),
+                      value: _knownValue(
+                        ref.watch(pencilSqueezeActionProvider),
+                        const ['palette', 'bookmark', 'mediaOnly', 'refresh'],
+                        'palette',
+                      ),
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'palette',
+                          child: Text('Palette'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'bookmark',
+                          child: Text('Bookmark'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'mediaOnly',
+                          child: Text('Media only'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'refresh',
+                          child: Text('Refresh'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref.read(pencilSqueezeActionProvider.notifier).state =
+                              v;
+                        }
+                      },
+                    ),
+                  ),
+                  ListTile(
+                    title: const Text('Pencil Double-Tap'),
+                    trailing: DropdownButton<String>(
+                      icon: const Icon(OrbixaIcons.chevronDown, size: 18),
+                      value: _knownValue(
+                        ref.watch(pencilDoubleTapActionProvider),
+                        const ['mediaOnly', 'bookmark', 'nextMedia', 'jumpTop'],
+                        'mediaOnly',
+                      ),
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'mediaOnly',
+                          child: Text('Media only'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'bookmark',
+                          child: Text('Bookmark'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'nextMedia',
+                          child: Text('Open media'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'jumpTop',
+                          child: Text('Jump to top'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          ref
+                                  .read(pencilDoubleTapActionProvider.notifier)
+                                  .state =
+                              v;
+                        }
+                      },
+                    ),
+                  ),
+                  SwitchListTile(
+                    title: const Text('Pencil Barrel Roll'),
+                    subtitle: const Text(
+                      'Roll the Pencil to turn the open image.',
+                    ),
+                    value: ref.watch(pencilBarrelRollProvider),
+                    onChanged: (v) =>
+                        ref.read(pencilBarrelRollProvider.notifier).state = v,
+                  ),
+                  SwitchListTile(
+                    title: const Text('Pencil Haptics'),
+                    value: ref.watch(pencilHapticsProvider),
+                    onChanged: (v) =>
+                        ref.read(pencilHapticsProvider.notifier).state = v,
+                  ),
+                ],
                 ListTile(
                   leading: const Icon(OrbixaIcons.swipeRight),
                   title: const Text('Swipe Right on Catalog Card'),

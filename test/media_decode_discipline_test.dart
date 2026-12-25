@@ -179,8 +179,7 @@ void main() {
       expect(await _cacheFile(tester, cache, originalUrl), isNull);
 
       originalReady.complete();
-      await _settleIo(tester);
-      expect(await _cacheFile(tester, cache, originalUrl), isNotNull);
+      await _waitForCacheFile(tester, cache, originalUrl);
     },
   );
 

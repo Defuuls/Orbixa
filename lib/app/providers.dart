@@ -9,6 +9,7 @@ import 'package:imageboard_media/imageboard_media.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:imageboard_plugin_api/imageboard_plugin_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../platform/pencil_bridge.dart';
 import '../core/networking/app_http_client.dart';
 import '../core/networking/encrypted_dns.dart';
 import '../core/networking/http_coordinator.dart';
@@ -1755,6 +1756,67 @@ final catalogSwipeRightActionProvider =
         write: (prefs, k, v) => prefs.setString(k, v),
       ),
     );
+
+NotifierProvider<_PersistedValueNotifier<String>, String>
+_persistedStringProvider(String key, String defaultValue) =>
+    NotifierProvider<_PersistedValueNotifier<String>, String>(
+      () => _PersistedValueNotifier<String>(
+        key: key,
+        defaultValue: defaultValue,
+        read: (prefs, k) => prefs.getString(k),
+        write: (prefs, k, v) => prefs.setString(k, v),
+      ),
+    );
+
+/// Which hand holds the iPad. `right` puts the rail and thumb dock on the right.
+final tabletHoldingHandProvider = _persistedStringProvider(
+  'orbixa_tablet_holding_hand',
+  'right',
+);
+
+/// Apple Pencil hover cards over threads and media.
+final pencilHoverPreviewProvider = _persistedBoolProvider(
+  'orbixa_pencil_hover_preview',
+  true,
+);
+
+/// Squeeze action: `palette`, `bookmark`, `mediaOnly`, or `refresh`.
+final pencilSqueezeActionProvider = _persistedStringProvider(
+  'orbixa_pencil_squeeze_action',
+  'palette',
+);
+
+/// Double-tap action: `mediaOnly`, `bookmark`, `nextMedia`, or `jumpTop`.
+final pencilDoubleTapActionProvider = _persistedStringProvider(
+  'orbixa_pencil_double_tap_action',
+  'mediaOnly',
+);
+
+/// Barrel roll turns the open image in the media viewer.
+final pencilBarrelRollProvider = _persistedBoolProvider(
+  'orbixa_pencil_barrel_roll',
+  true,
+);
+
+final pencilHapticsProvider = _persistedBoolProvider(
+  'orbixa_pencil_haptics',
+  true,
+);
+
+/// Incremented by the thumb dock and Pencil actions. The open thread obeys it.
+final threadCommandProvider = StateProvider<String>((ref) => '');
+
+/// Bumped whenever a thread command is issued, so the same command can repeat.
+final threadCommandTickProvider = StateProvider<int>((ref) => 0);
+
+/// Latest Pencil hover, or null when the Pencil is away from the glass.
+final pencilHoverProvider = StateProvider<PencilEvent?>((ref) => null);
+
+/// Title of the thread under the Pencil, or null when none is hovered.
+final pencilHoverThreadProvider = StateProvider<String?>((ref) => null);
+
+/// Media viewer rotation from Pencil barrel roll, in radians.
+final pencilMediaRollProvider = StateProvider<double>((ref) => 0);
 
 /// First-time coach-mark keys already seen/dismissed by the user.
 final seenCoachMarksProvider =

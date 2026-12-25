@@ -17,8 +17,11 @@ import '../features/onboarding/whats_new_sheet.dart';
 import '../features/saved/saved_pane.dart';
 import '../features/search/search_pane.dart';
 import '../features/settings/settings_screen.dart';
+import '../features/ipad/thumb_dock.dart';
+import '../features/pencil/pencil_host.dart';
 import '../features/threads/thread_pane.dart';
 import '../platform/device_performance.dart';
+import 'post_actions.dart';
 import 'app_router.dart';
 import 'library_service.dart';
 import 'orbixa_icons.dart';
@@ -503,7 +506,24 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 _noteLayout(isWide: isTablet);
                 if (isTablet) {
                   return _withHiddenPages(
-                    _buildTabletScaffold(context, constraints.maxWidth),
+                    OrbixaTheme.usesIpadChrome(context)
+                        ? PencilHost(
+                            onBookmark: () {
+                              final thread = ref.read(
+                                selectedThreadSummaryProvider,
+                              );
+                              if (thread != null) {
+                                toggleBookmark(context, ref, thread);
+                              }
+                            },
+                            onRefresh: _refreshActiveData,
+                            onOpenSearch: () => _openTab(AppTab.search),
+                            child: _buildTabletScaffold(
+                              context,
+                              constraints.maxWidth,
+                            ),
+                          )
+                        : _buildTabletScaffold(context, constraints.maxWidth),
                   );
                 }
                 return _buildPhoneScaffold(context);
@@ -1466,74 +1486,94 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               ),
             };
 
-            return Row(
-              children: [
-                NavigationRail(
-                  extended: isExtendedRail,
-                  minWidth: 76,
-                  minExtendedWidth: 200,
-                  leading: const Padding(
-                    padding: EdgeInsets.only(top: 12, bottom: 8),
-                    child: OrbixaLogo(size: 28),
+            final touchTablet = OrbixaTheme.usesIpadChrome(context);
+            final holdRight =
+                touchTablet && ref.watch(tabletHoldingHandProvider) != 'left';
+            final rail = NavigationRail(
+              extended: isExtendedRail,
+              minWidth: 76,
+              minExtendedWidth: 200,
+              leading: const Padding(
+                padding: EdgeInsets.only(top: 12, bottom: 8),
+                child: OrbixaLogo(size: 28),
+              ),
+              trailing: Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Three icon buttons need about 156px. A short rail,
+                    // such as phone landscape, keeps them in one menu.
+                    final compact = constraints.maxHeight < 156;
+                    return Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: compact
+                            ? _buildRailPrivacyMenu(context)
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildOfflineToggleButton(context),
+                                  _buildStealthToggleButton(context),
+                                  _buildEphemeralToggleButton(context),
+                                ],
+                              ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              selectedIndex: _tab.index,
+              onDestinationSelected: (index) => _openTab(AppTab.values[index]),
+              selectedLabelTextStyle: menuLabel?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              unselectedLabelTextStyle: menuLabel,
+              labelType:
+                  isExtendedRail || MediaQuery.sizeOf(context).height < 500
+                  ? NavigationRailLabelType.none
+                  : NavigationRailLabelType.all,
+              destinations: [
+                for (final tab in AppTab.values)
+                  NavigationRailDestination(
+                    padding: EdgeInsets.symmetric(
+                      vertical: isExtendedRail ? 6 : 0,
+                    ),
+                    icon: Icon(tab.icon),
+                    selectedIcon: Icon(tab.selectedIcon),
+                    label: Text(tab.label),
                   ),
-                  trailing: Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        // Three icon buttons need about 156px. A short rail,
-                        // such as phone landscape, keeps them in one menu.
-                        final compact = constraints.maxHeight < 156;
-                        return Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: compact
-                                ? _buildRailPrivacyMenu(context)
-                                : Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _buildOfflineToggleButton(context),
-                                      _buildStealthToggleButton(context),
-                                      _buildEphemeralToggleButton(context),
-                                    ],
-                                  ),
-                          ),
-                        );
+              ],
+            );
+            const railDivider = VerticalDivider(
+              width: navDividerWidth,
+              thickness: 1,
+            );
+            final panes = Expanded(
+              child: Column(
+                children: [
+                  _buildWhatsNewBanner(context),
+                  _buildDownloadBanner(context),
+                  Expanded(child: sectionBody),
+                  if (touchTablet)
+                    IpadThumbDock(
+                      onSearch: () {
+                        _openTab(AppTab.search);
+                        ref.read(searchFocusRequestProvider.notifier).state =
+                            true;
+                      },
+                      onRefresh: _refreshActiveData,
+                      onBookmark: () {
+                        final open = ref.read(selectedThreadSummaryProvider);
+                        if (open != null) toggleBookmark(context, ref, open);
                       },
                     ),
-                  ),
-                  selectedIndex: _tab.index,
-                  onDestinationSelected: (index) =>
-                      _openTab(AppTab.values[index]),
-                  selectedLabelTextStyle: menuLabel?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                  unselectedLabelTextStyle: menuLabel,
-                  labelType:
-                      isExtendedRail || MediaQuery.sizeOf(context).height < 500
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  destinations: [
-                    for (final tab in AppTab.values)
-                      NavigationRailDestination(
-                        padding: EdgeInsets.symmetric(
-                          vertical: isExtendedRail ? 6 : 0,
-                        ),
-                        icon: Icon(tab.icon),
-                        selectedIcon: Icon(tab.selectedIcon),
-                        label: Text(tab.label),
-                      ),
-                  ],
-                ),
-                const VerticalDivider(width: navDividerWidth, thickness: 1),
-                Expanded(
-                  child: Column(
-                    children: [
-                      _buildWhatsNewBanner(context),
-                      _buildDownloadBanner(context),
-                      Expanded(child: sectionBody),
-                    ],
-                  ),
-                ),
+                ],
+              ),
+            );
+            return Row(
+              children: [
+                if (!holdRight) ...[rail, railDivider],
+                panes,
                 if (showRightContextRail) ...[
                   const VerticalDivider(width: 1, thickness: 1),
                   _buildWideContextRail(
@@ -1545,6 +1585,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 ],
                 if (pinnedMedia case final pinned?)
                   PinnedMediaSidePane(attachment: pinned),
+                if (holdRight) ...[railDivider, rail],
               ],
             );
           },

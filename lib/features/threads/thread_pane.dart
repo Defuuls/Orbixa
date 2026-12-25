@@ -471,6 +471,18 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     ref.listen<bool>(offlineOnlyProvider, (_, offline) {
       _syncAutoRefreshTimer(!offline && ref.read(threadAutoRefreshProvider));
     });
+    ref.listen<int>(threadCommandTickProvider, (_, _) {
+      switch (ref.read(threadCommandProvider)) {
+        case 'mediaOnly':
+          setState(() => _mediaOnlyFilter = !_mediaOnlyFilter);
+        case 'jumpTop':
+          _scrollTo(0);
+        case 'jumpBottom':
+          _scrollTo(double.infinity);
+        case 'nextMedia':
+          _openFocusedMedia(widget.thread);
+      }
+    });
     ref.listen<int>(threadHeaderTapProvider, (_, _) {
       final back = _preJumpOffset;
       if (back != null) {

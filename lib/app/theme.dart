@@ -156,6 +156,16 @@ class OrbixaTheme {
     return theme.copyWith(platform: TargetPlatform.iOS);
   }
 
+  /// Linux uses the iOS theme platform, so iPad chrome follows the real host.
+  static bool usesIpadChrome(BuildContext context) {
+    return !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        MediaQuery.sizeOf(context).shortestSide >= 600;
+  }
+
+  static bool get showsApplePencilSettings =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
   static ThemeData dark() {
     final scheme = ColorScheme.dark(
       primary: accentBlue,
