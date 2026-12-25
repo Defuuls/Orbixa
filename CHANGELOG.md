@@ -7,6 +7,9 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
+### Fixed
+- **Phone tab bar gap**: The catalog and other phone lists no longer leave a large empty band above the floating tab bar. The home-indicator inset was counted twice.
+
 ### Changed
 - **TestFlight retries**: If the iOS release job fails or the `xcode-27` runner never picks it up, the release workflow restarts that job automatically, up to three attempts. TestFlight notes upload also retries the same way the IPA upload already did.
 
