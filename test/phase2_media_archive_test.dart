@@ -83,6 +83,14 @@ void main() {
 
       expect(find.byType(GridView), findsNothing);
       expect(find.text('second.jpg (2/2)'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Toggle media controls for second.jpg'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Toggle media controls for first.png'),
+        findsNothing,
+      );
     });
 
     test('videoMutedProvider persists mute preference', () async {

@@ -252,11 +252,25 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
       _isZoomed = false;
       _showGridOverview = false;
     });
-    if (_pageController.hasClients) {
-      _pageController.jumpToPage(target);
-    }
+    _showPage(target);
     _preloadAdjacent(target);
     widget.onAttachmentChanged?.call(_attachments[target]);
+  }
+
+  /// Moves the lightbox to [target].
+  ///
+  /// Grid overview replaces the [PageView], so the page controller has no
+  /// clients until the next frame. Jumping immediately would leave the previous
+  /// page on screen while the filename and filmstrip already name the new item.
+  void _showPage(int target) {
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(target);
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      _pageController.jumpToPage(target);
+    });
   }
 
   /// True when Thumbnails-Only on Cellular is serving the board thumb instead
