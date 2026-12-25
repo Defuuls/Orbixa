@@ -639,7 +639,9 @@ void main() {
 
       await tester.tap(find.text('Privacy'));
       await tester.pumpAndSettle();
-      expect(find.text('Privacy & Safety'), findsOneWidget);
+      expect(find.text('Safety'), findsOneWidget);
+      expect(find.text('Storage'), findsOneWidget);
+      expect(find.text('Browser'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Discretion & Filtering'),
         300,

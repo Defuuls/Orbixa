@@ -500,13 +500,17 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
     });
     ref.listen(homeScrollToTopProvider, (_, _) {
       if (_scrollController.hasClients) {
-        unawaited(
-          _scrollController.animateTo(
-            0,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOutCubic,
-          ),
-        );
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _scrollController.jumpTo(0);
+        } else {
+          unawaited(
+            _scrollController.animateTo(
+              0,
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+            ),
+          );
+        }
       }
     });
 
@@ -541,7 +545,9 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
                     clipBehavior: Clip.none,
                     children: [
                       const Icon(OrbixaIcons.tune, size: 22),
-                      if (filter.isNotEmpty)
+                      if (filter.isNotEmpty ||
+                          viewMode != CatalogViewMode.compactList ||
+                          cardStyle != CatalogCardStyle.compact)
                         Positioned(
                           right: -2,
                           top: -2,

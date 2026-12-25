@@ -174,6 +174,12 @@ void main() {
               OrbixaAvatar.poster('AbC', key: const Key('id')),
               OrbixaAvatar.poster('', key: const Key('blank')),
               OrbixaAvatar.poster(null, key: const Key('none')),
+              OrbixaAvatar.poster(
+                null,
+                key: const Key('anon'),
+                sourceId: 'fourchan',
+                boardId: 'g',
+              ),
             ],
           ),
         ),
@@ -182,6 +188,8 @@ void main() {
       final grey = OrbixaTheme.dark().colorScheme.surfaceContainerHighest;
       expect(colorOf(find.byKey(const Key('blank'))), grey);
       expect(colorOf(find.byKey(const Key('none'))), grey);
+      expect(colorOf(find.byKey(const Key('anon'))), avatarColor('fourchan:g'));
+      expect(find.text('/g/'), findsOneWidget);
     });
 
     testWidgets('fits a long board name', (tester) async {

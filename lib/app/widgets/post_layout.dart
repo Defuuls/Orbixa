@@ -118,6 +118,7 @@ class PostActionBar extends StatelessWidget {
     this.onBookmark,
     this.onShare,
     this.onDownload,
+    this.spread = true,
   });
 
   final int? replies;
@@ -133,6 +134,10 @@ class PostActionBar extends StatelessWidget {
   final VoidCallback? onBookmark;
   final VoidCallback? onShare;
   final VoidCallback? onDownload;
+
+  /// Spreads the actions across the row. A reply keeps them together on the
+  /// left, in the same order as the opening post.
+  final bool spread;
 
   /// Whether there is anything to show.
   bool get isEmpty =>
@@ -222,10 +227,15 @@ class PostActionBar extends StatelessWidget {
           ];
 
           return Row(
-            mainAxisAlignment: items.length > 1
+            mainAxisAlignment: spread && items.length > 1
                 ? MainAxisAlignment.spaceBetween
                 : MainAxisAlignment.start,
-            children: items,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (!spread && i > 0) const SizedBox(width: 8),
+                items[i],
+              ],
+            ],
           );
         },
       ),
