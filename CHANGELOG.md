@@ -7,6 +7,10 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
+## [23.2] — Emerald Canopy (`#1F5E43`) - 2026-12-25
+
+Point release. The shade stays Emerald Canopy.
+
 ### Fixed
 - **Phone tab bar gap**: The catalog and other phone lists no longer leave a large empty band above the floating tab bar. The home-indicator inset was counted twice.
 - **Opening animation**: The neon star now draws itself and opens on screen, and the opening lasts longer. A cold start used to stall on a blank frame, skip ahead, and then disappear.

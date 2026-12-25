@@ -106,11 +106,11 @@ void main() {
     );
   });
 
-  test('pubspec, the in-app default, and CHANGELOG agree on 23.1', () {
-    const shade = '23.1';
+  test('pubspec, the in-app default, and CHANGELOG agree on 23.2', () {
+    const shade = '23.2';
     final release = resolveReleaseShade(shade);
     final expected = '${release.buildName}+${release.buildNumber}';
-    expect(expected, '23.1.0+2301');
+    expect(expected, '23.2.0+2302');
     expect(release.name, 'Emerald Canopy');
     expect(kDefaultAppVersion, expected);
 
@@ -127,7 +127,7 @@ void main() {
       File('CHANGELOG.md').readAsStringSync(),
       shade,
     );
-    expect(notes, contains('One-hand iPad layout'));
-    expect(notes, contains('Video seeking'));
+    expect(notes, contains('Phone tab bar gap'));
+    expect(notes, contains('Pull to refresh'));
   });
 }
