@@ -83,28 +83,73 @@ void paintOrbixaMark(
   double glow = 0,
   double opacity = 1,
 }) {
-  final width = math.max(1.4, 14 * size.shortestSide / 256);
+  final width = orbixaTubeWidth(size);
   for (final (path, color) in [(orbit, colors.orbit), (star, colors.star)]) {
-    final tube = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = width
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    if (glow > 0) {
-      canvas.drawPath(
-        path,
-        tube
-          ..color = color.withValues(alpha: glow * opacity)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 1.6),
-      );
-    }
+    paintNeonTube(
+      canvas,
+      path,
+      color: color,
+      width: width,
+      glow: glow,
+      opacity: opacity,
+    );
+  }
+}
+
+/// How thick the brand mark's tubes are when it is drawn at [size].
+double orbixaTubeWidth(Size size) =>
+    math.max(1.4, 14 * size.shortestSide / 256);
+
+/// Strokes [path] as one bent tube of light.
+///
+/// [glow] is how much light it gives off, and [core] how bright the gas in its
+/// middle is, both from 0 to 1.
+void paintNeonTube(
+  Canvas canvas,
+  Path path, {
+  required Color color,
+  required double width,
+  double glow = 0,
+  double core = 0,
+  double opacity = 1,
+}) {
+  final tube = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+  if (glow > 0) {
     canvas.drawPath(
       path,
       tube
-        ..color = color.withValues(alpha: opacity)
-        ..maskFilter = null,
+        ..color = color.withValues(alpha: glow * opacity)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 1.6),
     );
   }
+  canvas.drawPath(
+    path,
+    tube
+      ..color = color.withValues(alpha: opacity)
+      ..maskFilter = null,
+  );
+  if (core > 0) {
+    canvas.drawPath(
+      path,
+      tube
+        ..color = OrbixaTheme.neonCore.withValues(alpha: core * opacity)
+        ..strokeWidth = width * 0.38,
+    );
+  }
+}
+
+/// The first [amount] of [path], from 0 to 1.
+Path orbixaPathStart(Path path, double amount) {
+  if (amount >= 1) return path;
+  final drawn = Path();
+  for (final metric in path.computeMetrics()) {
+    drawn.addPath(metric.extractPath(0, metric.length * amount), Offset.zero);
+  }
+  return drawn;
 }
 
 /// The four-point star of the brand mark, the same drawing as the launcher

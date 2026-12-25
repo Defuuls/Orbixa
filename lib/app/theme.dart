@@ -85,6 +85,13 @@ class OrbixaTheme {
   static const Color neonPinkDeep = Color(0xFFC4006E);
   static const Color neonViolet = Color(0xFFA66BFF);
   static const Color neonVioletDeep = Color(0xFF6D28D9);
+
+  /// The hot middle of a neon tube.
+  static const Color neonCore = Color(0xFFFFE2F2);
+
+  /// Behind the opening splash. The native launch screens use the same color, so
+  /// the splash starts without a flash.
+  static const Color splashGround = Color(0xFF0A0413);
   static const Color amoled = Color(0xFF000000);
   static const Color darkModule = Color(0xFF16181C);
   static const Color darkSearchFill = Color(0xFF202327);

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind the opening splash. Matches OrbixaTheme.splashGround. -->
+    <color name="splash_ground">#FF0A0413</color>
+</resources>
