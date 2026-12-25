@@ -843,7 +843,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                           ),
                         ),
                       ),
-                    if (_showChrome && !_showGridOverview)
+                    if (_showChrome &&
+                        !_showGridOverview &&
+                        OrbixaTheme.usesIpadChrome(context))
                       Positioned(
                         left: ref.watch(tabletHoldingHandProvider) == 'left'
                             ? 12

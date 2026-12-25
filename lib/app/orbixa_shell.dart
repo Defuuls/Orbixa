@@ -506,7 +506,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 _noteLayout(isWide: isTablet);
                 if (isTablet) {
                   return _withHiddenPages(
-                    Theme.of(context).platform == TargetPlatform.iOS
+                    OrbixaTheme.usesIpadChrome(context)
                         ? PencilHost(
                             onBookmark: () {
                               final thread = ref.read(
@@ -1486,10 +1486,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               ),
             };
 
-            final platform = Theme.of(context).platform;
-            final touchTablet =
-                platform == TargetPlatform.iOS ||
-                platform == TargetPlatform.android;
+            final touchTablet = OrbixaTheme.usesIpadChrome(context);
             final holdRight =
                 touchTablet && ref.watch(tabletHoldingHandProvider) != 'left';
             final rail = NavigationRail(
