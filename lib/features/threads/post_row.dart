@@ -347,49 +347,71 @@ class _PostAuthorLine extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               if (post.isOp) return identitySpan;
-              // The name keeps its width when it fits. The poster ID uses
-              // what is left and shortens first.
-              final namePainter = TextPainter(
-                text: TextSpan(
-                  text: post.author,
-                  style: TextStyle(
-                    fontSize: hasId ? 13 : 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+              // The poster ID keeps its full width. The name stays whole when
+              // the ID, the post number, and the age still fit beside it.
+              // Otherwise the name shortens and the age drops first.
+              final baseStyle = DefaultTextStyle.of(context).style;
+              double measure(String text, TextStyle? style) {
+                final painter = TextPainter(
+                  text: TextSpan(text: text, style: baseStyle.merge(style)),
+                  maxLines: 1,
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout();
+                final width = painter.width;
+                painter.dispose();
+                return width;
+              }
+
+              final nameWidth = measure(
+                post.author,
+                TextStyle(
+                  fontSize: hasId ? 13 : 15,
+                  fontWeight: FontWeight.w700,
                 ),
-                maxLines: 1,
-                textDirection: TextDirection.ltr,
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout();
-              final agePainter = TextPainter(
-                text: TextSpan(
-                  text: '· ${formatShortAge(post.timestamp)}',
-                  style: compactMeta,
-                ),
-                maxLines: 1,
-                textDirection: TextDirection.ltr,
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout();
-              final numberPainter = TextPainter(
-                text: TextSpan(text: 'No.${post.postId}', style: compactMeta),
-                maxLines: 1,
-                textDirection: TextDirection.ltr,
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout();
-              final nameFits = namePainter.width <= constraints.maxWidth;
+              );
+              final idWidth = hasId ? measure('ID:$posterId', compactMeta) : 0;
+              final tripWidth = tripcode.isEmpty
+                  ? 0.0
+                  : measure(tripcode, compactMeta) + 3;
+              final ageWidth = measure(
+                '· ${formatShortAge(post.timestamp)}',
+                compactMeta,
+              );
+              final numberWidth = measure('No.${post.postId}', compactMeta);
+              final idBlock = hasId ? idWidth + 4 : 0.0;
+              final identityWidth = nameWidth + tripWidth + idBlock;
               final showNumber =
-                  namePainter.width + numberPainter.width + 8 <=
-                  constraints.maxWidth;
+                  numberWidth + idBlock + 32 <= constraints.maxWidth;
               final showAge =
                   showNumber &&
-                  namePainter.width +
-                          agePainter.width +
-                          numberPainter.width +
-                          16 <=
+                  identityWidth + ageWidth + numberWidth + 16 <=
                       constraints.maxWidth;
-              return Row(
+              final trailing =
+                  (showNumber ? numberWidth + 8 : 0) +
+                  (showAge ? ageWidth + 4 : 0);
+              final nameKeepsWidth =
+                  identityWidth + trailing <= constraints.maxWidth;
+              final idKeepsWidth =
+                  !hasId || idWidth + trailing + 16 <= constraints.maxWidth;
+              // Name, full ID, and post number do not share one narrow line.
+              // Keep the identity whole and move the age and number down.
+              final stackMeta =
+                  hasId &&
+                  identityWidth <= constraints.maxWidth &&
+                  identityWidth + numberWidth + 8 > constraints.maxWidth;
+              final idText = Text(
+                'ID:$posterId',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: compactMeta,
+              );
+              final identity = Row(
                 children: [
-                  if (nameFits) authorOnly else Flexible(child: authorOnly),
+                  if (nameKeepsWidth || stackMeta)
+                    authorOnly
+                  else
+                    Expanded(child: authorOnly),
                   if (tripcode.isNotEmpty) ...[
                     const SizedBox(width: 3),
                     Flexible(
@@ -403,20 +425,34 @@ class _PostAuthorLine extends ConsumerWidget {
                   ],
                   if (hasId) ...[
                     const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        'ID:$posterId',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: compactMeta,
-                      ),
-                    ),
+                    if (idKeepsWidth || stackMeta)
+                      idText
+                    else
+                      Flexible(child: idText),
                   ],
-                  if (showNumber) ...[
-                    const Spacer(),
+                  if (showNumber && !stackMeta) ...[
+                    if (nameKeepsWidth)
+                      const Spacer()
+                    else
+                      const SizedBox(width: 8),
                     if (showAge) ...[ageWidget, const SizedBox(width: 4)],
                     postNumberWidget,
                   ],
+                ],
+              );
+              if (!stackMeta) return identity;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  identity,
+                  Row(
+                    children: [
+                      const Spacer(),
+                      ageWidget,
+                      const SizedBox(width: 4),
+                      postNumberWidget,
+                    ],
+                  ),
                 ],
               );
             },

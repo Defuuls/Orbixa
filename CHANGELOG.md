@@ -13,7 +13,7 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 ### Changed
 - **Dark launch screen**: iPhone, iPad and Android open on the same dark color as the animation. Before, iPhone always flashed white first, and so did Android in the light theme.
 - **Anonymous avatars**: A post with no poster ID shows the board name, such as `/g/`, in place of a person mark.
-- **Reading**: The thread subject stays in the title and on the metadata line. Anonymous stays whole beside the poster ID. Bookmark is back on the thread header. Media only shows its name while it is on. Reply actions stay together on the left. Continue names the post it opens.
+- **Reading**: The thread subject stays in the title and on the metadata line. Anonymous and the full poster ID stay whole; on a narrow reply the age and post number move to the next line. Bookmark is back on the thread header. Media only shows its name while it is on. Reply actions stay together on the left. Continue names the post it opens.
 - **Navigation**: Phone tabs show their names. The floating bar no longer covers the post being read. An active filter or layout marks the tune button. The download banner names the file being saved.
 - **Lists and settings**: Board tabs show unread replies. The drawer opens Search with the keyboard up. Saved and History rows show the board. Clear History says how many threads it removes. The media library separates saved files from the cache size. Privacy is grouped into Safety, Storage, and Browser. Reduce Motion also stills the tab bar and the Continue jump.
 

@@ -151,6 +151,22 @@ void main() {
       expect(find.text('ID:AAA'), findsOneWidget);
     });
 
+    testWidgets('a phone reply keeps the full poster ID', (tester) async {
+      final thread = _thread([
+        _post(100, 'What are you running?'),
+        _post(101, 'One mini PC', replyTo: [100], posterId: 'Kq3xPz9A'),
+      ]);
+      await open(tester, thread, size: const Size(393, 852));
+      final paragraph =
+          tester.renderObject(find.text('ID:Kq3xPz9A')) as RenderParagraph;
+      expect(paragraph.didExceedMaxLines, isFalse);
+      for (final element in find.text('Anonymous').evaluate()) {
+        final name = element.renderObject! as RenderParagraph;
+        expect(name.didExceedMaxLines, isFalse);
+      }
+      expect(find.text('No.101'), findsOneWidget);
+    });
+
     testWidgets('the bookmark saves and removes the thread', (tester) async {
       await open(tester, _chain);
       expect(find.byTooltip('Bookmark'), findsNWidgets(2));
