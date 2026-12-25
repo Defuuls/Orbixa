@@ -367,10 +367,20 @@ class _PostAuthorLine extends ConsumerWidget {
                 textDirection: TextDirection.ltr,
                 textScaler: MediaQuery.textScalerOf(context),
               )..layout();
+              final numberPainter = TextPainter(
+                text: TextSpan(text: 'No.${post.postId}', style: compactMeta),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout();
               final nameFits = namePainter.width <= constraints.maxWidth;
-              final showMeta =
-                  namePainter.width + metaPainter.width + 12 <=
+              final showNumber =
+                  namePainter.width + numberPainter.width + 8 <=
                   constraints.maxWidth;
+              final showAge =
+                  showNumber &&
+                  namePainter.width + metaPainter.width + 12 <=
+                      constraints.maxWidth;
               return Row(
                 children: [
                   if (nameFits) authorOnly else Flexible(child: authorOnly),
@@ -396,10 +406,9 @@ class _PostAuthorLine extends ConsumerWidget {
                       ),
                     ),
                   ],
-                  if (showMeta) ...[
+                  if (showNumber) ...[
                     const Spacer(),
-                    ageWidget,
-                    const SizedBox(width: 4),
+                    if (showAge) ...[ageWidget, const SizedBox(width: 4)],
                     postNumberWidget,
                   ],
                 ],
