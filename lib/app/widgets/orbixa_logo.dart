@@ -119,19 +119,15 @@ void paintNeonTube(
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
   if (glow > 0) {
-    canvas.drawPath(
+    paintNeonGlow(
+      canvas,
       path,
-      tube
-        ..color = color.withValues(alpha: glow * opacity)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 1.6),
+      color: color,
+      width: width,
+      strength: glow * opacity,
     );
   }
-  canvas.drawPath(
-    path,
-    tube
-      ..color = color.withValues(alpha: opacity)
-      ..maskFilter = null,
-  );
+  canvas.drawPath(path, tube..color = color.withValues(alpha: opacity));
   if (core > 0) {
     canvas.drawPath(
       path,
@@ -140,6 +136,26 @@ void paintNeonTube(
         ..strokeWidth = width * 0.38,
     );
   }
+}
+
+/// Paints only the light around a tube. The blur is the slow part of a tube.
+void paintNeonGlow(
+  Canvas canvas,
+  Path path, {
+  required Color color,
+  required double width,
+  required double strength,
+}) {
+  canvas.drawPath(
+    path,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..color = color.withValues(alpha: strength)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, width * 1.6),
+  );
 }
 
 /// The first [amount] of [path], from 0 to 1.

@@ -30,6 +30,7 @@ import '../services/archive_service.dart';
 import '../services/board_thread_service.dart';
 import '../services/download_service.dart';
 import 'theme.dart';
+import 'widgets/orbixa_splash.dart';
 
 /// Root database provider (overridden in main.dart with persistent file DB,
 /// or in-memory DB for tests).
@@ -819,6 +820,17 @@ final themeModeProvider =
           return OrbixaThemeMode.values.asNameMap()[raw] ??
               OrbixaThemeMode.dark;
         },
+        write: (prefs, k, v) => prefs.setString(k, v.name),
+      ),
+    );
+
+/// How the opening splash draws its glow. Applies the next time the app starts.
+final splashGlowProvider =
+    NotifierProvider<_PersistedValueNotifier<SplashGlow>, SplashGlow>(
+      () => _PersistedValueNotifier<SplashGlow>(
+        key: 'orbixa_splash_glow',
+        defaultValue: SplashGlow.full,
+        read: (prefs, k) => SplashGlow.values.asNameMap()[prefs.getString(k)],
         write: (prefs, k, v) => prefs.setString(k, v.name),
       ),
     );

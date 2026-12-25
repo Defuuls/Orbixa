@@ -15,6 +15,7 @@ void main() {
     int milliseconds, {
     Size size = const Size(393, 852),
     bool still = false,
+    SplashGlow glow = SplashGlow.full,
   }) {
     testWidgets('splash $name', (tester) async {
       tester.view
@@ -27,7 +28,10 @@ void main() {
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
       await tester.pumpWidget(
-        const OrbixaSplash(child: ColoredBox(color: Color(0xFFFFFFFF))),
+        OrbixaSplash(
+          glow: glow,
+          child: const ColoredBox(color: Color(0xFFFFFFFF)),
+        ),
       );
       await tester.pump();
       await tester.pump(Duration(milliseconds: milliseconds));
@@ -45,5 +49,7 @@ void main() {
   moment('iPhone_opening', 1240);
   moment('iPhone_almost_open', 1380);
   moment('iPhone_still', 300, still: true);
+  moment('iPhone_lit_lighter', 760, glow: SplashGlow.lighter);
+  moment('iPhone_opening_lighter', 1240, glow: SplashGlow.lighter);
   moment('desktop_opening', 1240, size: const Size(1280, 900));
 }

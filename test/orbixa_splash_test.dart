@@ -2,9 +2,15 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:imageboard_database/imageboard_database.dart';
+import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/theme.dart';
 import 'package:orbixa/app/widgets/orbixa_splash.dart';
+import 'package:orbixa/features/onboarding/onboarding_controller.dart';
+import 'package:orbixa/features/settings/settings_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Counts how often it starts, to show that the app is never rebuilt from
 /// scratch.
@@ -41,9 +47,12 @@ void main() {
   final overlay = find.byKey(OrbixaSplash.overlayKey);
   final button = find.text('Open a board');
 
-  Future<List<String>> open(WidgetTester tester) async {
+  Future<List<String>> open(
+    WidgetTester tester, {
+    SplashGlow glow = SplashGlow.full,
+  }) async {
     final log = <String>[];
-    await tester.pumpWidget(OrbixaSplash(child: _App(log)));
+    await tester.pumpWidget(OrbixaSplash(glow: glow, child: _App(log)));
     return log;
   }
 
@@ -139,6 +148,71 @@ void main() {
       expect(overlay, findsNothing);
     });
   }
+
+  testWidgets('the lighter glow is blurred once and freed after', (
+    tester,
+  ) async {
+    final log = await open(tester, glow: SplashGlow.lighter);
+    await tester.pump();
+    SplashGlowPictures? pictures() =>
+        (tester
+                    .widget<CustomPaint>(
+                      find.descendant(
+                        of: overlay,
+                        matching: find.byType(CustomPaint),
+                      ),
+                    )
+                    .painter!
+                as OrbixaSplashPainter)
+            .pictures;
+    final first = pictures()!;
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(pictures(), same(first));
+
+    await tester.pumpAndSettle();
+    expect(overlay, findsNothing);
+    expect(log, ['start']);
+    await tester.pumpWidget(const SizedBox());
+    expect(first.star.debugDisposed, isTrue);
+    expect(first.orbit.debugDisposed, isTrue);
+  });
+
+  testWidgets('the glow choice in Settings is saved and read back', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'orbixa_splash_glow': 'unknown'});
+    final prefs = await SharedPreferences.getInstance();
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+    final overrides = [
+      databaseProvider.overrideWithValue(db),
+      sharedPreferencesProvider.overrideWithValue(prefs),
+    ];
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: overrides,
+        child: const MaterialApp(home: Scaffold(body: SettingsScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'splash');
+    await tester.pumpAndSettle();
+
+    final choice = find.byType(SegmentedButton<SplashGlow>);
+    await tester.ensureVisible(choice);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SegmentedButton<SplashGlow>>(choice).selected, {
+      SplashGlow.full,
+    }, reason: 'a value it does not know falls back to Full');
+
+    await tester.tap(find.text('Lighter'));
+    await tester.pumpAndSettle();
+    expect(prefs.getString('orbixa_splash_glow'), 'lighter');
+
+    final restarted = ProviderContainer(overrides: overrides);
+    addTearDown(restarted.dispose);
+    expect(restarted.read(splashGlowProvider), SplashGlow.lighter);
+  });
 
   test('the open star clears every corner of any screen', () {
     for (final size in const [

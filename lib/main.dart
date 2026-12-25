@@ -65,7 +65,11 @@ Future<void> main() async {
         sharedPreferencesProvider.overrideWithValue(prefs),
         appVersionProvider.overrideWithValue(appVersion),
       ],
-      child: const OrbixaSplash(child: OrbixaApp()),
+      child: Consumer(
+        builder: (context, ref, app) =>
+            OrbixaSplash(glow: ref.read(splashGlowProvider), child: app!),
+        child: const OrbixaApp(),
+      ),
     ),
   );
 }

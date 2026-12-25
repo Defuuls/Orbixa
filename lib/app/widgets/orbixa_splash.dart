@@ -7,6 +7,19 @@ import 'package:flutter/services.dart';
 import '../theme.dart';
 import 'orbixa_logo.dart';
 
+/// How the splash draws the light around its tubes.
+enum SplashGlow {
+  /// Blurs it again for every frame, so it always fits the tube.
+  full('Full'),
+
+  /// Blurs it once, then moves and stretches that picture. For slower devices.
+  lighter('Lighter');
+
+  const SplashGlow(this.label);
+
+  final String label;
+}
+
 /// Plays the opening splash once over [child], then gets out of the way.
 ///
 /// Light streaks past, the neon star draws itself, and then it grows into a
@@ -14,8 +27,14 @@ import 'orbixa_logo.dart';
 /// first feed loads in the meantime. A tap skips the rest. With reduced motion,
 /// the finished mark shows for a moment and fades.
 class OrbixaSplash extends StatefulWidget {
-  const OrbixaSplash({super.key, required this.child});
+  const OrbixaSplash({
+    super.key,
+    this.glow = SplashGlow.full,
+    required this.child,
+  });
 
+  /// Read once, when the splash starts.
+  final SplashGlow glow;
   final Widget child;
 
   static const Duration duration = Duration(milliseconds: 1500);
@@ -37,6 +56,10 @@ class _OrbixaSplashState extends State<OrbixaSplash>
       )..addStatusListener((status) {
         if (status.isCompleted) _finish();
       });
+  late final SplashGlowPictures? _pictures = switch (widget.glow) {
+    SplashGlow.full => null,
+    SplashGlow.lighter => SplashGlowPictures(),
+  };
   bool _done = false;
 
   @override
@@ -57,6 +80,7 @@ class _OrbixaSplashState extends State<OrbixaSplash>
   @override
   void dispose() {
     _controller.dispose();
+    _pictures?.dispose();
     super.dispose();
   }
 
@@ -92,6 +116,7 @@ class _OrbixaSplashState extends State<OrbixaSplash>
                   painter: OrbixaSplashPainter(
                     progress: _controller,
                     still: _still(context),
+                    pictures: _pictures,
                   ),
                   size: Size.infinite,
                 ),
@@ -103,16 +128,80 @@ class _OrbixaSplashState extends State<OrbixaSplash>
   }
 }
 
+/// The light around the star and the orbit, blurred once for
+/// [SplashGlow.lighter].
+class SplashGlowPictures {
+  SplashGlowPictures()
+    : star = _draw(orbixaStarPath(_mark), OrbixaTheme.neonPink),
+      orbit = _draw(orbixaOrbitPath(_mark), OrbixaTheme.neonViolet);
+
+  final ui.Image star;
+  final ui.Image orbit;
+
+  static const Size _mark = Size.square(256);
+
+  /// Room for the light to fade out in, on each side of the mark.
+  static const double _margin = 72;
+
+  static ui.Image _draw(Path path, Color color) {
+    final recorder = ui.PictureRecorder();
+    paintNeonGlow(
+      Canvas(recorder)..translate(_margin, _margin),
+      path,
+      color: color,
+      width: orbixaTubeWidth(_mark),
+      strength: OrbixaSplashPainter._glow,
+    );
+    final picture = recorder.endRecording();
+    final side = (_mark.width + 2 * _margin).round();
+    final image = picture.toImageSync(side, side);
+    picture.dispose();
+    return image;
+  }
+
+  /// Paints [picture] around a mark of [size] across, centered on [center].
+  static void paint(
+    Canvas canvas,
+    ui.Image picture,
+    Offset center,
+    double size,
+    double opacity,
+  ) {
+    final side = picture.width.toDouble();
+    canvas.drawImageRect(
+      picture,
+      Offset.zero & Size.square(side),
+      Rect.fromCircle(center: center, radius: side * size / _mark.width / 2),
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, opacity)
+        ..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  void dispose() {
+    star.dispose();
+    orbit.dispose();
+  }
+}
+
 /// Paints the splash at [progress], from 0 to 1. Whatever is behind shows
 /// through the star once it opens.
 class OrbixaSplashPainter extends CustomPainter {
-  OrbixaSplashPainter({required this.progress, this.still = false})
-    : super(repaint: progress);
+  OrbixaSplashPainter({
+    required this.progress,
+    this.still = false,
+    this.pictures,
+  }) : super(repaint: progress);
 
   final Animation<double> progress;
 
   /// Shows the finished mark and fades it, with nothing moving.
   final bool still;
+
+  /// The light around the tubes, or null to blur it for each frame.
+  final SplashGlowPictures? pictures;
+
+  static const double _glow = 0.8;
 
   /// The star has drawn itself by the first, and begins to open at the second.
   static const double _drawn = 0.467;
@@ -201,28 +290,50 @@ class OrbixaSplashPainter extends CustomPainter {
     }
 
     final orbitLight = math.min(1.0, drawn * 2) * (1 - _span(open, 0, 0.55));
+    final orbitScale = 1 + 1.6 * open;
+    final pictures = this.pictures;
+    final liveGlow = pictures == null ? _glow : 0.0;
     if (orbitLight > 0) {
+      if (pictures != null) {
+        SplashGlowPictures.paint(
+          canvas,
+          pictures.orbit,
+          center,
+          mark * orbitScale,
+          orbitLight * drawn,
+        );
+      }
       paintNeonTube(
         canvas,
         orbixaPathStart(
-          _around(center, markSize, orbixaOrbitPath, 1 + 1.6 * open),
+          _around(center, markSize, orbixaOrbitPath, orbitScale),
           drawn,
         ),
         color: OrbixaTheme.neonViolet,
         width: width,
-        glow: 0.8,
+        glow: liveGlow,
         core: 0.85,
         opacity: orbitLight,
       );
     }
     final starLight = math.min(1.0, drawn * 2) * (1 - _span(open, 0.85, 1));
     if (starLight > 0) {
+      if (pictures != null) {
+        // The picture spreads as it grows, so it fades to keep the app clear.
+        SplashGlowPictures.paint(
+          canvas,
+          pictures.star,
+          center,
+          mark * _starScale(size, open: open, swell: swell),
+          starLight * drawn * (1 - open),
+        );
+      }
       paintNeonTube(
         canvas,
         orbixaPathStart(star, drawn),
         color: OrbixaTheme.neonPink,
         width: width * (1 + 1.2 * open),
-        glow: 0.8,
+        glow: liveGlow,
         core: 0.85,
         opacity: starLight,
       );
@@ -296,7 +407,22 @@ class OrbixaSplashPainter extends CustomPainter {
 
   /// The star's outline. At [open] 1 the whole of [size] fits inside it.
   @visibleForTesting
-  static Path openingStar(Size size, {required double open, double swell = 0}) {
+  static Path openingStar(
+    Size size, {
+    required double open,
+    double swell = 0,
+  }) => _around(
+    _center(size),
+    Size.square(_markSize(size)),
+    orbixaStarPath,
+    _starScale(size, open: open, swell: swell),
+  );
+
+  static double _starScale(
+    Size size, {
+    required double open,
+    required double swell,
+  }) {
     final center = _center(size);
     final mark = _markSize(size);
     // A star whose sides met at its center would reach a point x across and y
@@ -306,8 +432,7 @@ class OrbixaSplashPainter extends CustomPainter {
     final y = math.max(center.dy, size.height - center.dy);
     final reach = math.pow(math.sqrt(x) + math.sqrt(y), 2) * 1.1;
     final full = reach / (mark * 112 / 256);
-    final scale = math.pow(full, math.pow(open, 1.7)) + 0.07 * swell;
-    return _around(center, Size.square(mark), orbixaStarPath, scale.toDouble());
+    return math.pow(full, math.pow(open, 1.7)) + 0.07 * swell;
   }
 
   /// How far [t] is from [from] to [to], from 0 to 1.
@@ -316,5 +441,7 @@ class OrbixaSplashPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant OrbixaSplashPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.still != still;
+      oldDelegate.progress != progress ||
+      oldDelegate.still != still ||
+      oldDelegate.pictures != pictures;
 }
