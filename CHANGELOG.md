@@ -7,6 +7,9 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
+### Changed
+- **TestFlight retries**: If the iOS release job fails or the `xcode-27` runner never picks it up, the release workflow restarts that job automatically, up to three attempts. TestFlight notes upload also retries the same way the IPA upload already did.
+
 ## [23.1] — Emerald Canopy (`#1F5E43`) - 2026-12-25
 
 Point release. The shade stays Emerald Canopy.

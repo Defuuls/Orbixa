@@ -414,10 +414,20 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$TESTFLIGHT_NOTES_BASE64" | base64 --decode > "$RUNNER_TEMP/testflight_notes.txt"
-          python3 tool/upload_testflight_notes.py \
-            "$IOS_BUNDLE_ID" \
-            "${{ needs.meta.outputs.BUILD_NUMBER }}" \
-            "$RUNNER_TEMP/testflight_notes.txt"
+          for attempt in 1 2 3; do
+            if python3 tool/upload_testflight_notes.py \
+              "$IOS_BUNDLE_ID" \
+              "${{ needs.meta.outputs.BUILD_NUMBER }}" \
+              "$RUNNER_TEMP/testflight_notes.txt"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::TestFlight notes attempt $attempt failed; retrying in 15s..."
+              sleep 15
+            fi
+          done
+          echo "::error::TestFlight notes upload failed after 3 attempts."
+          exit 1
 
       - name: Clean up signing material
         if: always()
