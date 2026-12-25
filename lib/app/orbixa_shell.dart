@@ -1732,7 +1732,7 @@ class _WideContextModule extends StatelessWidget {
 }
 
 /// The phone's tabs. On iPhone they float, and scrolling down leaves only Home
-/// and Search. On Android they sit on the bottom edge and shrink instead.
+/// and Search. On Android they sit on the bottom edge, shrink, and keep names.
 class OrbixaTabBar extends StatelessWidget {
   const OrbixaTabBar({
     super.key,
@@ -1784,7 +1784,8 @@ class OrbixaTabBar extends StatelessWidget {
       selectedIcon: tab.selectedIcon,
       label: tab.label,
       selected: selected == tab,
-      compact: compact,
+      // Android keeps the names. Only the floating bar drops to icons.
+      compact: glass && compact,
       onTap: () => onSelected(tab),
     );
     final row = Row(
@@ -1798,7 +1799,7 @@ class OrbixaTabBar extends StatelessWidget {
           child: AnimatedContainer(
             duration: duration,
             curve: Curves.easeOutCubic,
-            height: compact ? 46 : expandedHeight,
+            height: compact ? 56 : expandedHeight,
             child: row,
           ),
         ),

@@ -63,7 +63,6 @@ class CatalogToolbar extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               IconButton(
-                visualDensity: VisualDensity.compact,
                 icon: Icon(
                   viewMode == CatalogViewMode.masonryGrid
                       ? OrbixaIcons.list
@@ -134,7 +133,6 @@ class CatalogToolbar extends ConsumerWidget {
                 ],
               ),
               IconButton(
-                visualDensity: VisualDensity.compact,
                 icon: const Icon(OrbixaIcons.refresh, size: 22),
                 tooltip: 'Refresh',
                 onPressed: onRefresh,

@@ -391,9 +391,8 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                   color: colors.onSurfaceVariant,
                 ),
                 style: IconButton.styleFrom(
-                  minimumSize: const Size(34, 34),
+                  minimumSize: const Size(48, 48),
                   padding: EdgeInsets.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: _clearCache,
               ),

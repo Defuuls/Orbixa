@@ -118,6 +118,13 @@ void main() {
     expect(tester.getSize(find.byType(OrbixaTabBar)).height, lessThan(full));
     for (final label in ['Home', 'Search', 'Saved', 'Media']) {
       expectTappable(_tab(label), reason: label);
+      expect(
+        find.descendant(
+          of: find.byType(OrbixaTabBar),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+      );
     }
   }, variant: android);
 }

@@ -106,10 +106,9 @@ class ThreadHeader extends ConsumerWidget {
 
     final postCount = thread.posts.length;
     final mediaCount = attachments.length;
-    final subject = thread.displayTitle.trim();
+    // The phone bar and the wide column header already show the title.
     final metaParts = <String>[
       '/${thread.boardId}/',
-      if (!showTitle && subject.isNotEmpty) subject,
       postCount == 1 ? '1 post' : '$postCount posts',
       mediaCount == 1 ? '1 media' : '$mediaCount media',
     ];
@@ -261,7 +260,6 @@ class ThreadHeader extends ConsumerWidget {
       required VoidCallback? onPressed,
       bool? isOn,
     }) => IconButton(
-      visualDensity: VisualDensity.compact,
       isSelected: isOn,
       icon: Icon(
         icon,
