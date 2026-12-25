@@ -347,13 +347,33 @@ class _PostAuthorLine extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               if (post.isOp) return identitySpan;
-              // Keep the name whole. The poster ID shortens first when the
-              // line is tight, so Anonymous never collapses to Ano...
-              // The name gets most of the line. The poster ID shortens first,
-              // and a very narrow row can still shrink every part.
+              // The name keeps its width when it fits. The poster ID uses
+              // what is left and shortens first.
+              final namePainter = TextPainter(
+                text: TextSpan(
+                  text: post.author,
+                  style: TextStyle(
+                    fontSize: hasId ? 13 : 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout();
+              final metaPainter = TextPainter(
+                text: TextSpan(text: '· 00m No.000000', style: compactMeta),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout();
+              final nameFits = namePainter.width <= constraints.maxWidth;
+              final showMeta =
+                  namePainter.width + metaPainter.width + 12 <=
+                  constraints.maxWidth;
               return Row(
                 children: [
-                  Flexible(flex: 4, fit: FlexFit.loose, child: authorOnly),
+                  if (nameFits) authorOnly else Flexible(child: authorOnly),
                   if (tripcode.isNotEmpty) ...[
                     const SizedBox(width: 3),
                     Flexible(
@@ -368,7 +388,6 @@ class _PostAuthorLine extends ConsumerWidget {
                   if (hasId) ...[
                     const SizedBox(width: 4),
                     Flexible(
-                      flex: 2,
                       child: Text(
                         'ID:$posterId',
                         maxLines: 1,
@@ -377,10 +396,12 @@ class _PostAuthorLine extends ConsumerWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(width: 4),
-                  Flexible(child: ageWidget),
-                  const SizedBox(width: 4),
-                  Flexible(child: postNumberWidget),
+                  if (showMeta) ...[
+                    const Spacer(),
+                    ageWidget,
+                    const SizedBox(width: 4),
+                    postNumberWidget,
+                  ],
                 ],
               );
             },
