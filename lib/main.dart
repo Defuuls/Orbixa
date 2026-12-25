@@ -13,6 +13,7 @@ import 'app/app_router.dart';
 import 'app/providers.dart';
 import 'features/onboarding/onboarding_controller.dart';
 import 'app/theme.dart';
+import 'app/widgets/orbixa_splash.dart';
 import 'core/networking/encrypted_dns.dart';
 import 'platform/device_performance.dart';
 import 'platform/platform_bridge.dart';
@@ -64,7 +65,11 @@ Future<void> main() async {
         sharedPreferencesProvider.overrideWithValue(prefs),
         appVersionProvider.overrideWithValue(appVersion),
       ],
-      child: const OrbixaApp(),
+      child: Consumer(
+        builder: (context, ref, app) =>
+            OrbixaSplash(glow: ref.read(splashGlowProvider), child: app!),
+        child: const OrbixaApp(),
+      ),
     ),
   );
 }

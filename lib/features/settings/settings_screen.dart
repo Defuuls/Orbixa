@@ -13,6 +13,7 @@ import '../../app/orbixa_icons.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/orbixa_logo.dart';
+import '../../app/widgets/orbixa_splash.dart';
 import '../../app/widgets/orbixa_status_view.dart';
 import '../../core/errors/orbixa_error.dart';
 import '../../platform/platform_bridge.dart';
@@ -425,7 +426,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ],
         if (_showsDestination(SettingsDestination.about) &&
             _showSection(
-              'appearance theme device system automatic dark light amoled black white reading',
+              'appearance theme device system automatic dark light amoled black white reading opening animation splash glow',
             )) ...[
           _SectionTitle('Appearance'),
           Card(
@@ -517,6 +518,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             s.first;
                       }
                     },
+                  ),
+                  const Divider(height: 24),
+                  Text(
+                    'Opening Glow',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Pick Lighter if the opening animation stutters. Changes show the next time Orbixa starts.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<SplashGlow>(
+                    selectedIcon: const Icon(OrbixaIcons.check),
+                    segments: [
+                      for (final glow in SplashGlow.values)
+                        ButtonSegment(value: glow, label: Text(glow.label)),
+                    ],
+                    selected: {ref.watch(splashGlowProvider)},
+                    onSelectionChanged: (s) =>
+                        ref.read(splashGlowProvider.notifier).state = s.first,
                   ),
                 ],
               ),

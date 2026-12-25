@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +14,7 @@ import android.provider.MediaStore
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.TypedValue
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -38,6 +40,16 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestHighestRefreshRate()
+    }
+
+    /// Puts back the system's own window background once Flutter covers it. Until
+    /// then the window has the dark color of the opening splash.
+    override fun onFlutterUiDisplayed() {
+        super.onFlutterUiDisplayed()
+        val background = TypedValue()
+        if (theme.resolveAttribute(android.R.attr.colorBackground, background, true)) {
+            window.setBackgroundDrawable(ColorDrawable(background.data))
+        }
     }
 
     /// Asks the panel for its fastest mode. Pixel 10 Pro XL is 120 Hz.
