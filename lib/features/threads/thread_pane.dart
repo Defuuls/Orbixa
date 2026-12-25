@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,6 +90,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
   int _thumbRetryGeneration = 0;
   double? _preJumpOffset;
   double? _resumeOffset;
+  String? _resumePostId;
 
   /// The saved copy to show while the live thread loads. Read once per thread.
   late final Thread? _savedCopy;
@@ -256,7 +258,9 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       try {
         await Scrollable.ensureVisible(
           jumpContext,
-          duration: const Duration(milliseconds: 260),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
           curve: Curves.easeOutCubic,
           alignment: 0.12,
         );
@@ -342,10 +346,39 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
     unawaited(_openMediaViewer(thread, focused?.attachments.firstOrNull));
   }
 
+  /// True when the post Continue would open is already on screen.
+  bool _continueTargetIsVisible() {
+    final postId = _resumePostId;
+    if (postId != null) {
+      final post = _visiblePosts.where((p) => p.postId == postId).firstOrNull;
+      final box = post == null
+          ? null
+          : _postKeys[post.scopedId]?.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize && box.attached) {
+        final top = box.localToGlobal(Offset.zero).dy;
+        final bottom = top + box.size.height;
+        final screen = MediaQuery.sizeOf(context).height;
+        if (bottom > 80 && top < screen - 80) return true;
+      }
+    }
+    final resumeOffset = _resumeOffset;
+    return resumeOffset != null &&
+        _scrollController.hasClients &&
+        _scrollController.offset >= resumeOffset - 80;
+  }
+
   void _scrollTo(double offset) {
     if (!_scrollController.hasClients) return;
+    final target = offset.clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scrollController.jumpTo(target);
+      return;
+    }
     _scrollController.animateTo(
-      offset.clamp(0.0, _scrollController.position.maxScrollExtent),
+      target,
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
     );
@@ -558,6 +591,7 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
       }
       if (fromSavedOrHistory && savedOffset > 120) {
         _resumeOffset = savedOffset;
+        _resumePostId = _lastVisitPostId;
       } else {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_scrollController.hasClients) return;
@@ -719,16 +753,27 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
                 actionLabel: 'Retry all',
                 onAction: _retryAllFailedThumbs,
               ),
-            if (_resumeOffset case final resumeOffset?)
+            if (_resumeOffset != null || _resumePostId != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Center(
                   child: RefreshPill(
                     icon: OrbixaIcons.arrowDown,
-                    label: 'Continue',
+                    label: _resumePostId == null
+                        ? 'Continue'
+                        : 'Continue at No.$_resumePostId',
                     onPressed: () {
-                      setState(() => _resumeOffset = null);
-                      _scrollTo(resumeOffset);
+                      final postId = _resumePostId;
+                      final resumeOffset = _resumeOffset;
+                      setState(() {
+                        _resumeOffset = null;
+                        _resumePostId = null;
+                      });
+                      if (postId != null) {
+                        unawaited(_jumpToPost(postId));
+                      } else if (resumeOffset != null) {
+                        _scrollTo(resumeOffset);
+                      }
                     },
                   ),
                 ),
@@ -768,10 +813,11 @@ class _ThreadPaneState extends ConsumerState<ThreadPane> {
               child: NotificationListener<ScrollEndNotification>(
                 onNotification: (_) {
                   _saveScrollOffset();
-                  if (_resumeOffset != null &&
-                      _scrollController.hasClients &&
-                      _scrollController.offset >= _resumeOffset! - 80) {
-                    setState(() => _resumeOffset = null);
+                  if (_continueTargetIsVisible()) {
+                    setState(() {
+                      _resumeOffset = null;
+                      _resumePostId = null;
+                    });
                   }
                   return false;
                 },

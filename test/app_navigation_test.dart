@@ -295,7 +295,10 @@ void main() {
       expect(openingPost(100), findsOneWidget);
       // The header and the next launch follow the tab on the screen.
       expect(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Post')),
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Thread 100'),
+        ),
         findsOneWidget,
       );
       expect(

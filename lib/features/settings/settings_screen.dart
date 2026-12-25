@@ -243,7 +243,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _showSection(
               'privacy safety archive adblock easylist easyprivacy browser cache history download retention folder',
             )) ...[
-          _SectionTitle('Privacy & Safety'),
+          _SectionTitle('Safety'),
           Card(
             child: Column(
               children: [
@@ -258,7 +258,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ref.read(archivesEnabledProvider.notifier).state = val;
                   },
                 ),
-                const Divider(height: 1),
+              ],
+            ),
+          ),
+          _SectionTitle('Browser'),
+          Card(
+            child: Column(
+              children: [
                 SwitchListTile(
                   secondary: const Icon(OrbixaIcons.shield),
                   title: const Text('Internal Browser Adblocker'),
@@ -289,7 +295,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     );
                   },
                 ),
-                const Divider(height: 1),
+              ],
+            ),
+          ),
+          _SectionTitle('Storage'),
+          Card(
+            child: Column(
+              children: [
                 ListTile(
                   leading: const Icon(OrbixaIcons.autoDelete),
                   title: const Text('Cache & Search Retention'),

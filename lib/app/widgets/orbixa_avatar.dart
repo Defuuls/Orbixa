@@ -13,11 +13,19 @@ class OrbixaAvatar extends StatelessWidget {
   }) : _seed = '$sourceId:$boardId',
        _label = '/$boardId/';
 
-  /// A colour that follows [posterId], for threads. Grey without an ID, so two
-  /// posts never look like the same person when the site doesn't say so.
-  OrbixaAvatar.poster(String? posterId, {super.key})
-    : _seed = (posterId ?? '').isEmpty ? null : posterId,
-      _label = null;
+  /// A colour that follows [posterId], for threads. An anonymous post has no
+  /// ID, so the avatar shows the board name instead of a person.
+  OrbixaAvatar.poster(
+    String? posterId, {
+    super.key,
+    String? sourceId,
+    String? boardId,
+  }) : _seed = (posterId ?? '').isNotEmpty
+           ? posterId
+           : ((boardId ?? '').isEmpty ? null : '${sourceId ?? ''}:$boardId'),
+       _label = (posterId ?? '').isEmpty && (boardId ?? '').isNotEmpty
+           ? '/$boardId/'
+           : null;
 
   static const double size = 40;
 

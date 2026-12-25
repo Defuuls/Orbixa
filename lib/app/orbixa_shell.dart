@@ -277,12 +277,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   Widget _buildStealthToggleButton(BuildContext context) {
     final stealth = ref.watch(stealthPrivacyModeProvider);
     final colors = Theme.of(context).colorScheme;
-    return IconButton(
-      icon: Icon(
-        stealth ? OrbixaIcons.visibilityOff : OrbixaIcons.visibility,
-        color: stealth ? colors.primary : null,
-      ),
+    return _railPrivacyButton(
+      context,
+      icon: stealth ? OrbixaIcons.visibilityOff : OrbixaIcons.visibility,
+      color: stealth ? colors.primary : null,
       tooltip: stealth ? 'Stealth Privacy: On' : 'Stealth Privacy: Off',
+      label: 'Stealth',
       onPressed: () {
         ref.read(stealthPrivacyModeProvider.notifier).state = !stealth;
       },
@@ -305,14 +305,14 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   Widget _buildEphemeralToggleButton(BuildContext context) {
     final ephemeral = ref.watch(ephemeralModeProvider);
     final colors = Theme.of(context).colorScheme;
-    return IconButton(
-      icon: Icon(
-        ephemeral ? OrbixaIcons.encryptionOff : OrbixaIcons.shield,
-        color: ephemeral ? colors.tertiary : null,
-      ),
+    return _railPrivacyButton(
+      context,
+      icon: ephemeral ? OrbixaIcons.encryptionOff : OrbixaIcons.shield,
+      color: ephemeral ? colors.tertiary : null,
       tooltip: ephemeral
           ? 'Zero-Trace Ephemeral Mode: On'
           : 'Zero-Trace Ephemeral Mode: Off',
+      label: 'Zero-Trace',
       onPressed: () => _setEphemeral(!ephemeral),
     );
   }
@@ -380,12 +380,44 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ),
       );
     }
-    return IconButton(
-      icon: const Icon(OrbixaIcons.cloudDone),
+    return _railPrivacyButton(
+      context,
+      icon: OrbixaIcons.cloudDone,
       tooltip: 'Offline Mode: Off',
+      label: 'Offline',
       onPressed: () {
         ref.read(offlineOnlyProvider.notifier).state = true;
       },
+    );
+  }
+
+  /// Icon with a tooltip that says whether the mode is on. The wide rail also
+  /// shows a short label under the icon.
+  Widget _railPrivacyButton(
+    BuildContext context, {
+    required IconData icon,
+    required String tooltip,
+    required String label,
+    required VoidCallback onPressed,
+    Color? color,
+  }) {
+    final button = IconButton(
+      icon: Icon(icon, color: color),
+      tooltip: tooltip,
+      onPressed: onPressed,
+    );
+    if (MediaQuery.sizeOf(context).width < 1200) return button;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        button,
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: color ?? Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 
@@ -581,6 +613,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         .where((t) => t.status == DownloadStatus.completed)
         .length;
     final current = (done + 1).clamp(1, total);
+    final filename = active
+        .map((task) => task.filename.trim())
+        .firstWhere((name) => name.isNotEmpty, orElse: () => '');
     final colors = Theme.of(context).colorScheme;
     return InkWell(
       onTap: () {
@@ -607,7 +642,9 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Downloading $current of $total',
+                  filename.isEmpty
+                      ? 'Downloading $current of $total'
+                      : 'Downloading $current of $total · $filename',
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: colors.onSurface),
@@ -718,6 +755,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         ],
       );
     }
+    final title = ref.watch(selectedThreadSummaryProvider)?.displayTitle.trim();
     return Semantics(
       button: true,
       label: 'Scroll to top',
@@ -725,7 +763,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
         behavior: HitTestBehavior.opaque,
         onTap: () => ref.read(threadHeaderTapProvider.notifier).state++,
         child: Text(
-          'Post',
+          title == null || title.isEmpty ? 'Post' : title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
@@ -748,13 +786,29 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           padding: EdgeInsets.zero,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 14),
+              child: Row(
                 children: [
-                  Text('Orbixa', style: textTheme.titleLarge),
-                  const SizedBox(height: 2),
-                  Text('Read-only reader', style: textTheme.bodySmall),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Orbixa', style: textTheme.titleLarge),
+                        const SizedBox(height: 2),
+                        Text('Read-only reader', style: textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(OrbixaIcons.search),
+                    tooltip: 'Search',
+                    onPressed: () {
+                      _phoneScaffold.currentState!.closeDrawer();
+                      ref.read(searchFocusRequestProvider.notifier).state =
+                          true;
+                      if (_tab != AppTab.search) _openTab(AppTab.search);
+                    },
+                  ),
                 ],
               ),
             ),
@@ -979,18 +1033,20 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               child: SafeArea(
                 top: false,
                 bottom: false,
-                child: Builder(
-                  builder: (context) {
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _phoneBarVisible,
+                  builder: (context, _, _) {
                     final mq = MediaQuery.of(context);
+                    // Keep the expanded bar's room even after it collapses,
+                    // so a reply is never left under the tabs.
                     final barPad = glass && _tab != AppTab.settings
-                        ? 60.0
+                        ? OrbixaTabBar.overlayHeight(
+                            visible: true,
+                            bottomInset: mq.padding.bottom,
+                          )
                         : 0.0;
-                    return MediaQuery(
-                      data: mq.copyWith(
-                        padding: mq.padding.copyWith(
-                          bottom: mq.padding.bottom + barPad,
-                        ),
-                      ),
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: barPad),
                       child: Stack(
                         children: [
                           Column(
@@ -1309,7 +1365,11 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   : const SelectedCatalogPane(showBoardTabs: false),
             );
             final threadPane = _withColumnHeader(
-              title: thread == null ? 'Thread' : 'Post',
+              title: thread == null
+                  ? 'Thread'
+                  : (thread.displayTitle.trim().isEmpty
+                        ? 'Post'
+                        : thread.displayTitle),
               leading: showCatalog
                   ? null
                   : (catalogToggle ?? (showSide ? null : sideToggle)),
@@ -1697,11 +1757,25 @@ class OrbixaTabBar extends StatelessWidget {
 
   static const _duration = Duration(milliseconds: 200);
 
+  /// Height of the floating bar above the home indicator, including its gap.
+  static double overlayHeight({
+    required bool visible,
+    required double bottomInset,
+  }) {
+    final bar = visible ? expandedHeight : collapsedHeight;
+    return bar + 6 + bottomInset;
+  }
+
+  static const double expandedHeight = 64;
+  static const double collapsedHeight = 52;
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final glass = OrbixaChrome.floats(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration = reduceMotion ? Duration.zero : _duration;
     // A screen reader needs every tab within reach at all times.
     final compact = !visible && !MediaQuery.accessibleNavigationOf(context);
 
@@ -1722,9 +1796,9 @@ class OrbixaTabBar extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.only(bottom: bottom),
           child: AnimatedContainer(
-            duration: _duration,
+            duration: duration,
             curve: Curves.easeOutCubic,
-            height: compact ? 42 : 52,
+            height: compact ? 46 : expandedHeight,
             child: row,
           ),
         ),
@@ -1741,9 +1815,9 @@ class OrbixaTabBar extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(6, 0, 6, bottom + 6),
       child: SizedBox(
-        height: 52,
+        height: compact ? collapsedHeight : expandedHeight,
         child: AnimatedSwitcher(
-          duration: _duration,
+          duration: duration,
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           child: compact
@@ -1753,7 +1827,7 @@ class OrbixaTabBar extends StatelessWidget {
                   children: [
                     for (final tab in _collapsedTabs)
                       SizedBox.square(
-                        dimension: 52,
+                        dimension: collapsedHeight,
                         child: floating(tabButton(tab)),
                       ),
                   ],
@@ -1788,7 +1862,7 @@ class _OrbixaTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final size = compact ? 22.0 : 26.0;
+    const size = 22.0;
     final iconTheme = selected
         ? OrbixaTheme.neonIcon(colors.brightness, size: size)
         : IconThemeData(
@@ -1809,7 +1883,31 @@ class _OrbixaTab extends StatelessWidget {
         child: Center(
           child: IconTheme(
             data: iconTheme,
-            child: Icon(selected ? selectedIcon : icon),
+            child: compact
+                ? Icon(selected ? selectedIcon : icon)
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(selected ? selectedIcon : icon),
+                      const SizedBox(height: 2),
+                      ExcludeSemantics(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: selected
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

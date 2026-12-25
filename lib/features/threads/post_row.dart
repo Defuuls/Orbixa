@@ -122,6 +122,7 @@ class PostRow extends ConsumerWidget {
       onDownload: post.attachments.isEmpty || actions.onDownload == null
           ? null
           : () => actions.onDownload!(post),
+      spread: post.isOp,
     );
 
     final showSubject = subject.isNotEmpty && (!post.isOp || showOpSubject);
@@ -135,7 +136,11 @@ class PostRow extends ConsumerWidget {
             )
           : const BoxDecoration(),
       child: PostLayout(
-        avatar: OrbixaAvatar.poster(post.posterId),
+        avatar: OrbixaAvatar.poster(
+          post.posterId,
+          sourceId: post.sourceId,
+          boardId: post.boardId,
+        ),
         header: _PostAuthorLine(
           post: post,
           onCopyLink: onShare == null ? null : () => onShare(post),
@@ -342,62 +347,112 @@ class _PostAuthorLine extends ConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               if (post.isOp) return identitySpan;
-              if (constraints.maxWidth < 150) {
-                return Row(
-                  children: [
-                    Flexible(flex: 3, child: identitySpan),
-                    const SizedBox(width: 4),
-                    Flexible(child: ageWidget),
-                    const SizedBox(width: 4),
-                    Flexible(flex: 2, child: postNumberWidget),
-                  ],
-                );
+              // The poster ID keeps its full width. The name stays whole when
+              // the ID, the post number, and the age still fit beside it.
+              // Otherwise the name shortens and the age drops first.
+              final baseStyle = DefaultTextStyle.of(context).style;
+              double measure(String text, TextStyle? style) {
+                final painter = TextPainter(
+                  text: TextSpan(text: text, style: baseStyle.merge(style)),
+                  maxLines: 1,
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout();
+                final width = painter.width;
+                painter.dispose();
+                return width;
               }
-              if (hasId && constraints.maxWidth >= 220) {
-                return Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(child: authorOnly),
-                          if (tripcode.isNotEmpty) ...[
-                            const SizedBox(width: 3),
-                            Flexible(
-                              child: Text(
-                                tripcode,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: compactMeta,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(width: 3),
-                          Flexible(
-                            flex: 3,
-                            child: Text(
-                              'ID:$posterId',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: compactMeta,
-                            ),
-                          ),
-                        ],
+
+              final nameWidth = measure(
+                post.author,
+                TextStyle(
+                  fontSize: hasId ? 13 : 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              );
+              final idWidth = hasId ? measure('ID:$posterId', compactMeta) : 0;
+              final tripWidth = tripcode.isEmpty
+                  ? 0.0
+                  : measure(tripcode, compactMeta) + 3;
+              final ageWidth = measure(
+                '· ${formatShortAge(post.timestamp)}',
+                compactMeta,
+              );
+              final numberWidth = measure('No.${post.postId}', compactMeta);
+              final idBlock = hasId ? idWidth + 4 : 0.0;
+              final identityWidth = nameWidth + tripWidth + idBlock;
+              final showNumber =
+                  numberWidth + idBlock + 32 <= constraints.maxWidth;
+              final showAge =
+                  showNumber &&
+                  identityWidth + ageWidth + numberWidth + 16 <=
+                      constraints.maxWidth;
+              final trailing =
+                  (showNumber ? numberWidth + 8 : 0) +
+                  (showAge ? ageWidth + 4 : 0);
+              final nameKeepsWidth =
+                  identityWidth + trailing <= constraints.maxWidth;
+              final idKeepsWidth =
+                  !hasId || idWidth + trailing + 16 <= constraints.maxWidth;
+              // Name, full ID, and post number do not share one narrow line.
+              // Keep the identity whole and move the age and number down.
+              final stackMeta =
+                  hasId &&
+                  identityWidth <= constraints.maxWidth &&
+                  identityWidth + numberWidth + 8 > constraints.maxWidth;
+              final idText = Text(
+                'ID:$posterId',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: compactMeta,
+              );
+              final identity = Row(
+                children: [
+                  if (nameKeepsWidth || stackMeta)
+                    authorOnly
+                  else
+                    Expanded(child: authorOnly),
+                  if (tripcode.isNotEmpty) ...[
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: Text(
+                        tripcode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: compactMeta,
                       ),
                     ),
+                  ],
+                  if (hasId) ...[
                     const SizedBox(width: 4),
-                    ageWidget,
-                    const SizedBox(width: 4),
+                    if (idKeepsWidth || stackMeta)
+                      idText
+                    else
+                      Flexible(child: idText),
+                  ],
+                  if (showNumber && !stackMeta) ...[
+                    if (nameKeepsWidth)
+                      const Spacer()
+                    else
+                      const SizedBox(width: 8),
+                    if (showAge) ...[ageWidget, const SizedBox(width: 4)],
                     postNumberWidget,
                   ],
-                );
-              }
-              return Row(
+                ],
+              );
+              if (!stackMeta) return identity;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Flexible(flex: 2, child: identitySpan),
-                  SizedBox(width: hasId ? 2 : 4),
-                  Flexible(child: ageWidget),
-                  SizedBox(width: hasId ? 2 : 4),
-                  Flexible(flex: 2, child: postNumberWidget),
+                  identity,
+                  Row(
+                    children: [
+                      const Spacer(),
+                      ageWidget,
+                      const SizedBox(width: 4),
+                      postNumberWidget,
+                    ],
+                  ),
                 ],
               );
             },

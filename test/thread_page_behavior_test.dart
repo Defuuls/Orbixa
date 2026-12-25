@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -140,19 +141,45 @@ void main() {
       expect(find.byTooltip('Isolate reply chain'), findsWidgets);
     });
 
+    testWidgets('a phone reply keeps the name Anonymous whole', (tester) async {
+      await open(tester, _chain, size: const Size(393, 852));
+      expect(find.text('Anonymous'), findsWidgets);
+      for (final element in find.text('Anonymous').evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
+      expect(find.text('ID:AAA'), findsOneWidget);
+    });
+
+    testWidgets('a phone reply keeps the full poster ID', (tester) async {
+      final thread = _thread([
+        _post(100, 'What are you running?'),
+        _post(101, 'One mini PC', replyTo: [100], posterId: 'Kq3xPz9A'),
+      ]);
+      await open(tester, thread, size: const Size(393, 852));
+      final paragraph =
+          tester.renderObject(find.text('ID:Kq3xPz9A')) as RenderParagraph;
+      expect(paragraph.didExceedMaxLines, isFalse);
+      for (final element in find.text('Anonymous').evaluate()) {
+        final name = element.renderObject! as RenderParagraph;
+        expect(name.didExceedMaxLines, isFalse);
+      }
+      expect(find.text('No.101'), findsOneWidget);
+    });
+
     testWidgets('the bookmark saves and removes the thread', (tester) async {
       await open(tester, _chain);
-      expect(find.byTooltip('Bookmark'), findsOneWidget);
-      await tester.tap(find.byTooltip('Bookmark'));
+      expect(find.byTooltip('Bookmark'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Bookmark').first);
       await tester.pump();
       expect(db.getFavorites().single.id, 'fourchan:g:100');
       expect(find.text('Bookmarked'), findsOneWidget);
       await settle(tester);
 
-      await tester.tap(find.byTooltip('Remove bookmark'));
+      await tester.tap(find.byTooltip('Remove bookmark').first);
       await tester.pump();
       expect(db.getFavorites(), isEmpty);
-      expect(find.byTooltip('Bookmark'), findsOneWidget);
+      expect(find.byTooltip('Bookmark'), findsNWidgets(2));
     });
 
     testWidgets('jumps to the bottom and back to the top', (tester) async {

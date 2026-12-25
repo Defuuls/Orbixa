@@ -375,7 +375,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
             children: [
               Expanded(
                 child: Text(
-                  '${mediaFiles.length} files • ${formatBytes(totalMediaBytes)} (Cache: ${formatBytes(_cacheSizeBytes)})',
+                  '${mediaFiles.length} ${mediaFiles.length == 1 ? 'file' : 'files'} · ${formatBytes(totalMediaBytes)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -384,7 +384,7 @@ class _MediaLibraryPaneState extends ConsumerState<MediaLibraryPane> {
                 ),
               ),
               IconButton(
-                tooltip: 'Clear Cache',
+                tooltip: 'Clear cache · ${formatBytes(_cacheSizeBytes)}',
                 icon: Icon(
                   OrbixaIcons.clean,
                   size: 20,
