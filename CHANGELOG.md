@@ -7,6 +7,9 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ## [Unreleased]
 
+### Changed
+- **iPad thread reading**: Opening a thread on iPad and other compact wide windows slides the catalog off to the left, so the posts fill the reading area beside the navigation rail. Back, a swipe, or the system back gesture returns to the catalog. Phone pages stay as they are. A wide Linux window still shows the catalog beside the thread.
+
 ## [23.2] — Emerald Canopy (`#1F5E43`) - 2026-12-25
 
 Point release. The shade stays Emerald Canopy.
