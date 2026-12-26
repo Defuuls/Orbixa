@@ -1590,7 +1590,10 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                                   child: threadPane,
                                 )
                               : threadPane,
-                          centerSingleColumn: centerSingleColumn,
+                          // A full-screen thread uses the width the catalog left,
+                          // instead of the 640px single-column reading cap.
+                          centerSingleColumn:
+                              centerSingleColumn && !threadFills,
                         ),
                     ],
                   ),

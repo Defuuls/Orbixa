@@ -107,6 +107,18 @@ Future<void> _pump(
 Finder get _catalog => find.byType(CatalogPane);
 Finder get _threadPane => find.byType(ThreadPane);
 
+void _expectThreadFillsReadingArea(WidgetTester tester, Size size) {
+  final thread = tester.getRect(_threadPane);
+  final rail = tester.getRect(find.byType(NavigationRail));
+  final readingWidth = size.width - rail.width;
+  expect(thread.width, greaterThan(readingWidth - 16));
+  if (rail.center.dx > size.width / 2) {
+    expect(thread.left, lessThan(8));
+  } else {
+    expect(thread.left, greaterThanOrEqualTo(rail.right - 1));
+  }
+}
+
 void main() {
   testWidgets('iPad portrait slides the catalog away when a thread opens', (
     tester,
@@ -130,10 +142,7 @@ void main() {
     );
     expect(_catalog.hitTestable(), findsNothing);
     expect(find.byTooltip('Back'), findsOneWidget);
-    expect(
-      tester.getRect(_threadPane).width,
-      greaterThan(tester.getRect(find.byType(NavigationRail)).width * 4),
-    );
+    _expectThreadFillsReadingArea(tester, const Size(768, 1024));
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
@@ -156,6 +165,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(_catalog.hitTestable(), findsNothing);
     expect(_threadPane, findsOneWidget);
+    _expectThreadFillsReadingArea(tester, const Size(1024, 768));
 
     await tester.fling(_threadPane, const Offset(240, 0), 800);
     await tester.pumpAndSettle();
@@ -244,6 +254,7 @@ void main() {
     expect(_threadPane, findsOneWidget);
     expect(_catalog.hitTestable(), findsNothing);
     expect(find.byTooltip('Back'), findsOneWidget);
+    _expectThreadFillsReadingArea(tester, const Size(1366, 1024));
   });
 
   testWidgets('a wide Linux window keeps the catalog beside the thread', (
