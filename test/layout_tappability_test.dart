@@ -128,9 +128,18 @@ void main() {
   testWidgets('Desktop: every main control can be tapped', (tester) async {
     await _open(tester, desktop.current);
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    for (final tab in ['Home', 'Search', 'Saved', 'Media']) {
+      expectTappable(appTab(tab), reason: '$tab tab');
+    }
+    expectTappable(
+      find.byTooltip('Navigation menu'),
+      reason: 'Navigation menu',
+    );
     expectTappable(find.text('/p/'), reason: 'Starred board tab');
     await tester.tap(find.text('/g/').hitTestable().first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter and layout'));
     await tester.pumpAndSettle();
     expectTappable(_field('Filter /g/'), reason: 'Catalog filter');
     expectTappable(
@@ -140,28 +149,40 @@ void main() {
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
     expectTappable(find.byTooltip('Bookmark'), reason: 'Bookmark');
+    expectTappable(find.byTooltip('Back'), reason: 'Back');
   }, variant: desktop);
 
-  testWidgets('Desktop: one feed column and a side panel, until a thread '
-      'opens', (tester) async {
+  testWidgets('Desktop: one centered feed column, replaced by an open thread', (
+    tester,
+  ) async {
     await _open(tester, desktop.current);
 
     expect(find.byType(ThreadPane), findsNothing);
     final feed = tester.getRect(find.byType(CatalogPane));
-    expect(feed.width, lessThanOrEqualTo(640));
-    final panelBoard = find.text('/p/ — Photography');
-    expectTappable(panelBoard, reason: 'Starred board in the side panel');
-    expect(tester.getRect(panelBoard).left, greaterThan(feed.right));
+    expect(feed.width, lessThanOrEqualTo(600));
+    expect(feed.center.dx, closeTo(1280 / 2, 8));
+    await tester.tap(find.byTooltip('Navigation menu'));
+    await tester.pumpAndSettle();
+    final panelBoard = find.descendant(
+      of: find.byType(Drawer),
+      matching: find.text('/p/ — Photography'),
+    );
+    expectTappable(panelBoard, reason: 'Starred board in the drawer');
 
     await tester.tap(panelBoard);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter and layout'));
     await tester.pumpAndSettle();
     expectTappable(_field('Filter /p/'), reason: 'Feed of that board');
 
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
-    expect(
-      tester.getRect(find.byType(ThreadPane)).left,
-      greaterThanOrEqualTo(tester.getRect(find.byType(CatalogPane)).right),
-    );
+    expect(find.byType(CatalogPane).hitTestable(), findsNothing);
+    final thread = tester.getRect(find.byType(ThreadPane));
+    expect(thread.width, lessThanOrEqualTo(600));
+    expect(thread.center.dx, closeTo(1280 / 2, 8));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CatalogPane).hitTestable(), findsOneWidget);
   }, variant: desktop);
 }

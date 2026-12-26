@@ -193,6 +193,10 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
+      // Search stays available in the collapsed bar and brings every tab back.
+      await tapAppTab(tester, 'Search');
+      await tester.pumpAndSettle();
+
       for (var i = 0; i < 8; i++) {
         await tester.tap(appTab(i.isEven ? 'Media' : 'Search'));
         await tester.pump();

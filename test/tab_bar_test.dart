@@ -52,9 +52,9 @@ Future<void> _scroll(WidgetTester tester, double dy) async {
 void main() {
   final floating = TestLayoutVariant({
     TestLayout.iPhone,
+    TestLayout.androidPhone,
     TestLayout.narrowLinuxWindow,
   });
-  final android = TestLayoutVariant({TestLayout.androidPhone});
 
   testWidgets('scrolling down leaves only Home and Search', (tester) async {
     await _open(tester, floating.current);
@@ -110,21 +110,4 @@ void main() {
     await _scroll(tester, -400);
     expectTappable(_tab('Media'), reason: 'Media');
   }, variant: floating);
-
-  testWidgets('Android shrinks the bar and keeps every tab', (tester) async {
-    await _open(tester, android.current);
-    final full = tester.getSize(find.byType(OrbixaTabBar)).height;
-    await _scroll(tester, -400);
-    expect(tester.getSize(find.byType(OrbixaTabBar)).height, lessThan(full));
-    for (final label in ['Home', 'Search', 'Saved', 'Media']) {
-      expectTappable(_tab(label), reason: label);
-      expect(
-        find.descendant(
-          of: find.byType(OrbixaTabBar),
-          matching: find.text(label),
-        ),
-        findsOneWidget,
-      );
-    }
-  }, variant: android);
 }

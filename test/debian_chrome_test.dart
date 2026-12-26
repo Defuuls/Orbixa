@@ -52,7 +52,7 @@ void main() {
     );
   });
 
-  testWidgets('Android keeps the edge tab bar', (tester) async {
+  testWidgets('Android uses the floating tab bar', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(platform: TargetPlatform.android),
@@ -68,15 +68,15 @@ void main() {
 
     expect(
       OrbixaChrome.floats(tester.element(find.byType(OrbixaTabBar))),
-      isFalse,
+      isTrue,
     );
     expect(
       tester.widget<OrbixaChrome>(find.byType(OrbixaChrome)).radius,
-      isNull,
+      BorderRadius.circular(28),
     );
   });
 
-  test('Debian adopts the iPhone theme platform', () {
+  test('Every platform adopts the iPhone theme platform', () {
     final linuxTheme = ThemeData(platform: TargetPlatform.linux);
     final hosted = OrbixaTheme.forHost(linuxTheme, host: TargetPlatform.linux);
     expect(hosted.platform, TargetPlatform.iOS);
@@ -84,7 +84,7 @@ void main() {
     final androidTheme = ThemeData(platform: TargetPlatform.android);
     expect(
       OrbixaTheme.forHost(androidTheme, host: TargetPlatform.android).platform,
-      TargetPlatform.android,
+      TargetPlatform.iOS,
     );
     expect(
       OrbixaTheme.forHost(

@@ -24,7 +24,7 @@ UPM = 960
 SCALE = UPM / 24
 FIRST = 0xE000
 # Icons that point along the reading direction flip in right-to-left text.
-DIRECTIONAL = {"arrowBack", "chevronLeft", "chevronRight", "menuOpen"}
+DIRECTIONAL = {"arrowBack", "chevronLeft", "chevronRight"}
 
 
 def _path(d):

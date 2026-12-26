@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:imageboard_database/imageboard_database.dart';
@@ -12,6 +13,7 @@ import 'package:orbixa/app/providers.dart';
 import 'package:orbixa/app/widgets/linkified_text.dart';
 import 'package:orbixa/app/widgets/orbixa_logo.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
+import 'package:orbixa/features/catalogs/catalog_toolbar.dart';
 import 'package:orbixa/features/media/orbixa_cached_image.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/search/search_pane.dart';
@@ -55,7 +57,7 @@ void main() {
     expect(find.text('/g/ — Technology'), findsOneWidget);
   });
 
-  testWidgets('Wide layout opens panes beside each other as needed', (
+  testWidgets('Wide layout opens a searched board in the reading column', (
     tester,
   ) async {
     final db = OrbixaDatabase.openInMemory();
@@ -81,15 +83,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(OrbixaTabBar), findsNothing);
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
     expect(find.byType(SearchPane), findsOneWidget);
     expect(find.byType(CatalogPane), findsNothing);
     expect(find.byType(ThreadPane), findsNothing);
 
     await tester.tap(find.text('/g/ — Technology'));
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byType(SearchPane), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(SearchPane), findsNothing);
     expect(find.byType(CatalogPane), findsOneWidget);
   });
 
@@ -700,9 +703,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Even with no board tapped, CatalogPane shows all starred boards.
+    // Even with no board tapped, the feed shows all starred boards.
     final catalogAllStarred = find.descendant(
-      of: find.byType(CatalogPane),
+      of: find.byType(CatalogBoardTabs),
       matching: find.text('All'),
     );
     expect(catalogAllStarred, findsOneWidget);
@@ -718,7 +721,10 @@ void main() {
     // Filter to a single starred board via board tab, then return to All Starred.
     await tester.tap(
       find
-          .descendant(of: find.byType(CatalogPane), matching: find.text('/g/'))
+          .descendant(
+            of: find.byType(CatalogBoardTabs),
+            matching: find.text('/g/'),
+          )
           .first,
     );
     await tester.pumpAndSettle();
@@ -889,61 +895,56 @@ void main() {
     );
   });
 
-  testWidgets(
-    'Tablet GUI renders NavigationRail, panel toggles, and section views',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
-      final prefs = await SharedPreferences.getInstance();
-      final db = OrbixaDatabase.openInMemory();
-      addTearDown(db.close);
+  testWidgets('Tablet GUI renders the navigation drawer and section views', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'orbixa_archives_enabled': true});
+    final prefs = await SharedPreferences.getInstance();
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
 
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            databaseProvider.overrideWithValue(db),
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
-            boardsProvider.overrideWith((_) async => const []),
-          ],
-          child: const OrbixaApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          onboardingCompletedProvider.overrideWith(CompletedOnboarding.new),
+          boardsProvider.overrideWith((_) async => const []),
+        ],
+        child: const OrbixaApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.text('Pick your boards'), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.text('Pick your boards'), findsOneWidget);
 
-      // Collapse and expand Catalog panel.
-      await tester.tap(
-        find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Pick your boards'), findsNothing);
+    await tester.tap(find.byTooltip('Navigation menu'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsOneWidget);
+    await tester.tapAt(const Offset(1200, 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing);
+    expect(find.text('Pick your boards'), findsOneWidget);
 
-      await tester.tap(
-        find.byTooltip('Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)'),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Pick your boards'), findsOneWidget);
+    await tapAppTab(tester, 'Media');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archives'));
+    await tester.pumpAndSettle();
+    expect(find.text('No Archive Snapshots'), findsOneWidget);
 
-      await tapAppTab(tester, 'Media');
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Archives'));
-      await tester.pumpAndSettle();
-      expect(find.text('No Archive Snapshots'), findsOneWidget);
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download Queue Empty'), findsOneWidget);
+    expect(find.text('Local Media'), findsOneWidget);
+  });
 
-      await tester.tap(find.text('Downloads'));
-      await tester.pumpAndSettle();
-      expect(find.text('Download Queue Empty'), findsOneWidget);
-      expect(find.text('Local Media'), findsOneWidget);
-    },
-  );
-
-  testWidgets('iPad portrait (768x1024) uses 2-pane NavigationRail layout', (
+  testWidgets('iPad portrait (768x1024) opens a searched board in one column', (
     tester,
   ) async {
     final db = OrbixaDatabase.openInMemory();
@@ -970,8 +971,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Portrait opens on the board list. The catalog waits until a board is chosen.
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(OrbixaTabBar), findsNothing);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
     expect(find.text('/g/ — Technology'), findsOneWidget);
     expect(find.text('Select a board to browse its catalog.'), findsNothing);
     expect(
@@ -982,7 +983,7 @@ void main() {
     await tester.tap(find.text('/g/ — Technology'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.text('/g/ — Technology'), findsOneWidget);
+    expect(find.byType(CatalogPane), findsOneWidget);
     expect(
       find.text('Select a thread from the catalog to read.'),
       findsNothing,
@@ -1057,8 +1058,9 @@ void main() {
     tester.view.physicalSize = const Size(820, 1180);
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
     expect(find.byType(OrbixaTabBar), findsNothing);
+    expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Privacy'), findsOneWidget);
     expect(find.text('Destinations'), findsOneWidget);
   });
@@ -1094,8 +1096,9 @@ void main() {
       tester.view.physicalSize = const Size(600, 900);
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsOneWidget);
-      expect(find.byType(OrbixaTabBar), findsNothing);
+      expect(find.byType(NavigationRail), findsNothing);
+      expect(find.byType(OrbixaTabBar), findsOneWidget);
+      expect(find.byType(NavigationToolbar), findsWidgets);
 
       await tapAppTab(tester, 'Media');
       await tester.pumpAndSettle();
@@ -1111,7 +1114,7 @@ void main() {
   );
 
   testWidgets(
-    'iPad landscape (1024x768) renders NavigationRail and a capped Settings column',
+    'iPad landscape (1024x768) renders a centered, capped Settings column',
     (tester) async {
       final db = OrbixaDatabase.openInMemory();
       addTearDown(db.close);
@@ -1132,17 +1135,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byType(NavigationRail), findsOneWidget);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Settings'),
-        ),
-      );
-      await tester.pumpAndSettle();
+      expect(find.byType(NavigationRail), findsNothing);
+      await openSettings(tester);
 
       final settingsBox = tester.getSize(find.byType(SettingsScreen));
-      expect(settingsBox.width, greaterThan(720));
+      expect(settingsBox.width, lessThanOrEqualTo(600));
+      expect(
+        tester.getCenter(find.byType(SettingsScreen)).dx,
+        closeTo(1024 / 2, 8),
+      );
       final listViewBox = tester.getSize(
         find.descendant(
           of: find.byType(SettingsScreen),
@@ -1261,8 +1262,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(NavigationRail), findsOneWidget);
-    await tapAppTab(tester, 'Settings');
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    await openSettings(tester);
     await tester.pumpAndSettle();
     expect(find.text('Privacy'), findsOneWidget);
     expect(find.text('Destinations'), findsOneWidget);
@@ -1384,13 +1386,10 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 
-      // Turn on in Settings.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Settings'),
-        ),
-      );
+      // Turn on in Settings, keeping the open thread.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit5);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Privacy'));
@@ -1404,18 +1403,17 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
+      if (find.byType(OrbixaTabBar).evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Back').first);
+        await tester.pumpAndSettle();
+      }
 
       await tapAppTab(tester, 'Media');
       await tester.pumpAndSettle();
       expect(find.text('Archives'), findsOneWidget);
 
       // Return to Home. The thread's menu now offers to preserve it.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationRail),
-          matching: find.text('Home'),
-        ),
-      );
+      await tapAppTab(tester, 'Home');
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Thread tools'));
       await tester.pumpAndSettle();
