@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import '../features/boards/home_feed.dart';
 import '../features/catalogs/catalog_pane.dart';
+import '../features/catalogs/catalog_toolbar.dart';
 import '../features/media/clear_media_cache.dart';
 import '../features/media/pinned_media_overlay.dart';
 import '../features/onboarding/onboarding_controller.dart';
@@ -113,14 +114,22 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   );
 
   final _phoneScaffold = GlobalKey<ScaffoldState>();
+  final _ipadScaffold = GlobalKey<ScaffoldState>();
+
+  GlobalKey<ScaffoldState> get _drawerScaffold =>
+      OrbixaTheme.usesIpadChrome(context) ? _ipadScaffold : _phoneScaffold;
 
   /// Android's Back closes an open drawer first, whatever page is behind it.
   Future<bool> _closeDrawerOnBack() async {
-    final scaffold = _phoneScaffold.currentState;
+    final scaffold = _drawerScaffold.currentState;
     if (scaffold == null || !scaffold.isDrawerOpen) return false;
     scaffold.closeDrawer();
     return true;
   }
+
+  void _closeDrawer() => _drawerScaffold.currentState?.closeDrawer();
+
+  void _openDrawer() => _drawerScaffold.currentState?.openDrawer();
 
   void _handlePhoneBack() {
     if (_isDrillIn) {
@@ -548,10 +557,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                             },
                             onRefresh: _refreshActiveData,
                             onOpenSearch: () => _openTab(AppTab.search),
-                            child: _buildTabletScaffold(
-                              context,
-                              constraints.maxWidth,
-                            ),
+                            child: _buildIpadScaffold(context),
                           )
                         : _buildTabletScaffold(context, constraints.maxWidth),
                   );
@@ -736,7 +742,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             : stealth
             ? 'stealth'
             : 'ephemeral';
-        _phoneScaffold.currentState!.openDrawer();
+        _openDrawer();
       },
     );
   }
@@ -853,7 +859,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                     icon: const Icon(OrbixaIcons.search),
                     tooltip: 'Search',
                     onPressed: () {
-                      _phoneScaffold.currentState!.closeDrawer();
+                      _closeDrawer();
                       ref.read(searchFocusRequestProvider.notifier).state =
                           true;
                       if (_tab != AppTab.search) _openTab(AppTab.search);
@@ -868,7 +874,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
               title: const Text('Settings'),
               selected: _tab == AppTab.settings,
               onTap: () {
-                _phoneScaffold.currentState!.closeDrawer();
+                _closeDrawer();
                 if (_tab != AppTab.settings) _openTab(AppTab.settings);
               },
             ),
@@ -933,7 +939,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                         leading: const Icon(OrbixaIcons.lock),
                         title: const Text('Lock now'),
                         onTap: () {
-                          _phoneScaffold.currentState!.closeDrawer();
+                          _closeDrawer();
                           ref
                                   .read(
                                     stealthLockAuthenticatedProvider.notifier,
@@ -970,7 +976,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                       openBoard ==
                       (sourceId: fav.sourceId, boardId: fav.boardId),
                   onTap: () {
-                    _phoneScaffold.currentState!.closeDrawer();
+                    _closeDrawer();
                     _selectStarredBoard(fav);
                   },
                 ),
@@ -1045,7 +1051,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 : IconButton(
                     icon: const Icon(OrbixaIcons.menu),
                     tooltip: 'Navigation menu',
-                    onPressed: () => _phoneScaffold.currentState!.openDrawer(),
+                    onPressed: _openDrawer,
                   ),
             title: _buildPhoneAppBarTitle(context),
             actions: [
@@ -1075,7 +1081,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                   if (hasBackArrow) {
                     _handlePhoneBack();
                   } else {
-                    _phoneScaffold.currentState!.openDrawer();
+                    _openDrawer();
                   }
                 }
                 _phoneSwipeBackDeltaX = 0;
@@ -1288,6 +1294,190 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
             ),
           ),
           child: child,
+        ),
+      ),
+    );
+  }
+
+  /// iPad chrome that follows the X landscape recording: avatar, centered
+  /// mark, underline board tabs, one reading column, and a floating tab pill.
+  /// Opening a thread still slides the catalog away; Back, a swipe, or the
+  /// system back gesture returns to the catalog.
+  Widget _buildIpadScaffold(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final board = ref.watch(selectedBoardProvider);
+    final thread = ref.watch(selectedThreadSummaryProvider);
+    final starredBoards = ref.watch(starredBoardsProvider);
+    final threadOpen =
+        thread != null &&
+        (_tab == AppTab.home || _tab == AppTab.search || _tab == AppTab.saved);
+    final showHomeTabs =
+        !threadOpen && _tab == AppTab.home && starredBoards.isNotEmpty;
+    final hasBackArrow = threadOpen || _isDrillIn || _tab == AppTab.settings;
+
+    Widget readingColumn(Widget child) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.symmetric(
+                vertical: BorderSide(color: colors.outlineVariant),
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      );
+    }
+
+    final catalog = HomeFeed(
+      board: board,
+      showBoardTabs: false,
+      foldTools: true,
+    );
+    final threadPane = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: (_) => _threadDrawerSwipeDeltaX = 0,
+      onHorizontalDragUpdate: (details) {
+        _threadDrawerSwipeDeltaX += details.delta.dx;
+      },
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity > 280 || _threadDrawerSwipeDeltaX > 64) {
+          _returnFromThreadDrawer();
+        }
+        _threadDrawerSwipeDeltaX = 0;
+      },
+      child: const SelectedThreadPane(showTitle: false),
+    );
+
+    final Widget body;
+    if (_tab == AppTab.media) {
+      body = readingColumn(
+        Column(
+          children: [
+            _buildMediaTabs(),
+            const Divider(height: 1),
+            Expanded(child: MediaSections(section: _effectiveMediaSubTab)),
+          ],
+        ),
+      );
+    } else if (_tab == AppTab.settings) {
+      body = readingColumn(const SettingsScreen());
+    } else if (_tab == AppTab.search && _feedBoard == null && !threadOpen) {
+      body = readingColumn(const SearchPane());
+    } else if (_tab == AppTab.saved && !threadOpen) {
+      body = readingColumn(const SavedPane());
+    } else {
+      body = Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(
+            offstage: threadOpen,
+            child: readingColumn(
+              _tab == AppTab.home
+                  ? catalog
+                  : _tab == AppTab.search
+                  ? const SelectedCatalogPane(showBoardTabs: false)
+                  : const SavedPane(),
+            ),
+          ),
+          if (threadOpen) readingColumn(threadPane),
+        ],
+      );
+    }
+
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        if (_ipadScaffold.currentState?.isDrawerOpen ?? false) {
+          _ipadScaffold.currentState!.closeDrawer();
+          return true;
+        }
+        if (!threadOpen) return false;
+        _returnFromThreadDrawer();
+        return true;
+      },
+      child: PopScope(
+        canPop: !threadOpen,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _returnFromThreadDrawer();
+        },
+        child: Scaffold(
+          key: _ipadScaffold,
+          backgroundColor: Colors.black,
+          extendBody: true,
+          drawer: _buildPhoneDrawer(context),
+          drawerEnableOpenDragGesture: !hasBackArrow,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 52,
+                  child: NavigationToolbar(
+                    leading: hasBackArrow
+                        ? IconButton(
+                            icon: const Icon(OrbixaIcons.arrowBack),
+                            tooltip: 'Back',
+                            onPressed: threadOpen
+                                ? _returnFromThreadDrawer
+                                : _handlePhoneBack,
+                          )
+                        : IconButton(
+                            tooltip: 'Navigation menu',
+                            onPressed: _openDrawer,
+                            icon: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: colors.surfaceContainerHighest,
+                              child: const OrbixaLogo(size: 22),
+                            ),
+                          ),
+                    middle: const OrbixaLogo(size: 26),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_tab == AppTab.home && !threadOpen)
+                          IconButton(
+                            icon: const Icon(OrbixaIcons.search),
+                            tooltip: 'Search',
+                            onPressed: () {
+                              ref
+                                      .read(searchFocusRequestProvider.notifier)
+                                      .state =
+                                  true;
+                              _openTab(AppTab.search);
+                            },
+                          ),
+                        _buildPhoneStatusButton(),
+                      ],
+                    ),
+                  ),
+                ),
+                if (showHomeTabs)
+                  CatalogBoardTabs(board: board, onSelected: _openSelectedFeed),
+                if (threadOpen)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Text(
+                      thread.displayTitle.trim().isEmpty
+                          ? 'Thread'
+                          : thread.displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                _buildWhatsNewBanner(context),
+                _buildDownloadBanner(context),
+                Expanded(child: body),
+              ],
+            ),
+          ),
+          bottomNavigationBar: _tab == AppTab.settings
+              ? null
+              : OrbixaTabBar(selected: _tab, onSelected: _openTab),
         ),
       ),
     );

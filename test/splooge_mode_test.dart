@@ -30,5 +30,7 @@ void main() {
     expect(nextVideoIndex(items, 1), 2);
     expect(nextVideoIndex(items, 2), isNull);
     expect(nextVideoIndex(items, 3), isNull);
+    expect(previousVideoIndex(items, 2), 0);
+    expect(previousVideoIndex(items, 0), isNull);
   });
 }

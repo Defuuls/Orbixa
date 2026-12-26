@@ -109,13 +109,21 @@ Finder get _threadPane => find.byType(ThreadPane);
 
 void _expectThreadFillsReadingArea(WidgetTester tester, Size size) {
   final thread = tester.getRect(_threadPane);
-  final rail = tester.getRect(find.byType(NavigationRail));
-  final readingWidth = size.width - rail.width;
+  final rail = find.byType(NavigationRail);
+  if (rail.evaluate().isEmpty) {
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(thread.width, lessThanOrEqualTo(600));
+    expect(thread.width, greaterThan(280));
+    expect((thread.center.dx - size.width / 2).abs(), lessThan(8));
+    return;
+  }
+  final railRect = tester.getRect(rail);
+  final readingWidth = size.width - railRect.width;
   expect(thread.width, greaterThan(readingWidth - 16));
-  if (rail.center.dx > size.width / 2) {
+  if (railRect.center.dx > size.width / 2) {
     expect(thread.left, lessThan(8));
   } else {
-    expect(thread.left, greaterThanOrEqualTo(rail.right - 1));
+    expect(thread.left, greaterThanOrEqualTo(railRect.right - 1));
   }
 }
 
@@ -152,6 +160,32 @@ void main() {
     expect(find.byTooltip('Back'), findsNothing);
   });
 
+  testWidgets('iPad portrait on iOS uses the centered X chrome', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      size: const Size(768, 1024),
+      platform: TargetPlatform.iOS,
+    );
+
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.byTooltip('Navigation menu'), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
+    expect(tester.getRect(_catalog).width, lessThanOrEqualTo(600));
+    expect((tester.getRect(_catalog).center.dx - 768 / 2).abs(), lessThan(8));
+
+    await tester.tap(find.text('Home server general').hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(_catalog.hitTestable(), findsNothing);
+    _expectThreadFillsReadingArea(tester, const Size(768, 1024));
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(_catalog.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('iPad landscape swipe returns from the thread to the catalog', (
     tester,
   ) async {
@@ -160,6 +194,10 @@ void main() {
       size: const Size(1024, 768),
       platform: TargetPlatform.iOS,
     );
+
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
+    expect(find.text('All'), findsOneWidget);
 
     await tester.tap(find.text('Home server general').hitTestable().first);
     await tester.pumpAndSettle();
@@ -254,6 +292,7 @@ void main() {
     expect(_threadPane, findsOneWidget);
     expect(_catalog.hitTestable(), findsNothing);
     expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
     _expectThreadFillsReadingArea(tester, const Size(1366, 1024));
   });
 

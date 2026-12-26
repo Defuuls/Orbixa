@@ -13,6 +13,7 @@ class HomeFeed extends ConsumerStatefulWidget {
   const HomeFeed({
     super.key,
     required this.board,
+    this.showBoardTabs = true,
     this.foldTools = false,
     this.onBoardSelected,
     this.onThreadSelected,
@@ -20,6 +21,9 @@ class HomeFeed extends ConsumerStatefulWidget {
 
   /// The open board tab, or null for all starred boards.
   final Board? board;
+
+  /// See [CatalogPane.showBoardTabs].
+  final bool showBoardTabs;
 
   /// See [CatalogPane.foldTools].
   final bool foldTools;
@@ -47,6 +51,7 @@ class _HomeFeedState extends ConsumerState<HomeFeed> {
     }
     return CatalogPane(
       board: widget.board,
+      showBoardTabs: widget.showBoardTabs,
       foldTools: widget.foldTools,
       onBoardSelected: widget.onBoardSelected,
       onThreadSelected: widget.onThreadSelected,

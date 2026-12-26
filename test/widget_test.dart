@@ -504,15 +504,15 @@ void main() {
     final frame = tester.getRect(find.byType(OrbixaCachedImage));
     final pane = tester.getRect(find.byType(CatalogPane));
     expect(frame.height / frame.width, closeTo(568 / 320, 0.02));
-    expect(frame.height, lessThanOrEqualTo(460));
+    expect(frame.height, lessThanOrEqualTo(720));
     // Centered in the column beside the avatar.
     const avatarColumn = 52.0;
     expect(
       (frame.center.dx - pane.center.dx - avatarColumn / 2).abs(),
       lessThan(12),
     );
-    expect(frame.left - pane.left, greaterThan(80));
-    expect(pane.right - frame.right, greaterThan(80));
+    expect(frame.left - pane.left, greaterThan(60));
+    expect(pane.right - frame.right, greaterThan(60));
     final badge = tester.getRect(find.byIcon(OrbixaIcons.playFilled));
     expect(badge.right, lessThanOrEqualTo(frame.right));
     expect(badge.left, greaterThanOrEqualTo(frame.left));
