@@ -140,7 +140,11 @@ void main() {
   }
 
   ScrollableState scrollingState(WidgetTester tester, Finder pane) {
-    final finder = find.descendant(of: pane, matching: find.byType(Scrollable));
+    final finder = find.descendant(
+      of: pane,
+      matching: find.byType(Scrollable, skipOffstage: false),
+      skipOffstage: false,
+    );
     for (final element in finder.evaluate()) {
       final state = (element as StatefulElement).state as ScrollableState;
       if (state.position.hasPixels && state.position.maxScrollExtent > 0) {
@@ -198,7 +202,7 @@ void main() {
       await pumpApp(tester, db: db, thread: thread);
       await openBoardAndThread(tester, thread);
 
-      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(find.byType(CatalogPane, skipOffstage: false), findsOneWidget);
       expect(find.byType(ThreadPane), findsOneWidget);
       expect(find.byType(OrbixaCachedImage), findsWidgets);
 
@@ -229,7 +233,10 @@ void main() {
       await pumpApp(tester, db: db, thread: thread);
       await openBoardAndThread(tester, thread);
 
-      final catalogScroll = scrollingState(tester, find.byType(CatalogPane));
+      final catalogScroll = scrollingState(
+        tester,
+        find.byType(CatalogPane, skipOffstage: false),
+      );
       final threadScroll = scrollingState(tester, find.byType(ThreadPane));
 
       catalogScroll.position.jumpTo(180);
@@ -254,11 +261,17 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(MediaViewerScreen), findsNothing);
-      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(find.byType(CatalogPane, skipOffstage: false), findsOneWidget);
       expect(find.byType(ThreadPane), findsOneWidget);
 
       expect(catalogScroll.position.pixels, catalogOffset);
       expect(threadScroll.position.pixels, threadOffset);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(catalogScroll.position.pixels, catalogOffset);
     },
   );
 

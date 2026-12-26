@@ -1582,34 +1582,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     },
                   ),
                 ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(OrbixaIcons.menu),
+                  title: const Text('Holding Hand'),
+                  subtitle: const Text(
+                    'Puts image navigation buttons on that side.',
+                  ),
+                  trailing: DropdownButton<String>(
+                    icon: const Icon(OrbixaIcons.chevronDown, size: 18),
+                    value: _knownValue(
+                      ref.watch(tabletHoldingHandProvider),
+                      const ['left', 'right'],
+                      'right',
+                    ),
+                    underline: const SizedBox.shrink(),
+                    items: const [
+                      DropdownMenuItem(value: 'right', child: Text('Right')),
+                      DropdownMenuItem(value: 'left', child: Text('Left')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        ref.read(tabletHoldingHandProvider.notifier).state = v;
+                      }
+                    },
+                  ),
+                ),
                 if (OrbixaTheme.showsApplePencilSettings) ...[
                   const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(OrbixaIcons.menu),
-                    title: const Text('Holding Hand'),
-                    subtitle: const Text(
-                      'Puts the iPad menu and thumb actions on that side.',
-                    ),
-                    trailing: DropdownButton<String>(
-                      icon: const Icon(OrbixaIcons.chevronDown, size: 18),
-                      value: _knownValue(
-                        ref.watch(tabletHoldingHandProvider),
-                        const ['left', 'right'],
-                        'right',
-                      ),
-                      underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(value: 'right', child: Text('Right')),
-                        DropdownMenuItem(value: 'left', child: Text('Left')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          ref.read(tabletHoldingHandProvider.notifier).state =
-                              v;
-                        }
-                      },
-                    ),
-                  ),
                   SwitchListTile(
                     title: const Text('Pencil Hover Previews'),
                     subtitle: const Text(

@@ -667,10 +667,16 @@ void main() {
       expect(find.byType(SettingsScreen), findsNothing);
     });
 
-    testWidgets('on a wide screen fill the panes', (tester) async {
+    testWidgets('on a wide screen open the thread in the reading column', (
+      tester,
+    ) async {
       await open(tester, at: '/thread/fourchan/g/200', size: _wide);
-      expect(find.byType(CatalogPane), findsOneWidget);
+      expect(find.byType(CatalogPane, skipOffstage: false), findsOneWidget);
+      expect(find.byType(CatalogPane), findsNothing);
       expect(openingPost(200), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CatalogPane), findsOneWidget);
     });
   });
 
@@ -713,6 +719,7 @@ void main() {
     testWidgets('waits until Settings is closed', (tester) async {
       await open(tester, size: _wide, starred: const [_g]);
       await tapText(tester, '/g/');
+      await openDrawer(tester);
       await tapText(tester, 'Settings');
       await resize(tester, _phone);
       expect(find.byType(SettingsScreen), findsOneWidget);
@@ -736,42 +743,62 @@ void main() {
       expect(openingPost(100), findsOneWidget);
     });
 
-    testWidgets('Back on a wide screen leaves the app at once', (tester) async {
+    testWidgets('Back on a wide screen returns to the catalog, then leaves', (
+      tester,
+    ) async {
       final exits = watchExit(tester);
       await open(tester, at: '/thread/fourchan/g/100', size: _wide);
       await back(tester);
+      expect(exits, isEmpty);
+      expect(openingPost(100), findsNothing);
+      expect(find.byType(CatalogPane), findsOneWidget);
+      await back(tester);
       expect(exits, hasLength(1));
-      expect(openingPost(100), findsOneWidget);
     });
   });
 
   group('on a wide screen', () {
-    testWidgets('the tabs are the left menu', (tester) async {
+    testWidgets('the tabs are the floating bottom bar', (tester) async {
       await open(tester, size: _wide, starred: const [_g]);
-      expect(find.byType(OrbixaTabBar), findsNothing);
-      for (final tab in AppTab.values) {
-        expect(
-          find.descendant(
-            of: find.byType(NavigationRail),
-            matching: find.text(tab.label),
-          ),
-          findsOneWidget,
-        );
+      expect(find.byType(OrbixaTabBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+      for (final tab in AppTab.values.where((t) => t != AppTab.settings)) {
+        expect(appTab(tab.label), findsOneWidget);
       }
+      await openDrawer(tester);
+      expect(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Settings'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('Search shows its list, the feed and the thread', (
+    testWidgets('Search opens a board and its thread, and Back retraces them', (
       tester,
     ) async {
       await open(tester, size: _wide, starred: const [_v]);
-      await tapText(tester, 'Search');
+      await openTab(tester, AppTab.search);
       expect(find.byType(SearchPane), findsOneWidget);
       expect(find.byType(CatalogPane), findsNothing);
       await tapText(tester, '/g/ — Technology');
-      await tapText(tester, 'Thread 100');
-      expect(find.byType(SearchPane), findsOneWidget);
+      expect(location(tester), '/search/board/fourchan/g');
+      expect(find.byType(SearchPane), findsNothing);
       expect(find.byType(CatalogPane), findsOneWidget);
+      await tapText(tester, 'Thread 100');
+      expect(find.byType(SearchPane), findsNothing);
+      expect(find.byType(CatalogPane), findsNothing);
       expect(openingPost(100), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CatalogPane), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchPane), findsOneWidget);
+
+      await tapText(tester, '/g/ — Technology');
+      await tapText(tester, 'Thread 100');
       await resize(tester, _phone);
       expect(
         location(tester),
@@ -779,7 +806,9 @@ void main() {
       );
     });
 
-    testWidgets('Saved shows its list beside the thread', (tester) async {
+    testWidgets('Saved opens its thread and Back restores the list', (
+      tester,
+    ) async {
       await open(
         tester,
         size: _wide,
@@ -787,11 +816,15 @@ void main() {
             .read(libraryServiceProvider)
             .toggleThread(_boards['g']!.first),
       );
-      await tapText(tester, 'Saved');
+      await openTab(tester, AppTab.saved);
       await tapText(tester, 'Thread 100');
-      expect(find.byType(SavedPane), findsOneWidget);
+      expect(find.byType(SavedPane), findsNothing);
       expect(find.byType(CatalogPane), findsNothing);
       expect(openingPost(100), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SavedPane), findsOneWidget);
+      await tapText(tester, 'Thread 100');
       await resize(tester, _phone);
       expect(location(tester), '/saved/thread/fourchan/g/100');
     });
@@ -807,7 +840,7 @@ void main() {
             container.read(tabletLeftCollapsedProvider.notifier).state = true,
       );
       expect(openingPost(100), findsOneWidget);
-      await tapText(tester, 'Search');
+      await openTab(tester, AppTab.search);
       expect(find.byType(SearchPane), findsOneWidget);
       expect(tester.takeException(), isNull);
       await resize(tester, _wide);

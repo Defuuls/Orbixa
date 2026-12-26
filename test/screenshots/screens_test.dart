@@ -213,9 +213,7 @@ void main() {
                   find.byTooltip('Clear cache · 0 B').evaluate().isEmpty,
             );
           case _Page.settings || _Page.privacy:
-            if (layout != TestLayout.linuxDesktop) {
-              await tap(find.byTooltip('Navigation menu'));
-            }
+            await tap(find.byTooltip('Navigation menu'));
             await tap(find.text('Settings'));
             if (page == _Page.privacy) await tap(find.text('Privacy'));
           case _Page.drawer:

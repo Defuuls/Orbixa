@@ -6,6 +6,7 @@ import 'package:imageboard_database/imageboard_database.dart';
 import 'package:imageboard_models/imageboard_models.dart';
 import 'package:orbixa/app/orbixa_shell.dart';
 import 'package:orbixa/app/providers.dart';
+import 'package:orbixa/app/theme.dart';
 import 'package:orbixa/features/catalogs/catalog_pane.dart';
 import 'package:orbixa/features/onboarding/onboarding_controller.dart';
 import 'package:orbixa/features/saved/saved_pane.dart';
@@ -109,22 +110,11 @@ Finder get _threadPane => find.byType(ThreadPane);
 
 void _expectThreadFillsReadingArea(WidgetTester tester, Size size) {
   final thread = tester.getRect(_threadPane);
-  final rail = find.byType(NavigationRail);
-  if (rail.evaluate().isEmpty) {
-    expect(find.byType(OrbixaTabBar), findsOneWidget);
-    expect(thread.width, lessThanOrEqualTo(600));
-    expect(thread.width, greaterThan(280));
-    expect((thread.center.dx - size.width / 2).abs(), lessThan(8));
-    return;
-  }
-  final railRect = tester.getRect(rail);
-  final readingWidth = size.width - railRect.width;
-  expect(thread.width, greaterThan(readingWidth - 16));
-  if (railRect.center.dx > size.width / 2) {
-    expect(thread.left, lessThan(8));
-  } else {
-    expect(thread.left, greaterThanOrEqualTo(railRect.right - 1));
-  }
+  expect(find.byType(NavigationRail), findsNothing);
+  expect(find.byType(OrbixaTabBar), findsOneWidget);
+  expect(thread.width, lessThanOrEqualTo(600));
+  expect(thread.width, greaterThan(280));
+  expect((thread.center.dx - size.width / 2).abs(), lessThan(8));
 }
 
 void main() {
@@ -133,7 +123,8 @@ void main() {
   ) async {
     await _pump(tester, size: const Size(768, 1024));
 
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(OrbixaTabBar), findsOneWidget);
     expect(_catalog.hitTestable(), findsOneWidget);
     expect(find.text('Home server general'), findsOneWidget);
 
@@ -296,26 +287,80 @@ void main() {
     _expectThreadFillsReadingArea(tester, const Size(1366, 1024));
   });
 
-  testWidgets('a wide Linux window keeps the catalog beside the thread', (
-    tester,
-  ) async {
-    await _pump(
+  for (final platform in TargetPlatform.values) {
+    for (final size in const [
+      Size(1280, 900),
+      Size(768, 1024),
+      Size(844, 390),
+    ]) {
+      testWidgets(
+        '${platform.name} ${size.width.toInt()}x${size.height.toInt()} uses the iPad reading layout',
+        (tester) async {
+          await _pump(tester, size: size, platform: platform);
+
+          expect(find.byType(NavigationRail), findsNothing);
+          expect(find.byType(OrbixaTabBar), findsOneWidget);
+          expect(find.byTooltip('Navigation menu'), findsOneWidget);
+          expect(find.text('All'), findsOneWidget);
+          final catalog = tester.getRect(_catalog);
+          expect(catalog.width, lessThanOrEqualTo(600));
+          expect(catalog.center.dx, closeTo(size.width / 2, 8));
+          final bar = tester.widget<OrbixaChrome>(
+            find.descendant(
+              of: find.byType(OrbixaTabBar),
+              matching: find.byType(OrbixaChrome),
+            ),
+          );
+          expect(bar.radius, BorderRadius.circular(28));
+
+          await tester.tap(find.byTooltip('Navigation menu'));
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byType(Drawer),
+              matching: find.text('Settings'),
+            ),
+            findsOneWidget,
+          );
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.byType(Drawer), findsNothing);
+
+          await tester.tap(
+            find.text('Home server general').hitTestable().first,
+          );
+          await tester.pumpAndSettle();
+          expect(_catalog.hitTestable(), findsNothing);
+          expect(_threadPane.hitTestable(), findsOneWidget);
+          _expectThreadFillsReadingArea(tester, size);
+
+          await tester.tap(find.byTooltip('Back'));
+          await tester.pumpAndSettle();
+          expect(_catalog.hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          debugDefaultTargetPlatformOverride = null;
+        },
+      );
+    }
+  }
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.linux]) {
+    testWidgets('${platform.name} wide layout follows the light theme', (
       tester,
-      size: const Size(1280, 900),
-      platform: TargetPlatform.linux,
-    );
-
-    await tester.tap(find.text('Home server general').hitTestable().first);
-    await tester.pumpAndSettle();
-
-    expect(_catalog.hitTestable(), findsOneWidget);
-    expect(_threadPane.hitTestable(), findsOneWidget);
-    expect(
-      tester.getRect(_threadPane).left,
-      greaterThanOrEqualTo(tester.getRect(_catalog).right),
-    );
-    expect(find.byTooltip('Back'), findsNothing);
-  });
+    ) async {
+      await _pump(tester, size: const Size(1280, 900), platform: platform);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(OrbixaApp)),
+      );
+      container.read(themeModeProvider.notifier).state = OrbixaThemeMode.light;
+      await tester.pumpAndSettle();
+      final scaffold = tester.widget<Scaffold>(
+        find.ancestor(of: _catalog, matching: find.byType(Scaffold)).first,
+      );
+      expect(scaffold.backgroundColor, OrbixaTheme.lightCanvas);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   testWidgets('phone still opens the thread as its own page', (tester) async {
     await _pump(tester, size: const Size(400, 800));

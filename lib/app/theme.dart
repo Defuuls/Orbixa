@@ -74,7 +74,7 @@ class OrbixaThemeColors extends ThemeExtension<OrbixaThemeColors> {
   }
 }
 
-/// High-contrast reader palettes. iOS paints chrome with [OrbixaChrome].
+/// High-contrast reader palettes. Every platform paints chrome with [OrbixaChrome].
 class OrbixaTheme {
   static const Color accentBlue = Color(0xFF1D9BF0);
   static const Color accentBlueDeep = Color(0xFF1A8CD8);
@@ -148,19 +148,15 @@ class OrbixaTheme {
     return data.copyWith(colorScheme: boosted);
   }
 
-  /// Debian uses the iPhone and iPad theme platform so scroll, pages, and
-  /// controls match that GUI. Android and iOS keep their own platforms.
+  /// Every platform uses the iPhone and iPad theme platform so scroll, pages,
+  /// and controls match that GUI.
   static ThemeData forHost(ThemeData theme, {TargetPlatform? host}) {
-    final current = host ?? defaultTargetPlatform;
-    if (current != TargetPlatform.linux) return theme;
     return theme.copyWith(platform: TargetPlatform.iOS);
   }
 
-  /// Linux uses the iOS theme platform, so iPad chrome follows the real host.
+  /// Wide windows on every platform use the iPad media viewer controls.
   static bool usesIpadChrome(BuildContext context) {
-    return !kIsWeb &&
-        defaultTargetPlatform == TargetPlatform.iOS &&
-        MediaQuery.sizeOf(context).shortestSide >= 600;
+    return MediaQuery.sizeOf(context).shortestSide >= 600;
   }
 
   static bool get showsApplePencilSettings =>
@@ -347,7 +343,7 @@ class OrbixaTheme {
       visualDensity: VisualDensity.standard,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: ZoomPageTransitionsBuilder(),
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
           TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
@@ -611,14 +607,8 @@ class OrbixaChrome extends StatelessWidget {
   final BorderRadius? radius;
   final bool frosted;
 
-  /// iPhone, iPad, and Debian use the floating bar. Android keeps the same
-  /// colors on a bar that sits on the bottom edge.
-  static bool floats(BuildContext context) {
-    final platform = Theme.of(context).platform;
-    return platform == TargetPlatform.iOS ||
-        platform == TargetPlatform.macOS ||
-        platform == TargetPlatform.linux;
-  }
+  /// Every platform uses the floating bar.
+  static bool floats(BuildContext context) => true;
 
   @override
   Widget build(BuildContext context) {
@@ -654,7 +644,7 @@ class OrbixaChrome extends StatelessWidget {
   }
 }
 
-/// Platform motion: bounce on iPhone and iPad, stretch on Android.
+/// Every platform uses the bouncing scroll motion of iPhone and iPad.
 class OrbixaScrollBehavior extends MaterialScrollBehavior {
   const OrbixaScrollBehavior();
 
@@ -668,39 +658,14 @@ class OrbixaScrollBehavior extends MaterialScrollBehavior {
     return child;
   }
 
-  /// Debian scrolls like iPhone and iPad. Android keeps its own stretch.
   @override
-  ScrollPhysics getScrollPhysics(BuildContext context) {
-    switch (getPlatform(context)) {
-      case TargetPlatform.iOS:
-      case TargetPlatform.macOS:
-      case TargetPlatform.linux:
-        return const BouncingScrollPhysics();
-      case TargetPlatform.android:
-      case TargetPlatform.fuchsia:
-      case TargetPlatform.windows:
-        return super.getScrollPhysics(context);
-    }
-  }
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics();
 
   @override
   Widget buildOverscrollIndicator(
     BuildContext context,
     Widget child,
     ScrollableDetails details,
-  ) {
-    switch (getPlatform(context)) {
-      case TargetPlatform.iOS:
-      case TargetPlatform.macOS:
-      case TargetPlatform.linux:
-        return child;
-      case TargetPlatform.android:
-      case TargetPlatform.fuchsia:
-      case TargetPlatform.windows:
-        return StretchingOverscrollIndicator(
-          axisDirection: details.direction,
-          child: child,
-        );
-    }
-  }
+  ) => child;
 }

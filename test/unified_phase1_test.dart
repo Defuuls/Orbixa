@@ -25,7 +25,7 @@ import 'support/test_app.dart';
 void main() {
   group('Unified Roadmap Phase 1', () {
     testWidgets(
-      'Pinned Reference Media renders side-pane on wide and PiP on phone',
+      'Pinned Reference Media renders floating PiP on wide and phone layouts',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         final db = OrbixaDatabase.openInMemory();
@@ -69,8 +69,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.byType(PinnedMediaSidePane), findsOneWidget);
-        expect(find.text('Pinned Reference'), findsOneWidget);
+        expect(find.byType(PinnedMediaPipWindow), findsOneWidget);
+        expect(find.text('ref_sheet.png'), findsOneWidget);
 
         // Mobile: PiP Window
         tester.view.physicalSize = const Size(400, 800);

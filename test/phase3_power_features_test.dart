@@ -272,17 +272,26 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byTooltip('Offline Mode: Off'), findsOneWidget);
-        await tester.tap(find.byTooltip('Offline Mode: Off'));
+        await tester.tap(find.byTooltip('Navigation menu'));
+        await tester.pumpAndSettle();
+        final offline = find.widgetWithText(SwitchListTile, 'Offline');
+        expect(offline, findsOneWidget);
+        expect(tester.widget<SwitchListTile>(offline).value, isFalse);
+        await tester.tap(offline);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(offline).value, isTrue);
+        expect(prefs.getBool('orbixa_offline_only'), isTrue);
+        await tester.tapAt(const Offset(1200, 400));
         await tester.pumpAndSettle();
         expect(find.byTooltip('Offline Mode: On'), findsOneWidget);
-        expect(prefs.getBool('orbixa_offline_only'), isTrue);
 
         // Select board so CatalogPane renders search field, then press '/'
         await tester.tap(find.text('/g/ — Technology'));
         await tester.pumpAndSettle();
 
         await tester.sendKeyEvent(LogicalKeyboardKey.slash);
+        await tester.pump();
+        await tester.pump();
         await tester.pump();
         final editable = tester.widget<EditableText>(
           find.descendant(

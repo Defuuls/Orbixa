@@ -24,153 +24,145 @@ abstract final class OrbixaIcons {
   static const IconData settings = IconData(0xe008, fontFamily: fontFamily);
   static const IconData settingsLit = IconData(0xe009, fontFamily: fontFamily);
   static const IconData menu = IconData(0xe00a, fontFamily: fontFamily);
-  static const IconData menuOpen = IconData(
-    0xe00b,
-    fontFamily: fontFamily,
-    matchTextDirection: true,
-  );
-  static const IconData tune = IconData(0xe00c, fontFamily: fontFamily);
-  static const IconData replies = IconData(0xe00d, fontFamily: fontFamily);
-  static const IconData share = IconData(0xe00e, fontFamily: fontFamily);
-  static const IconData download = IconData(0xe00f, fontFamily: fontFamily);
-  static const IconData lock = IconData(0xe010, fontFamily: fontFamily);
-  static const IconData lockFilled = IconData(0xe011, fontFamily: fontFamily);
-  static const IconData play = IconData(0xe012, fontFamily: fontFamily);
-  static const IconData playFilled = IconData(0xe013, fontFamily: fontFamily);
-  static const IconData star = IconData(0xe014, fontFamily: fontFamily);
-  static const IconData starFilled = IconData(0xe015, fontFamily: fontFamily);
-  static const IconData accountTree = IconData(0xe016, fontFamily: fontFamily);
-  static const IconData addLink = IconData(0xe017, fontFamily: fontFamily);
-  static const IconData add = IconData(0xe018, fontFamily: fontFamily);
-  static const IconData archive = IconData(0xe019, fontFamily: fontFamily);
+  static const IconData tune = IconData(0xe00b, fontFamily: fontFamily);
+  static const IconData replies = IconData(0xe00c, fontFamily: fontFamily);
+  static const IconData share = IconData(0xe00d, fontFamily: fontFamily);
+  static const IconData download = IconData(0xe00e, fontFamily: fontFamily);
+  static const IconData lock = IconData(0xe00f, fontFamily: fontFamily);
+  static const IconData lockFilled = IconData(0xe010, fontFamily: fontFamily);
+  static const IconData play = IconData(0xe011, fontFamily: fontFamily);
+  static const IconData playFilled = IconData(0xe012, fontFamily: fontFamily);
+  static const IconData star = IconData(0xe013, fontFamily: fontFamily);
+  static const IconData starFilled = IconData(0xe014, fontFamily: fontFamily);
+  static const IconData accountTree = IconData(0xe015, fontFamily: fontFamily);
+  static const IconData addLink = IconData(0xe016, fontFamily: fontFamily);
+  static const IconData add = IconData(0xe017, fontFamily: fontFamily);
+  static const IconData archive = IconData(0xe018, fontFamily: fontFamily);
   static const IconData arrowBack = IconData(
-    0xe01a,
+    0xe019,
     fontFamily: fontFamily,
     matchTextDirection: true,
   );
-  static const IconData arrowDown = IconData(0xe01b, fontFamily: fontFamily);
-  static const IconData arrowUp = IconData(0xe01c, fontFamily: fontFamily);
-  static const IconData article = IconData(0xe01d, fontFamily: fontFamily);
-  static const IconData sparkle = IconData(0xe01e, fontFamily: fontFamily);
-  static const IconData autoDelete = IconData(0xe01f, fontFamily: fontFamily);
+  static const IconData arrowDown = IconData(0xe01a, fontFamily: fontFamily);
+  static const IconData arrowUp = IconData(0xe01b, fontFamily: fontFamily);
+  static const IconData article = IconData(0xe01c, fontFamily: fontFamily);
+  static const IconData sparkle = IconData(0xe01d, fontFamily: fontFamily);
+  static const IconData autoDelete = IconData(0xe01e, fontFamily: fontFamily);
   static const IconData bookmarkRemove = IconData(
-    0xe020,
+    0xe01f,
     fontFamily: fontFamily,
   );
-  static const IconData themeAuto = IconData(0xe021, fontFamily: fontFamily);
-  static const IconData brokenImage = IconData(0xe022, fontFamily: fontFamily);
+  static const IconData themeAuto = IconData(0xe020, fontFamily: fontFamily);
+  static const IconData brokenImage = IconData(0xe021, fontFamily: fontFamily);
   static const IconData imageUnavailable = IconData(
-    0xe023,
+    0xe022,
     fontFamily: fontFamily,
   );
-  static const IconData checkboxOff = IconData(0xe024, fontFamily: fontFamily);
-  static const IconData checkboxOn = IconData(0xe025, fontFamily: fontFamily);
-  static const IconData checkCircle = IconData(0xe026, fontFamily: fontFamily);
-  static const IconData check = IconData(0xe027, fontFamily: fontFamily);
-  static const IconData checklist = IconData(0xe028, fontFamily: fontFamily);
+  static const IconData checkboxOff = IconData(0xe023, fontFamily: fontFamily);
+  static const IconData checkboxOn = IconData(0xe024, fontFamily: fontFamily);
+  static const IconData checkCircle = IconData(0xe025, fontFamily: fontFamily);
+  static const IconData check = IconData(0xe026, fontFamily: fontFamily);
+  static const IconData checklist = IconData(0xe027, fontFamily: fontFamily);
   static const IconData chevronLeft = IconData(
-    0xe029,
+    0xe028,
     fontFamily: fontFamily,
     matchTextDirection: true,
   );
   static const IconData chevronRight = IconData(
-    0xe02a,
+    0xe029,
     fontFamily: fontFamily,
     matchTextDirection: true,
   );
-  static const IconData chevronUp = IconData(0xe02b, fontFamily: fontFamily);
-  static const IconData chevronDown = IconData(0xe02c, fontFamily: fontFamily);
-  static const IconData clean = IconData(0xe02d, fontFamily: fontFamily);
-  static const IconData close = IconData(0xe02e, fontFamily: fontFamily);
-  static const IconData clearAll = IconData(0xe02f, fontFamily: fontFamily);
-  static const IconData cloud = IconData(0xe030, fontFamily: fontFamily);
-  static const IconData cloudDone = IconData(0xe031, fontFamily: fontFamily);
-  static const IconData cloudOff = IconData(0xe032, fontFamily: fontFamily);
-  static const IconData compare = IconData(0xe033, fontFamily: fontFamily);
-  static const IconData paste = IconData(0xe034, fontFamily: fontFamily);
-  static const IconData copyAll = IconData(0xe035, fontFamily: fontFamily);
-  static const IconData copy = IconData(0xe036, fontFamily: fontFamily);
-  static const IconData darkMode = IconData(0xe037, fontFamily: fontFamily);
-  static const IconData dashboard = IconData(0xe038, fontFamily: fontFamily);
-  static const IconData dataUsage = IconData(0xe039, fontFamily: fontFamily);
-  static const IconData delete = IconData(0xe03a, fontFamily: fontFamily);
-  static const IconData deleteSweep = IconData(0xe03b, fontFamily: fontFamily);
-  static const IconData dns = IconData(0xe03c, fontFamily: fontFamily);
-  static const IconData downloadDone = IconData(0xe03d, fontFamily: fontFamily);
-  static const IconData downloading = IconData(0xe03e, fontFamily: fontFamily);
-  static const IconData dragHandle = IconData(0xe03f, fontFamily: fontFamily);
-  static const IconData rename = IconData(0xe040, fontFamily: fontFamily);
-  static const IconData edit = IconData(0xe041, fontFamily: fontFamily);
-  static const IconData error = IconData(0xe042, fontFamily: fontFamily);
-  static const IconData info = IconData(0xe043, fontFamily: fontFamily);
-  static const IconData extension = IconData(0xe044, fontFamily: fontFamily);
-  static const IconData upload = IconData(0xe045, fontFamily: fontFamily);
-  static const IconData filter = IconData(0xe046, fontFamily: fontFamily);
-  static const IconData filterOff = IconData(0xe047, fontFamily: fontFamily);
-  static const IconData folderCopy = IconData(0xe048, fontFamily: fontFamily);
-  static const IconData folderOpen = IconData(0xe049, fontFamily: fontFamily);
-  static const IconData forum = IconData(0xe04a, fontFamily: fontFamily);
-  static const IconData gridDense = IconData(0xe04b, fontFamily: fontFamily);
-  static const IconData grid = IconData(0xe04c, fontFamily: fontFamily);
-  static const IconData history = IconData(0xe04d, fontFamily: fontFamily);
-  static const IconData historyOff = IconData(0xe04e, fontFamily: fontFamily);
-  static const IconData hourglass = IconData(0xe04f, fontFamily: fontFamily);
-  static const IconData image = IconData(0xe050, fontFamily: fontFamily);
-  static const IconData importExport = IconData(0xe051, fontFamily: fontFamily);
-  static const IconData inbox = IconData(0xe052, fontFamily: fontFamily);
-  static const IconData file = IconData(0xe053, fontFamily: fontFamily);
-  static const IconData keyboard = IconData(0xe054, fontFamily: fontFamily);
-  static const IconData lightMode = IconData(0xe055, fontFamily: fontFamily);
-  static const IconData link = IconData(0xe056, fontFamily: fontFamily);
-  static const IconData searchList = IconData(0xe057, fontFamily: fontFamily);
-  static const IconData more = IconData(0xe058, fontFamily: fontFamily);
+  static const IconData chevronUp = IconData(0xe02a, fontFamily: fontFamily);
+  static const IconData chevronDown = IconData(0xe02b, fontFamily: fontFamily);
+  static const IconData clean = IconData(0xe02c, fontFamily: fontFamily);
+  static const IconData close = IconData(0xe02d, fontFamily: fontFamily);
+  static const IconData clearAll = IconData(0xe02e, fontFamily: fontFamily);
+  static const IconData cloud = IconData(0xe02f, fontFamily: fontFamily);
+  static const IconData cloudOff = IconData(0xe030, fontFamily: fontFamily);
+  static const IconData compare = IconData(0xe031, fontFamily: fontFamily);
+  static const IconData paste = IconData(0xe032, fontFamily: fontFamily);
+  static const IconData copyAll = IconData(0xe033, fontFamily: fontFamily);
+  static const IconData copy = IconData(0xe034, fontFamily: fontFamily);
+  static const IconData darkMode = IconData(0xe035, fontFamily: fontFamily);
+  static const IconData dashboard = IconData(0xe036, fontFamily: fontFamily);
+  static const IconData dataUsage = IconData(0xe037, fontFamily: fontFamily);
+  static const IconData delete = IconData(0xe038, fontFamily: fontFamily);
+  static const IconData deleteSweep = IconData(0xe039, fontFamily: fontFamily);
+  static const IconData dns = IconData(0xe03a, fontFamily: fontFamily);
+  static const IconData downloadDone = IconData(0xe03b, fontFamily: fontFamily);
+  static const IconData downloading = IconData(0xe03c, fontFamily: fontFamily);
+  static const IconData dragHandle = IconData(0xe03d, fontFamily: fontFamily);
+  static const IconData rename = IconData(0xe03e, fontFamily: fontFamily);
+  static const IconData edit = IconData(0xe03f, fontFamily: fontFamily);
+  static const IconData error = IconData(0xe040, fontFamily: fontFamily);
+  static const IconData info = IconData(0xe041, fontFamily: fontFamily);
+  static const IconData extension = IconData(0xe042, fontFamily: fontFamily);
+  static const IconData upload = IconData(0xe043, fontFamily: fontFamily);
+  static const IconData filter = IconData(0xe044, fontFamily: fontFamily);
+  static const IconData filterOff = IconData(0xe045, fontFamily: fontFamily);
+  static const IconData folderCopy = IconData(0xe046, fontFamily: fontFamily);
+  static const IconData folderOpen = IconData(0xe047, fontFamily: fontFamily);
+  static const IconData forum = IconData(0xe048, fontFamily: fontFamily);
+  static const IconData gridDense = IconData(0xe049, fontFamily: fontFamily);
+  static const IconData grid = IconData(0xe04a, fontFamily: fontFamily);
+  static const IconData history = IconData(0xe04b, fontFamily: fontFamily);
+  static const IconData historyOff = IconData(0xe04c, fontFamily: fontFamily);
+  static const IconData hourglass = IconData(0xe04d, fontFamily: fontFamily);
+  static const IconData image = IconData(0xe04e, fontFamily: fontFamily);
+  static const IconData importExport = IconData(0xe04f, fontFamily: fontFamily);
+  static const IconData inbox = IconData(0xe050, fontFamily: fontFamily);
+  static const IconData file = IconData(0xe051, fontFamily: fontFamily);
+  static const IconData keyboard = IconData(0xe052, fontFamily: fontFamily);
+  static const IconData lightMode = IconData(0xe053, fontFamily: fontFamily);
+  static const IconData link = IconData(0xe054, fontFamily: fontFamily);
+  static const IconData searchList = IconData(0xe055, fontFamily: fontFamily);
+  static const IconData more = IconData(0xe056, fontFamily: fontFamily);
   static const IconData encryptionOff = IconData(
-    0xe059,
+    0xe057,
     fontFamily: fontFamily,
   );
-  static const IconData offlinePin = IconData(0xe05a, fontFamily: fontFamily);
-  static const IconData opacity = IconData(0xe05b, fontFamily: fontFamily);
-  static const IconData expand = IconData(0xe05c, fontFamily: fontFamily);
-  static const IconData pause = IconData(0xe05d, fontFamily: fontFamily);
-  static const IconData media = IconData(0xe05e, fontFamily: fontFamily);
-  static const IconData mediaLit = IconData(0xe05f, fontFamily: fontFamily);
-  static const IconData person = IconData(0xe060, fontFamily: fontFamily);
-  static const IconData playCircle = IconData(0xe061, fontFamily: fontFamily);
-  static const IconData globe = IconData(0xe062, fontFamily: fontFamily);
-  static const IconData pin = IconData(0xe063, fontFamily: fontFamily);
-  static const IconData pinFilled = IconData(0xe064, fontFamily: fontFamily);
-  static const IconData refresh = IconData(0xe065, fontFamily: fontFamily);
-  static const IconData repeat = IconData(0xe066, fontFamily: fontFamily);
-  static const IconData restart = IconData(0xe067, fontFamily: fontFamily);
-  static const IconData restore = IconData(0xe068, fontFamily: fontFamily);
-  static const IconData rocket = IconData(0xe069, fontFamily: fontFamily);
-  static const IconData searchOff = IconData(0xe06a, fontFamily: fontFamily);
-  static const IconData ethernet = IconData(0xe06b, fontFamily: fontFamily);
-  static const IconData shield = IconData(0xe06c, fontFamily: fontFamily);
-  static const IconData shieldFilled = IconData(0xe06d, fontFamily: fontFamily);
-  static const IconData signal = IconData(0xe06e, fontFamily: fontFamily);
-  static const IconData speed = IconData(0xe06f, fontFamily: fontFamily);
-  static const IconData swipeLeft = IconData(0xe070, fontFamily: fontFamily);
-  static const IconData swipeRight = IconData(0xe071, fontFamily: fontFamily);
-  static const IconData sync = IconData(0xe072, fontFamily: fontFamily);
-  static const IconData tips = IconData(0xe073, fontFamily: fontFamily);
-  static const IconData globeSearch = IconData(0xe074, fontFamily: fontFamily);
-  static const IconData video = IconData(0xe075, fontFamily: fontFamily);
-  static const IconData videoOff = IconData(0xe076, fontFamily: fontFamily);
-  static const IconData carousel = IconData(0xe077, fontFamily: fontFamily);
-  static const IconData columns = IconData(0xe078, fontFamily: fontFamily);
-  static const IconData list = IconData(0xe079, fontFamily: fontFamily);
-  static const IconData sidebar = IconData(0xe07a, fontFamily: fontFamily);
-  static const IconData sidebarLit = IconData(0xe07b, fontFamily: fontFamily);
-  static const IconData visibility = IconData(0xe07c, fontFamily: fontFamily);
+  static const IconData offlinePin = IconData(0xe058, fontFamily: fontFamily);
+  static const IconData opacity = IconData(0xe059, fontFamily: fontFamily);
+  static const IconData expand = IconData(0xe05a, fontFamily: fontFamily);
+  static const IconData pause = IconData(0xe05b, fontFamily: fontFamily);
+  static const IconData media = IconData(0xe05c, fontFamily: fontFamily);
+  static const IconData mediaLit = IconData(0xe05d, fontFamily: fontFamily);
+  static const IconData person = IconData(0xe05e, fontFamily: fontFamily);
+  static const IconData playCircle = IconData(0xe05f, fontFamily: fontFamily);
+  static const IconData globe = IconData(0xe060, fontFamily: fontFamily);
+  static const IconData pin = IconData(0xe061, fontFamily: fontFamily);
+  static const IconData pinFilled = IconData(0xe062, fontFamily: fontFamily);
+  static const IconData refresh = IconData(0xe063, fontFamily: fontFamily);
+  static const IconData repeat = IconData(0xe064, fontFamily: fontFamily);
+  static const IconData restart = IconData(0xe065, fontFamily: fontFamily);
+  static const IconData restore = IconData(0xe066, fontFamily: fontFamily);
+  static const IconData rocket = IconData(0xe067, fontFamily: fontFamily);
+  static const IconData searchOff = IconData(0xe068, fontFamily: fontFamily);
+  static const IconData ethernet = IconData(0xe069, fontFamily: fontFamily);
+  static const IconData shield = IconData(0xe06a, fontFamily: fontFamily);
+  static const IconData shieldFilled = IconData(0xe06b, fontFamily: fontFamily);
+  static const IconData signal = IconData(0xe06c, fontFamily: fontFamily);
+  static const IconData speed = IconData(0xe06d, fontFamily: fontFamily);
+  static const IconData swipeLeft = IconData(0xe06e, fontFamily: fontFamily);
+  static const IconData swipeRight = IconData(0xe06f, fontFamily: fontFamily);
+  static const IconData sync = IconData(0xe070, fontFamily: fontFamily);
+  static const IconData tips = IconData(0xe071, fontFamily: fontFamily);
+  static const IconData globeSearch = IconData(0xe072, fontFamily: fontFamily);
+  static const IconData video = IconData(0xe073, fontFamily: fontFamily);
+  static const IconData videoOff = IconData(0xe074, fontFamily: fontFamily);
+  static const IconData carousel = IconData(0xe075, fontFamily: fontFamily);
+  static const IconData columns = IconData(0xe076, fontFamily: fontFamily);
+  static const IconData list = IconData(0xe077, fontFamily: fontFamily);
+  static const IconData visibility = IconData(0xe078, fontFamily: fontFamily);
   static const IconData visibilityOff = IconData(
-    0xe07d,
+    0xe079,
     fontFamily: fontFamily,
   );
-  static const IconData volumeOff = IconData(0xe07e, fontFamily: fontFamily);
-  static const IconData volumeUp = IconData(0xe07f, fontFamily: fontFamily);
-  static const IconData warning = IconData(0xe080, fontFamily: fontFamily);
-  static const IconData zoomOut = IconData(0xe081, fontFamily: fontFamily);
+  static const IconData volumeOff = IconData(0xe07a, fontFamily: fontFamily);
+  static const IconData volumeUp = IconData(0xe07b, fontFamily: fontFamily);
+  static const IconData warning = IconData(0xe07c, fontFamily: fontFamily);
+  static const IconData zoomOut = IconData(0xe07d, fontFamily: fontFamily);
 
   /// Every icon by name, for tests.
   @visibleForTesting
@@ -186,7 +178,6 @@ abstract final class OrbixaIcons {
     'settings': settings,
     'settingsLit': settingsLit,
     'menu': menu,
-    'menuOpen': menuOpen,
     'tune': tune,
     'replies': replies,
     'share': share,
@@ -224,7 +215,6 @@ abstract final class OrbixaIcons {
     'close': close,
     'clearAll': clearAll,
     'cloud': cloud,
-    'cloudDone': cloudDone,
     'cloudOff': cloudOff,
     'compare': compare,
     'paste': paste,
@@ -297,8 +287,6 @@ abstract final class OrbixaIcons {
     'carousel': carousel,
     'columns': columns,
     'list': list,
-    'sidebar': sidebar,
-    'sidebarLit': sidebarLit,
     'visibility': visibility,
     'visibilityOff': visibilityOff,
     'volumeOff': volumeOff,

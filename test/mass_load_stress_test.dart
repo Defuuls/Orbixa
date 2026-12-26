@@ -467,6 +467,11 @@ void main() {
       expect(tester.takeException(), isNull);
     }
 
+    // Scrolling back up restores the tabs hidden while reading down.
+    await tester.drag(threadList, const Offset(0, 150));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
     await tapAppTab(tester, 'Media');
     await _flushRealIo(tester);
     expect(tester.takeException(), isNull);
