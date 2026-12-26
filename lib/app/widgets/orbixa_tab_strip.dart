@@ -72,7 +72,7 @@ class OrbixaTextTab extends StatelessWidget {
                 height: 3,
                 width: selected ? 32 : 0,
                 decoration: BoxDecoration(
-                  color: colors.primary,
+                  color: colors.onSurface,
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),

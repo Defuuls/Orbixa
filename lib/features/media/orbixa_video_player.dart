@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -53,7 +54,11 @@ final videoPlaybackFactoryProvider =
         );
         return (
           player: player,
-          picture: Video(controller: controller, controls: NoVideoControls),
+          picture: Video(
+            controller: controller,
+            controls: NoVideoControls,
+            fit: BoxFit.contain,
+          ),
         );
       };
     });
@@ -78,6 +83,8 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
     this.onCompleted,
     this.onDownload,
     this.controlsBottomInset = 0,
+    this.controlsVisible,
+    this.onSurfaceTap,
   });
 
   final Attachment attachment;
@@ -94,6 +101,17 @@ class OrbixaVideoPlayer extends ConsumerStatefulWidget {
   /// the video. Without this inset those controls cover the timeline, and a
   /// drag there never reaches the seek bar.
   final double controlsBottomInset;
+
+  /// When set, the media viewer owns whether the seek HUD is on screen.
+  ///
+  /// A standalone player hides its own HUD after a few seconds of playback.
+  /// Inside the viewer that hide left the filmstrip covering an empty bottom
+  /// edge, so seek, play, mute, and timestamps disappeared while chrome stayed.
+  final bool? controlsVisible;
+
+  /// Viewer tap handler. When set, a tap toggles viewer chrome instead of only
+  /// the player's own HUD.
+  final VoidCallback? onSurfaceTap;
 
   static const PluginSecurityGuard _guard = PluginSecurityGuard();
   static final Map<String, ({Uri uri, DateTime cachedAt})> _resolvedUriCache =
@@ -179,6 +197,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   bool get _wantsPlayback => widget.autoPlay || _manualPlayRequested;
   bool get _isRouteCurrent => ModalRoute.of(context)?.isCurrent ?? true;
   bool get _shouldPlay => _wantsPlayback && _isRouteCurrent;
+  bool get _hudVisible => widget.controlsVisible ?? _showHud;
 
   @override
   void initState() {
@@ -276,6 +295,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
 
   void _resetHudTimer() {
     _hudTimer?.cancel();
+    if (widget.controlsVisible != null) return;
     if (!_isPlaying || _isScrubbing) return;
     _hudTimer = Timer(const Duration(seconds: 3), () {
       if (mounted && !_disposed && _isPlaying && !_isScrubbing) {
@@ -285,6 +305,11 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
   }
 
   void _toggleHud() {
+    final surfaceTap = widget.onSurfaceTap;
+    if (surfaceTap != null) {
+      surfaceTap();
+      return;
+    }
     setState(() => _showHud = !_showHud);
     if (_showHud) {
       _resetHudTimer();
@@ -731,6 +756,21 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
           child: Stack(
             alignment: Alignment.center,
             children: [
+              if (thumb != null && thumb.isNotEmpty)
+                Positioned.fill(
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                    child: OrbixaCachedImage(
+                      blurInStealth: false,
+                      url: thumb,
+                      fit: BoxFit.cover,
+                      errorWidget: const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0x99000000)),
+              ),
               _picture!,
               if (!_isPlaying)
                 MouseRegion(
@@ -751,7 +791,7 @@ class _OrbixaVideoPlayerState extends ConsumerState<OrbixaVideoPlayer>
                     ),
                   ),
                 ),
-              if (_showHud)
+              if (_hudVisible)
                 Positioned(
                   left: 0,
                   right: 0,

@@ -174,7 +174,19 @@ class CatalogBoardTabs extends ConsumerWidget {
         : const <Favorite>[];
     final hiddenThreadIds = ref.watch(hiddenThreadIdsProvider);
     if (starredBoards.isEmpty && hiddenThreadIds.isEmpty) {
-      return const Divider(height: 1, thickness: 1);
+      if (trailing == null) {
+        return const Divider(height: 1, thickness: 1);
+      }
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
+        ),
+        child: Align(alignment: Alignment.centerRight, child: trailing),
+      );
     }
     final tabs = SingleChildScrollView(
       scrollDirection: Axis.horizontal,

@@ -135,7 +135,6 @@ class TimelineThreadRow extends ConsumerWidget {
         onTap: onOpenMedia ?? onTap,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final maxMediaHeight = fullHeightMedia ? 460.0 : 320.0;
             final maxWidth =
                 constraints.maxWidth.isFinite && constraints.maxWidth > 0
                 ? constraints.maxWidth
@@ -143,6 +142,9 @@ class TimelineThreadRow extends ConsumerWidget {
             final aspect = hasDimensions
                 ? (width / height).clamp(0.45, 2.4)
                 : 16 / 9;
+            final maxMediaHeight = fullHeightMedia
+                ? 720.0
+                : (aspect < 1.0 ? 560.0 : 360.0);
             var frameWidth = maxWidth;
             var frameHeight = frameWidth / aspect;
             if (frameHeight > maxMediaHeight) {
@@ -257,8 +259,6 @@ class TimelineThreadRow extends ConsumerWidget {
     final commentText = thread.opPost.commentText.trim();
     final hasSeparateComment =
         commentText.isNotEmpty && commentText != titleText;
-    final bodyStyle = Theme.of(context).textTheme.bodyMedium;
-
     final hasHistory = ref
         .watch(historyProvider)
         .any(
@@ -281,17 +281,7 @@ class TimelineThreadRow extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (titleText.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          LinkifiedText(
-            titleText,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            highlightKeywords: highlightKeywords,
-            style: bodyStyle,
-          ),
-        ],
-        if (hasSeparateComment)
+        if (hasSeparateComment || (titleText.isEmpty && commentText.isNotEmpty))
           _ClampedPostText(
             text: commentText,
             maxLines: fullHeightMedia ? 4 : 3,
@@ -369,6 +359,8 @@ class TimelineThreadRow extends ConsumerWidget {
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final subject = thread.displayTitle.trim();
+    final boardLabel = '/${thread.boardId}/';
     return Row(
       children: [
         Expanded(
@@ -376,7 +368,7 @@ class TimelineThreadRow extends ConsumerWidget {
             children: [
               Flexible(
                 child: Text(
-                  '/${thread.boardId}/',
+                  subject.isEmpty ? boardLabel : subject,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -385,6 +377,19 @@ class TimelineThreadRow extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (subject.isNotEmpty) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    boardLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(width: 6),
               Flexible(child: PostAge(lastPostAt)),
               if (unreadReplies > 0) ...[

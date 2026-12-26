@@ -520,8 +520,7 @@ class _CatalogPaneState extends ConsumerState<CatalogPane> {
 
     final foldTools =
         widget.foldTools &&
-        widget.showBoardTabs &&
-        ref.watch(starredBoardsProvider).isNotEmpty;
+        (!widget.showBoardTabs || ref.watch(starredBoardsProvider).isNotEmpty);
     // A filter never works out of sight.
     final showTools = !foldTools || _toolsOpen || filter.isNotEmpty;
     final toolbar = CatalogToolbar(

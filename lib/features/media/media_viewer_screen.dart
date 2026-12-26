@@ -30,6 +30,14 @@ int? nextVideoIndex(List<Attachment> items, int current) {
   return null;
 }
 
+/// Index of the previous video before [current], skipping still images.
+int? previousVideoIndex(List<Attachment> items, int current) {
+  for (var i = current - 1; i >= 0; i--) {
+    if (items[i].mediaKind == MediaKind.video) return i;
+  }
+  return null;
+}
+
 /// Fullscreen media viewer with pinch-to-zoom, swipe navigation, disk cache, and native video playback.
 class MediaViewerScreen extends ConsumerStatefulWidget {
   const MediaViewerScreen({
@@ -178,7 +186,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
   }
 
   void _preloadAdjacent(int index) {
-    for (final offset in [-1, 1]) {
+    for (final offset in [-2, -1, 1, 2]) {
       final target = index + offset;
       if (target >= 0 && target < _attachments.length) {
         final att = _attachments[target];
@@ -242,6 +250,18 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
         curve: Curves.easeOutCubic,
       ),
     );
+  }
+
+  bool get _pagingVideos =>
+      _attachments[_currentIndex].mediaKind == MediaKind.video &&
+      _attachments.where((att) => att.mediaKind == MediaKind.video).length > 1;
+
+  void _pageVideo(int direction) {
+    final target = direction > 0
+        ? nextVideoIndex(_attachments, _currentIndex)
+        : previousVideoIndex(_attachments, _currentIndex);
+    if (target == null) return;
+    _jumpToMedia(target);
   }
 
   void _jumpToMedia(int index) {
@@ -526,6 +546,32 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     });
   }
 
+  /// Height reserved under the video seek HUD while viewer chrome is visible.
+  ///
+  /// The first frame uses an estimate so the timeline is already above the
+  /// filmstrip before the chrome box has been measured.
+  double _videoControlsBottomInset(BuildContext context) {
+    if (!_showChrome || _showGridOverview) return 0;
+    if (_bottomChromeHeight > 0.5) return _bottomChromeHeight;
+    return _estimatedBottomChromeHeight(context);
+  }
+
+  double _estimatedBottomChromeHeight(BuildContext context) {
+    final pad = OrbixaTheme.usesIpadChrome(context);
+    final filmstrip = _attachments.length > 1 ? (pad ? 56.0 : 48.0) + 6 : 0.0;
+    const actions = 44.0;
+    const padding = 16.0 + 8.0;
+    return MediaQuery.paddingOf(context).bottom + padding + filmstrip + actions;
+  }
+
+  double _filmstripExtent(BuildContext context) =>
+      OrbixaTheme.usesIpadChrome(context) ? 56.0 : 48.0;
+
+  double _filmstripThumb(BuildContext context) =>
+      OrbixaTheme.usesIpadChrome(context) ? 52.0 : 44.0;
+
+  void _toggleChrome() => setState(() => _showChrome = !_showChrome);
+
   @override
   Widget build(BuildContext context) {
     _syncBottomChromeHeight();
@@ -669,9 +715,10 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                           onVerticalDragUpdate: _isZoomed
                               ? null
                               : (details) => setState(() {
+                                  final minDy = _pagingVideos ? -420.0 : -60.0;
                                   _dismissDragDy =
                                       (_dismissDragDy + details.delta.dy).clamp(
-                                        -60.0,
+                                        minDy,
                                         420.0,
                                       );
                                 }),
@@ -679,7 +726,26 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                               ? null
                               : (details) {
                                   final velocity = details.primaryVelocity ?? 0;
-                                  if (velocity > 320 || _dismissDragDy > 100) {
+                                  if (_pagingVideos) {
+                                    if (velocity < -320 ||
+                                        _dismissDragDy < -80) {
+                                      _pageVideo(1);
+                                    } else if (velocity > 320 ||
+                                        _dismissDragDy > 80) {
+                                      if (previousVideoIndex(
+                                            _attachments,
+                                            _currentIndex,
+                                          ) !=
+                                          null) {
+                                        _pageVideo(-1);
+                                      } else {
+                                        unawaited(
+                                          Navigator.of(context).maybePop(),
+                                        );
+                                      }
+                                    }
+                                  } else if (velocity > 320 ||
+                                      _dismissDragDy > 100) {
                                     unawaited(Navigator.of(context).maybePop());
                                   }
                                   setState(() {
@@ -737,7 +803,15 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           splooge && index == _currentIndex,
                                       onCompleted: _advanceToNextVideo,
                                       onDownload: () => _downloadCurrent(att),
-                                      controlsBottomInset: _bottomChromeHeight,
+                                      controlsBottomInset:
+                                          _videoControlsBottomInset(context),
+                                      controlsVisible:
+                                          index == _currentIndex &&
+                                          _showChrome &&
+                                          !_showGridOverview,
+                                      onSurfaceTap: index == _currentIndex
+                                          ? _toggleChrome
+                                          : null,
                                     );
                                   }
                                   final uri = Uri.tryParse(att.mediaUrl);
@@ -749,9 +823,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                     child: MouseRegion(
                                       cursor: SystemMouseCursors.click,
                                       child: GestureDetector(
-                                        onTap: () => setState(
-                                          () => _showChrome = !_showChrome,
-                                        ),
+                                        onTap: _toggleChrome,
                                         onLongPress: () =>
                                             _showDHashActions(context, att),
                                         onDoubleTapDown: (details) =>
@@ -769,36 +841,62 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             angle: ref.watch(
                                               pencilMediaRollProvider,
                                             ),
-                                            child: Center(
-                                              child: isLocalFile
-                                                  ? OrbixaLocalImage(
-                                                      blurInStealth: false,
-                                                      file: File.fromUri(uri),
-                                                      fit: BoxFit.contain,
-                                                      errorWidget: const Icon(
-                                                        Icons
-                                                            .broken_image_outlined,
-                                                        size: 64,
-                                                        color: Colors.white54,
-                                                      ),
-                                                    )
-                                                  : OrbixaCachedImage(
-                                                      blurInStealth: false,
-                                                      url: _viewerImageUrl(att),
-                                                      fallbackUrl:
-                                                          att.thumbnailUrl,
-                                                      placeholderUrl:
-                                                          _viewerPlaceholderUrl(
+                                            child: LayoutBuilder(
+                                              builder: (context, constraints) {
+                                                final viewWidth =
+                                                    constraints
+                                                        .maxWidth
+                                                        .isFinite
+                                                    ? constraints.maxWidth
+                                                    : null;
+                                                final viewHeight =
+                                                    constraints
+                                                        .maxHeight
+                                                        .isFinite
+                                                    ? constraints.maxHeight
+                                                    : null;
+                                                return Center(
+                                                  child: isLocalFile
+                                                      ? OrbixaLocalImage(
+                                                          blurInStealth: false,
+                                                          file: File.fromUri(
+                                                            uri,
+                                                          ),
+                                                          width: viewWidth,
+                                                          height: viewHeight,
+                                                          fit: BoxFit.contain,
+                                                          errorWidget: const Icon(
+                                                            Icons
+                                                                .broken_image_outlined,
+                                                            size: 64,
+                                                            color:
+                                                                Colors.white54,
+                                                          ),
+                                                        )
+                                                      : OrbixaCachedImage(
+                                                          blurInStealth: false,
+                                                          url: _viewerImageUrl(
                                                             att,
                                                           ),
-                                                      fit: BoxFit.contain,
-                                                      errorWidget: const Icon(
-                                                        Icons
-                                                            .broken_image_outlined,
-                                                        size: 64,
-                                                        color: Colors.white54,
-                                                      ),
-                                                    ),
+                                                          fallbackUrl:
+                                                              att.thumbnailUrl,
+                                                          placeholderUrl:
+                                                              _viewerPlaceholderUrl(
+                                                                att,
+                                                              ),
+                                                          width: viewWidth,
+                                                          height: viewHeight,
+                                                          fit: BoxFit.contain,
+                                                          errorWidget: const Icon(
+                                                            Icons
+                                                                .broken_image_outlined,
+                                                            size: 64,
+                                                            color:
+                                                                Colors.white54,
+                                                          ),
+                                                        ),
+                                                );
+                                              },
                                             ),
                                           ),
                                         ),
@@ -845,7 +943,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                       ),
                     if (_showChrome &&
                         !_showGridOverview &&
-                        OrbixaTheme.usesIpadChrome(context))
+                        OrbixaTheme.usesIpadChrome(context) &&
+                        current.mediaKind != MediaKind.video)
                       Positioned(
                         left: ref.watch(tabletHoldingHandProvider) == 'left'
                             ? 12
@@ -947,7 +1046,7 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                 children: [
                                   if (_attachments.length > 1) ...[
                                     SizedBox(
-                                      height: 34,
+                                      height: _filmstripExtent(context),
                                       child: ListView.separated(
                                         scrollDirection: Axis.horizontal,
                                         itemCount: _attachments.length,
@@ -957,6 +1056,9 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                           final att = _attachments[index];
                                           final selected =
                                               index == _currentIndex;
+                                          final thumb = _filmstripThumb(
+                                            context,
+                                          );
                                           return Semantics(
                                             button: true,
                                             selected: selected,
@@ -965,8 +1067,8 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                             child: GestureDetector(
                                               onTap: () => _jumpToMedia(index),
                                               child: Container(
-                                                width: 32,
-                                                height: 32,
+                                                width: thumb,
+                                                height: thumb,
                                                 decoration: BoxDecoration(
                                                   borderRadius:
                                                       BorderRadius.circular(6),
@@ -1025,8 +1127,23 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
                                         children: [
                                           Expanded(
                                             child: Text(
-                                              '${current.fullFilename} (${_currentIndex + 1}/${_attachments.length})',
-                                              maxLines: 1,
+                                              current.mediaKind ==
+                                                      MediaKind.video
+                                                  ? [
+                                                          '/${current.boardId}/',
+                                                          if (activeThread !=
+                                                              null)
+                                                            activeThread
+                                                                .displayTitle
+                                                                .trim(),
+                                                        ]
+                                                        .where(
+                                                          (part) =>
+                                                              part.isNotEmpty,
+                                                        )
+                                                        .join(' · ')
+                                                  : '${current.fullFilename} (${_currentIndex + 1}/${_attachments.length})',
+                                              maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                 color: Colors.white70,
@@ -1110,7 +1227,12 @@ class _MediaViewerScreenState extends ConsumerState<MediaViewerScreen> {
     return SafeArea(
       child: Builder(
         builder: (context) {
-          const columns = 3;
+          final width = MediaQuery.sizeOf(context).width;
+          final columns = width >= 900
+              ? 5
+              : width >= 600
+              ? 4
+              : 3;
           return GridView.builder(
             padding: const EdgeInsets.all(12),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

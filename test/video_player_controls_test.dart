@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -526,6 +527,208 @@ void main() {
         .toList();
     expect(seeks, hasLength(1));
     expect(int.parse(seeks.single.split(' ').last), greaterThan(50));
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byType(Slider), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byTooltip('Mute'), findsOneWidget);
+    expect(find.text('01:40'), findsOneWidget);
+    expect(find.textContaining(':'), findsWidgets);
+
+    await tester.tapAt(tester.getCenter(find.byType(OrbixaVideoPlayer)));
+    await tester.pump();
+    expect(find.byType(Slider), findsNothing);
+    expect(find.bySemanticsLabel('Attachment 1 of 2'), findsNothing);
+
+    await tester.tapAt(tester.getCenter(find.byType(OrbixaVideoPlayer)));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(Slider), findsOneWidget);
+    expect(find.bySemanticsLabel('Attachment 1 of 2'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await settle(tester);
+  });
+
+  testWidgets(
+    'iPhone and iPad keep seek, play, and mute hittable above the filmstrip',
+    (tester) async {
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      Future<void> check(
+        Size size,
+        FakeViewPadding padding, {
+        TargetPlatform platform = TargetPlatform.android,
+      }) async {
+        debugDefaultTargetPlatformOverride = platform;
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.view.padding = padding;
+
+        final db = OrbixaDatabase.openInMemory();
+        addTearDown(db.close);
+        container = ProviderContainer(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            videoPlaybackFactoryProvider.overrideWithValue(({
+              required hardwareDecode,
+            }) {
+              final player = createPlayer();
+              players.add(player);
+              return (player: player, picture: const SizedBox.expand());
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        const video = Attachment(
+          attachmentId: 'scene',
+          postId: '1',
+          sourceId: 'test',
+          boardId: 'g',
+          threadId: '1',
+          filename: 'scene',
+          extension: 'webm',
+          mimeType: 'video/webm',
+          mediaUrl: 'file:///tmp/scene.webm',
+          mediaKind: MediaKind.video,
+        );
+        const still = Attachment(
+          attachmentId: 'still',
+          postId: '2',
+          sourceId: 'test',
+          boardId: 'g',
+          threadId: '1',
+          filename: 'still',
+          extension: 'png',
+          mimeType: 'image/png',
+          mediaUrl: 'file:///tmp/still.png',
+          mediaKind: MediaKind.image,
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: MediaViewerScreen(attachments: [video, still]),
+            ),
+          ),
+        );
+        await settle(tester);
+        await tester.pump();
+        players.last.durations.add(const Duration(seconds: 100));
+        players.last.at(const Duration(seconds: 10));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 4));
+
+        final slider = tester.getRect(find.byType(Slider));
+        final filmstrip = tester.getRect(
+          find.bySemanticsLabel('Attachment 1 of 2'),
+        );
+        final pause = tester.getRect(find.byTooltip('Pause'));
+        final mute = tester.getRect(find.byTooltip('Mute'));
+        expect(slider.bottom, lessThanOrEqualTo(filmstrip.top));
+        expect(pause.bottom, lessThanOrEqualTo(filmstrip.top));
+        expect(mute.bottom, lessThanOrEqualTo(filmstrip.top));
+        expect(
+          tester
+              .hitTestOnBinding(slider.center)
+              .path
+              .map((entry) => entry.target.runtimeType.toString()),
+          contains('_RenderSlider'),
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await settle(tester);
+        debugDefaultTargetPlatformOverride = null;
+      }
+
+      await check(
+        const Size(390, 844),
+        const FakeViewPadding(top: 47, bottom: 34),
+        platform: TargetPlatform.iOS,
+      );
+      await check(
+        const Size(768, 1024),
+        const FakeViewPadding(top: 24, bottom: 20),
+        platform: TargetPlatform.iOS,
+      );
+    },
+  );
+
+  testWidgets('a vertical swipe on a video opens the next video', (
+    tester,
+  ) async {
+    final db = OrbixaDatabase.openInMemory();
+    addTearDown(db.close);
+    container = ProviderContainer(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        videoPlaybackFactoryProvider.overrideWithValue(({
+          required hardwareDecode,
+        }) {
+          final player = createPlayer();
+          players.add(player);
+          return (player: player, picture: const SizedBox.expand());
+        }),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    const first = Attachment(
+      attachmentId: 'one',
+      postId: '1',
+      sourceId: 'test',
+      boardId: 'g',
+      threadId: '1',
+      filename: 'one',
+      extension: 'webm',
+      mimeType: 'video/webm',
+      mediaUrl: 'file:///tmp/one.webm',
+      mediaKind: MediaKind.video,
+    );
+    const second = Attachment(
+      attachmentId: 'two',
+      postId: '2',
+      sourceId: 'test',
+      boardId: 'g',
+      threadId: '1',
+      filename: 'two',
+      extension: 'webm',
+      mimeType: 'video/webm',
+      mediaUrl: 'file:///tmp/two.webm',
+      mediaKind: MediaKind.video,
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: MediaViewerScreen(attachments: [first, second]),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.bySemanticsLabel('Attachment 1 of 2'), findsOneWidget);
+
+    await tester.fling(
+      find.byType(MediaViewerScreen),
+      const Offset(0, -280),
+      1000,
+    );
+    await settle(tester);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics &&
+            widget.properties.label == 'Attachment 2 of 2' &&
+            widget.properties.selected == true,
+      ),
+      findsOneWidget,
+    );
 
     await tester.pumpWidget(const SizedBox.shrink());
     await settle(tester);

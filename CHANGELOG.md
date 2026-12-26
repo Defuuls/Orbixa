@@ -9,6 +9,12 @@ Public versions are `major.minor` (`20.0`, `20.1`). Each major has one color sha
 
 ### Changed
 - **iPad thread reading**: Opening a thread on iPad and other compact wide windows slides the catalog off to the left, so the posts fill the reading area beside the navigation rail. Back, a swipe, or the system back gesture returns to the catalog. Phone pages stay as they are. A wide Linux window still shows the catalog beside the thread.
+- **iPad Home**: iPad now uses a centered reading column, a top row of starred-board tabs, a leading menu, and a floating bottom bar. The side rail and Starred Boards column are gone. Opening a thread still slides the catalog away, and Back, a swipe, or the system back gesture still returns to the catalog.
+- **Feed rows**: A thread in the feed leads with its subject, then the board and time. Portrait pictures and video stay tall in the column.
+- **Media viewer**: Filmstrip thumbnails are larger on iPhone and iPad, the grid overview uses more columns on a wide screen, and the viewer decodes pictures to the screen size and prefetches two neighbors so a swipe lands on a ready frame. A video sits on a darkened blur of its own frame. When a thread has more than one video, a vertical swipe moves to the next or previous video.
+
+### Fixed
+- **Video seeking**: Seek, play, mute, and timestamps stay above the filmstrip and file actions while the viewer chrome is visible. The playback HUD no longer hides after a few seconds and leave those controls unreachable under the strip.
 
 ## [23.2] — Emerald Canopy (`#1F5E43`) - 2026-12-25
 
