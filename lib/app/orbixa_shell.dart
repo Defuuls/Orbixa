@@ -34,7 +34,9 @@ import 'widgets/orbixa_tab_strip.dart';
 /// Everything around the pages: the header, the tab bar or the side menu.
 ///
 /// A phone shows one page at a time, and the router keeps track of them. A wide
-/// screen shows the board and thread that were opened last side by side.
+/// desktop screen shows the board and thread that were opened last side by side.
+/// On iPad and other compact wide layouts, opening a thread slides the catalog
+/// away so the posts fill the reading area.
 class OrbixaShell extends ConsumerStatefulWidget {
   const OrbixaShell({
     super.key,
@@ -67,6 +69,7 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   String? _trackedBoardId;
   String? _trackedThreadId;
   double _phoneSwipeBackDeltaX = 0;
+  double _threadDrawerSwipeDeltaX = 0;
   final ValueNotifier<bool> _phoneBarVisible = ValueNotifier<bool>(true);
   ScrollDirection _phoneScrollDirection = ScrollDirection.idle;
 
@@ -205,10 +208,18 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
   /// Whether the open tab has a list of its own beside the feed and thread.
   bool get _hasSidePane => _tab == AppTab.search || _tab == AppTab.saved;
 
+  /// iPad and other compact wide windows give the thread the reading area.
+  /// A Linux desktop window at 1100px and above keeps the panes side by side.
+  bool _threadDrawerLayout(double width) {
+    if (width < 600) return false;
+    return width < 1100 || OrbixaTheme.usesIpadChrome(context);
+  }
+
   /// Which panes the open tab shows side by side: its own list, the feed, and
   /// the thread.
   ({bool side, bool catalog, bool thread}) _panes({
     required bool compact,
+    required bool threadDrawer,
     required bool persistedSideCollapsed,
     required bool persistedCatalogCollapsed,
     required bool hasBoard,
@@ -219,11 +230,12 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
       AppTab.search => hasBoard,
       _ => false,
     };
-    final sideCollapsed = compact
+    final session = compact || threadDrawer;
+    final sideCollapsed = session
         ? _portraitSideCollapsed ?? hasThread
         : persistedSideCollapsed;
-    final catalogCollapsed = compact
-        ? _portraitCatalogCollapsed ?? false
+    final catalogCollapsed = session
+        ? _portraitCatalogCollapsed ?? (threadDrawer && hasThread)
         : persistedCatalogCollapsed;
     final side = _hasSidePane && !sideCollapsed;
     final catalog = hasFeed && !catalogCollapsed;
@@ -234,20 +246,35 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     );
   }
 
-  void _toggleLeftPanel(bool isCompactTablet, bool sideVisible) {
-    if (isCompactTablet) {
+  void _toggleLeftPanel(bool sessionPanes, bool sideVisible) {
+    if (sessionPanes) {
       setState(() => _portraitSideCollapsed = sideVisible);
     } else {
       ref.read(tabletLeftCollapsedProvider.notifier).state = sideVisible;
     }
   }
 
-  void _toggleCatalogPanel(bool isCompactTablet, bool catalogVisible) {
-    if (isCompactTablet) {
+  void _toggleCatalogPanel(bool sessionPanes, bool catalogVisible) {
+    if (sessionPanes) {
       setState(() => _portraitCatalogCollapsed = catalogVisible);
     } else {
       ref.read(tabletCatalogCollapsedProvider.notifier).state = catalogVisible;
     }
+  }
+
+  /// Closes the full-screen thread and brings the catalog or list back.
+  void _returnFromThreadDrawer() {
+    ref.read(selectedThreadSummaryProvider.notifier).state = null;
+    setState(() {
+      _portraitCatalogCollapsed = false;
+      _portraitSideCollapsed = false;
+    });
+    if (_openThread == null) return;
+    context.go(
+      _tab == AppTab.saved
+          ? AppTab.saved.location
+          : feedLocation(ref.read(selectedBoardProvider), tab: _tab),
+    );
   }
 
   void _refreshActiveData() {
@@ -430,11 +457,14 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final size = MediaQuery.sizeOf(context);
     DevicePerformance.applyForViewport(size);
     final isCompactTablet = size.width < 1100;
+    final threadDrawer = _threadDrawerLayout(size.width);
+    final sessionPanes = isCompactTablet || threadDrawer;
     final board = ref.watch(selectedBoardProvider);
     final thread = ref.watch(selectedThreadSummaryProvider);
     _noteSelection(board?.scopedId, thread?.scopedId);
     final panes = _panes(
       compact: isCompactTablet && size.width >= 600,
+      threadDrawer: threadDrawer,
       persistedSideCollapsed: ref.watch(tabletLeftCollapsedProvider),
       persistedCatalogCollapsed: ref.watch(tabletCatalogCollapsedProvider),
       hasBoard: board != null,
@@ -444,16 +474,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () =>
-            _toggleLeftPanel(isCompactTablet, panes.side),
+            _toggleLeftPanel(sessionPanes, panes.side),
         const SingleActivator(LogicalKeyboardKey.keyB, meta: true): () =>
-            _toggleLeftPanel(isCompactTablet, panes.side),
+            _toggleLeftPanel(sessionPanes, panes.side),
         const SingleActivator(
           LogicalKeyboardKey.backslash,
           control: true,
         ): () =>
-            _toggleCatalogPanel(isCompactTablet, panes.catalog),
+            _toggleCatalogPanel(sessionPanes, panes.catalog),
         const SingleActivator(LogicalKeyboardKey.backslash, meta: true): () =>
-            _toggleCatalogPanel(isCompactTablet, panes.catalog),
+            _toggleCatalogPanel(sessionPanes, panes.catalog),
         for (final (index, key) in const [
           LogicalKeyboardKey.digit1,
           LogicalKeyboardKey.digit2,
@@ -1270,12 +1300,15 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     const dividerWidth = 1.0;
 
     final isCompactTablet = viewportWidth < 1100;
+    final threadDrawer = _threadDrawerLayout(viewportWidth);
+    final sessionPanes = isCompactTablet || threadDrawer;
     final board = ref.watch(selectedBoardProvider);
     final thread = ref.watch(selectedThreadSummaryProvider);
     final starredBoards = ref.watch(starredBoardsProvider);
     final pinnedMedia = ref.watch(pinnedMediaProvider);
     final panes = _panes(
       compact: isCompactTablet,
+      threadDrawer: threadDrawer,
       persistedSideCollapsed: ref.watch(tabletLeftCollapsedProvider),
       persistedCatalogCollapsed: ref.watch(tabletCatalogCollapsedProvider),
       hasBoard: board != null,
@@ -1284,10 +1317,20 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
     final showSide = panes.side;
     final showCatalog = panes.catalog;
     final showThread = panes.thread;
+    final threadFills =
+        threadDrawer &&
+        thread != null &&
+        showThread &&
+        !showSide &&
+        !showCatalog;
+    final showsFeedNow = _tab == AppTab.home || _tab == AppTab.search;
+    final slideSide = threadDrawer && _hasSidePane && thread != null;
+    final slideCatalog = threadDrawer && showsFeedNow && thread != null;
     final visiblePaneCount =
         (showSide ? 1 : 0) + (showCatalog ? 1 : 0) + (showThread ? 1 : 0);
     // Beside a feed on its own the panel fits sooner than beside a thread too.
     final showRightContextRail =
+        !threadFills &&
         viewportWidth >= (visiblePaneCount == 1 ? 1000 : 1360) &&
         (_tab == AppTab.home || _hasSidePane) &&
         pinnedMedia == null &&
@@ -1326,16 +1369,16 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
                 reservedCenterMin -
                 dividerWidth * (activeDividers > 0 ? activeDividers - 1 : 0))
             .clamp(minLeftWidth, 420.0);
-    final effectiveLeftWidth = showSide
+    final effectiveLeftWidth = (showSide || slideSide)
         ? leftPanelWidth.clamp(minLeftWidth, leftMax)
         : 0.0;
     final centerMax =
         (panelAreaWidth -
-                effectiveLeftWidth -
+                (showSide ? effectiveLeftWidth : 0.0) -
                 threadReserve -
                 dividerWidth * (showSide && showCatalog ? 1 : 0))
             .clamp(minCenterWidth, 680.0);
-    final effectiveCenterWidth = showCatalog
+    final effectiveCenterWidth = (showCatalog || slideCatalog)
         ? centerPanelWidth.clamp(minCenterWidth, centerMax)
         : 0.0;
     final centerSingleColumn = visiblePaneCount == 1 && panelAreaWidth > 680;
@@ -1347,255 +1390,364 @@ class _OrbixaShellState extends ConsumerState<OrbixaShell>
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w400)
         : null;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Builder(
-          builder: (context) {
-            final sideLast = showSide && !showCatalog && !showThread;
-            final catalogLast = showCatalog && !showThread;
-            final sideToggle = _hasSidePane
-                ? IconButton(
-                    icon: Icon(
-                      showSide ? OrbixaIcons.menuOpen : OrbixaIcons.menu,
-                      size: 20,
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        if (!threadFills) return false;
+        _returnFromThreadDrawer();
+        return true;
+      },
+      child: PopScope(
+        canPop: !threadFills,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _returnFromThreadDrawer();
+        },
+        child: Scaffold(
+          body: SafeArea(
+            child: Builder(
+              builder: (context) {
+                final sideLast = showSide && !showCatalog && !showThread;
+                final catalogLast = showCatalog && !showThread;
+                final sideToggle = _hasSidePane
+                    ? IconButton(
+                        icon: Icon(
+                          showSide ? OrbixaIcons.menuOpen : OrbixaIcons.menu,
+                          size: 20,
+                        ),
+                        tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
+                        onPressed: () =>
+                            _toggleLeftPanel(sessionPanes, showSide),
+                      )
+                    : null;
+                final sidePane = _withColumnHeader(
+                  title: _tab.label,
+                  leading: sideToggle,
+                  child: _tab == AppTab.search
+                      ? const SearchPane()
+                      : const SavedPane(),
+                );
+                final catalogToggle =
+                    (_tab == AppTab.home || _tab == AppTab.search)
+                    ? IconButton(
+                        icon: Icon(
+                          showCatalog
+                              ? OrbixaIcons.sidebarLit
+                              : OrbixaIcons.sidebar,
+                          size: 20,
+                        ),
+                        tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
+                        onPressed: () =>
+                            _toggleCatalogPanel(sessionPanes, showCatalog),
+                      )
+                    : null;
+                final feedPane = _withColumnHeader(
+                  title: showsFeed && board != null
+                      ? '/${board.boardId}/'
+                      : 'Home',
+                  leading: catalogToggle,
+                  child: _tab == AppTab.home
+                      ? HomeFeed(board: board)
+                      : const SelectedCatalogPane(showBoardTabs: false),
+                );
+                final threadPane = _withColumnHeader(
+                  title: thread == null
+                      ? 'Thread'
+                      : (thread.displayTitle.trim().isEmpty
+                            ? 'Thread'
+                            : thread.displayTitle),
+                  leading: threadFills
+                      ? IconButton(
+                          icon: const Icon(OrbixaIcons.arrowBack),
+                          tooltip: 'Back',
+                          onPressed: _returnFromThreadDrawer,
+                        )
+                      : showCatalog
+                      ? null
+                      : (catalogToggle ?? (showSide ? null : sideToggle)),
+                  child: const SelectedThreadPane(showTitle: false),
+                );
+                final sectionBody = switch (_tab) {
+                  AppTab.media => _withColumnHeader(
+                    title: 'Media',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildMediaTabs(),
+                        const Divider(height: 1),
+                        Expanded(
+                          child: MediaSections(section: _effectiveMediaSubTab),
+                        ),
+                      ],
                     ),
-                    tooltip: 'Toggle ${_tab.label} Panel (Ctrl+B / Cmd+B)',
-                    onPressed: () =>
-                        _toggleLeftPanel(isCompactTablet, showSide),
-                  )
-                : null;
-            final sidePane = _withColumnHeader(
-              title: _tab.label,
-              leading: sideToggle,
-              child: _tab == AppTab.search
-                  ? const SearchPane()
-                  : const SavedPane(),
-            );
-            final catalogToggle = (_tab == AppTab.home || _tab == AppTab.search)
-                ? IconButton(
-                    icon: Icon(
-                      showCatalog
-                          ? OrbixaIcons.sidebarLit
-                          : OrbixaIcons.sidebar,
-                      size: 20,
-                    ),
-                    tooltip: 'Toggle Catalog Panel (Ctrl+\\ / Cmd+\\)',
-                    onPressed: () =>
-                        _toggleCatalogPanel(isCompactTablet, showCatalog),
-                  )
-                : null;
-            final feedPane = _withColumnHeader(
-              title: showsFeed && board != null ? '/${board.boardId}/' : 'Home',
-              leading: catalogToggle,
-              child: _tab == AppTab.home
-                  ? HomeFeed(board: board)
-                  : const SelectedCatalogPane(showBoardTabs: false),
-            );
-            final threadPane = _withColumnHeader(
-              title: thread == null
-                  ? 'Thread'
-                  : (thread.displayTitle.trim().isEmpty
-                        ? 'Thread'
-                        : thread.displayTitle),
-              leading: showCatalog
-                  ? null
-                  : (catalogToggle ?? (showSide ? null : sideToggle)),
-              child: const SelectedThreadPane(showTitle: false),
-            );
-            final sectionBody = switch (_tab) {
-              AppTab.media => _withColumnHeader(
-                title: 'Media',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildMediaTabs(),
-                    const Divider(height: 1),
-                    Expanded(
-                      child: MediaSections(section: _effectiveMediaSubTab),
-                    ),
-                  ],
-                ),
-              ),
-              AppTab.settings => _withColumnHeader(
-                title: 'Settings',
-                child: const SettingsScreen(),
-              ),
-              _ => Row(
-                children: [
-                  if (showSide) ...[
-                    sideLast
-                        ? _wrapCenteredReadingColumn(
-                            context,
-                            sidePane,
-                            centerSingleColumn: centerSingleColumn,
+                  ),
+                  AppTab.settings => _withColumnHeader(
+                    title: 'Settings',
+                    child: const SettingsScreen(),
+                  ),
+                  _ => Row(
+                    children: [
+                      if (showSide || slideSide) ...[
+                        if (slideSide)
+                          _SlideAwayPane(
+                            visible: showSide,
+                            width: effectiveLeftWidth,
+                            child: sidePane,
                           )
-                        : SizedBox(width: effectiveLeftWidth, child: sidePane),
-                    if (!sideLast)
-                      _ResizeDivider(
-                        onDrag: (dx) {
-                          final current = ref
-                              .read(tabletLeftPanelWidthProvider)
-                              .clamp(minLeftWidth, leftMax);
-                          ref
-                              .read(tabletLeftPanelWidthProvider.notifier)
-                              .state = (current + dx).clamp(
-                            minLeftWidth,
-                            leftMax,
-                          );
-                        },
-                        onDoubleTap: () =>
-                            ref
-                                    .read(tabletLeftPanelWidthProvider.notifier)
-                                    .state =
-                                280.0,
-                      ),
-                  ],
-                  if (showCatalog) ...[
-                    catalogLast
-                        ? _wrapCenteredReadingColumn(
-                            context,
-                            feedPane,
-                            centerSingleColumn: centerSingleColumn,
-                          )
-                        : SizedBox(
+                        else
+                          sideLast
+                              ? _wrapCenteredReadingColumn(
+                                  context,
+                                  sidePane,
+                                  centerSingleColumn: centerSingleColumn,
+                                )
+                              : SizedBox(
+                                  width: effectiveLeftWidth,
+                                  child: sidePane,
+                                ),
+                        if (showSide && !sideLast)
+                          _ResizeDivider(
+                            onDrag: (dx) {
+                              final current = ref
+                                  .read(tabletLeftPanelWidthProvider)
+                                  .clamp(minLeftWidth, leftMax);
+                              ref
+                                  .read(tabletLeftPanelWidthProvider.notifier)
+                                  .state = (current + dx).clamp(
+                                minLeftWidth,
+                                leftMax,
+                              );
+                            },
+                            onDoubleTap: () =>
+                                ref
+                                        .read(
+                                          tabletLeftPanelWidthProvider.notifier,
+                                        )
+                                        .state =
+                                    280.0,
+                          ),
+                      ],
+                      if (showCatalog || slideCatalog) ...[
+                        if (slideCatalog && !catalogLast)
+                          _SlideAwayPane(
+                            visible: showCatalog,
                             width: effectiveCenterWidth,
                             child: feedPane,
+                          )
+                        else
+                          catalogLast
+                              ? _wrapCenteredReadingColumn(
+                                  context,
+                                  feedPane,
+                                  centerSingleColumn: centerSingleColumn,
+                                )
+                              : SizedBox(
+                                  width: effectiveCenterWidth,
+                                  child: feedPane,
+                                ),
+                        if (showCatalog && !catalogLast)
+                          _ResizeDivider(
+                            onDrag: (dx) {
+                              final current = ref
+                                  .read(tabletCenterPanelWidthProvider)
+                                  .clamp(minCenterWidth, centerMax);
+                              ref
+                                  .read(tabletCenterPanelWidthProvider.notifier)
+                                  .state = (current + dx).clamp(
+                                minCenterWidth,
+                                centerMax,
+                              );
+                            },
+                            onDoubleTap: () =>
+                                ref
+                                        .read(
+                                          tabletCenterPanelWidthProvider
+                                              .notifier,
+                                        )
+                                        .state =
+                                    360.0,
                           ),
-                    if (!catalogLast)
-                      _ResizeDivider(
-                        onDrag: (dx) {
-                          final current = ref
-                              .read(tabletCenterPanelWidthProvider)
-                              .clamp(minCenterWidth, centerMax);
-                          ref
-                              .read(tabletCenterPanelWidthProvider.notifier)
-                              .state = (current + dx).clamp(
-                            minCenterWidth,
-                            centerMax,
-                          );
-                        },
-                        onDoubleTap: () =>
-                            ref
-                                    .read(
-                                      tabletCenterPanelWidthProvider.notifier,
-                                    )
-                                    .state =
-                                360.0,
+                      ],
+                      if (showThread)
+                        _wrapCenteredReadingColumn(
+                          context,
+                          threadFills
+                              ? GestureDetector(
+                                  behavior: HitTestBehavior.translucent,
+                                  onHorizontalDragStart: (_) =>
+                                      _threadDrawerSwipeDeltaX = 0,
+                                  onHorizontalDragUpdate: (details) {
+                                    _threadDrawerSwipeDeltaX +=
+                                        details.delta.dx;
+                                  },
+                                  onHorizontalDragEnd: (details) {
+                                    final velocity =
+                                        details.primaryVelocity ?? 0;
+                                    if (velocity > 280 ||
+                                        _threadDrawerSwipeDeltaX > 64) {
+                                      _returnFromThreadDrawer();
+                                    }
+                                    _threadDrawerSwipeDeltaX = 0;
+                                  },
+                                  child: threadPane,
+                                )
+                              : threadPane,
+                          centerSingleColumn: centerSingleColumn,
+                        ),
+                    ],
+                  ),
+                };
+
+                final touchTablet = OrbixaTheme.usesIpadChrome(context);
+                final holdRight =
+                    touchTablet &&
+                    ref.watch(tabletHoldingHandProvider) != 'left';
+                final rail = NavigationRail(
+                  extended: isExtendedRail,
+                  minWidth: 76,
+                  minExtendedWidth: 200,
+                  leading: const Padding(
+                    padding: EdgeInsets.only(top: 12, bottom: 8),
+                    child: OrbixaLogo(size: 28),
+                  ),
+                  trailing: Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        // Three icon buttons need about 156px. A short rail,
+                        // such as phone landscape, keeps them in one menu.
+                        final compact = constraints.maxHeight < 156;
+                        return Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: compact
+                                ? _buildRailPrivacyMenu(context)
+                                : Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _buildOfflineToggleButton(context),
+                                      _buildStealthToggleButton(context),
+                                      _buildEphemeralToggleButton(context),
+                                    ],
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  selectedIndex: _tab.index,
+                  onDestinationSelected: (index) =>
+                      _openTab(AppTab.values[index]),
+                  selectedLabelTextStyle: menuLabel?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  unselectedLabelTextStyle: menuLabel,
+                  labelType:
+                      isExtendedRail || MediaQuery.sizeOf(context).height < 500
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
+                  destinations: [
+                    for (final tab in AppTab.values)
+                      NavigationRailDestination(
+                        padding: EdgeInsets.symmetric(
+                          vertical: isExtendedRail ? 6 : 0,
+                        ),
+                        icon: Icon(tab.icon),
+                        selectedIcon: Icon(tab.selectedIcon),
+                        label: Text(tab.label),
                       ),
                   ],
-                  if (showThread)
-                    _wrapCenteredReadingColumn(
-                      context,
-                      threadPane,
-                      centerSingleColumn: centerSingleColumn,
-                    ),
-                ],
-              ),
-            };
-
-            final touchTablet = OrbixaTheme.usesIpadChrome(context);
-            final holdRight =
-                touchTablet && ref.watch(tabletHoldingHandProvider) != 'left';
-            final rail = NavigationRail(
-              extended: isExtendedRail,
-              minWidth: 76,
-              minExtendedWidth: 200,
-              leading: const Padding(
-                padding: EdgeInsets.only(top: 12, bottom: 8),
-                child: OrbixaLogo(size: 28),
-              ),
-              trailing: Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    // Three icon buttons need about 156px. A short rail,
-                    // such as phone landscape, keeps them in one menu.
-                    final compact = constraints.maxHeight < 156;
-                    return Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: compact
-                            ? _buildRailPrivacyMenu(context)
-                            : Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _buildOfflineToggleButton(context),
-                                  _buildStealthToggleButton(context),
-                                  _buildEphemeralToggleButton(context),
-                                ],
-                              ),
+                );
+                const railDivider = VerticalDivider(
+                  width: navDividerWidth,
+                  thickness: 1,
+                );
+                final panes = Expanded(
+                  child: Column(
+                    children: [
+                      _buildWhatsNewBanner(context),
+                      _buildDownloadBanner(context),
+                      Expanded(child: sectionBody),
+                      if (touchTablet)
+                        IpadThumbDock(
+                          onSearch: () {
+                            _openTab(AppTab.search);
+                            ref
+                                    .read(searchFocusRequestProvider.notifier)
+                                    .state =
+                                true;
+                          },
+                          onRefresh: _refreshActiveData,
+                          onBookmark: () {
+                            final open = ref.read(
+                              selectedThreadSummaryProvider,
+                            );
+                            if (open != null)
+                              toggleBookmark(context, ref, open);
+                          },
+                        ),
+                    ],
+                  ),
+                );
+                return Row(
+                  children: [
+                    if (!holdRight) ...[rail, railDivider],
+                    panes,
+                    if (showRightContextRail) ...[
+                      const VerticalDivider(width: 1, thickness: 1),
+                      _buildWideContextRail(
+                        context,
+                        board: board,
+                        thread: thread,
+                        starredBoards: starredBoards,
                       ),
-                    );
-                  },
-                ),
-              ),
-              selectedIndex: _tab.index,
-              onDestinationSelected: (index) => _openTab(AppTab.values[index]),
-              selectedLabelTextStyle: menuLabel?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              unselectedLabelTextStyle: menuLabel,
-              labelType:
-                  isExtendedRail || MediaQuery.sizeOf(context).height < 500
-                  ? NavigationRailLabelType.none
-                  : NavigationRailLabelType.all,
-              destinations: [
-                for (final tab in AppTab.values)
-                  NavigationRailDestination(
-                    padding: EdgeInsets.symmetric(
-                      vertical: isExtendedRail ? 6 : 0,
-                    ),
-                    icon: Icon(tab.icon),
-                    selectedIcon: Icon(tab.selectedIcon),
-                    label: Text(tab.label),
-                  ),
-              ],
-            );
-            const railDivider = VerticalDivider(
-              width: navDividerWidth,
-              thickness: 1,
-            );
-            final panes = Expanded(
-              child: Column(
-                children: [
-                  _buildWhatsNewBanner(context),
-                  _buildDownloadBanner(context),
-                  Expanded(child: sectionBody),
-                  if (touchTablet)
-                    IpadThumbDock(
-                      onSearch: () {
-                        _openTab(AppTab.search);
-                        ref.read(searchFocusRequestProvider.notifier).state =
-                            true;
-                      },
-                      onRefresh: _refreshActiveData,
-                      onBookmark: () {
-                        final open = ref.read(selectedThreadSummaryProvider);
-                        if (open != null) toggleBookmark(context, ref, open);
-                      },
-                    ),
-                ],
-              ),
-            );
-            return Row(
-              children: [
-                if (!holdRight) ...[rail, railDivider],
-                panes,
-                if (showRightContextRail) ...[
-                  const VerticalDivider(width: 1, thickness: 1),
-                  _buildWideContextRail(
-                    context,
-                    board: board,
-                    thread: thread,
-                    starredBoards: starredBoards,
-                  ),
-                ],
-                if (pinnedMedia case final pinned?)
-                  PinnedMediaSidePane(attachment: pinned),
-                if (holdRight) ...[railDivider, rail],
-              ],
-            );
-          },
+                    ],
+                    if (pinnedMedia case final pinned?)
+                      PinnedMediaSidePane(attachment: pinned),
+                    if (holdRight) ...[railDivider, rail],
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slides a catalog or side list off to the left and gives its width to the
+/// thread. The pane stays mounted so its scroll position comes back with it.
+class _SlideAwayPane extends StatelessWidget {
+  const _SlideAwayPane({
+    required this.visible,
+    required this.width,
+    required this.child,
+  });
+
+  final bool visible;
+  final double width;
+  final Widget child;
+
+  static const _duration = Duration(milliseconds: 220);
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : _duration;
+    return ClipRect(
+      child: AnimatedAlign(
+        duration: duration,
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.centerLeft,
+        widthFactor: visible ? 1 : 0,
+        child: AnimatedSlide(
+          duration: duration,
+          curve: Curves.easeOutCubic,
+          offset: visible ? Offset.zero : const Offset(-1, 0),
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: SizedBox(width: width, child: child),
+          ),
         ),
       ),
     );
